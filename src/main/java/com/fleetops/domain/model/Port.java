@@ -1,11 +1,21 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 
 /**
  * A port that voyages start from or end at (FR-12 to FR-16).
  */
+@Entity
+@Table(name = "ports")
 public class Port implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -13,14 +23,27 @@ public class Port implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the port is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "port_id")
     private int portId;
+
     /** The port name. */
+    @Column(name = "name", nullable = false, length = 80, unique = true)
     private String name;
+
     /** The country. */
+    @Column(name = "country", nullable = false, length = 60)
     private String country;
+
     /** Whether the port can be used for voyages. */
+    @Column(name = "active", nullable = false)
     private boolean active = true;
+
     /** The position of the port. */
+    @Embedded
+    @AttributeOverride(name = "lat", column = @Column(name = "lat", nullable = false))
+    @AttributeOverride(name = "lng", column = @Column(name = "lng", nullable = false))
     private GeoPoint location;
 
     /**
@@ -146,7 +169,7 @@ public class Port implements Serializable {
         if (!(o instanceof Port other)) {
             return false;
         }
-        return portId != 0 && portId == other.portId;
+        return portId != 0 && portId == other.getPortId();
     }
 
     /**

@@ -2,6 +2,23 @@ package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VoyageStatus;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -15,6 +32,8 @@ import java.util.Objects;
  * <p>The state changes below follow the voyage statuses of FR-31. Starting and cancelling a voyage
  * is done by the voyage service.
  */
+@Entity
+@Table(name = "voyages")
 public class Voyage implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -22,40 +41,89 @@ public class Voyage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the voyage is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "voyage_id")
     private int voyageId;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The voyage status. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
     private VoyageStatus status = VoyageStatus.PLANNED;
+
     /** Whether a route exists, is missing or was overridden. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "route_status", nullable = false)
     private RouteStatus routeStatus = RouteStatus.NO_ROUTE;
+
     /** The planned departure time. */
+    @Column(name = "departure_time", nullable = false)
     private LocalDateTime departureTime;
+
     /** The estimated arrival time, or null if there is no route. */
+    @Column(name = "eta")
     private LocalDateTime eta;
+
     /** The route length in nautical miles, or null if there is no route. */
+    @Column(name = "distance_nm")
     private Double distanceNm;
+
     /** The estimated fuel need in tons, or null if not yet calculated. */
+    @Column(name = "est_fuel_t")
     private Double estFuelT;
+
     /** The written reason for an override, or null. */
+    @Column(name = "override_reason", length = 255)
     private String overrideReason;
+
     /** The starting position (a port or the vessel's position). */
+    @Embedded
+    @AttributeOverride(name = "lat", column = @Column(name = "origin_lat"))
+    @AttributeOverride(name = "lng", column = @Column(name = "origin_lng"))
     private GeoPoint originPoint;
+
     /** Whether the fuel on board plus the reserve is enough, or null if not yet checked. */
+    @Column(name = "fuel_sufficient")
     private Boolean fuelSufficient;
+
     /** The missing fuel in tons, or null if not yet checked. */
+    @Column(name = "fuel_shortfall_t")
     private Double fuelShortfallT;
+
     /** The vessel that sails the voyage. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vessel_id", nullable = false)
     private Vessel vessel;
+
     /** The origin port, or null if the voyage starts at the vessel's position. */
+    @ManyToOne
+    @JoinColumn(name = "origin_port_id")
     private Port origin;
+
     /** The destination port. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "destination_port_id", nullable = false)
     private Port destination;
+
     /** The dispatcher who planned the voyage. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "planned_by", nullable = false)
     private User plannedBy;
+
     /** The route waypoints in travel order. */
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @JoinColumn(name = "voyage_id", nullable = false)
+    @OrderBy("seq")
     private List<Waypoint> route = new ArrayList<>();
+
     /** The events of the voyage. */
+    @OneToMany(mappedBy = "voyage", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("eventTime")
     private List<VoyageEvent> history = new ArrayList<>();
 
     /**
@@ -379,30 +447,12 @@ public class Voyage implements Serializable {
     }
 
     /**
-     * Sets the route waypoints in travel order.
-     *
-     * @param route the route waypoints in travel order
-     */
-    public void setRoute(List<Waypoint> route) {
-        this.route = route;
-    }
-
-    /**
      * Returns the events of the voyage.
      *
      * @return the events of the voyage
      */
     public List<VoyageEvent> getHistory() {
         return history;
-    }
-
-    /**
-     * Sets the events of the voyage.
-     *
-     * @param history the events of the voyage
-     */
-    public void setHistory(List<VoyageEvent> history) {
-        this.history = history;
     }
 
     /**
@@ -461,6 +511,28 @@ public class Voyage implements Serializable {
         this.status = VoyageStatus.COMPLETED;
     }
 
+    /**
+     * Replaces the route waypoints. The list object itself is kept, so Hibernate can track removed points.
+     *
+     * @param route the new waypoints in travel order
+     */
+    public void setRoute(List<Waypoint> route) {
+        List<Waypoint> copy = new ArrayList<>(route);
+        this.route.clear();
+        this.route.addAll(copy);
+    }
+
+    /**
+     * Replaces the voyage history. The list object itself is kept, so Hibernate can track removed events.
+     *
+     * @param history the new events
+     */
+    public void setHistory(List<VoyageEvent> history) {
+        List<VoyageEvent> copy = new ArrayList<>(history);
+        this.history.clear();
+        this.history.addAll(copy);
+    }
+
     private void requireNotFinished(String action) {
         if (status == VoyageStatus.COMPLETED || status == VoyageStatus.CANCELLED) {
             throw new IllegalStateException("Cannot " + action + " a voyage that is " + status);
@@ -481,7 +553,7 @@ public class Voyage implements Serializable {
         if (!(o instanceof Voyage other)) {
             return false;
         }
-        return voyageId != 0 && voyageId == other.voyageId;
+        return voyageId != 0 && voyageId == other.getVoyageId();
     }
 
     /**

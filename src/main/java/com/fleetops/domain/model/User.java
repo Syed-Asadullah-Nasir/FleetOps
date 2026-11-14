@@ -1,6 +1,15 @@
 package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.Role;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.ObjectStreamField;
 import java.io.Serial;
 import java.io.Serializable;
@@ -12,6 +21,8 @@ import java.time.LocalDateTime;
  * <p>The password is only ever kept as a salted hash (NFR-10). The hash is left out when a user
  * is serialized, so exported reports and snapshots never contain it.
  */
+@Entity
+@Table(name = "users")
 public class User implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -19,24 +30,47 @@ public class User implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the user is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
     private int userId;
+
     /** The login name. */
+    @Column(name = "username", nullable = false, length = 50, unique = true)
     private String username;
+
     /** The salted password hash (never the plain password). */
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
+
     /** The full name. */
+    @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
+
     /** The role. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false)
     private Role role;
+
     /** Whether the account may log in. */
+    @Column(name = "active", nullable = false)
     private boolean active = true;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** When the account was created. */
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
     /** The number of failed login attempts in a row (NFR-27). */
+    @Column(name = "failed_attempts", nullable = false)
     private int failedAttempts;
+
     /** Until when the account is blocked, or null if it is not blocked. */
+    @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
     /**
@@ -288,7 +322,7 @@ public class User implements Serializable {
         if (!(o instanceof User other)) {
             return false;
         }
-        return userId != 0 && userId == other.userId;
+        return userId != 0 && userId == other.getUserId();
     }
 
     /**

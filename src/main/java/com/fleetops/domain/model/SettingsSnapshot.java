@@ -1,5 +1,13 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -9,6 +17,8 @@ import java.time.LocalDateTime;
  * The data is kept as bytes made with Java serialization; {@code serialVersionUID} is fixed so that
  * an incompatible file can be detected (NFR-24).
  */
+@Entity
+@Table(name = "settings_snapshots")
 public class SettingsSnapshot implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -16,14 +26,26 @@ public class SettingsSnapshot implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the snapshot is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "snapshot_id")
     private int snapshotId;
+
     /** The snapshot name. */
+    @Column(name = "name", nullable = false, length = 100)
     private String name;
+
     /** The administrator who created the snapshot. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
+
     /** When the snapshot was created. */
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
     /** The serialized settings data. */
+    @Column(name = "payload", nullable = false)
     private byte[] payload = null;
 
     /**
@@ -150,7 +172,7 @@ public class SettingsSnapshot implements Serializable {
         if (!(o instanceof SettingsSnapshot other)) {
             return false;
         }
-        return snapshotId != 0 && snapshotId == other.snapshotId;
+        return snapshotId != 0 && snapshotId == other.getSnapshotId();
     }
 
     /**

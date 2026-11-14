@@ -67,12 +67,11 @@
             <groupId>net.bytebuddy</groupId>
             <artifactId>byte-buddy</artifactId>
         </dependency>
-        <!-- NFR-22: MySQL database. -->
+        <!-- NFR-22: MySQL database. Compile scope because DatabaseManager builds a MysqlDataSource. -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <version>${mysql.version}</version>
-            <scope>runtime</scope>
         </dependency>
         <!-- Geometry for routing and restricted-area checks. -->
         <dependency>

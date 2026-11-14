@@ -1,5 +1,13 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -8,6 +16,8 @@ import java.time.LocalDateTime;
  * A generated report. The report data is kept as bytes made with Java serialization;
  * {@code serialVersionUID} is fixed so that an incompatible file can be detected (FR-61 to FR-65, NFR-24).
  */
+@Entity
+@Table(name = "reports")
 public class Report implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -15,16 +25,30 @@ public class Report implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the report is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "report_id")
     private int reportId;
+
     /** The kind of report. */
+    @Column(name = "report_type", nullable = false, length = 40)
     private String reportType;
+
     /** The user who generated the report. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "generated_by", nullable = false)
     private User generatedBy;
+
     /** When the report was generated. */
+    @Column(name = "generated_at", nullable = false)
     private LocalDateTime generatedAt;
+
     /** The serialized report data. */
+    @Column(name = "payload", nullable = false)
     private byte[] payload = null;
+
     /** The parameters the report was generated with, or null. */
+    @Column(name = "parameters", length = 255)
     private String parameters;
 
     /**
@@ -171,7 +195,7 @@ public class Report implements Serializable {
         if (!(o instanceof Report other)) {
             return false;
         }
-        return reportId != 0 && reportId == other.reportId;
+        return reportId != 0 && reportId == other.getReportId();
     }
 
     /**

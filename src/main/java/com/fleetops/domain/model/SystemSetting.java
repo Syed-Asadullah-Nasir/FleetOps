@@ -1,5 +1,13 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -7,6 +15,8 @@ import java.time.LocalDateTime;
 /**
  * One named system setting, for example the default fuel burn rate or the minimum fuel reserve (FR-33).
  */
+@Entity
+@Table(name = "system_settings")
 public class SystemSetting implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -14,14 +24,26 @@ public class SystemSetting implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the setting is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "setting_id")
     private int settingId;
+
     /** The setting name. */
+    @Column(name = "setting_key", nullable = false, length = 60, unique = true)
     private String key;
+
     /** The setting value. */
+    @Column(name = "setting_value", nullable = false, length = 255)
     private String value;
+
     /** The administrator who last changed the setting. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "updated_by", nullable = false)
     private User updatedBy;
+
     /** When the setting was last changed. */
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
     /**
@@ -148,7 +170,7 @@ public class SystemSetting implements Serializable {
         if (!(o instanceof SystemSetting other)) {
             return false;
         }
-        return settingId != 0 && settingId == other.settingId;
+        return settingId != 0 && settingId == other.getSettingId();
     }
 
     /**

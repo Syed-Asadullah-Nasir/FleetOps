@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Hibernate settings for FleetOps (NFR-23).
+  The database URL, user and password are not here: HibernateUtil reads them from config.properties
+  through DatabaseManager and hands Hibernate the same DataSource that JDBC uses.
+  The SQL dialect is detected from the connection.
+-->
+<hibernate-configuration xmlns="http://www.hibernate.org/xsd/orm/cfg">
+    <session-factory>
+        <!-- src/main/resources/db/schema.sql creates the tables; Hibernate never changes the schema. -->
+        <property name="hibernate.hbm2ddl.auto">none</property>
+        <property name="hibernate.show_sql">false</property>
+        <property name="hibernate.format_sql">false</property>
+
+        <mapping class="com.fleetops.domain.model.User"/>
+        <mapping class="com.fleetops.domain.model.Vessel"/>
+        <mapping class="com.fleetops.domain.model.Port"/>
+        <mapping class="com.fleetops.domain.model.NavigableArea"/>
+        <mapping class="com.fleetops.domain.model.RestrictedArea"/>
+        <mapping class="com.fleetops.domain.model.Voyage"/>
+        <mapping class="com.fleetops.domain.model.Waypoint"/>
+        <mapping class="com.fleetops.domain.model.VoyageEvent"/>
+        <mapping class="com.fleetops.domain.model.Alert"/>
+        <mapping class="com.fleetops.domain.model.AlertRule"/>
+        <mapping class="com.fleetops.domain.model.Incident"/>
+        <mapping class="com.fleetops.domain.model.AssistanceRequest"/>
+        <mapping class="com.fleetops.domain.model.ChatMessage"/>
+        <mapping class="com.fleetops.domain.model.SystemSetting"/>
+        <mapping class="com.fleetops.domain.model.AuditLog"/>
+        <mapping class="com.fleetops.domain.model.Report"/>
+        <mapping class="com.fleetops.domain.model.SettingsSnapshot"/>
+    </session-factory>
+</hibernate-configuration>

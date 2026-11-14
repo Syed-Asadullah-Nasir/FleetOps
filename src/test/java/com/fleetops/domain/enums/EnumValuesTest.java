@@ -6,7 +6,11 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The enum constants must match the ENUM values in docs/DATABASE_SCHEMA.md exactly. */
+/**
+ * The enum constants must have the same names as the ENUM values in docs/DATABASE_SCHEMA.md. They
+ * follow the order of docs/CLASS_CATALOG.md; for alert_type the schema lists the same names in a
+ * different order, which does not matter because enums are stored by name.
+ */
 class EnumValuesTest {
 
     private static <E extends Enum<E>> List<String> names(E[] values) {

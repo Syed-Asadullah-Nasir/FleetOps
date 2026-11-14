@@ -2,6 +2,17 @@ package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.AssistanceType;
 import com.fleetops.domain.enums.IncidentStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -9,6 +20,8 @@ import java.time.LocalDateTime;
 /**
  * A request for help from a vessel operator (FR-49 to FR-51). It uses the same statuses as an incident.
  */
+@Entity
+@Table(name = "assistance_requests")
 public class AssistanceRequest implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -16,26 +29,56 @@ public class AssistanceRequest implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the request is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "request_id")
     private int requestId;
+
     /** The vessel operator who asked for help. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "requested_by", nullable = false)
     private User requestedBy;
+
     /** The dispatcher who handles the request, or null. */
+    @ManyToOne
+    @JoinColumn(name = "assigned_to")
     private User assignedTo;
+
     /** The kind of help. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "assistance_type", nullable = false)
     private AssistanceType assistanceType;
+
     /** The handling status. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
     private IncidentStatus status = IncidentStatus.OPEN;
+
     /** When the request was made. */
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
     /** The dispatcher's response, or null. */
+    @Column(name = "response_text")
     private String response;
+
     /** When the request was closed, or null. */
+    @Column(name = "closed_at")
     private LocalDateTime closedAt;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The vessel that needs help. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vessel_id", nullable = false)
     private Vessel vessel;
+
     /** The related incident, or null. */
+    @ManyToOne
+    @JoinColumn(name = "incident_id")
     private Incident incident;
 
     /**
@@ -272,7 +315,7 @@ public class AssistanceRequest implements Serializable {
         if (!(o instanceof AssistanceRequest other)) {
             return false;
         }
-        return requestId != 0 && requestId == other.requestId;
+        return requestId != 0 && requestId == other.getRequestId();
     }
 
     /**

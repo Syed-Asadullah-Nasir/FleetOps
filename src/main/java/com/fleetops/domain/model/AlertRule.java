@@ -2,12 +2,24 @@ package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 
 /**
  * Configuration of one alert type: on or off, threshold and severity (FR-40).
  */
+@Entity
+@Table(name = "alert_rules")
 public class AlertRule implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -15,16 +27,32 @@ public class AlertRule implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the rule is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "rule_id")
     private int ruleId;
+
     /** The alert type the rule configures. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "alert_type", nullable = false, unique = true)
     private AlertType alertType;
+
     /** The threshold (for example an approach distance), or null if the type has none. */
+    @Column(name = "threshold_value")
     private Double threshold;
+
     /** Whether alerts of this type are created. */
+    @Column(name = "enabled", nullable = false)
     private boolean enabled;
+
     /** The severity given to alerts of this type. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "severity", nullable = false)
     private AlertSeverity severity;
+
     /** The administrator who last changed the rule. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "updated_by", nullable = false)
     private User updatedBy;
 
     /**
@@ -172,7 +200,7 @@ public class AlertRule implements Serializable {
         if (!(o instanceof AlertRule other)) {
             return false;
         }
-        return ruleId != 0 && ruleId == other.ruleId;
+        return ruleId != 0 && ruleId == other.getRuleId();
     }
 
     /**
