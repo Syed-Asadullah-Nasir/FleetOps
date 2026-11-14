@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -56,7 +57,9 @@ class JdbcReportRepositoryTest {
         assertEquals("VOYAGE_REPORT", loaded.getReportType());
         assertEquals("from=2026-11-01;to=2026-11-14", loaded.getParameters());
         assertArrayEquals(new byte[] {1, 2, 3}, loaded.getPayload());
-        assertEquals(report.getGeneratedAt().withNano(0), loaded.getGeneratedAt().withNano(0));
+        // DATETIME keeps whole seconds and the database may round, so allow up to one second.
+        assertTrue(Duration.between(report.getGeneratedAt(), loaded.getGeneratedAt()).abs()
+                .compareTo(Duration.ofSeconds(1)) <= 0, loaded.getGeneratedAt().toString());
     }
 
     @Test
