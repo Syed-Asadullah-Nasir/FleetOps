@@ -1,0 +1,875 @@
+# Class Catalog
+
+Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attributes and method signatures are the contract: implement them as drawn (Java 17, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
+
+## AdminPanel
+
+- `-userTable: JTable`
+- `-vesselTable: JTable`
+- `-draftVertices: List<GeoPoint>`
+- `+saveUser(): void`
+- `+drawRestrictedArea(): void`
+- `+saveSnapshot(): void`
+- `+importFleetData(): void`
+
+## Alert
+
+- `-alertId: int`
+- `-type: AlertType`
+- `-severity: AlertSeverity`
+- `-message: String`
+- `-status: AlertStatus`
+- `-createdAt: LocalDateTime`
+- `-handledBy: User`
+- `-handledAt: LocalDateTime`
+- `-resolutionNote: String`
+- `-version: int`
+- `+acknowledge(user: User): void`
+- `+resolve(user: User, note: String): void`
+
+## AlertPanel
+
+- `-alertTable: JTable`
+- `+onAcknowledge(): void`
+- `+onEvent(fleetEvent: FleetEvent): void`
+
+## «interface» AlertRepository
+
+- `+findOpen(): List<Alert>`
+- `+findByVessel(vesselId: int): List<Alert>`
+
+## AlertRule
+
+- `-ruleId: int`
+- `-alertType: AlertType`
+- `-threshold: double`
+- `-enabled: boolean`
+- `-severity: AlertSeverity`
+- `-updatedBy: User`
+
+## AlertService
+
+- `+raise(alert: Alert): void`
+- `+acknowledge(alertId: int, user: User): void`
+- `+resolve(alertId: int, user: User, note: String): void`
+
+## «enumeration» AlertSeverity
+
+- `INFORMATION`
+- `WARNING`
+- `CRITICAL`
+
+## «enumeration» AlertStatus
+
+- `OPEN`
+- `ACKNOWLEDGED`
+- `RESOLVED`
+
+## «enumeration» AlertType
+
+- `RESTRICTED_AREA_CONFLICT`
+- `LOW_FUEL`
+- `VESSEL_IN_RESTRICTED_AREA`
+- `NO_ROUTE`
+- `INCIDENT`
+- `HELP_REQUEST`
+- `APPROACHING_RESTRICTED_AREA`
+- `HELP_REQUEST_REMINDER`
+
+## AssistanceRequest
+
+- `-requestId: int`
+- `-requestedBy: User`
+- `-assignedTo: User`
+- `-assistanceType: AssistanceType`
+- `-status: IncidentStatus`
+- `-createdAt: LocalDateTime`
+- `-response: String`
+- `-closedAt: LocalDateTime`
+- `-version: int`
+
+## «interface» AssistanceRequestRepository
+
+- `+findOpen(): List<AssistanceRequest>`
+- `+findByVessel(vesselId: int): List<AssistanceRequest>`
+
+## «enumeration» AssistanceType
+
+- `TOWING`
+- `MEDICAL`
+- `FUEL_SUPPLY`
+- `ESCORT`
+- `OTHER`
+
+## «enumeration» AuditEntityType
+
+- `USER`
+- `ALERT`
+- `INCIDENT`
+- `ASSISTANCE_REQUEST`
+- `VOYAGE`
+- `RESTRICTED_AREA`
+
+## AuditLog
+
+- `-auditId: int`
+- `-user: User`
+- `-entityType: AuditEntityType`
+- `-entityId: int`
+- `-action: String`
+- `-oldValue: String`
+- `-newValue: String`
+- `-loggedAt: LocalDateTime`
+
+## «interface» AuditLogRepository
+
+- `+findByEntity(type: AuditEntityType, id: int): List<AuditLog>`
+
+## AuditService
+
+- `+record(user: User, type: AuditEntityType, id: int, action: String): void`
+- `+history(type: AuditEntityType, id: int): List<AuditLog>`
+
+## AuthenticationException
+
+
+## AuthService
+
+- `+login(username: String, password: String): User`
+- `+logout(): void`
+- `+currentUser(): User`
+- `-registerFailure(user: User): void`
+
+## ChatMessage
+
+- `-messageId: int`
+- `-body: String`
+- `-sentAt: LocalDateTime`
+
+## ChatPanel
+
+- `-messageList: JList`
+- `-inputField: JTextField`
+- `+onSend(): void`
+- `+onEvent(fleetEvent: FleetEvent): void`
+
+## «interface» ChatRepository
+
+- `+findByVessel(vesselId: int): List<ChatMessage>`
+
+## ChatService
+
+- `+send(vesselId: int, sender: User, body: String, contextId: Integer): ChatMessage`
+- `+history(vesselId: int): List<ChatMessage>`
+
+## ConcurrentUpdateException
+
+- `-entityName: String`
+
+## ConflictDetectionService
+
+- `+checkVoyage(voyage: Voyage): List<Alert>`
+- `+checkVessel(vessel: Vessel): List<Alert>`
+- `+isInsideZone(point: GeoPoint): boolean`
+- `+checkAreaChange(area: RestrictedArea): List<Alert>`
+
+## DatabaseManager
+
+- `-dataSource: DataSource`
+- `+getConnection(): Connection`
+- `+begin(): void`
+- `+commit(): void`
+- `+rollback(): void`
+
+## DispatcherDashboard
+
+- `-fleetTable: JTable`
+- `+refreshFleet(): void`
+- `+openPlanner(): void`
+- `+controlClock(): void`
+- `+respondToIncident(): void`
+
+## DistanceBasedFuelStrategy
+
+- `+estimateFuel(route: RouteResult, vessel: Vessel): double`
+
+## ExitRouteStrategy
+
+- `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
+- `-nearestSafePoint(point: GeoPoint): GeoPoint`
+
+## FleetEvent
+
+- `-type: FleetEventType`
+- `-payload: Object`
+- `-timestamp: LocalDateTime`
+- `+getType(): FleetEventType`
+- `+getPayload(): Object`
+
+## «interface» FleetEventListener
+
+- `+onEvent(fleetEvent: FleetEvent): void`
+
+## FleetEventPublisher
+
+- `-listeners: List<FleetEventListener>`
+- `+subscribe(fleetEventListener: FleetEventListener): void`
+- `+unsubscribe(fleetEventListener: FleetEventListener): void`
+- `+publish(fleetEvent: FleetEvent): void`
+
+## «enumeration» FleetEventType
+
+- `ALERT_RAISED`
+- `VESSEL_MOVED`
+- `VOYAGE_CHANGED`
+- `INCIDENT_REPORTED`
+- `CHAT_MESSAGE`
+- `ZONE_CHANGED`
+
+## FleetOpsException
+
+- `-message: String`
+- `+getMessage(): String`
+
+## FuelService
+
+- `-strategy: FuelStrategy`
+- `+estimate(route: RouteResult, vessel: Vessel): double`
+- `+isSufficient(route: RouteResult, vessel: Vessel): boolean`
+- `+setStrategy(fuelStrategy: FuelStrategy): void`
+
+## «interface» FuelStrategy
+
+- `+estimateFuel(route: RouteResult, vessel: Vessel): double`
+
+## GeoPoint
+
+- `-lat: double`
+- `-lng: double`
+- `+distanceNmTo(other: GeoPoint): double`
+
+## HibernateAlertRepository
+
+
+## HibernateAssistanceRequestRepository
+
+
+## HibernateAuditLogRepository
+
+
+## HibernateChatRepository
+
+
+## HibernateIncidentRepository
+
+
+## HibernatePortRepository
+
+
+## HibernateRepository
+
+- `#sessionFactory: SessionFactory`
+- `+findById(id: ID): Optional<T>`
+- `+findAll(): List<T>`
+- `+save(entity: T): T`
+- `+delete(id: ID): void`
+
+## HibernateRestrictedAreaRepository
+
+
+## HibernateUserRepository
+
+
+## HibernateUtil
+
+- `-sessionFactory: SessionFactory`
+- `+getSessionFactory(): SessionFactory`
+
+## HibernateVesselRepository
+
+
+## HibernateVoyageRepository
+
+
+## ImportService
+
+- `+importFleet(file: File, onDuplicate: String): String`
+- `+validatePolygon(area: NavigableArea): void`
+- `+checkPositions(): List<String>`
+
+## Incident
+
+- `-incidentId: int`
+- `-voyage: Voyage`
+- `-reportedBy: User`
+- `-incidentType: IncidentType`
+- `-description: String`
+- `-location: GeoPoint`
+- `-status: IncidentStatus`
+- `-reportedAt: LocalDateTime`
+- `-severity: IncidentSeverity`
+- `-response: String`
+- `-resolvedAt: LocalDateTime`
+- `-version: int`
+
+## «interface» IncidentRepository
+
+- `+findOpen(): List<Incident>`
+
+## IncidentService
+
+- `+reportIncident(incident: Incident): Incident`
+- `+requestAssistance(assistanceRequest: AssistanceRequest): void`
+- `+assign(requestId: int, dispatcherId: int): void`
+- `+respond(id: int, text: String, user: User): void`
+- `+updateStatus(id: int, status: IncidentStatus, user: User): void`
+
+## «enumeration» IncidentSeverity
+
+- `LOW`
+- `MEDIUM`
+- `HIGH`
+- `CRITICAL`
+
+## «enumeration» IncidentStatus
+
+- `OPEN`
+- `ACKNOWLEDGED`
+- `IN_PROGRESS`
+- `RESOLVED`
+
+## «enumeration» IncidentType
+
+- `MECHANICAL`
+- `MEDICAL`
+- `COLLISION_RISK`
+- `SECURITY`
+- `OTHER`
+
+## JdbcReportRepository
+
+- `-db: DatabaseManager`
+- `+saveReport(report: Report): void`
+- `+saveSnapshot(snapshot: SettingsSnapshot): void`
+
+## JdbcSettingsRepository
+
+- `-db: DatabaseManager`
+- `+get(key: String): SystemSetting`
+- `+getRules(): List<AlertRule>`
+
+## LiveMapPanel
+
+- `-vessels: List<Vessel>`
+- `-zones: List<RestrictedArea>`
+- `-routes: List<Voyage>`
+- `+paintComponent(g: Graphics): void`
+- `+toGeoPoint(point: Point): GeoPoint`
+- `+onEvent(fleetEvent: FleetEvent): void`
+
+## LoginFrame
+
+- `-usernameField: JTextField`
+- `-passwordField: JPasswordField`
+- `+onLogin(): void`
+
+## MainFrame
+
+- `-currentUser: User`
+- `+showRoleView(role: Role): void`
+- `+onLogout(): void`
+
+## NavigableArea
+
+- `-areaId: int`
+- `-name: String`
+- `-updatedAt: LocalDateTime`
+- `-version: int`
+- `+contains(point: GeoPoint): boolean`
+
+## NoRouteAvailableException
+
+- `-origin: String`
+- `-destination: String`
+
+## OperatorConsole
+
+- `-assignedVessel: Vessel`
+- `+reportIncident(): void`
+- `+requestAssistance(): void`
+- `+updateProgress(): void`
+
+## PasswordHasher
+
+- `+hash(password: String): String`
+- `+verify(password: String, hash: String): boolean`
+
+## Port
+
+- `-portId: int`
+- `-name: String`
+- `-country: String`
+- `-active: boolean`
+
+## «interface» PortRepository
+
+- `+findByName(name: String): Port`
+- `+getNavigableArea(): NavigableArea`
+
+## PortService
+
+- `+addPort(port: Port): Port`
+- `+getNavigableArea(): NavigableArea`
+- `+updateNavigableArea(navigableArea: NavigableArea): void`
+
+## Report
+
+- `-reportId: int`
+- `-reportType: String`
+- `-generatedBy: User`
+- `-generatedAt: LocalDateTime`
+- `-payload: byte[]`
+- `-parameters: String`
+
+## «interface» ReportRepository
+
+- `+saveReport(report: Report): void`
+- `+saveSnapshot(name: SettingsSnapshot): void`
+
+## ReportService
+
+- `+generate(type: String, parameters: Map): Report`
+- `+saveReport(report: Report): void`
+- `+loadReport(reportId: int): Report`
+
+## «interface» Repository
+
+- `+findById(id: ID): Optional<T>`
+- `+findAll(): List<T>`
+- `+save(entity: T): T`
+- `+delete(id: ID): void`
+
+## RestrictedArea
+
+- `-areaId: int`
+- `-name: String`
+- `-description: String`
+- `-active: boolean`
+- `-createdBy: User`
+- `-version: int`
+- `-riskLevel: RiskLevel`
+- `-updatedAt: LocalDateTime`
+- `+contains(point: GeoPoint): boolean`
+- `+intersects(from: GeoPoint, to: GeoPoint): boolean`
+- `+activate(): void`
+- `+deactivate(): void`
+
+## «interface» RestrictedAreaRepository
+
+- `+findActive(): List<RestrictedArea>`
+
+## RestrictedAreaService
+
+- `+createArea(name: String, vertices: List<GeoPoint>): RestrictedArea`
+- `+setActive(areaId: int, active: boolean): void`
+- `+getActiveAreas(): List<RestrictedArea>`
+- `+update(area: RestrictedArea): void`
+- `+delete(areaId: int): void`
+
+## «enumeration» RiskLevel
+
+- `LOW`
+- `MEDIUM`
+- `HIGH`
+
+## «enumeration» Role
+
+- `ADMINISTRATOR`
+- `DISPATCHER`
+- `VESSEL_OPERATOR`
+
+## RouteGraph
+
+- `-nodes: List<GeoPoint>`
+- `-adjacency: Map<GeoPoint, List<GeoPoint>>`
+- `+neighbors(node: GeoPoint): List<GeoPoint>`
+- `+distance(a: GeoPoint, b: GeoPoint): double`
+
+## RouteGraphBuilder
+
+- `+build(area: NavigableArea, zones: List<RestrictedArea>): RouteGraph`
+
+## RouteResult
+
+- `-found: boolean`
+- `-waypoints: List<Waypoint>`
+- `-distanceNm: double`
+- `-message: String`
+- `+isFound(): boolean`
+- `+getWaypoints(): List<Waypoint>`
+
+## «enumeration» RouteStatus
+
+- `ROUTED`
+- `NO_ROUTE`
+- `OVERRIDDEN`
+
+## «interface» RouteStrategy
+
+- `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
+
+## RoutingService
+
+- `-strategy: RouteStrategy`
+- `-exitStrategy: RouteStrategy`
+- `+calculate(vessel: Vessel, destination: Port): RouteResult`
+- `+setStrategy(routeStrategy: RouteStrategy): void`
+- `+calculateExit(vessel: Vessel): RouteResult`
+
+## «interface» Serializable
+
+
+## «interface» SettingsRepository
+
+- `+get(text: String): SystemSetting`
+- `+getRules(): List<AlertRule>`
+
+## SettingsService
+
+- `+getSetting(key: String): String`
+- `+saveSnapshot(name: String): SettingsSnapshot`
+- `+restoreSnapshot(snapshotId: int): void`
+
+## SettingsSnapshot
+
+- `-snapshotId: int`
+- `-name: String`
+- `-createdBy: User`
+- `-createdAt: LocalDateTime`
+- `-payload: byte[]`
+
+## SimulationService
+
+- `-tickSeconds: int`
+- `-running: boolean`
+- `+start(): void`
+- `+stop(): void`
+- `+tick(): void`
+- `+resume(): void`
+- `+setSpeed(factor: double): void`
+
+## SpeedAdjustedFuelStrategy
+
+- `-speedFactor: double`
+- `+estimateFuel(route: RouteResult, vessel: Vessel): double`
+
+## SystemSetting
+
+- `-key: String`
+- `-value: String`
+- `-updatedBy: User`
+- `-updatedAt: LocalDateTime`
+
+## User
+
+- `-userId: int`
+- `-username: String`
+- `-passwordHash: String`
+- `-fullName: String`
+- `-role: Role`
+- `-active: boolean`
+- `-version: int`
+- `-createdAt: LocalDateTime`
+- `-failedAttempts: int`
+- `-lockedUntil: LocalDateTime`
+- `+hasRole(role: Role): boolean`
+- `+isLocked(): boolean`
+
+## «interface» UserRepository
+
+- `+findByUsername(username: String): User`
+
+## UserService
+
+- `+createUser(user: User): User`
+- `+changeRole(userId: int, role: Role): void`
+- `+deactivate(userId: int): void`
+- `+activate(userId: int): void`
+
+## ValidationException
+
+- `-field: String`
+
+## Vessel
+
+- `-vesselId: int`
+- `-name: String`
+- `-cargoType: String`
+- `-fuelCapacityT: double`
+- `-fuelCurrentT: double`
+- `-fuelBurnPerNm: double`
+- `-speedKnots: double`
+- `-status: VesselStatus`
+- `-version: int`
+- `-heading: double`
+- `+consumeFuel(tonnes: double): void`
+- `+isLowFuel(thresholdT: double): boolean`
+- `+moveTo(target: GeoPoint): void`
+
+## «interface» VesselRepository
+
+- `+findByOperator(userId: int): Vessel`
+
+## VesselService
+
+- `+addVessel(vessel: Vessel): Vessel`
+- `+assignOperator(vesselId: int, userId: int): void`
+- `+updatePosition(vesselId: int, position: GeoPoint): void`
+- `+retire(vesselId: int): void`
+
+## «enumeration» VesselStatus
+
+- `IDLE`
+- `ON_VOYAGE`
+- `HELD`
+- `UNDER_ASSISTANCE`
+- `RETIRED`
+- `POSITION_INVALID`
+
+## VisibilityGraphRouteStrategy
+
+- `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
+- `-shortestPath(graph: RouteGraph): List<GeoPoint>`
+
+## Voyage
+
+- `-voyageId: int`
+- `-version: int`
+- `-status: VoyageStatus`
+- `-routeStatus: RouteStatus`
+- `-departureTime: LocalDateTime`
+- `-eta: LocalDateTime`
+- `-distanceNm: double`
+- `-estFuelT: double`
+- `-overrideReason: String`
+- `-originPoint: GeoPoint`
+- `-fuelSufficient: boolean`
+- `-fuelShortfallT: double`
+- `+hold(): void`
+- `+divert(newRoute: List<Waypoint>): void`
+- `+override(reason: String): void`
+- `+complete(): void`
+
+## VoyageEvent
+
+- `-eventId: int`
+- `-voyage: Voyage`
+- `-performedBy: User`
+- `-eventType: VoyageEventType`
+- `-note: String`
+- `-eventTime: LocalDateTime`
+
+## «enumeration» VoyageEventType
+
+- `CREATED`
+- `STARTED`
+- `HELD`
+- `DIVERTED`
+- `OVERRIDDEN`
+- `RECALCULATED`
+- `EXIT_ROUTE`
+- `COMPLETED`
+- `CANCELLED`
+
+## VoyagePlannerPanel
+
+- `-vesselCombo: JComboBox`
+- `-originCombo: JComboBox`
+- `-destCombo: JComboBox`
+- `+onCalculate(): void`
+- `+onHold(): void`
+- `+onOverride(): void`
+
+## «interface» VoyageRepository
+
+- `+findByVessel(vesselId: int): List<Voyage>`
+- `+findActive(): List<Voyage>`
+
+## VoyageService
+
+- `+planVoyage(vesselId: int, originId: int, destinationId: int): Voyage`
+- `+hold(voyageId: int): void`
+- `+divert(voyageId: int): Voyage`
+- `+overrideRoute(voyageId: int, reason: String): void`
+- `+updateProgress(voyageId: int, percent: double): void`
+- `+cancel(voyageId: int): void`
+- `+recalculate(voyageId: int): Voyage`
+- `+requestExitRoute(voyageId: int): Voyage`
+
+## «enumeration» VoyageStatus
+
+- `PLANNED`
+- `IN_TRANSIT`
+- `HELD`
+- `DIVERTED`
+- `COMPLETED`
+- `CANCELLED`
+
+## Waypoint
+
+- `-seq: int`
+- `-exitLeg: boolean`
+
+## Relationships (source -> target, label)
+
+- MainFrame -> AdminPanel
+- MainFrame -> DispatcherDashboard
+- MainFrame -> OperatorConsole
+- DispatcherDashboard -> VoyagePlannerPanel
+- DispatcherDashboard -> LiveMapPanel
+- DispatcherDashboard -> AlertPanel
+- OperatorConsole -> ChatPanel
+- LoginFrame -> AuthService
+- AdminPanel -> UserService
+- AdminPanel -> VesselService
+- AdminPanel -> PortService
+- AdminPanel -> RestrictedAreaService
+- AdminPanel -> SettingsService
+- AdminPanel -> ReportService
+- VoyagePlannerPanel -> VoyageService
+- OperatorConsole -> IncidentService
+- AlertPanel -> AlertService
+- ChatPanel -> ChatService
+- DispatcherDashboard -> ReportService
+- LiveMapPanel -> FleetEventListener
+- AlertPanel -> FleetEventListener
+- ChatPanel -> FleetEventListener
+- FleetEventPublisher -> FleetEventListener
+- FleetEventPublisher -> FleetEvent «use»
+- AlertService -> FleetEventPublisher
+- SimulationService -> FleetEventPublisher
+- ChatService -> FleetEventPublisher
+- IncidentService -> FleetEventPublisher
+- VoyageService -> RoutingService
+- VoyageService -> FuelService
+- VoyageService -> ConflictDetectionService
+- ConflictDetectionService -> AlertService
+- SimulationService -> ConflictDetectionService
+- SimulationService -> VesselService
+- RoutingService -> RouteStrategy
+- FuelService -> FuelStrategy
+- VisibilityGraphRouteStrategy -> RouteStrategy
+- ExitRouteStrategy -> RouteStrategy
+- DistanceBasedFuelStrategy -> FuelStrategy
+- SpeedAdjustedFuelStrategy -> FuelStrategy
+- RouteStrategy -> RouteResult «use»
+- VisibilityGraphRouteStrategy -> RouteGraphBuilder
+- AuthService -> UserRepository
+- UserService -> UserRepository
+- VesselService -> VesselRepository
+- PortService -> PortRepository
+- RestrictedAreaService -> RestrictedAreaRepository
+- VoyageService -> VoyageRepository
+- VoyageService -> VesselRepository
+- IncidentService -> IncidentRepository
+- ChatService -> ChatRepository
+- ReportService -> ReportRepository
+- SettingsService -> SettingsRepository
+- AlertService -> AlertRepository
+- ConflictDetectionService -> RestrictedAreaRepository
+- UserRepository -> Repository
+- VesselRepository -> Repository
+- PortRepository -> Repository
+- VoyageRepository -> Repository
+- RestrictedAreaRepository -> Repository
+- AlertRepository -> Repository
+- IncidentRepository -> Repository
+- ChatRepository -> Repository
+- ReportRepository -> Repository
+- SettingsRepository -> Repository
+- HibernateRepository -> Repository
+- HibernateRepository -> HibernateUtil
+- JdbcReportRepository -> DatabaseManager
+- JdbcSettingsRepository -> DatabaseManager
+- HibernateUserRepository -> UserRepository
+- HibernateUserRepository -> HibernateRepository «bind»&lt;User, Integer&gt;
+- HibernateVesselRepository -> VesselRepository
+- HibernateVesselRepository -> HibernateRepository «bind»&lt;Vessel, Integer&gt;
+- HibernatePortRepository -> PortRepository
+- HibernatePortRepository -> HibernateRepository «bind»&lt;Port, Integer&gt;
+- HibernateVoyageRepository -> VoyageRepository
+- HibernateVoyageRepository -> HibernateRepository «bind»&lt;Voyage, Integer&gt;
+- HibernateRestrictedAreaRepository -> RestrictedAreaRepository
+- HibernateRestrictedAreaRepository -> HibernateRepository «bind»&lt;RestrictedArea, Integer&gt;
+- HibernateAlertRepository -> AlertRepository
+- HibernateAlertRepository -> HibernateRepository «bind»&lt;Alert, Integer&gt;
+- HibernateIncidentRepository -> IncidentRepository
+- HibernateIncidentRepository -> HibernateRepository «bind»&lt;Incident, Integer&gt;
+- HibernateChatRepository -> ChatRepository
+- HibernateChatRepository -> HibernateRepository «bind»&lt;ChatMessage, Integer&gt;
+- JdbcReportRepository -> ReportRepository
+- JdbcSettingsRepository -> SettingsRepository
+- Report -> Serializable
+- SettingsSnapshot -> Serializable
+- Voyage -> Vessel assigned to ▶
+- Voyage -> Port
+- Voyage -> Port
+- Voyage -> User planned by ▶
+- Voyage -> Waypoint
+- Voyage -> VoyageEvent
+- Vessel -> User
+- Vessel -> GeoPoint
+- Port -> GeoPoint
+- Waypoint -> GeoPoint
+- RestrictedArea -> GeoPoint
+- NavigableArea -> GeoPoint
+- Alert -> Vessel about ▶
+- Alert -> Voyage
+- Alert -> RestrictedArea
+- Incident -> Vessel involves ▶
+- AssistanceRequest -> Incident for ▶
+- AssistanceRequest -> Vessel
+- ChatMessage -> Vessel
+- ChatMessage -> User
+- VisibilityGraphRouteStrategy -> RouteGraph «use»
+- RouteGraphBuilder -> RouteGraph «create»
+- NoRouteAvailableException -> FleetOpsException
+- ValidationException -> FleetOpsException
+- AuthenticationException -> FleetOpsException
+- ConcurrentUpdateException -> FleetOpsException
+- RoutingService -> NoRouteAvailableException «throws»
+- AuthService -> AuthenticationException «throws»
+- UserService -> ValidationException «throws»
+- VoyageService -> ConcurrentUpdateException «throws»
+- AuthService -> PasswordHasher «use»
+- UserService -> PasswordHasher «use»
+- MainFrame -> LoginFrame
+- FleetEvent -> FleetEventType
+- HibernateAssistanceRequestRepository -> AssistanceRequestRepository
+- HibernateAuditLogRepository -> AuditLogRepository
+- HibernateAssistanceRequestRepository -> HibernateRepository «bind»&lt;AssistanceRequest, Integer&gt;
+- HibernateAuditLogRepository -> HibernateRepository «bind»&lt;AuditLog, Integer&gt;
+- UserService -> AuditService
+- AuditService -> AuditLogRepository
+- AdminPanel -> ImportService
+- OperatorConsole -> LiveMapPanel
+- DispatcherDashboard -> ChatPanel
+- DispatcherDashboard -> IncidentService
+- IncidentService -> AlertService
+- IncidentService -> AssistanceRequestRepository
+- IncidentService -> AuditService
+- AlertService -> AuditService
+- VoyageService -> AuditService
+- SimulationService -> VoyageService
+- FuelService -> SettingsService
+- RoutingService -> RestrictedAreaRepository
+- RoutingService -> PortRepository
+- ImportService -> VesselRepository
+- ImportService -> PortRepository
+- AssistanceRequestRepository -> Repository
+- AuditLogRepository -> Repository
+- ChatMessage -> AssistanceRequest
+- ChatMessage -> Incident
+- AuditLog -> User
+- SettingsRepository -> SystemSetting
+- SettingsRepository -> AlertRule

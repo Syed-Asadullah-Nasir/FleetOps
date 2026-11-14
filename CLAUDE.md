@@ -1,0 +1,77 @@
+# FleetOps - Project Memory for Claude Code
+
+Read this file first in every session. Details live in `docs/`; open them only when the task needs them.
+
+## What this project is
+FleetOps is a Java Swing desktop system for planning and monitoring ship voyages, detecting route, restricted-area and fuel conflicts, and coordinating incidents and assistance. University project (ITU CodeRush, Group 3). Grading is relative, so quality, tests and clean history matter.
+
+Roles: **Administrator**, **Dispatcher**, **Vessel Operator** (one operator is linked to one vessel).
+
+## Source of truth (do not contradict these)
+| File | Use it for |
+|---|---|
+| `docs/SRS.md` | Every requirement. IDs: FR-01..FR-89, NFR-01..NFR-29. |
+| `docs/CLASS_CATALOG.md` | Class names, attributes, method signatures, relationships. Implement as drawn. |
+| `docs/DATABASE_SCHEMA.md` | Tables, columns, ENUM values. |
+| `docs/ARCHITECTURE.md` | Packages, layering rules, patterns, tech stack. |
+| `docs/IMPLEMENTATION_PLAN.md` | Ordered feature list with branch names. Work through it in order. |
+| `docs/GIT_WORKFLOW.md` | Branch and commit rules (summary below). |
+| `docs/DATA_NOTES.md` | Quirks of the TA's `fleet.json`. |
+| `docs/diagrams/*.drawio` | Original UML/ERD/use-case/package diagrams. |
+| `docs/mockups/*.png` | UI mockups for the three role screens. |
+
+If code and documents disagree, stop and tell the user which one you think is wrong. Do not silently change a document. If a change to a diagram or the SRS is really needed, propose it first.
+
+## Tech stack
+Java 17, Maven, Swing, Hibernate 6 (ORM) **and** JDBC (reports, settings snapshots, bulk work), MySQL 8, JTS (geometry), JUnit 5, Mockito, JaCoCo, JavaDoc. H2 in MySQL mode is allowed for repository tests only. No internet needed at run time: the map is drawn with Java2D from stored data (NFR-26). No SeaRoute, no JXMapViewer, no web tiles.
+
+## Architecture rules
+- Package root `com.fleetops`: `ui`, `service`, `strategy`, `observer`, `security`, `exception`, `repository`, `domain` (see `docs/ARCHITECTURE.md`).
+- Layers depend downward only: ui -> service -> repository -> domain. UI never touches repositories or Hibernate. Services never import `javax.swing`.
+- Permissions are enforced in the **service layer** (NFR-11), not just by hiding buttons.
+- Patterns required: **Strategy** (`RouteStrategy`, `FuelStrategy`), **Observer** (`FleetEventPublisher` / `FleetEventListener`), **Repository/DAO** (`Repository<T, ID>` with Hibernate and JDBC implementations). Apply SOLID: depend on interfaces, inject dependencies through constructors.
+- Long work (routing, import, reports) runs off the Swing thread (`SwingWorker`); UI updates happen on the EDT (NFR-03).
+- Multi-table changes run in one transaction with rollback on error (NFR-07). All JDBC uses `PreparedStatement` (NFR-12).
+- Optimistic locking: entities with a `version` column throw `ConcurrentUpdateException` on conflict (FR-83).
+- Exceptions extend `FleetOpsException`; never show a stack trace to the user (NFR-28). Log to a file.
+- Reports and settings snapshots use Java serialization with a fixed `serialVersionUID` (NFR-24).
+
+## Domain facts you must not get wrong
+- Coordinates are `[latitude, longitude]` in decimal degrees (NFR-25). Distance in nautical miles, speed in knots, fuel in tons.
+- Routing is our own: visibility graph + Dijkstra/A* over the navigable-water polygon, avoiding **active** restricted areas (JTS for geometry). Result is `RouteResult`; no path throws `NoRouteAvailableException` and the planner shows "No route available" with Hold / Divert / Override options (FR-26..FR-30). A vessel already inside a zone gets an exit route (`ExitRouteStrategy`).
+- "No route available" is an expected, correct result when a zone blocks the strait. It is not a bug.
+- Users never type coordinates: they click the map (FR-17, FR-23).
+- Simulated clock moves vessels; it starts paused (FR-57, FR-87).
+- Statuses (exact ENUM names are in `docs/DATABASE_SCHEMA.md`): vessel IDLE/ON_VOYAGE/HELD/UNDER_ASSISTANCE/RETIRED/POSITION_INVALID; voyage PLANNED/IN_TRANSIT/HELD/DIVERTED/COMPLETED/CANCELLED; incident and assistance OPEN/ACKNOWLEDGED/IN_PROGRESS/RESOLVED.
+- Login lockout: 5 failed attempts blocks the account for 5 minutes (NFR-27). Passwords are salted hashes (NFR-10).
+
+## Git rules (full detail in `docs/GIT_WORKFLOW.md`)
+1. **Never commit to `main`.** One feature = one branch, named `feature/<name>`, `fix/<name>`, `test/<name>`, `docs/<name>` or `chore/<name>`, created from an up-to-date `main`.
+2. **Small commits.** Commit after every file or logical unit that compiles. Never batch a whole feature into one commit.
+3. **Conventional Commits:** `type(scope): imperative subject` (max 72 chars, no trailing period). Types: feat, fix, test, docs, refactor, chore, build, style, perf. Mention requirement IDs in the body, for example `Implements FR-23, FR-24`.
+4. Run `mvn -q test` before each commit that touches code. Do not commit code that does not compile.
+5. `git push -u origin <branch>` after each commit. When the feature is done, open a PR into `main` with `gh pr create` (title in Conventional Commit style, body lists FR/NFR IDs and how it was tested). Do not merge your own PR; the user reviews and merges.
+6. Never commit: `.idea/`, `*.iml`, `target/`, real passwords, `config.properties` with credentials. Only `config.properties.example` is tracked.
+7. Never use `git push --force`, `git reset --hard` on shared branches, or `--no-verify`.
+
+## Code conventions
+- JavaDoc on every public class and method (NFR-17). English identifiers. Constants in `UPPER_SNAKE_CASE`.
+- Keep classes small and single-purpose. No business logic in Swing classes.
+- Every new service method gets a JUnit test in the same commit or the next one. Edge cases from SRS sections 2.11-2.13 need tests (NFR-29). Target at least 70 percent line coverage of `service` and `domain` (NFR-20).
+- Prefer constructor injection and interfaces so tests can use fakes or Mockito.
+
+## Commands
+```
+mvn -q compile                 # compile
+mvn -q test                    # unit tests
+mvn verify                     # tests + JaCoCo report in target/site/jacoco/index.html
+mvn javadoc:javadoc            # JavaDoc
+mvn exec:java                  # run the app (main class com.fleetops.Main)
+```
+Database setup: see README. Schema script: `src/main/resources/db/schema.sql`. Sample data import is done from the Administrator screen (FR-12).
+
+## Working style
+- Before coding a feature: read its FR/NFR rows in `docs/SRS.md`, the classes in `docs/CLASS_CATALOG.md`, and the tables in `docs/DATABASE_SCHEMA.md`. Then state a short plan.
+- Do only the feature that was asked for. Do not add features that are not in the SRS.
+- After finishing: run tests, summarise what was done in 3-5 lines, list the commits, and say which FR/NFR IDs are now covered. Update the checkbox for that feature in `docs/IMPLEMENTATION_PLAN.md` in the final commit.
+- When unsure about a requirement, ask the user instead of guessing.
