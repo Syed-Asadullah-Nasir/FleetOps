@@ -2,9 +2,12 @@ package com.fleetops.repository.hibernate;
 
 import com.fleetops.domain.model.NavigableArea;
 import com.fleetops.domain.model.Port;
+import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.repository.PortRepository;
+import jakarta.persistence.OptimisticLockException;
 import java.util.List;
 import org.hibernate.SessionFactory;
+import org.hibernate.StaleStateException;
 
 /**
  * Hibernate implementation of {@link PortRepository}.
@@ -18,6 +21,11 @@ public class HibernatePortRepository extends HibernateRepository<Port, Integer> 
      */
     public HibernatePortRepository(SessionFactory sessionFactory) {
         super(sessionFactory, Port.class);
+    }
+
+    @Override
+    public Port findByCode(String code) {
+        return first("from Port p where p.code = :code", "code", code);
     }
 
     @Override
@@ -39,13 +47,17 @@ public class HibernatePortRepository extends HibernateRepository<Port, Integer> 
     @Override
     public NavigableArea saveNavigableArea(NavigableArea area) {
         return inTransaction(session -> {
-            if (area.getAreaId() == 0) {
-                session.persist(area);
-                return area;
+            try {
+                if (area.getAreaId() == 0) {
+                    session.persist(area);
+                    return area;
+                }
+                NavigableArea merged = session.merge(area);
+                session.flush();
+                return merged;
+            } catch (OptimisticLockException | StaleStateException e) {
+                throw new ConcurrentUpdateException("navigable area", e);
             }
-            NavigableArea merged = session.merge(area);
-            session.flush();
-            return merged;
         });
     }
 }

@@ -9,6 +9,15 @@ import com.fleetops.domain.model.Port;
 public interface PortRepository extends Repository<Port, Integer> {
 
     /**
+     * Finds a port by its ID from the fleet file or the Administrator, for example {@code KWT-1}
+     * (FR-86).
+     *
+     * @param code the port ID
+     * @return the port, or {@code null} if there is none with this ID
+     */
+    Port findByCode(String code);
+
+    /**
      * Finds a port by its name.
      *
      * @param name the port name
@@ -30,6 +39,7 @@ public interface PortRepository extends Repository<Port, Integer> {
      *
      * @param area the navigable area
      * @return the saved area
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
      */
     NavigableArea saveNavigableArea(NavigableArea area);
 }
