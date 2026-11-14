@@ -16,13 +16,13 @@ University project - ITU CodeRush, **Group 3**: Mahrukh Rehman (24L-3037), Asadu
 - Reports and settings snapshots (Java serialization)
 
 ## Tech stack
-Java 17 - Maven - Swing - Hibernate 6 + JDBC - MySQL 8 - JTS - JUnit 5 - Mockito - JaCoCo - JavaDoc
+Java 26 - Maven - Swing - Hibernate 6 + JDBC - MySQL 8 - JTS - JUnit 5 - Mockito - JaCoCo - JavaDoc
 
 Design patterns: Strategy, Observer, Repository/DAO. Layered architecture (ui, service, repository, domain).
 
 ## Getting started
 ### Prerequisites
-JDK 17+, Maven 3.9+, MySQL 8 running locally, Git.
+JDK 26, Maven 3.9+, MySQL 8 running locally, Git.
 
 ### 1. Clone
 ```
