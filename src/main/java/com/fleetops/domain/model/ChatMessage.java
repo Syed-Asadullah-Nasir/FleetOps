@@ -1,5 +1,13 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -7,6 +15,8 @@ import java.time.LocalDateTime;
 /**
  * A chat message between a dispatcher and a vessel operator (FR-52).
  */
+@Entity
+@Table(name = "chat_messages")
 public class ChatMessage implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -14,18 +24,37 @@ public class ChatMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the message is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "message_id")
     private int messageId;
+
     /** The message text. */
+    @Column(name = "body", nullable = false)
     private String body;
+
     /** When the message was sent. */
+    @Column(name = "sent_at", nullable = false)
     private LocalDateTime sentAt;
+
     /** The vessel the conversation is about. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vessel_id", nullable = false)
     private Vessel vessel;
+
     /** The sender. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "sender_id", nullable = false)
     private User sender;
+
     /** The assistance request the message is about, or null. */
+    @ManyToOne
+    @JoinColumn(name = "request_id")
     private AssistanceRequest assistanceRequest;
+
     /** The incident the message is about, or null. */
+    @ManyToOne
+    @JoinColumn(name = "incident_id")
     private Incident incident;
 
     /**
@@ -188,7 +217,7 @@ public class ChatMessage implements Serializable {
         if (!(o instanceof ChatMessage other)) {
             return false;
         }
-        return messageId != 0 && messageId == other.messageId;
+        return messageId != 0 && messageId == other.getMessageId();
     }
 
     /**

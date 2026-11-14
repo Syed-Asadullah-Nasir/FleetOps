@@ -3,6 +3,19 @@ package com.fleetops.domain.model;
 import com.fleetops.domain.enums.IncidentSeverity;
 import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.enums.IncidentType;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -10,6 +23,8 @@ import java.time.LocalDateTime;
 /**
  * An incident reported by a vessel operator (FR-45 to FR-48).
  */
+@Entity
+@Table(name = "incidents")
 public class Incident implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -17,30 +32,66 @@ public class Incident implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the incident is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "incident_id")
     private int incidentId;
+
     /** The voyage at the time, or null. */
+    @ManyToOne
+    @JoinColumn(name = "voyage_id")
     private Voyage voyage;
+
     /** The vessel operator who reported the incident. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "reported_by", nullable = false)
     private User reportedBy;
+
     /** The kind of incident. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "incident_type", nullable = false)
     private IncidentType incidentType;
+
     /** The description. */
+    @Column(name = "description", nullable = false)
     private String description;
+
     /** Where the incident happened. */
+    @Embedded
+    @AttributeOverride(name = "lat", column = @Column(name = "lat", nullable = false))
+    @AttributeOverride(name = "lng", column = @Column(name = "lng", nullable = false))
     private GeoPoint location;
+
     /** The handling status. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
     private IncidentStatus status = IncidentStatus.OPEN;
+
     /** When the incident was reported. */
+    @Column(name = "reported_at", nullable = false)
     private LocalDateTime reportedAt;
+
     /** The severity. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "severity", nullable = false)
     private IncidentSeverity severity;
+
     /** The dispatcher's response, or null. */
+    @Column(name = "response_text")
     private String response;
+
     /** When the incident was resolved, or null. */
+    @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The vessel involved. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vessel_id", nullable = false)
     private Vessel vessel;
 
     /**
@@ -319,7 +370,7 @@ public class Incident implements Serializable {
         if (!(o instanceof Incident other)) {
             return false;
         }
-        return incidentId != 0 && incidentId == other.incidentId;
+        return incidentId != 0 && incidentId == other.getIncidentId();
     }
 
     /**
