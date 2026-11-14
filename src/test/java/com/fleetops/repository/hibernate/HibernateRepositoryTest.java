@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
+import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.repository.TestDatabase;
 import jakarta.persistence.OptimisticLockException;
 import java.sql.SQLException;
@@ -121,9 +122,11 @@ class HibernateRepositoryTest {
         users.save(first);
         second.setFullName("Second");
 
-        RuntimeException e = assertThrows(RuntimeException.class, () -> users.save(second));
-        assertTrue(e instanceof OptimisticLockException || e instanceof StaleStateException
-                || e.getCause() instanceof StaleStateException, e.toString());
+        ConcurrentUpdateException e = assertThrows(ConcurrentUpdateException.class, () -> users.save(second));
+        assertEquals("User", e.getEntityName());
+        assertTrue(e.getMessage().contains("reload"), e.getMessage());
+        assertTrue(e.getCause() instanceof OptimisticLockException || e.getCause() instanceof StaleStateException,
+                String.valueOf(e.getCause()));
         assertEquals("First", users.findById(saved.getUserId()).orElseThrow().getFullName());
     }
 
