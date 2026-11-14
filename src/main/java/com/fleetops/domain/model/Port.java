@@ -8,13 +8,19 @@ import java.io.Serializable;
  */
 public class Port implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the port is saved). */
     private int portId;
+    /** The port name. */
     private String name;
+    /** The country. */
     private String country;
+    /** Whether the port can be used for voyages. */
     private boolean active = true;
+    /** The position of the port. */
     private GeoPoint location;
 
     /**

@@ -17,26 +17,45 @@ import java.util.Objects;
  */
 public class Voyage implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the voyage is saved). */
     private int voyageId;
+    /** The optimistic-locking version. */
     private int version;
+    /** The voyage status. */
     private VoyageStatus status = VoyageStatus.PLANNED;
+    /** Whether a route exists, is missing or was overridden. */
     private RouteStatus routeStatus = RouteStatus.NO_ROUTE;
+    /** The planned departure time. */
     private LocalDateTime departureTime;
+    /** The estimated arrival time, or null if there is no route. */
     private LocalDateTime eta;
+    /** The route length in nautical miles, or null if there is no route. */
     private Double distanceNm;
+    /** The estimated fuel need in tons, or null if not yet calculated. */
     private Double estFuelT;
+    /** The written reason for an override, or null. */
     private String overrideReason;
+    /** The starting position (a port or the vessel's position). */
     private GeoPoint originPoint;
+    /** Whether the fuel on board plus the reserve is enough, or null if not yet checked. */
     private Boolean fuelSufficient;
+    /** The missing fuel in tons, or null if not yet checked. */
     private Double fuelShortfallT;
+    /** The vessel that sails the voyage. */
     private Vessel vessel;
+    /** The origin port, or null if the voyage starts at the vessel's position. */
     private Port origin;
+    /** The destination port. */
     private Port destination;
+    /** The dispatcher who planned the voyage. */
     private User plannedBy;
+    /** The route waypoints in travel order. */
     private List<Waypoint> route = new ArrayList<>();
+    /** The events of the voyage. */
     private List<VoyageEvent> history = new ArrayList<>();
 
     /**

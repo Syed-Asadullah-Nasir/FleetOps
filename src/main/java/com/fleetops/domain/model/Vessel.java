@@ -12,20 +12,33 @@ import java.util.Objects;
  */
 public class Vessel implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the vessel is saved). */
     private int vesselId;
+    /** The vessel name. */
     private String name;
+    /** The type of cargo. */
     private String cargoType;
+    /** The fuel tank capacity in tons. */
     private double fuelCapacityT;
+    /** The fuel on board in tons. */
     private double fuelCurrentT;
+    /** The fuel burned per nautical mile in tons. */
     private double fuelBurnPerNm;
+    /** The speed in knots. */
     private double speedKnots;
+    /** The operational status. */
     private VesselStatus status = VesselStatus.IDLE;
+    /** The optimistic-locking version. */
     private int version;
+    /** The heading in degrees. */
     private double heading;
+    /** The current position. */
     private GeoPoint position;
+    /** The linked vessel operator, or null if none is linked. */
     private User operator;
 
     /**

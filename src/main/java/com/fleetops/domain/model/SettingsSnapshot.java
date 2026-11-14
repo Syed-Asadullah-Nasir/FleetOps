@@ -11,13 +11,19 @@ import java.time.LocalDateTime;
  */
 public class SettingsSnapshot implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the snapshot is saved). */
     private int snapshotId;
+    /** The snapshot name. */
     private String name;
+    /** The administrator who created the snapshot. */
     private User createdBy;
+    /** When the snapshot was created. */
     private LocalDateTime createdAt;
+    /** The serialized settings data. */
     private byte[] payload = null;
 
     /**

@@ -8,12 +8,17 @@ import java.io.Serializable;
  */
 public class Waypoint implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the waypoint is saved). */
     private int waypointId;
+    /** The position of this point in the route, starting at 1. */
     private int seq;
+    /** Whether this point belongs to an exit route out of a restricted area (FR-68). */
     private boolean exitLeg;
+    /** The position of the waypoint. */
     private GeoPoint point;
 
     /**

@@ -9,13 +9,19 @@ import java.time.LocalDateTime;
  */
 public class SystemSetting implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the setting is saved). */
     private int settingId;
+    /** The setting name. */
     private String key;
+    /** The setting value. */
     private String value;
+    /** The administrator who last changed the setting. */
     private User updatedBy;
+    /** When the setting was last changed. */
     private LocalDateTime updatedAt;
 
     /**

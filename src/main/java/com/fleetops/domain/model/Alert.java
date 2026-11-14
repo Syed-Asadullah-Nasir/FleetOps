@@ -13,21 +13,35 @@ import java.util.Objects;
  */
 public class Alert implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the alert is saved). */
     private int alertId;
+    /** The kind of alert. */
     private AlertType type;
+    /** The severity. */
     private AlertSeverity severity;
+    /** The alert text. */
     private String message;
+    /** The status. */
     private AlertStatus status = AlertStatus.OPEN;
+    /** When the alert was raised. */
     private LocalDateTime createdAt;
+    /** The user who last handled the alert, or null. */
     private User handledBy;
+    /** When the alert was last handled, or null. */
     private LocalDateTime handledAt;
+    /** The note given when the alert was resolved, or null. */
     private String resolutionNote;
+    /** The optimistic-locking version. */
     private int version;
+    /** The vessel the alert is about. */
     private Vessel vessel;
+    /** The voyage the alert is about, or null. */
     private Voyage voyage;
+    /** The restricted area the alert is about, or null. */
     private RestrictedArea restrictedArea;
 
     /**

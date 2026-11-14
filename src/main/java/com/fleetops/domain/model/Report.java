@@ -10,14 +10,21 @@ import java.time.LocalDateTime;
  */
 public class Report implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the report is saved). */
     private int reportId;
+    /** The kind of report. */
     private String reportType;
+    /** The user who generated the report. */
     private User generatedBy;
+    /** When the report was generated. */
     private LocalDateTime generatedAt;
+    /** The serialized report data. */
     private byte[] payload = null;
+    /** The parameters the report was generated with, or null. */
     private String parameters;
 
     /**

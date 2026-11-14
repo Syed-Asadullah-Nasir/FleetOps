@@ -14,18 +14,29 @@ import java.time.LocalDateTime;
  */
 public class User implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the user is saved). */
     private int userId;
+    /** The login name. */
     private String username;
+    /** The salted password hash (never the plain password). */
     private String passwordHash;
+    /** The full name. */
     private String fullName;
+    /** The role. */
     private Role role;
+    /** Whether the account may log in. */
     private boolean active = true;
+    /** The optimistic-locking version. */
     private int version;
+    /** When the account was created. */
     private LocalDateTime createdAt;
+    /** The number of failed login attempts in a row (NFR-27). */
     private int failedAttempts;
+    /** Until when the account is blocked, or null if it is not blocked. */
     private LocalDateTime lockedUntil;
 
     /**
@@ -230,7 +241,7 @@ public class User implements Serializable {
         this.lockedUntil = lockedUntil;
     }
 
-    // Every field except passwordHash is serialized.
+    /** Every field except passwordHash is serialized. */
     @Serial
     private static final ObjectStreamField[] serialPersistentFields = {
         new ObjectStreamField("userId", int.class),

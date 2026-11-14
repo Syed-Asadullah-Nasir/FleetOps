@@ -10,14 +10,21 @@ import java.io.Serializable;
  */
 public class AlertRule implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the rule is saved). */
     private int ruleId;
+    /** The alert type the rule configures. */
     private AlertType alertType;
+    /** The threshold (for example an approach distance), or null if the type has none. */
     private Double threshold;
+    /** Whether alerts of this type are created. */
     private boolean enabled;
+    /** The severity given to alerts of this type. */
     private AlertSeverity severity;
+    /** The administrator who last changed the rule. */
     private User updatedBy;
 
     /**

@@ -9,15 +9,23 @@ import java.time.LocalDateTime;
  */
 public class ChatMessage implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the message is saved). */
     private int messageId;
+    /** The message text. */
     private String body;
+    /** When the message was sent. */
     private LocalDateTime sentAt;
+    /** The vessel the conversation is about. */
     private Vessel vessel;
+    /** The sender. */
     private User sender;
+    /** The assistance request the message is about, or null. */
     private AssistanceRequest assistanceRequest;
+    /** The incident the message is about, or null. */
     private Incident incident;
 
     /**

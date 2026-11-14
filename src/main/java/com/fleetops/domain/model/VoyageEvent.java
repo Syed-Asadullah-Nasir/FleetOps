@@ -10,14 +10,21 @@ import java.time.LocalDateTime;
  */
 public class VoyageEvent implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the event is saved). */
     private int eventId;
+    /** The voyage the event belongs to. */
     private Voyage voyage;
+    /** The user who caused the event. */
     private User performedBy;
+    /** The kind of event. */
     private VoyageEventType eventType;
+    /** An optional note, or null. */
     private String note;
+    /** When the event happened. */
     private LocalDateTime eventTime;
 
     /**

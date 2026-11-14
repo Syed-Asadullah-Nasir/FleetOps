@@ -11,19 +11,31 @@ import java.time.LocalDateTime;
  */
 public class AssistanceRequest implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the request is saved). */
     private int requestId;
+    /** The vessel operator who asked for help. */
     private User requestedBy;
+    /** The dispatcher who handles the request, or null. */
     private User assignedTo;
+    /** The kind of help. */
     private AssistanceType assistanceType;
+    /** The handling status. */
     private IncidentStatus status = IncidentStatus.OPEN;
+    /** When the request was made. */
     private LocalDateTime createdAt;
+    /** The dispatcher's response, or null. */
     private String response;
+    /** When the request was closed, or null. */
     private LocalDateTime closedAt;
+    /** The optimistic-locking version. */
     private int version;
+    /** The vessel that needs help. */
     private Vessel vessel;
+    /** The related incident, or null. */
     private Incident incident;
 
     /**

@@ -12,21 +12,35 @@ import java.time.LocalDateTime;
  */
 public class Incident implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the incident is saved). */
     private int incidentId;
+    /** The voyage at the time, or null. */
     private Voyage voyage;
+    /** The vessel operator who reported the incident. */
     private User reportedBy;
+    /** The kind of incident. */
     private IncidentType incidentType;
+    /** The description. */
     private String description;
+    /** Where the incident happened. */
     private GeoPoint location;
+    /** The handling status. */
     private IncidentStatus status = IncidentStatus.OPEN;
+    /** When the incident was reported. */
     private LocalDateTime reportedAt;
+    /** The severity. */
     private IncidentSeverity severity;
+    /** The dispatcher's response, or null. */
     private String response;
+    /** When the incident was resolved, or null. */
     private LocalDateTime resolvedAt;
+    /** The optimistic-locking version. */
     private int version;
+    /** The vessel involved. */
     private Vessel vessel;
 
     /**

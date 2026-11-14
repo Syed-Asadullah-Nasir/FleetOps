@@ -12,14 +12,21 @@ import java.util.List;
  */
 public class NavigableArea implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the area is saved). */
     private int areaId;
+    /** The name. */
     private String name;
+    /** When the area was last changed. */
     private LocalDateTime updatedAt;
+    /** The optimistic-locking version. */
     private int version;
+    /** The corners of the polygon. */
     private List<GeoPoint> vertices = new ArrayList<>();
+    /** Cached geometry built from the corners. */
     private transient GeoPolygon polygon = null;
 
     /**

@@ -10,16 +10,25 @@ import java.time.LocalDateTime;
  */
 public class AuditLog implements Serializable {
 
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The id (0 until the entry is saved). */
     private int auditId;
+    /** The user who made the change. */
     private User user;
+    /** The kind of record that changed. */
     private AuditEntityType entityType;
+    /** The id of the record that changed. */
     private int entityId;
+    /** What was done. */
     private String action;
+    /** The value before the change, or null. */
     private String oldValue;
+    /** The value after the change, or null. */
     private String newValue;
+    /** When the change was made. */
     private LocalDateTime loggedAt;
 
     /**
