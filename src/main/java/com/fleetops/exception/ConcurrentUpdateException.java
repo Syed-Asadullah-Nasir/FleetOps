@@ -8,6 +8,7 @@ public class ConcurrentUpdateException extends FleetOpsException {
 
     private static final long serialVersionUID = 1L;
 
+    /** The kind of record that was changed. */
     private final String entityName;
 
     /**

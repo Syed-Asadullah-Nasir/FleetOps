@@ -7,6 +7,7 @@ public class ValidationException extends FleetOpsException {
 
     private static final long serialVersionUID = 1L;
 
+    /** The name of the invalid field. */
     private final String field;
 
     /**
