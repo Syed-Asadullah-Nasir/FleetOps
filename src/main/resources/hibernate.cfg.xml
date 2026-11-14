@@ -9,6 +9,9 @@
     <session-factory>
         <!-- src/main/resources/db/schema.sql creates the tables; Hibernate never changes the schema. -->
         <property name="hibernate.hbm2ddl.auto">none</property>
+        <!-- Repositories share the session of the current thread, so several repository calls can be
+             committed or rolled back together (NFR-07). -->
+        <property name="hibernate.current_session_context_class">thread</property>
         <property name="hibernate.show_sql">false</property>
         <property name="hibernate.format_sql">false</property>
 
