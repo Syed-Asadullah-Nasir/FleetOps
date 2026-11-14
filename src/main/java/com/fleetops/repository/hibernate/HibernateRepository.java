@@ -1,6 +1,8 @@
 package com.fleetops.repository.hibernate;
 
+import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.repository.Repository;
+import jakarta.persistence.OptimisticLockException;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
@@ -8,6 +10,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.StaleStateException;
 import org.hibernate.Transaction;
 
 /**
@@ -17,6 +20,9 @@ import org.hibernate.Transaction;
  * the method joins it and leaves commit or rollback to whoever opened it; this lets several
  * repository calls be saved together or not at all (NFR-07). Otherwise the method opens its own
  * transaction, commits on success and rolls back on error.
+ *
+ * <p>If a saved object was changed by someone else since it was loaded, {@link #save(Object)} throws a
+ * {@link ConcurrentUpdateException} instead of overwriting the change (optimistic locking, FR-83).
  *
  * <p>Objects are returned detached: they can be read after the method returns, but lazy
  * relations that were not loaded cannot. Subclasses override {@link #initialize(Object)} to load
@@ -68,13 +74,18 @@ public abstract class HibernateRepository<T, ID extends Serializable> implements
     public T save(T entity) {
         Objects.requireNonNull(entity, "entity");
         return inTransaction(session -> {
-            if (isNew(entity)) {
-                session.persist(entity);
-                return entity;
+            try {
+                if (isNew(entity)) {
+                    session.persist(entity);
+                    return entity;
+                }
+                T merged = session.merge(entity);
+                session.flush();
+                return merged;
+            } catch (OptimisticLockException | StaleStateException e) {
+                // Someone else saved the same record first (FR-83).
+                throw new ConcurrentUpdateException(entityClass.getSimpleName(), e);
             }
-            T merged = session.merge(entity);
-            session.flush();
-            return merged;
         });
     }
 
