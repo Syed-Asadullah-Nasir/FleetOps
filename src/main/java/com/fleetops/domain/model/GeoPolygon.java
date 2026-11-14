@@ -23,6 +23,8 @@ public final class GeoPolygon {
     private static final GeometryFactory FACTORY = new GeometryFactory();
 
     private final List<GeoPoint> vertices;
+    /** The corners without a repeated closing point. */
+    private final List<GeoPoint> ring;
     private final PreparedGeometry prepared;
 
     /**
@@ -44,6 +46,7 @@ public final class GeoPolygon {
                     "A polygon needs at least " + MIN_VERTICES + " points but got " + distinct);
         }
         this.vertices = copy;
+        this.ring = copy.subList(0, distinct);
 
         Coordinate[] ring = new Coordinate[distinct + 1];
         for (int i = 0; i < distinct; i++) {
@@ -90,6 +93,43 @@ public final class GeoPolygon {
         }
         Coordinate[] line = {toCoordinate(from), toCoordinate(to)};
         return prepared.intersects(FACTORY.createLineString(line));
+    }
+
+    /**
+     * Calculates how far a point lies outside the polygon, for example how far a port lies outside
+     * the navigable water (FR-14). The distance is measured to the nearest edge on a flat map that
+     * is true to scale near the point, which is accurate for the short distances such a check uses.
+     *
+     * @param point the point to measure
+     * @return {@code 0} if the point is inside or on the edge, otherwise the distance to the nearest
+     *         edge in nautical miles
+     */
+    public double distanceNmTo(GeoPoint point) {
+        Objects.requireNonNull(point, "point");
+        if (contains(point)) {
+            return 0.0;
+        }
+        double nmPerDegreeLng = 60.0 * Math.cos(Math.toRadians(point.getLat()));
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < ring.size(); i++) {
+            GeoPoint a = ring.get(i);
+            GeoPoint b = ring.get((i + 1) % ring.size());
+            double ax = (a.getLng() - point.getLng()) * nmPerDegreeLng;
+            double ay = (a.getLat() - point.getLat()) * 60.0;
+            double bx = (b.getLng() - point.getLng()) * nmPerDegreeLng;
+            double by = (b.getLat() - point.getLat()) * 60.0;
+            best = Math.min(best, distanceFromOrigin(ax, ay, bx, by));
+        }
+        return best;
+    }
+
+    /** Distance from (0, 0) to the segment from (ax, ay) to (bx, by). */
+    private static double distanceFromOrigin(double ax, double ay, double bx, double by) {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double lengthSquared = dx * dx + dy * dy;
+        double t = lengthSquared == 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared));
+        return Math.hypot(ax + t * dx, ay + t * dy);
     }
 
     // JTS uses x for east-west and y for north-south, so longitude is x and latitude is y.
