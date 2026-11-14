@@ -1,6 +1,6 @@
 # Class Catalog
 
-Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attributes and method signatures are the contract: implement them as drawn (Java 17, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
+Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attributes and method signatures are the contract: implement them as drawn (Java 26, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
 
 ## AdminPanel
 

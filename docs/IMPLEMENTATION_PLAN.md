@@ -4,7 +4,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 
 | # | Done | Branch | Scope | Requirements | Model |
 |---|---|---|---|---|---|
-| 0 | [ ] | `chore/project-setup` | Maven `pom.xml` (Java 17, Hibernate, MySQL driver, JTS, JUnit 5, Mockito, JaCoCo, JavaDoc), folder tree, `Main`, `.gitignore`, `config.properties.example`, logging | NFR-14, 17, 20, 21, 26, 28 | S |
+| 0 | [ ] | `chore/project-setup` | Maven `pom.xml` (Java 26, Hibernate, MySQL driver, JTS, JUnit 5, Mockito, JaCoCo, JavaDoc), folder tree, `Main`, `.gitignore`, `config.properties.example`, logging | NFR-14, 17, 20, 21, 26, 28 | S |
 | 1 | [ ] | `feature/domain-model` | All enums and entities from `CLASS_CATALOG.md`, `GeoPoint` math (haversine, distance in NM), `Serializable` classes | NFR-24, 25 | S |
 | 2 | [ ] | `feature/database-schema` | `db/schema.sql` from `DATABASE_SCHEMA.md`, Hibernate config, `HibernateUtil`, `DatabaseManager`, entity mappings with `version` | NFR-22, 23 | O |
 | 3 | [ ] | `feature/repositories` | `Repository<T,ID>`, `HibernateRepository`, all entity repositories, `JdbcReportRepository`, `JdbcSettingsRepository`, H2 tests | NFR-07, 12, 23 | S |
