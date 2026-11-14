@@ -8,7 +8,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 1 | [x] | `feature/domain-model` | All enums and entities from `CLASS_CATALOG.md`, `GeoPoint` math (haversine, distance in NM), `Serializable` classes | NFR-24, 25 | S |
 | 2 | [x] | `feature/database-schema` | `db/schema.sql` from `DATABASE_SCHEMA.md`, Hibernate config, `HibernateUtil`, `DatabaseManager`, entity mappings with `version` | NFR-22, 23 | O |
 | 3 | [x] | `feature/repositories` | `Repository<T,ID>`, `HibernateRepository`, all entity repositories, `JdbcReportRepository`, `JdbcSettingsRepository`, H2 tests | NFR-07, 12, 23 | S |
-| 4 | [ ] | `feature/security-auth` | `PasswordHasher`, `AuthService` (lockout), `UserService`, role checks in services, exceptions | FR-01..06, NFR-10, 11, 27 | S |
+| 4 | [x] | `feature/security-auth` | `PasswordHasher`, `AuthService` (lockout), `UserService`, role checks in services, exceptions | FR-01..06, NFR-10, 11, 27 | S |
 | 5 | [ ] | `feature/observer-events` | `FleetEvent`, `FleetEventType`, `FleetEventPublisher`, `FleetEventListener` + tests | NFR-16 | S |
 | 6 | [ ] | `feature/fleet-data-import` | `ImportService` for `fleet.json`, polygon validation (closed, self-crossing, spike), position checks, adjusted copy, `VesselService`, `PortService` | FR-07..16, FR-86 | O |
 | 7 | [ ] | `feature/restricted-areas` | `RestrictedAreaService` (create/edit/activate/delete, risk level), re-check hook | FR-17..22 | S |
