@@ -1,0 +1,345 @@
+package com.fleetops.domain.model;
+
+import com.fleetops.domain.enums.VesselStatus;
+import java.io.Serial;
+import java.io.Serializable;
+import java.util.Objects;
+
+/**
+ * A vessel of the fleet (FR-07 to FR-11).
+ *
+ * <p>Fuel is in tons, speed in knots and the burn rate in tons per nautical mile (NFR-25).
+ */
+public class Vessel implements Serializable {
+
+    /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    /** The id (0 until the vessel is saved). */
+    private int vesselId;
+    /** The vessel name. */
+    private String name;
+    /** The type of cargo. */
+    private String cargoType;
+    /** The fuel tank capacity in tons. */
+    private double fuelCapacityT;
+    /** The fuel on board in tons. */
+    private double fuelCurrentT;
+    /** The fuel burned per nautical mile in tons. */
+    private double fuelBurnPerNm;
+    /** The speed in knots. */
+    private double speedKnots;
+    /** The operational status. */
+    private VesselStatus status = VesselStatus.IDLE;
+    /** The optimistic-locking version. */
+    private int version;
+    /** The heading in degrees. */
+    private double heading;
+    /** The current position. */
+    private GeoPoint position;
+    /** The linked vessel operator, or null if none is linked. */
+    private User operator;
+
+    /**
+     * Creates an empty Vessel. Needed by Hibernate; use the other constructor in code.
+     */
+    public Vessel() {
+    }
+
+    /**
+     * Creates an idle vessel.
+     *
+     * @param name the vessel name
+     * @param cargoType the type of cargo
+     * @param fuelCapacityT the tank capacity in tons
+     * @param fuelCurrentT the fuel on board in tons
+     * @param fuelBurnPerNm the burn rate in tons per nautical mile
+     * @param speedKnots the speed in knots
+     * @param position the current position
+     */
+    public Vessel(String name, String cargoType, double fuelCapacityT, double fuelCurrentT, double fuelBurnPerNm, double speedKnots, GeoPoint position) {
+        this.name = name;
+        this.cargoType = cargoType;
+        this.fuelCapacityT = fuelCapacityT;
+        this.fuelCurrentT = fuelCurrentT;
+        this.fuelBurnPerNm = fuelBurnPerNm;
+        this.speedKnots = speedKnots;
+        this.position = position;
+    }
+
+    /**
+     * Returns the id (0 until the vessel is saved).
+     *
+     * @return the id (0 until the vessel is saved)
+     */
+    public int getVesselId() {
+        return vesselId;
+    }
+
+    /**
+     * Sets the id (0 until the vessel is saved).
+     *
+     * @param vesselId the id (0 until the vessel is saved)
+     */
+    public void setVesselId(int vesselId) {
+        this.vesselId = vesselId;
+    }
+
+    /**
+     * Returns the vessel name.
+     *
+     * @return the vessel name
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Sets the vessel name.
+     *
+     * @param name the vessel name
+     */
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Returns the type of cargo.
+     *
+     * @return the type of cargo
+     */
+    public String getCargoType() {
+        return cargoType;
+    }
+
+    /**
+     * Sets the type of cargo.
+     *
+     * @param cargoType the type of cargo
+     */
+    public void setCargoType(String cargoType) {
+        this.cargoType = cargoType;
+    }
+
+    /**
+     * Returns the fuel tank capacity in tons.
+     *
+     * @return the fuel tank capacity in tons
+     */
+    public double getFuelCapacityT() {
+        return fuelCapacityT;
+    }
+
+    /**
+     * Sets the fuel tank capacity in tons.
+     *
+     * @param fuelCapacityT the fuel tank capacity in tons
+     */
+    public void setFuelCapacityT(double fuelCapacityT) {
+        this.fuelCapacityT = fuelCapacityT;
+    }
+
+    /**
+     * Returns the fuel on board in tons.
+     *
+     * @return the fuel on board in tons
+     */
+    public double getFuelCurrentT() {
+        return fuelCurrentT;
+    }
+
+    /**
+     * Sets the fuel on board in tons.
+     *
+     * @param fuelCurrentT the fuel on board in tons
+     */
+    public void setFuelCurrentT(double fuelCurrentT) {
+        this.fuelCurrentT = fuelCurrentT;
+    }
+
+    /**
+     * Returns the fuel burned per nautical mile in tons.
+     *
+     * @return the fuel burned per nautical mile in tons
+     */
+    public double getFuelBurnPerNm() {
+        return fuelBurnPerNm;
+    }
+
+    /**
+     * Sets the fuel burned per nautical mile in tons.
+     *
+     * @param fuelBurnPerNm the fuel burned per nautical mile in tons
+     */
+    public void setFuelBurnPerNm(double fuelBurnPerNm) {
+        this.fuelBurnPerNm = fuelBurnPerNm;
+    }
+
+    /**
+     * Returns the speed in knots.
+     *
+     * @return the speed in knots
+     */
+    public double getSpeedKnots() {
+        return speedKnots;
+    }
+
+    /**
+     * Sets the speed in knots.
+     *
+     * @param speedKnots the speed in knots
+     */
+    public void setSpeedKnots(double speedKnots) {
+        this.speedKnots = speedKnots;
+    }
+
+    /**
+     * Returns the operational status.
+     *
+     * @return the operational status
+     */
+    public VesselStatus getStatus() {
+        return status;
+    }
+
+    /**
+     * Sets the operational status.
+     *
+     * @param status the operational status
+     */
+    public void setStatus(VesselStatus status) {
+        this.status = status;
+    }
+
+    /**
+     * Returns the optimistic-locking version.
+     *
+     * @return the optimistic-locking version
+     */
+    public int getVersion() {
+        return version;
+    }
+
+    /**
+     * Sets the optimistic-locking version.
+     *
+     * @param version the optimistic-locking version
+     */
+    public void setVersion(int version) {
+        this.version = version;
+    }
+
+    /**
+     * Returns the heading in degrees.
+     *
+     * @return the heading in degrees
+     */
+    public double getHeading() {
+        return heading;
+    }
+
+    /**
+     * Sets the heading in degrees.
+     *
+     * @param heading the heading in degrees
+     */
+    public void setHeading(double heading) {
+        this.heading = heading;
+    }
+
+    /**
+     * Returns the current position.
+     *
+     * @return the current position
+     */
+    public GeoPoint getPosition() {
+        return position;
+    }
+
+    /**
+     * Sets the current position.
+     *
+     * @param position the current position
+     */
+    public void setPosition(GeoPoint position) {
+        this.position = position;
+    }
+
+    /**
+     * Returns the linked vessel operator, or null if none is linked.
+     *
+     * @return the linked vessel operator, or null if none is linked
+     */
+    public User getOperator() {
+        return operator;
+    }
+
+    /**
+     * Sets the linked vessel operator, or null if none is linked.
+     *
+     * @param operator the linked vessel operator, or null if none is linked
+     */
+    public void setOperator(User operator) {
+        this.operator = operator;
+    }
+
+    /**
+     * Burns fuel. The fuel on board never goes below zero (FR-78).
+     *
+     * @param tonnes the fuel to burn in tons, zero or more
+     * @throws IllegalArgumentException if {@code tonnes} is negative or not a number
+     */
+    public void consumeFuel(double tonnes) {
+        if (Double.isNaN(tonnes) || tonnes < 0) {
+            throw new IllegalArgumentException("Fuel to consume must be zero or more but was " + tonnes);
+        }
+        fuelCurrentT = Math.max(0.0, fuelCurrentT - tonnes);
+    }
+
+    /**
+     * Tells whether the fuel on board is below a limit such as the minimum reserve (FR-33).
+     *
+     * @param thresholdT the limit in tons
+     * @return {@code true} if the fuel on board is less than {@code thresholdT}
+     */
+    public boolean isLowFuel(double thresholdT) {
+        return fuelCurrentT < thresholdT;
+    }
+
+    /**
+     * Puts the vessel at a new position. The heading is not changed.
+     *
+     * @param target the new position
+     */
+    public void moveTo(GeoPoint target) {
+        this.position = Objects.requireNonNull(target, "target");
+    }
+
+    /**
+     * Two objects are equal when they have the same saved id. Unsaved objects (id 0) are only equal to themselves.
+     *
+     * @param o the object to compare with
+     * @return {@code true} if both are saved Vessel objects with the same id
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Vessel other)) {
+            return false;
+        }
+        return vesselId != 0 && vesselId == other.vesselId;
+    }
+
+    /**
+     * Returns a hash code that stays the same when the id is assigned on save.
+     *
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return Vessel.class.getSimpleName().hashCode();
+    }
+}
