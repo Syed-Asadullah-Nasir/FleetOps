@@ -1,6 +1,16 @@
 package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.VoyageEventType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -8,6 +18,8 @@ import java.time.LocalDateTime;
 /**
  * One entry in the history of a voyage: who did what and when (FR-29, FR-31).
  */
+@Entity
+@Table(name = "voyage_events")
 public class VoyageEvent implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -15,16 +27,32 @@ public class VoyageEvent implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the event is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "event_id")
     private int eventId;
+
     /** The voyage the event belongs to. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "voyage_id", nullable = false)
     private Voyage voyage;
+
     /** The user who caused the event. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "performed_by", nullable = false)
     private User performedBy;
+
     /** The kind of event. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "event_type", nullable = false)
     private VoyageEventType eventType;
+
     /** An optional note, or null. */
+    @Column(name = "note", length = 255)
     private String note;
+
     /** When the event happened. */
+    @Column(name = "event_time", nullable = false)
     private LocalDateTime eventTime;
 
     /**
@@ -171,7 +199,7 @@ public class VoyageEvent implements Serializable {
         if (!(o instanceof VoyageEvent other)) {
             return false;
         }
-        return eventId != 0 && eventId == other.eventId;
+        return eventId != 0 && eventId == other.getEventId();
     }
 
     /**

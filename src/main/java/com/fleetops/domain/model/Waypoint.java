@@ -1,11 +1,21 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 
 /**
  * One point of a voyage route (FR-25). Points are numbered in travel order.
  */
+@Entity
+@Table(name = "route_waypoints")
 public class Waypoint implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -13,12 +23,23 @@ public class Waypoint implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the waypoint is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "waypoint_id")
     private int waypointId;
+
     /** The position of this point in the route, starting at 1. */
+    @Column(name = "seq", nullable = false)
     private int seq;
+
     /** Whether this point belongs to an exit route out of a restricted area (FR-68). */
+    @Column(name = "is_exit_leg", nullable = false)
     private boolean exitLeg;
+
     /** The position of the waypoint. */
+    @Embedded
+    @AttributeOverride(name = "lat", column = @Column(name = "lat", nullable = false))
+    @AttributeOverride(name = "lng", column = @Column(name = "lng", nullable = false))
     private GeoPoint point;
 
     /**
@@ -126,7 +147,7 @@ public class Waypoint implements Serializable {
         if (!(o instanceof Waypoint other)) {
             return false;
         }
-        return waypointId != 0 && waypointId == other.waypointId;
+        return waypointId != 0 && waypointId == other.getWaypointId();
     }
 
     /**
