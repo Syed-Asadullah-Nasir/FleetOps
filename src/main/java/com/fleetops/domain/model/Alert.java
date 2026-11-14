@@ -3,14 +3,29 @@ package com.fleetops.domain.model;
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertStatus;
 import com.fleetops.domain.enums.AlertType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /**
  * An alert about a vessel, shown to dispatchers (FR-38 to FR-44, FR-81).
  */
+@Entity
+@Table(name = "alerts")
 public class Alert implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -18,30 +33,66 @@ public class Alert implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the alert is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "alert_id")
     private int alertId;
+
     /** The kind of alert. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "alert_type", nullable = false)
     private AlertType type;
+
     /** The severity. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "severity", nullable = false)
     private AlertSeverity severity;
+
     /** The alert text. */
+    @Column(name = "message", nullable = false, length = 255)
     private String message;
+
     /** The status. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
     private AlertStatus status = AlertStatus.OPEN;
+
     /** When the alert was raised. */
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
     /** The user who last handled the alert, or null. */
+    @ManyToOne
+    @JoinColumn(name = "handled_by")
     private User handledBy;
+
     /** When the alert was last handled, or null. */
+    @Column(name = "handled_at")
     private LocalDateTime handledAt;
+
     /** The note given when the alert was resolved, or null. */
+    @Column(name = "resolution_note", length = 255)
     private String resolutionNote;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The vessel the alert is about. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "vessel_id", nullable = false)
     private Vessel vessel;
+
     /** The voyage the alert is about, or null. */
+    @ManyToOne
+    @JoinColumn(name = "voyage_id")
     private Voyage voyage;
+
     /** The restricted area the alert is about, or null. */
+    @ManyToOne
+    @JoinColumn(name = "restricted_area_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
     private RestrictedArea restrictedArea;
 
     /**
@@ -351,7 +402,7 @@ public class Alert implements Serializable {
         if (!(o instanceof Alert other)) {
             return false;
         }
-        return alertId != 0 && alertId == other.alertId;
+        return alertId != 0 && alertId == other.getAlertId();
     }
 
     /**
