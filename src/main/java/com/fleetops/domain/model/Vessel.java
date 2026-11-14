@@ -1,6 +1,19 @@
 package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.VesselStatus;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Objects;
@@ -10,6 +23,8 @@ import java.util.Objects;
  *
  * <p>Fuel is in tons, speed in knots and the burn rate in tons per nautical mile (NFR-25).
  */
+@Entity
+@Table(name = "vessels")
 public class Vessel implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -17,28 +32,58 @@ public class Vessel implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the vessel is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "vessel_id")
     private int vesselId;
+
     /** The vessel name. */
+    @Column(name = "name", nullable = false, length = 80, unique = true)
     private String name;
+
     /** The type of cargo. */
+    @Column(name = "cargo_type", nullable = false, length = 40)
     private String cargoType;
+
     /** The fuel tank capacity in tons. */
+    @Column(name = "fuel_capacity_t", nullable = false)
     private double fuelCapacityT;
+
     /** The fuel on board in tons. */
+    @Column(name = "fuel_current_t", nullable = false)
     private double fuelCurrentT;
+
     /** The fuel burned per nautical mile in tons. */
+    @Column(name = "fuel_burn_t_per_nm", nullable = false)
     private double fuelBurnPerNm;
+
     /** The speed in knots. */
+    @Column(name = "speed_knots", nullable = false)
     private double speedKnots;
+
     /** The operational status. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
     private VesselStatus status = VesselStatus.IDLE;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The heading in degrees. */
+    @Column(name = "heading_deg", nullable = false)
     private double heading;
+
     /** The current position. */
+    @Embedded
+    @AttributeOverride(name = "lat", column = @Column(name = "current_lat", nullable = false))
+    @AttributeOverride(name = "lng", column = @Column(name = "current_lng", nullable = false))
     private GeoPoint position;
+
     /** The linked vessel operator, or null if none is linked. */
+    @ManyToOne
+    @JoinColumn(name = "operator_id")
     private User operator;
 
     /**
@@ -330,7 +375,7 @@ public class Vessel implements Serializable {
         if (!(o instanceof Vessel other)) {
             return false;
         }
-        return vesselId != 0 && vesselId == other.vesselId;
+        return vesselId != 0 && vesselId == other.getVesselId();
     }
 
     /**
