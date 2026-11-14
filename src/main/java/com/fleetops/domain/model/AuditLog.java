@@ -1,6 +1,16 @@
 package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.AuditEntityType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -8,6 +18,8 @@ import java.time.LocalDateTime;
 /**
  * One entry of the audit log: who changed what and when (NFR-13).
  */
+@Entity
+@Table(name = "audit_log")
 public class AuditLog implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -15,20 +27,39 @@ public class AuditLog implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the entry is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "audit_id")
     private int auditId;
+
     /** The user who made the change. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
+
     /** The kind of record that changed. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "entity_type", nullable = false)
     private AuditEntityType entityType;
+
     /** The id of the record that changed. */
+    @Column(name = "entity_id", nullable = false)
     private int entityId;
+
     /** What was done. */
+    @Column(name = "action", nullable = false, length = 40)
     private String action;
+
     /** The value before the change, or null. */
+    @Column(name = "old_value", length = 60)
     private String oldValue;
+
     /** The value after the change, or null. */
+    @Column(name = "new_value", length = 60)
     private String newValue;
+
     /** When the change was made. */
+    @Column(name = "logged_at", nullable = false)
     private LocalDateTime loggedAt;
 
     /**
@@ -215,7 +246,7 @@ public class AuditLog implements Serializable {
         if (!(o instanceof AuditLog other)) {
             return false;
         }
-        return auditId != 0 && auditId == other.auditId;
+        return auditId != 0 && auditId == other.getAuditId();
     }
 
     /**
