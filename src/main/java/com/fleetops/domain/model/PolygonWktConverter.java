@@ -28,6 +28,13 @@ public class PolygonWktConverter implements AttributeConverter<List<GeoPoint>, S
     private static final GeometryFactory FACTORY = new GeometryFactory();
 
     /**
+     * Creates the converter. Hibernate creates it through this constructor.
+     */
+    public PolygonWktConverter() {
+        // nothing to set up
+    }
+
+    /**
      * Turns the corners into WKT text.
      *
      * @param corners the polygon corners in order, or {@code null}
