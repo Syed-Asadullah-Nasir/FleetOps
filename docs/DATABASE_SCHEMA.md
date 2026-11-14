@@ -2,6 +2,8 @@
 
 Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of truth; keep `schema.sql` and the Hibernate mappings in sync with it. `FK` columns reference the table named in the relationship lines of the ERD (e.g. `user_id` -> `users`).
 
+> **Change in row 6 (fleet import), not yet drawn in the ERD:** `vessels.code` and `ports.code` (the IDs from the fleet file, for example `MV-1` and `KWT-1`; required by FR-07 and FR-86) were added, and `vessels.fuel_capacity_t`, `vessels.fuel_burn_t_per_nm` and `ports.country` became nullable. A NULL burn rate means the vessel uses the system default (FR-33); capacity and country are NULL when they are not known.
+
 ## alert_rules
 
 | Key | Column | Type |
@@ -106,8 +108,9 @@ Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of tru
 | Key | Column | Type |
 |---|---|---|
 | PK | port_id | INT AUTO_INCREMENT |
+| UK | code | VARCHAR(20) NOT NULL |
 | UK | name | VARCHAR(80) NOT NULL |
-|  | country | VARCHAR(60) NOT NULL |
+|  | country | VARCHAR(60) NULL |
 |  | lat | DECIMAL(9,6) NOT NULL |
 |  | lng | DECIMAL(9,6) NOT NULL |
 |  | active | BOOLEAN NOT NULL |
@@ -199,11 +202,12 @@ Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of tru
 |---|---|---|
 | PK | vessel_id | INT AUTO_INCREMENT |
 | FK | operator_id | INT NULL |
+| UK | code | VARCHAR(20) NOT NULL |
 | UK | name | VARCHAR(80) NOT NULL |
 |  | cargo_type | VARCHAR(40) NOT NULL |
-|  | fuel_capacity_t | DECIMAL(10,2) NOT NULL |
+|  | fuel_capacity_t | DECIMAL(10,2) NULL |
 |  | fuel_current_t | DECIMAL(10,2) NOT NULL |
-|  | fuel_burn_t_per_nm | DECIMAL(8,4) NOT NULL |
+|  | fuel_burn_t_per_nm | DECIMAL(8,4) NULL |
 |  | speed_knots | DECIMAL(5,2) NOT NULL |
 |  | current_lat | DECIMAL(9,6) NOT NULL |
 |  | current_lng | DECIMAL(9,6) NOT NULL |
