@@ -1,5 +1,6 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.Embeddable;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Objects;
@@ -7,9 +8,14 @@ import java.util.Objects;
 /**
  * A position on the earth as decimal degrees in the order [latitude, longitude] (NFR-25).
  *
- * <p>A {@code GeoPoint} never changes after it is created, so it can be shared safely.
+ * <p>A {@code GeoPoint} never changes after it is created, so it can be shared safely. It is a
+ * record, which also lets Hibernate store it as two columns inside the owning table.
+ *
+ * @param lat latitude in decimal degrees, from -90 to 90
+ * @param lng longitude in decimal degrees, from -180 to 180
  */
-public final class GeoPoint implements Serializable {
+@Embeddable
+public record GeoPoint(double lat, double lng) implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -17,25 +23,18 @@ public final class GeoPoint implements Serializable {
     /** Mean radius of the earth in nautical miles (6371.0088 km divided by 1.852 km per nautical mile). */
     public static final double EARTH_RADIUS_NM = 6371.0088 / 1.852;
 
-    private final double lat;
-    private final double lng;
-
     /**
-     * Creates a point.
+     * Creates a point and checks the ranges.
      *
-     * @param lat latitude in decimal degrees, from -90 to 90
-     * @param lng longitude in decimal degrees, from -180 to 180
      * @throws IllegalArgumentException if a value is outside its range or is not a number
      */
-    public GeoPoint(double lat, double lng) {
+    public GeoPoint {
         if (Double.isNaN(lat) || lat < -90.0 || lat > 90.0) {
             throw new IllegalArgumentException("Latitude must be between -90 and 90 but was " + lat);
         }
         if (Double.isNaN(lng) || lng < -180.0 || lng > 180.0) {
             throw new IllegalArgumentException("Longitude must be between -180 and 180 but was " + lng);
         }
-        this.lat = lat;
-        this.lng = lng;
     }
 
     /**
@@ -75,33 +74,6 @@ public final class GeoPoint implements Serializable {
         // Rounding can push a slightly outside [0, 1]; clamp so asin never returns NaN.
         double c = 2 * Math.asin(Math.sqrt(Math.min(1.0, Math.max(0.0, a))));
         return EARTH_RADIUS_NM * c;
-    }
-
-    /**
-     * Two points are equal when both coordinates are equal.
-     *
-     * @param o the object to compare with
-     * @return {@code true} if {@code o} is a point with the same latitude and longitude
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof GeoPoint other)) {
-            return false;
-        }
-        return Double.compare(lat, other.lat) == 0 && Double.compare(lng, other.lng) == 0;
-    }
-
-    /**
-     * Returns a hash code that matches {@link #equals(Object)}.
-     *
-     * @return the hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(lat, lng);
     }
 
     /**
