@@ -1,6 +1,21 @@
 package com.fleetops.domain.model;
 
 import com.fleetops.domain.enums.RiskLevel;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -13,6 +28,8 @@ import java.util.List;
  *
  * <p>Only active areas are used in route calculation and conflict checks (FR-19).
  */
+@Entity
+@Table(name = "restricted_areas")
 public class RestrictedArea implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -20,25 +37,52 @@ public class RestrictedArea implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the area is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "restricted_area_id")
     private int areaId;
+
     /** The name. */
+    @Column(name = "name", nullable = false, length = 100, unique = true)
     private String name;
+
     /** The description. */
+    @Column(name = "description", length = 255)
     private String description;
+
     /** Whether the area is active. */
+    @Column(name = "active", nullable = false)
     private boolean active = true;
+
     /** The user who created the area. */
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The risk level. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "risk_level", nullable = false)
     private RiskLevel riskLevel;
+
     /** When the area was created. */
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
     /** When the area was last changed. */
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
     /** The corners of the polygon. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "restricted_area_points", joinColumns = @JoinColumn(name = "restricted_area_id"))
+    @OrderColumn(name = "seq")
     private List<GeoPoint> vertices = new ArrayList<>();
+
     /** Cached geometry built from the corners. */
     private transient GeoPolygon polygon = null;
 
@@ -310,7 +354,7 @@ public class RestrictedArea implements Serializable {
         if (!(o instanceof RestrictedArea other)) {
             return false;
         }
-        return areaId != 0 && areaId == other.areaId;
+        return areaId != 0 && areaId == other.getAreaId();
     }
 
     /**

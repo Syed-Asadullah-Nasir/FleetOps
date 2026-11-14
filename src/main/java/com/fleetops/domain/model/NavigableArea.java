@@ -1,5 +1,13 @@
 package com.fleetops.domain.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -10,6 +18,8 @@ import java.util.List;
 /**
  * The navigable water, stored as one polygon (FR-12 to FR-16).
  */
+@Entity
+@Table(name = "navigable_area")
 public class NavigableArea implements Serializable {
 
     /** Fixed version id so that incompatible serialized data is detected (NFR-24). */
@@ -17,15 +27,29 @@ public class NavigableArea implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /** The id (0 until the area is saved). */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "area_id")
     private int areaId;
+
     /** The name. */
+    @Column(name = "name", nullable = false, length = 100)
     private String name;
+
     /** When the area was last changed. */
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
     /** The optimistic-locking version. */
+    @Version
+    @Column(name = "version", nullable = false)
     private int version;
+
     /** The corners of the polygon. */
+    @Convert(converter = PolygonWktConverter.class)
+    @Column(name = "polygon_wkt", nullable = false)
     private List<GeoPoint> vertices = new ArrayList<>();
+
     /** Cached geometry built from the corners. */
     private transient GeoPolygon polygon = null;
 
@@ -172,7 +196,7 @@ public class NavigableArea implements Serializable {
         if (!(o instanceof NavigableArea other)) {
             return false;
         }
-        return areaId != 0 && areaId == other.areaId;
+        return areaId != 0 && areaId == other.getAreaId();
     }
 
     /**
