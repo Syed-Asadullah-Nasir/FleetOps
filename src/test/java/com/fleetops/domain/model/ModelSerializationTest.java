@@ -120,9 +120,9 @@ class ModelSerializationTest {
 
     @Test
     void aWholeVoyageWithItsRouteAndHistorySurvivesARoundTrip() throws Exception {
-        Vessel vessel = new Vessel("Aurora", "Container", 500, 300, 0.25, 14, new GeoPoint(25, 55));
-        Port origin = new Port("Dubai", "UAE", new GeoPoint(25.27, 55.30));
-        Port destination = new Port("Muscat", "Oman", new GeoPoint(23.61, 58.59));
+        Vessel vessel = new Vessel("V-Aurora", "Aurora", "Container", 500, 300, 0.25, 14, new GeoPoint(25, 55));
+        Port origin = new Port("P-Dubai", "Dubai", "UAE", new GeoPoint(25.27, 55.30));
+        Port destination = new Port("P-Muscat", "Muscat", "Oman", new GeoPoint(23.61, 58.59));
         Voyage voyage = new Voyage(vessel, origin, destination, admin(), LocalDateTime.of(2026, 11, 20, 8, 0));
         voyage.getRoute().add(new Waypoint(1, new GeoPoint(24.5, 56.5), false));
         voyage.getHistory().add(new VoyageEvent(voyage, admin(), com.fleetops.domain.enums.VoyageEventType.CREATED, null));

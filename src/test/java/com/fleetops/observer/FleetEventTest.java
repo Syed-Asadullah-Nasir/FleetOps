@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class FleetEventTest {
 
     private static Alert alert() {
-        Vessel vessel = new Vessel("Aurora", "Oil", 100, 50, 0.1, 10, new GeoPoint(25, 55));
+        Vessel vessel = new Vessel("V-Aurora", "Aurora", "Oil", 100, 50, 0.1, 10, new GeoPoint(25, 55));
         return new Alert(AlertType.LOW_FUEL, AlertSeverity.WARNING, "Fuel is low, secret detail 42", vessel);
     }
 

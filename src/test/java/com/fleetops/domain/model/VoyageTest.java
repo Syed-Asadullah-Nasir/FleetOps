@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Test;
 class VoyageTest {
 
     private static Voyage voyage() {
-        Vessel vessel = new Vessel("Aurora", "Container", 500, 300, 0.25, 14, new GeoPoint(25, 55));
-        Port origin = new Port("Dubai", "UAE", new GeoPoint(25.27, 55.30));
-        Port destination = new Port("Muscat", "Oman", new GeoPoint(23.61, 58.59));
+        Vessel vessel = new Vessel("V-Aurora", "Aurora", "Container", 500, 300, 0.25, 14, new GeoPoint(25, 55));
+        Port origin = new Port("P-Dubai", "Dubai", "UAE", new GeoPoint(25.27, 55.30));
+        Port destination = new Port("P-Muscat", "Muscat", "Oman", new GeoPoint(23.61, 58.59));
         return new Voyage(vessel, origin, destination, null, LocalDateTime.of(2026, 11, 20, 8, 0));
     }
 

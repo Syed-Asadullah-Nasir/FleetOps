@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class VesselTest {
 
     private static Vessel vessel(double fuel) {
-        return new Vessel("Aurora", "Container", 500.0, fuel, 0.25, 14.0, new GeoPoint(25.0, 55.0));
+        return new Vessel("V-Aurora", "Aurora", "Container", 500.0, fuel, 0.25, 14.0, new GeoPoint(25.0, 55.0));
     }
 
     @Test

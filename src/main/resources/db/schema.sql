@@ -27,11 +27,12 @@ CREATE TABLE users (
 CREATE TABLE vessels (
     vessel_id          INT AUTO_INCREMENT,
     operator_id        INT           NULL,
+    code               VARCHAR(20)   NOT NULL,
     name               VARCHAR(80)   NOT NULL,
     cargo_type         VARCHAR(40)   NOT NULL,
-    fuel_capacity_t    DECIMAL(10,2) NOT NULL,
+    fuel_capacity_t    DECIMAL(10,2) NULL,
     fuel_current_t     DECIMAL(10,2) NOT NULL,
-    fuel_burn_t_per_nm DECIMAL(8,4)  NOT NULL,
+    fuel_burn_t_per_nm DECIMAL(8,4)  NULL,
     speed_knots        DECIMAL(5,2)  NOT NULL,
     current_lat        DECIMAL(9,6)  NOT NULL,
     current_lng        DECIMAL(9,6)  NOT NULL,
@@ -39,18 +40,21 @@ CREATE TABLE vessels (
     heading_deg        DECIMAL(5,2)  NOT NULL,
     version            INT           NOT NULL,
     CONSTRAINT pk_vessels PRIMARY KEY (vessel_id),
+    CONSTRAINT uk_vessels_code UNIQUE (code),
     CONSTRAINT uk_vessels_name UNIQUE (name),
     CONSTRAINT fk_vessels_operator FOREIGN KEY (operator_id) REFERENCES users (user_id) ON DELETE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE ports (
     port_id INT AUTO_INCREMENT,
+    code    VARCHAR(20)  NOT NULL,
     name    VARCHAR(80)  NOT NULL,
-    country VARCHAR(60)  NOT NULL,
+    country VARCHAR(60)  NULL,
     lat     DECIMAL(9,6) NOT NULL,
     lng     DECIMAL(9,6) NOT NULL,
     active  BOOLEAN      NOT NULL,
     CONSTRAINT pk_ports PRIMARY KEY (port_id),
+    CONSTRAINT uk_ports_code UNIQUE (code),
     CONSTRAINT uk_ports_name UNIQUE (name)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 

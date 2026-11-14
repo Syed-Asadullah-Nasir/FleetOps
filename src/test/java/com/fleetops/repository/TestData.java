@@ -29,11 +29,11 @@ public final class TestData {
 
     public static Vessel saveVessel(SessionFactory sf, String name) {
         return new HibernateVesselRepository(sf)
-                .save(new Vessel(name, "Container", 500, 300, 0.25, 14, point(25.0, 55.0)));
+                .save(new Vessel("V-" + name, name, "Container", 500, 300, 0.25, 14, point(25.0, 55.0)));
     }
 
     public static Port savePort(SessionFactory sf, String name) {
-        return new HibernatePortRepository(sf).save(new Port(name, "UAE", point(25.27, 55.30)));
+        return new HibernatePortRepository(sf).save(new Port("P-" + name, name, "UAE", point(25.27, 55.30)));
     }
 
     public static Voyage saveVoyage(SessionFactory sf, Vessel vessel, Port origin, Port destination, User planner) {
