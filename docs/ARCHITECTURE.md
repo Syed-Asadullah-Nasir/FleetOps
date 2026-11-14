@@ -35,7 +35,7 @@ Each layer depends only on the layer below. `security` and `exception` are share
 | `com.fleetops.domain.enums` | Role, VesselStatus, VoyageStatus, RouteStatus, AlertType, AlertStatus, AlertSeverity, IncidentStatus, IncidentSeverity, IncidentType, AssistanceType, VoyageEventType, RiskLevel, AuditEntityType |
 
 Main class: `com.fleetops.Main` (opens LoginFrame).
-Allowed external dependencies: `javax.swing`, `org.hibernate`, `java.sql`, `org.locationtech.jts`, `java.io`.
+Allowed external dependencies: `javax.swing`, `org.hibernate`, `java.sql`, `org.locationtech.jts`, `java.io`, `com.fasterxml.jackson` (Jackson, only for reading the fleet JSON file in the import).
 
 ## Patterns
 - **Strategy**: `RouteStrategy` (visibility graph, exit route) and `FuelStrategy` (distance-based, speed-adjusted). `RoutingService` and `FuelService` receive the strategy through the constructor.
