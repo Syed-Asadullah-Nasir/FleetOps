@@ -50,6 +50,14 @@ class NavigableAreaTest {
     }
 
     @Test
+    void distanceToTheWaterIsZeroInsideAndGrowsOutside() {
+        NavigableArea water = water();
+
+        assertEquals(0.0, water.distanceNmTo(p(1, 5)));
+        assertEquals(30.0, water.distanceNmTo(p(2.5, 5)), 0.05);
+    }
+
+    @Test
     void needsAtLeastThreePoints() {
         assertThrows(IllegalArgumentException.class, () -> new NavigableArea("Bad", List.of(p(0, 0), p(1, 1))));
         assertThrows(IllegalArgumentException.class, () -> new NavigableArea().contains(p(0, 0)));
