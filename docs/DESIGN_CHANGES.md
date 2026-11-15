@@ -81,3 +81,53 @@ Services also depend on `AuthService`. The catalog leaves that arrow out for eve
 - **No navigable water yet:** before any navigable water is imported, positions cannot be checked and are accepted.
 - **Who may do what:** ports are listed for Administrators and Dispatchers. Any logged-in user may read the navigable water, because every role sees the map. There is only one navigable area; saving a new one replaces it.
 - **Build:** `jackson-databind` added for reading the fleet file (`ee326f5`).
+
+---
+
+## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `dcadb6e`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `IncidentService` | `+requestAssistance(assistanceRequest: AssistanceRequest): void` | `+requestAssistance(request: AssistanceRequest): AssistanceRequest` (the caller needs the saved record) |
+| `IncidentService` | `+assign(requestId: int, dispatcherId: int): void` | `+assign(requestId: int, expectedVersion: int, dispatcherId: int): AssistanceRequest` |
+| `IncidentService` | `+respond(id: int, text: String, user: User): void` | `+respondToIncident(incidentId: int, expectedVersion: int, text: String): Incident` and `+respondToRequest(requestId: int, expectedVersion: int, text: String): AssistanceRequest` (one `id` could not tell an incident from a request) |
+| `IncidentService` | `+updateStatus(id: int, status: IncidentStatus, user: User): void` | `+updateIncidentStatus(incidentId: int, expectedVersion: int, status: IncidentStatus): Incident` and `+updateRequestStatus(requestId: int, expectedVersion: int, status: IncidentStatus): AssistanceRequest` |
+| `IncidentService` | `+reportIncident(incident: Incident): Incident` | Same signature; only type, severity and description of the draft are used |
+| `ChatService` | `+send(vesselId: int, sender: User, body: String, contextId: Integer): ChatMessage` | `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage` (the sender is always the logged-in user; one `contextId` could not tell an incident from a request) |
+
+The `user` parameters were dropped: the services take the logged-in user from `AuthService`, so nobody can act in someone else's name (NFR-11). The `expectedVersion` parameters make FR-83 work for incidents and help requests: a stale copy gives `ConcurrentUpdateException`.
+
+### New members (catalog updated in `dcadb6e`)
+- **`IncidentService`:**
+  - `+listIncidents(status: IncidentStatus, severity: IncidentSeverity, vesselId: Integer): List<Incident>`
+  - `+listRequests(status: IncidentStatus, vesselId: Integer): List<AssistanceRequest>` (FR-49)
+  - `+myIncidents(): List<Incident>`, `+myRequests(): List<AssistanceRequest>` (FR-51)
+  - `+MAX_TEXT_LENGTH = 2000`
+- **`ChatService`:** `+MAX_MESSAGE_LENGTH = 2000`.
+- **`IncidentRepository`:** `+findByVessel(vesselId: int): List<Incident>` (`c69db01`).
+
+### New classes (not in the catalog)
+- `Texts` (package-private, `service.alert`): the shared required-text check (NFR-09).
+
+### Relationship arrows (catalog updated in `dcadb6e`)
+- Added: `IncidentService -> VesselRepository`, `-> VoyageRepository`, `-> UserRepository`, `-> UnitOfWork`.
+- Added: `ChatService -> VesselRepository`, `-> IncidentRepository`, `-> AssistanceRequestRepository`.
+
+### Behaviour decisions
+- **Reports come from the account:** the vessel of a report is taken from the operator's account, never from the input. The position, time and active voyage are added automatically (FR-45). An operator without a vessel, or with a retired one, gets a clear message (FR-85).
+- **One transaction (NFR-07):** a new incident or help request is saved together with its alert.
+- **One alert per record (FR-47 together with FR-44):** for INCIDENT and HELP_REQUEST alerts the message, which names the record number, is part of the "same condition", so a second incident is not hidden by the first one's open alert (`1c5027c`, in `AlertService`).
+- **Responding:** a response on an Open record moves it to Acknowledged, so the FR-82 reminder stops for answered requests.
+- **Status changes:** any status can be set except on a Resolved record, and setting the same status again is rejected. Resolving a record auto-resolves its alert (FR-81). Every status change is written to the audit log with old status, new status, user and time (FR-52).
+- **`assign`:** built as drawn in the catalog, although no SRS row asks for it; it requires an active Dispatcher.
+- **Vessel status:** a help request does not set the vessel to `UNDER_ASSISTANCE`, because no SRS row asks for it. The "help requested" map colour (FR-54) comes from open requests.
+- **Events:**
+  - `FleetEventType.INCIDENT_REPORTED` carries either an `Incident` or an `AssistanceRequest`; the Javadoc was updated (`d675382`).
+  - `CHAT_MESSAGE` carries the `ChatMessage`.
+- **Chat access:** a Dispatcher may use any vessel's chat, an operator only the assigned vessel's. Administrators have no chat. A message belongs to at most one incident or help request of the same vessel.
+- **Known limitation, fixed in row 13:** the alert's own event was published before the incident's transaction committed.
