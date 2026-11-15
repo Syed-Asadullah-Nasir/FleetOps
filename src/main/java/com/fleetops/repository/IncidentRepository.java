@@ -14,4 +14,13 @@ public interface IncidentRepository extends Repository<Incident, Integer> {
      * @return the incidents, newest first, possibly empty
      */
     List<Incident> findOpen();
+
+    /**
+     * Returns all incidents of a vessel, including resolved ones, so that the Vessel Operator can see their
+     * own reports and the responses (FR-51).
+     *
+     * @param vesselId the id of the vessel
+     * @return the incidents, newest first, possibly empty
+     */
+    List<Incident> findByVessel(int vesselId);
 }

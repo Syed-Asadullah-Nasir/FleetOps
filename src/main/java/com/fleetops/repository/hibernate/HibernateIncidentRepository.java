@@ -25,4 +25,10 @@ public class HibernateIncidentRepository extends HibernateRepository<Incident, I
         return list("from Incident i where i.status <> com.fleetops.domain.enums.IncidentStatus.RESOLVED "
                 + "order by i.reportedAt desc, i.incidentId desc");
     }
+
+    @Override
+    public List<Incident> findByVessel(int vesselId) {
+        return list("from Incident i where i.vessel.vesselId = :vesselId order by i.reportedAt desc, i.incidentId desc",
+                "vesselId", vesselId);
+    }
 }
