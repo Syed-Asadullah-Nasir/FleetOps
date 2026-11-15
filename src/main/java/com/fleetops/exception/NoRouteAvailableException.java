@@ -16,6 +16,9 @@ public class NoRouteAvailableException extends FleetOpsException {
     /** The end of the requested route, as shown to the user. */
     private final String destination;
 
+    /** Why there is no route, in plain words. */
+    private final String reason;
+
     /**
      * Creates the exception.
      *
@@ -27,6 +30,16 @@ public class NoRouteAvailableException extends FleetOpsException {
         super("No route available from " + origin + " to " + destination + ": " + reason);
         this.origin = origin;
         this.destination = destination;
+        this.reason = reason;
+    }
+
+    /**
+     * Returns why there is no route, without the origin and destination.
+     *
+     * @return the reason in plain words
+     */
+    public String getReason() {
+        return reason;
     }
 
     /**
