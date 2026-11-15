@@ -74,6 +74,11 @@ class ImportServiceTest {
                 transactions++;
                 return work.get();
             }
+
+            @Override
+            public void afterCommit(Runnable action) {
+                action.run();
+            }
         };
         service = new ImportService(unitOfWork, vessels, ports, new PositionCheck(settings), auth);
         when(auth.currentUser()).thenReturn(ADMIN);
