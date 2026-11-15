@@ -130,6 +130,7 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 ## AuditService
 
 - `+record(user: User, type: AuditEntityType, id: int, action: String): void`
+- `+record(user: User, type: AuditEntityType, id: int, action: String, oldValue: String, newValue: String): void`
 - `+history(type: AuditEntityType, id: int): List<AuditLog>`
 
 ## AuthenticationException
@@ -182,6 +183,15 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - `+begin(): void`
 - `+commit(): void`
 - `+rollback(): void`
+
+## DivertOption
+
+A port a voyage can be diverted to (FR-28); a record in `service.voyage`.
+
+- `-port: Port`
+- `-route: RouteResult`
+- `-fuel: FuelCheck`
+- `+selectableWithoutOverride(): boolean` (false if the fuel cannot reach the port, FR-79)
 
 ## DispatcherDashboard
 
@@ -419,8 +429,10 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `-origin: String`
 - `-destination: String`
 - `+NoRouteAvailableException(origin: String, destination: String, reason: String)`
+- `-reason: String`
 - `+getOrigin(): String`
 - `+getDestination(): String`
+- `+getReason(): String`
 
 ## OperatorConsole
 
@@ -581,11 +593,16 @@ Package-private helper in `strategy.route` that holds the JTS geometry.
 
 ## RoutingService
 
+A position just outside the navigable water but within the FR-14 tolerance is moved onto the water before routing. "No route available" reasons start with the cause (FR-75): `CAUSE_BLOCKED` or `CAUSE_NO_CONNECTION`.
+
 - `-strategy: RouteStrategy`
 - `-exitStrategy: RouteStrategy`
 - `+calculate(vessel: Vessel, destination: Port): RouteResult`
+- `+calculate(origin: Port, destination: Port): RouteResult`
+- `+calculate(from: GeoPoint, destination: Port): RouteResult`
+- `+calculateIgnoringZones(from: GeoPoint, destination: Port): RouteResult`
 - `+setStrategy(routeStrategy: RouteStrategy): void`
-- `+calculateExit(vessel: Vessel): RouteResult`
+- `+calculateExit(vessel: Vessel, destination: Port): RouteResult`
 
 ## «interface» Serializable
 
@@ -726,6 +743,7 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 - `-originPoint: GeoPoint`
 - `-fuelSufficient: boolean`
 - `-fuelShortfallT: double`
+- `-routeMessage: String` (transient, not stored: the last route message, for example why no route is available)
 - `+hold(): void`
 - `+divert(newRoute: List<Waypoint>): void`
 - `+override(reason: String): void`
@@ -768,14 +786,20 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 
 ## VoyageService
 
-- `+planVoyage(vesselId: int, originId: int, destinationId: int): Voyage`
+Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-transit and diverted voyages (FR-30). `updateProgress` and FR-80 come with row 13 (simulated clock).
+
+- `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage` (originPortId 0 = the vessel's current position)
+- `+editVoyage(voyageId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`
+- `+start(voyageId: int): void`
 - `+hold(voyageId: int): void`
-- `+divert(voyageId: int): Voyage`
+- `+divertOptions(voyageId: int): List<DivertOption>`
+- `+divert(voyageId: int, portId: int, overrideReason: String): Voyage`
 - `+overrideRoute(voyageId: int, reason: String): void`
-- `+updateProgress(voyageId: int, percent: double): void`
+- `+updateProgress(voyageId: int, percent: double): void` (row 13)
 - `+cancel(voyageId: int): void`
 - `+recalculate(voyageId: int): Voyage`
 - `+requestExitRoute(voyageId: int): Voyage`
+- `+onEvent(fleetEvent: FleetEvent): void`
 
 ## «enumeration» VoyageStatus
 
@@ -846,6 +870,11 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 - RestrictedAreaService -> FleetEventPublisher
 - VoyageService -> VoyageRepository
 - VoyageService -> VesselRepository
+- VoyageService -> PortRepository
+- VoyageService -> UnitOfWork
+- VoyageService -> FleetEventPublisher
+- VoyageService -> FleetEventListener «implements»
+- VoyageService -> DivertOption «create»
 - IncidentService -> IncidentRepository
 - ChatService -> ChatRepository
 - ReportService -> ReportRepository
@@ -943,6 +972,7 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 - FuelService -> FuelCheck «create»
 - RoutingService -> RestrictedAreaRepository
 - RoutingService -> PortRepository
+- RoutingService -> PositionCheck
 - ImportService -> VesselRepository
 - ImportService -> PortRepository
 - AssistanceRequestRepository -> Repository

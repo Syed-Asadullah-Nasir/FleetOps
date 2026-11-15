@@ -41,6 +41,7 @@ class ExceptionsTest {
 
         assertEquals("Doha", e.getOrigin());
         assertEquals("Muscat", e.getDestination());
+        assertEquals("the strait is blocked.", e.getReason());
         assertEquals("No route available from Doha to Muscat: the strait is blocked.", e.getMessage());
         assertTrue(e instanceof FleetOpsException);
     }

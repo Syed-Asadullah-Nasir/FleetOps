@@ -1,0 +1,657 @@
+package com.fleetops.service.voyage;
+
+import com.fleetops.domain.enums.AuditEntityType;
+import com.fleetops.domain.enums.Role;
+import com.fleetops.domain.enums.RouteStatus;
+import com.fleetops.domain.enums.VesselStatus;
+import com.fleetops.domain.enums.VoyageEventType;
+import com.fleetops.domain.enums.VoyageStatus;
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.Port;
+import com.fleetops.domain.model.User;
+import com.fleetops.domain.model.Vessel;
+import com.fleetops.domain.model.Voyage;
+import com.fleetops.domain.model.VoyageEvent;
+import com.fleetops.exception.NoRouteAvailableException;
+import com.fleetops.exception.ValidationException;
+import com.fleetops.observer.FleetEvent;
+import com.fleetops.observer.FleetEventListener;
+import com.fleetops.observer.FleetEventPublisher;
+import com.fleetops.observer.FleetEventType;
+import com.fleetops.repository.PortRepository;
+import com.fleetops.repository.UnitOfWork;
+import com.fleetops.repository.VesselRepository;
+import com.fleetops.repository.VoyageRepository;
+import com.fleetops.security.AccessControl;
+import com.fleetops.service.admin.AuditService;
+import com.fleetops.service.auth.AuthService;
+import com.fleetops.service.fleet.PositionCheck;
+import com.fleetops.strategy.route.RouteResult;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * Plans and changes voyages (FR-23 to FR-32, FR-74, FR-77).
+ *
+ * <p>All actions are for the Dispatcher and each method checks the role itself (NFR-11). Each action
+ * saves the voyage with its route, a voyage event and, where needed, the vessel's status and an audit
+ * entry in one transaction (NFR-07). Whenever the route changes the fuel check is repeated (FR-36). After
+ * the transaction a {@link FleetEventType#VOYAGE_CHANGED} event is published with the voyage, so the map
+ * and the alerts can follow (FR-26, FR-35).
+ *
+ * <p>"No route available" is not an error here: the voyage is saved with the route status
+ * {@link RouteStatus#NO_ROUTE}, no route through a restricted area, and the reason in
+ * {@link Voyage#getRouteMessage()}, so the planner can offer hold, divert or override (FR-26, FR-27).
+ */
+public class VoyageService implements FleetEventListener {
+
+    /** Longest note of a voyage event; the same as the database column. */
+    public static final int MAX_NOTE_LENGTH = 255;
+
+    private static final Logger LOGGER = Logger.getLogger(VoyageService.class.getName());
+
+    /** Voyages whose route follows a change of a restricted area automatically (FR-30). */
+    private static final Set<VoyageStatus> AUTO_RECALCULATED =
+            EnumSet.of(VoyageStatus.PLANNED, VoyageStatus.IN_TRANSIT, VoyageStatus.DIVERTED);
+
+    private final VoyageRepository voyages;
+    private final VesselRepository vessels;
+    private final PortRepository ports;
+    private final RoutingService routing;
+    private final FuelService fuel;
+    private final AuditService audit;
+    private final PositionCheck positions;
+    private final UnitOfWork work;
+    private final FleetEventPublisher events;
+    private final AuthService auth;
+
+    /**
+     * Creates the service.
+     *
+     * @param voyages where voyages are stored
+     * @param vessels where vessels are stored
+     * @param ports where ports are stored
+     * @param routing calculates routes
+     * @param fuel checks the fuel
+     * @param audit records overrides (NFR-13)
+     * @param positions gives the position tolerance, used to tell whether two places are the same
+     * @param work runs several saves in one transaction
+     * @param events told when a voyage changed
+     * @param auth tells who is logged in
+     */
+    public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
+            FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
+            AuthService auth) {
+        this.voyages = Objects.requireNonNull(voyages, "voyages");
+        this.vessels = Objects.requireNonNull(vessels, "vessels");
+        this.ports = Objects.requireNonNull(ports, "ports");
+        this.routing = Objects.requireNonNull(routing, "routing");
+        this.fuel = Objects.requireNonNull(fuel, "fuel");
+        this.audit = Objects.requireNonNull(audit, "audit");
+        this.positions = Objects.requireNonNull(positions, "positions");
+        this.work = Objects.requireNonNull(work, "work");
+        this.events = Objects.requireNonNull(events, "events");
+        this.auth = Objects.requireNonNull(auth, "auth");
+    }
+
+    /**
+     * Plans a voyage and calculates its route (FR-23 to FR-25). If no route exists the voyage is still
+     * saved, with the route status No route and the reason in {@link Voyage#getRouteMessage()} (FR-26).
+     *
+     * @param vesselId the vessel
+     * @param originPortId the origin port, or {@code 0} to start from the vessel's current position
+     * @param destinationId the destination port
+     * @param departureTime when the voyage starts
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the vessel or a port does not exist or is not usable, the vessel is
+     *         retired, has an invalid position, no fuel or another active voyage, the departure time is
+     *         missing, or origin and destination are the same place (FR-24, FR-71, FR-74, FR-77)
+     */
+    public Voyage planVoyage(int vesselId, int originPortId, int destinationId, LocalDateTime departureTime) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Vessel vessel = loadVessel(vesselId);
+            requireAssignable(vessel, 0);
+            Port origin = originPortId == 0 ? null : loadPort(originPortId, "originPortId");
+            Port destination = loadPort(destinationId, "destinationId");
+            requireDifferentPlaces(vessel, origin, destination);
+            Voyage voyage = new Voyage(vessel, origin, destination, dispatcher, requireDeparture(departureTime));
+            if (origin == null) {
+                voyage.setOriginPoint(vessel.getPosition());
+            }
+            tryRoute(voyage, () -> origin == null ? routing.calculate(vessel, destination) : routing.calculate(origin, destination));
+            addEvent(voyage, dispatcher, VoyageEventType.CREATED, voyage.getRouteMessage());
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
+    /**
+     * Changes the origin, destination and departure time of a planned voyage and calculates its route
+     * again (FR-32).
+     *
+     * @param voyageId the voyage
+     * @param originPortId the origin port, or {@code 0} to start from the vessel's current position
+     * @param destinationId the destination port
+     * @param departureTime when the voyage starts
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException as for {@link #planVoyage}, or if the voyage is not Planned any more
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage editVoyage(int voyageId, int originPortId, int destinationId, LocalDateTime departureTime) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            if (voyage.getStatus() != VoyageStatus.PLANNED || started(voyage)) {
+                throw new ValidationException("status", "Only a planned voyage that has not started can be edited.");
+            }
+            Vessel vessel = voyage.getVessel();
+            requireAssignable(vessel, voyageId);
+            Port origin = originPortId == 0 ? null : loadPort(originPortId, "originPortId");
+            Port destination = loadPort(destinationId, "destinationId");
+            requireDifferentPlaces(vessel, origin, destination);
+            voyage.setOrigin(origin);
+            voyage.setOriginPoint(origin == null ? vessel.getPosition() : null);
+            voyage.setDestination(destination);
+            voyage.setDepartureTime(requireDeparture(departureTime));
+            voyage.setOverrideReason(null);
+            tryRoute(voyage, () -> origin == null ? routing.calculate(vessel, destination) : routing.calculate(origin, destination));
+            addEvent(voyage, dispatcher, VoyageEventType.RECALCULATED, "Voyage edited. " + voyage.getRouteMessage());
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
+    /**
+     * Starts a planned or diverted voyage that has a route: the voyage becomes In Transit and the vessel
+     * On Voyage (FR-31).
+     *
+     * @param voyageId the voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist, has already started, is held or finished,
+     *         or has no route
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public void start(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            boolean startable = voyage.getStatus() == VoyageStatus.PLANNED || voyage.getStatus() == VoyageStatus.DIVERTED;
+            if (!startable || started(voyage)) {
+                throw new ValidationException("status", "Only a planned voyage that has not started yet can be started.");
+            }
+            if (voyage.getRouteStatus() == RouteStatus.NO_ROUTE) {
+                throw new ValidationException("routeStatus",
+                        "This voyage has no route. Please hold it, divert it to a reachable port or override first.");
+            }
+            voyage.setStatus(VoyageStatus.IN_TRANSIT);
+            Vessel vessel = voyage.getVessel();
+            vessel.setStatus(VesselStatus.ON_VOYAGE);
+            vessels.save(vessel);
+            addEvent(voyage, dispatcher, VoyageEventType.STARTED, null);
+            return voyages.save(voyage);
+        });
+        published(saved);
+    }
+
+    /**
+     * Cancels a voyage that is not finished yet (FR-32, FR-76). The vessel becomes Idle again unless it is
+     * under assistance or has an invalid position.
+     *
+     * @param voyageId the voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is already completed or cancelled
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public void cancel(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            voyage.setStatus(VoyageStatus.CANCELLED);
+            Vessel vessel = voyage.getVessel();
+            if (vessel.getStatus() == VesselStatus.ON_VOYAGE || vessel.getStatus() == VesselStatus.HELD) {
+                vessel.setStatus(VesselStatus.IDLE);
+                vessels.save(vessel);
+            }
+            addEvent(voyage, dispatcher, VoyageEventType.CANCELLED, null);
+            return voyages.save(voyage);
+        });
+        published(saved);
+    }
+
+    /**
+     * Holds a voyage: the vessel keeps its position (FR-27). The voyage becomes Held and the vessel Held,
+     * unless the vessel is under assistance.
+     *
+     * @param voyageId the voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist, is already held, or is finished
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public void hold(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            if (voyage.getStatus() == VoyageStatus.HELD) {
+                throw new ValidationException("status", "This voyage is already held.");
+            }
+            voyage.hold();
+            Vessel vessel = voyage.getVessel();
+            if (vessel.getStatus() != VesselStatus.UNDER_ASSISTANCE) {
+                vessel.setStatus(VesselStatus.HELD);
+                vessels.save(vessel);
+            }
+            addEvent(voyage, dispatcher, VoyageEventType.HELD, null);
+            return voyages.save(voyage);
+        });
+        published(saved);
+    }
+
+    /**
+     * Overrides "No route available" (FR-27, FR-29): the voyage gets a route inside the navigable water
+     * that ignores the restricted areas and is marked Overridden. The reason, the Dispatcher and the time
+     * are kept in the voyage history and in the audit log (NFR-13). A held voyage continues.
+     *
+     * @param voyageId the voyage
+     * @param reason why the Dispatcher overrides, required
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished, or the reason is missing or
+     *         too long
+     * @throws NoRouteAvailableException if even the navigable water alone has no connection
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public void overrideRoute(int voyageId, String reason) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String text = requireReason(reason);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            applyRoute(voyage, routing.calculateIgnoringZones(currentStart(voyage), voyage.getDestination()));
+            markOverridden(voyage, dispatcher, text);
+            resumeIfHeld(voyage);
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        published(saved);
+    }
+
+    /**
+     * Lists the ports a voyage can be diverted to (FR-28): every active port other than the destination
+     * (and, before the start, the origin) that can be reached without crossing an active restricted area,
+     * nearest by route first. Each option carries its fuel check; a port the fuel on board plus the reserve
+     * cannot reach may only be chosen through an override (FR-79).
+     *
+     * @param voyageId the voyage
+     * @return the reachable ports ordered by route distance, possibly empty
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished
+     */
+    public List<DivertOption> divertOptions(int voyageId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage voyage = loadVoyage(voyageId);
+        requireUnfinished(voyage);
+        List<DivertOption> options = new ArrayList<>();
+        for (Port port : ports.findAll()) {
+            if (!port.isActive() || port.getPortId() == voyage.getDestination().getPortId() || isPlannedOrigin(voyage, port)) {
+                continue;
+            }
+            try {
+                RouteResult route = routeFromCurrent(voyage, port);
+                options.add(new DivertOption(port, route, fuel.check(route, voyage.getVessel())));
+            } catch (NoRouteAvailableException unreachable) {
+                // not listed: it cannot be reached without crossing an active restricted area (FR-28)
+            }
+        }
+        options.sort(Comparator.comparingDouble(option -> option.route().getDistanceNm()));
+        return options;
+    }
+
+    /**
+     * Diverts a voyage to another port (FR-27, FR-28): the voyage gets the route to that port and the
+     * status Diverted. A port that the fuel on board plus the reserve cannot reach needs an override
+     * reason (FR-79); the voyage is then also marked Overridden and the override is audited (NFR-13). A
+     * held voyage continues.
+     *
+     * @param voyageId the voyage
+     * @param portId the new destination
+     * @param overrideReason why the Dispatcher chooses a port the fuel cannot reach; {@code null} or blank
+     *        otherwise, and ignored when the fuel is sufficient
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage or port does not exist or cannot be used, the port is the
+     *         current destination, or the fuel is not sufficient and no reason was given
+     * @throws NoRouteAvailableException if the port cannot be reached without crossing an active area
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage divert(int voyageId, int portId, String overrideReason) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String reason = overrideReason == null || overrideReason.isBlank() ? null : requireReason(overrideReason);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            Port port = loadPort(portId, "portId");
+            if (port.getPortId() == voyage.getDestination().getPortId()) {
+                throw new ValidationException("portId", "The voyage already goes to " + port.getName() + ".");
+            }
+            RouteResult route = routeFromCurrent(voyage, port);
+            FuelCheck check = fuel.check(route, voyage.getVessel());
+            if (!check.isSufficient() && reason == null) {
+                throw new ValidationException("portId", String.format(Locale.ROOT,
+                        "The fuel on board plus the reserve is not enough to reach %s (%.1f t short). "
+                                + "This port can only be chosen through an override with a written reason.",
+                        port.getName(), check.shortfallT()));
+            }
+            boolean wasHeld = voyage.getStatus() == VoyageStatus.HELD;
+            voyage.setDestination(port);
+            applyRoute(voyage, route);
+            voyage.divert(new ArrayList<>(voyage.getRoute()));
+            voyage.setOverrideReason(null);
+            addEvent(voyage, dispatcher, VoyageEventType.DIVERTED, "Diverted to " + port.getName());
+            if (!check.isSufficient()) {
+                markOverridden(voyage, dispatcher, reason);
+            }
+            Vessel vessel = voyage.getVessel();
+            if (wasHeld && vessel.getStatus() == VesselStatus.HELD) {
+                vessel.setStatus(started(voyage) ? VesselStatus.ON_VOYAGE : VesselStatus.IDLE);
+                vessels.save(vessel);
+            }
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
+    /**
+     * Calculates the route of a voyage again on demand (FR-30), from the vessel's position once the voyage
+     * has started. The fuel check is repeated (FR-36). If a route is found, an override is no longer needed
+     * and a held voyage continues; if not, the voyage gets the route status No route (FR-26).
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage; its route message says what was found
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage recalculate(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            return recalculate(voyage, dispatcher, "Recalculated on request. ");
+        });
+        return published(saved);
+    }
+
+    /**
+     * Gives a vessel inside an active restricted area an exit route (FR-68): an exit leg to the nearest
+     * safe point, marked for the map, then the route to the destination. If there is no exit path, the
+     * voyage gets the route status No route, so hold, divert or override can follow (FR-26, FR-27).
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished, or the vessel is not inside
+     *         an active restricted area
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage requestExitRoute(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            RouteResult route;
+            try {
+                route = routing.calculateExit(voyage.getVessel(), voyage.getDestination());
+            } catch (NoRouteAvailableException e) {
+                clearRoute(voyage, e.getMessage());
+                addEvent(voyage, dispatcher, VoyageEventType.EXIT_ROUTE, voyage.getRouteMessage());
+                return keepMessage(voyage, voyages.save(voyage));
+            }
+            if (!route.getWaypoints().get(0).isExitLeg()) {
+                throw new ValidationException("vesselId", "The vessel " + voyage.getVessel().getName()
+                        + " is not inside an active restricted area. Please recalculate the route instead.");
+            }
+            applyRoute(voyage, route);
+            voyage.setRouteStatus(RouteStatus.ROUTED);
+            voyage.setOverrideReason(null);
+            resumeIfHeld(voyage);
+            addEvent(voyage, dispatcher, VoyageEventType.EXIT_ROUTE, voyage.getRouteMessage());
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
+    /**
+     * Recalculates the routes of planned, in-transit and diverted voyages when a restricted area changes
+     * (FR-30). Held voyages are left for the Dispatcher to recalculate (FR-73) and overridden voyages keep
+     * the route the Dispatcher accepted. The change is recorded for the user who changed the area. A
+     * voyage that cannot be saved is logged and skipped, so the others are still updated.
+     *
+     * @param fleetEvent the event; only {@link FleetEventType#ZONE_CHANGED} is handled
+     */
+    @Override
+    public void onEvent(FleetEvent fleetEvent) {
+        User user = auth.currentUser();
+        if (fleetEvent.getType() != FleetEventType.ZONE_CHANGED || user == null) {
+            return;
+        }
+        for (Voyage candidate : voyages.findActive()) {
+            if (!AUTO_RECALCULATED.contains(candidate.getStatus()) || candidate.getRouteStatus() == RouteStatus.OVERRIDDEN) {
+                continue;
+            }
+            try {
+                published(work.inTransaction(() ->
+                        recalculate(loadVoyage(candidate.getVoyageId()), user, "Recalculated after a restricted area changed. ")));
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "Voyage " + candidate.getVoyageId() + " could not be recalculated", e);
+            }
+        }
+    }
+
+    // --- shared steps --------------------------------------------------------------------------------
+
+    private Voyage recalculate(Voyage voyage, User user, String notePrefix) {
+        if (tryRoute(voyage, () -> routeFromCurrent(voyage, voyage.getDestination()))) {
+            resumeIfHeld(voyage);
+        }
+        addEvent(voyage, user, VoyageEventType.RECALCULATED, notePrefix + voyage.getRouteMessage());
+        return keepMessage(voyage, voyages.save(voyage));
+    }
+
+    /** The route from where the voyage is now: the vessel once started (or planned from it), else the origin port. */
+    private RouteResult routeFromCurrent(Voyage voyage, Port destination) {
+        if (started(voyage) || voyage.getOrigin() == null) {
+            return routing.calculate(voyage.getVessel(), destination);
+        }
+        return routing.calculate(voyage.getOrigin(), destination);
+    }
+
+    private static boolean isPlannedOrigin(Voyage voyage, Port port) {
+        return !started(voyage) && voyage.getOrigin() != null && voyage.getOrigin().getPortId() == port.getPortId();
+    }
+
+    private static String requireReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new ValidationException("reason", "Please write a reason for the override.");
+        }
+        String text = reason.trim();
+        if (text.length() > MAX_NOTE_LENGTH) {
+            throw new ValidationException("reason", "The reason can have at most " + MAX_NOTE_LENGTH + " characters.");
+        }
+        return text;
+    }
+
+    /** Marks the voyage as overridden and records it in the history and the audit log (FR-29, NFR-13). */
+    private void markOverridden(Voyage voyage, User dispatcher, String reason) {
+        RouteStatus before = voyage.getRouteStatus();
+        voyage.override(reason);
+        voyage.setRouteMessage("Overridden: " + reason);
+        addEvent(voyage, dispatcher, VoyageEventType.OVERRIDDEN, reason);
+        audit.record(dispatcher, AuditEntityType.VOYAGE, voyage.getVoyageId(), "OVERRIDE", before.name(), RouteStatus.OVERRIDDEN.name());
+    }
+
+    /**
+     * A held voyage that gets a route again continues: In Transit if it had started, otherwise Planned.
+     * The vessel follows, unless it is under assistance.
+     */
+    private void resumeIfHeld(Voyage voyage) {
+        if (voyage.getStatus() != VoyageStatus.HELD) {
+            return;
+        }
+        boolean underway = started(voyage);
+        voyage.setStatus(underway ? VoyageStatus.IN_TRANSIT : VoyageStatus.PLANNED);
+        Vessel vessel = voyage.getVessel();
+        if (vessel.getStatus() == VesselStatus.HELD) {
+            vessel.setStatus(underway ? VesselStatus.ON_VOYAGE : VesselStatus.IDLE);
+            vessels.save(vessel);
+        }
+    }
+
+    /** The point the route starts from now: the vessel once the voyage has started, otherwise the origin. */
+    private static GeoPoint currentStart(Voyage voyage) {
+        if (started(voyage) || voyage.getOrigin() == null) {
+            return voyage.getVessel().getPosition();
+        }
+        return voyage.getOrigin().getLocation();
+    }
+
+    private Voyage loadVoyage(int voyageId) {
+        return voyages.findById(voyageId)
+                .orElseThrow(() -> new ValidationException("voyageId", "The voyage no longer exists. Please reload the list."));
+    }
+
+    private Vessel loadVessel(int vesselId) {
+        return vessels.findById(vesselId)
+                .orElseThrow(() -> new ValidationException("vesselId", "The vessel no longer exists. Please reload the list."));
+    }
+
+    private Port loadPort(int portId, String field) {
+        Port port = ports.findById(portId)
+                .orElseThrow(() -> new ValidationException(field, "The port no longer exists. Please reload the list."));
+        if (!port.isActive()) {
+            throw new ValidationException(field, "The port " + port.getName() + " is not in use. Please choose another port.");
+        }
+        return port;
+    }
+
+    private static void requireUnfinished(Voyage voyage) {
+        if (voyage.getStatus() == VoyageStatus.COMPLETED || voyage.getStatus() == VoyageStatus.CANCELLED) {
+            throw new ValidationException("status", "This voyage is already " + voyage.getStatus().name().toLowerCase()
+                    + " and cannot be changed.");
+        }
+    }
+
+    /** FR-24, FR-71, FR-77: a vessel can take a voyage only if it is usable and has no other active one. */
+    private void requireAssignable(Vessel vessel, int ownVoyageId) {
+        if (vessel.getStatus() == VesselStatus.RETIRED) {
+            throw new ValidationException("vesselId", "The vessel " + vessel.getName() + " is retired and cannot be assigned.");
+        }
+        if (vessel.getStatus() == VesselStatus.POSITION_INVALID) {
+            throw new ValidationException("vesselId", "The position of " + vessel.getName()
+                    + " lies outside the navigable water. An Administrator must correct it first.");
+        }
+        boolean busy = voyages.findByVessel(vessel.getVesselId()).stream()
+                .anyMatch(v -> v.getVoyageId() != ownVoyageId && v.getStatus() != VoyageStatus.COMPLETED
+                        && v.getStatus() != VoyageStatus.CANCELLED);
+        if (busy) {
+            throw new ValidationException("vesselId", "The vessel " + vessel.getName()
+                    + " already has an active voyage. It must be completed or cancelled first.");
+        }
+        fuel.requireFuelOnBoard(vessel);
+    }
+
+    /** FR-74: origin and destination must not be the same place. */
+    private void requireDifferentPlaces(Vessel vessel, Port origin, Port destination) {
+        boolean same = origin != null ? origin.getPortId() == destination.getPortId()
+                : vessel.getPosition().distanceNmTo(destination.getLocation()) <= positions.toleranceNm();
+        if (same) {
+            throw new ValidationException("destinationId",
+                    "The origin and the destination are the same place. Please choose another destination.");
+        }
+    }
+
+    private static LocalDateTime requireDeparture(LocalDateTime departureTime) {
+        if (departureTime == null) {
+            throw new ValidationException("departureTime", "Please choose a departure time.");
+        }
+        return departureTime;
+    }
+
+    /** Tells whether the voyage has been started, so its route begins at the vessel's position. */
+    private static boolean started(Voyage voyage) {
+        return voyage.getHistory().stream().anyMatch(e -> e.getEventType() == VoyageEventType.STARTED);
+    }
+
+    /**
+     * Calculates and applies a route. If there is none, the route is cleared and the voyage gets the route
+     * status No route (FR-26); the reason is kept in the route message.
+     *
+     * @return {@code true} if a route was found
+     */
+    private boolean tryRoute(Voyage voyage, Supplier<RouteResult> calculation) {
+        try {
+            applyRoute(voyage, calculation.get());
+            voyage.setRouteStatus(RouteStatus.ROUTED);
+            voyage.setOverrideReason(null);
+            return true;
+        } catch (NoRouteAvailableException e) {
+            clearRoute(voyage, e.getMessage());
+            return false;
+        }
+    }
+
+    /** Puts a route on the voyage with its distance, arrival time and fuel check (FR-25, FR-34, FR-36). */
+    private void applyRoute(Voyage voyage, RouteResult route) {
+        voyage.setRoute(new ArrayList<>(route.getWaypoints()));
+        voyage.setDistanceNm(route.getDistanceNm());
+        LocalDateTime from = started(voyage) ? LocalDateTime.now() : voyage.getDepartureTime();
+        double speed = voyage.getVessel().getSpeedKnots();
+        voyage.setEta(speed > 0 ? from.plusSeconds(Math.round(route.getDistanceNm() / speed * 3600)) : null);
+        FuelCheck check = fuel.check(route, voyage.getVessel());
+        voyage.setEstFuelT(check.estimateT());
+        voyage.setFuelSufficient(check.isSufficient());
+        voyage.setFuelShortfallT(check.shortfallT());
+        voyage.setRouteMessage(check.isSufficient() ? route.getMessage()
+                : route.getMessage() + String.format(Locale.ROOT,
+                        " Not enough fuel: %.1f t short of the %.1f t needed with the reserve.", check.shortfallT(), check.requiredT()));
+    }
+
+    /** Removes the route, so nothing is drawn through a restricted area (FR-26). */
+    private static void clearRoute(Voyage voyage, String message) {
+        voyage.setRoute(new ArrayList<>());
+        voyage.setRouteStatus(RouteStatus.NO_ROUTE);
+        voyage.setDistanceNm(null);
+        voyage.setEta(null);
+        voyage.setEstFuelT(null);
+        voyage.setFuelSufficient(null);
+        voyage.setFuelShortfallT(null);
+        voyage.setRouteMessage(message);
+    }
+
+    private static void addEvent(Voyage voyage, User user, VoyageEventType type, String note) {
+        String text = note == null || note.length() <= MAX_NOTE_LENGTH ? note : note.substring(0, MAX_NOTE_LENGTH);
+        voyage.getHistory().add(new VoyageEvent(voyage, user, type, text));
+    }
+
+    /** The route message is not stored, so it is copied to the object returned by the save. */
+    private static Voyage keepMessage(Voyage source, Voyage saved) {
+        saved.setRouteMessage(source.getRouteMessage());
+        return saved;
+    }
+
+    private Voyage published(Voyage voyage) {
+        events.publish(new FleetEvent(FleetEventType.VOYAGE_CHANGED, voyage));
+        return voyage;
+    }
+}
