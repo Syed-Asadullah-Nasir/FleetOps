@@ -184,7 +184,7 @@ None.
 - **Exit route (FR-68):**
   - A vessel inside an area first sails to the nearest safe point that can be reached without crossing land. Both points of that leg are marked `exitLeg`.
   - The normal route follows from there. With no exit path there is no route.
-- **Margin:** 0.005° (about 0.3 NM), so routes keep clear of area edges. A side effect: gaps narrower than about 0.6 NM between an area and the coast are closed.
+- **Margin:** 0.005° (about 0.3 NM), so a route passes an area at a small distance instead of touching its edge. It is small enough that the narrowest channel of the TA's Strait of Hormuz (about 1.3 NM) stays open while no area is active there.
 - **Speed (NFR-01):** tested on the TA data. All 15 vessels to all 10 ports take about 1.6 s in total, each well under 3 s.
 
 ---
