@@ -75,6 +75,54 @@ public class RestrictedAreaService {
     }
 
     /**
+     * Changes the shape and details of a restricted area (FR-18): name, description, risk level and
+     * corners. Whether the area is active is not changed here; use {@link #setActive(int, boolean)}.
+     *
+     * <p>{@code area} should be the object the user loaded and edited. Its version is used to detect
+     * that someone else saved the area in the meantime (FR-83).
+     *
+     * @param area the edited area; its id says which area is changed
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException as for {@link #createArea}, or if the area no longer exists
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
+     */
+    public void update(RestrictedArea area) {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        Objects.requireNonNull(area, "area");
+        RestrictedArea stored = load(area.getAreaId());
+        stored.setName(checkName(area.getName(), stored.getAreaId()));
+        stored.setDescription(Inputs.optionalText(area.getDescription(), "description", "The description", MAX_DESCRIPTION_LENGTH));
+        stored.setRiskLevel(checkRisk(area.getRiskLevel()));
+        stored.setVertices(checkVertices(area.getVertices()));
+        stored.setVersion(area.getVersion());
+        publishChange(areas.save(stored));
+    }
+
+    /**
+     * Activates or deactivates a restricted area (FR-19). Only active areas are used in route calculation
+     * and conflict checks. Nothing happens if the area already has the wanted state.
+     *
+     * @param areaId the id of the area
+     * @param active {@code true} to activate, {@code false} to deactivate
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException if the area does not exist
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
+     */
+    public void setActive(int areaId, boolean active) {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        RestrictedArea area = load(areaId);
+        if (area.isActive() == active) {
+            return;
+        }
+        if (active) {
+            area.activate();
+        } else {
+            area.deactivate();
+        }
+        publishChange(areas.save(area));
+    }
+
+    /**
      * Returns the active restricted areas, the only ones used in route calculation and conflict checks
      * (FR-19), with their names and risk levels for the map (FR-22).
      *
