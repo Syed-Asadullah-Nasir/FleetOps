@@ -131,3 +131,73 @@ The `user` parameters were dropped: the services take the logged-in user from `A
   - `CHAT_MESSAGE` carries the `ChatMessage`.
 - **Chat access:** a Dispatcher may use any vessel's chat, an operator only the assigned vessel's. Administrators have no chat. A message belongs to at most one incident or help request of the same vessel.
 - **Known limitation, fixed in row 13:** the alert's own event was published before the incident's transaction committed.
+
+---
+
+## Row 13: simulated clock (`feature/simulation-clock`, PR #15)
+
+### Tables and columns (migration M002)
+
+| Table | Column | Phase 1 | Now |
+|---|---|---|---|
+| `vessels` | `position_updated_at` | (none) | `DATETIME NULL`: when the position last changed; FR-80 compares a progress update with it (`def4fdd`) |
+
+### Changed signatures (catalog updated in `8fe1946`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `VoyageService` | `+updateProgress(voyageId: int, percent: double): void` | `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel`. The old one could not express FR-58 (position, speed, fuel, status) or the FR-80 confirmation. It acts on the operator's own vessel; the status may be In Transit, Held or null. |
+| `SimulationService` | `-tickSeconds: int`, `-running: boolean`, `start`, `stop`, `tick`, `resume`, `setSpeed` | Constants `TICK_SECONDS = 1`, `DEFAULT_SPEED = 600`, `MIN_SPEED = 1`, `MAX_SPEED = 3600`, `HEARTBEAT_SECONDS = 30`; `-speed: double`, `-running: boolean`; the same five methods, with `stop()` now shutting the clock's executor down |
+
+### New members (catalog updated in `8fe1946`, unless noted)
+- **`SimulationService`:**
+  - Constructors with a `Clock`, and with a `Clock` and a `Supplier<ScheduledExecutorService>`.
+  - `+getSpeed(): double`, `+isRunning(): boolean`.
+  - `+startHeartbeat(): void`, `+shutdownHeartbeat(): void`, `+checkReminders(): void`.
+- **`VoyageService`:**
+  - `+completeArrival(voyageId: int): Voyage` and `+holdOutOfFuel(voyageId: int): Voyage`, for the clock; they need only a login.
+  - A constructor overload that takes a `Clock`. Not in the catalog; constructors are not drawn there.
+- **`AlertService`:** `+raiseCritical(alert: Alert): Optional<Alert>`.
+- **`Vessel`:**
+  - `-positionUpdatedAt: LocalDateTime`, `+moveTo(target: GeoPoint, at: LocalDateTime): void`.
+  - Its getter and setter, which are not drawn.
+- **`UnitOfWork`:** now has its own catalog section, with `+inTransaction(work: Supplier<T>): T` (from row 6) and the new `+afterCommit(action: Runnable): void`.
+- **`ConflictDetectionService`:** `+OUT_OF_FUEL_PREFIX: String = "Out of fuel: "`.
+
+### New classes
+- **`ConfirmationRequiredException`** (`exception`, in the catalog): `-distanceNm`, `-limitNm`, `+getDistanceNm()`, `+getLimitNm()`; thrown by `updateProgress` for an implausible jump (FR-80).
+- **`RouteProgress`** (package-private, `service.voyage`, in the catalog): `~advance(...)` returns a `Step` record with position, heading, distance, path, remaining route and arrival; `~bearing(...)`.
+- **Test support only:** `FakeUnitOfWork` and `MutableClock`.
+
+### Relationship arrows (catalog updated in `8fe1946`)
+- `SimulationService -> VesselService` became `SimulationService -> VesselRepository`; the clock saves vessels directly.
+- Added: `SimulationService -> VoyageRepository`, `-> FuelService`, `-> AlertService`, `-> UnitOfWork`.
+- `SimulationService -> ConflictDetectionService` is now marked "via VESSEL_MOVED events". The clock never calls it directly; `ConflictDetectionService` listens to the events.
+
+### Behaviour decisions
+- **One transaction per vessel within a tick:** a version conflict skips only that vessel for that beat and the others still move (FR-83). A vessel's events go through `FleetEventPublisher` only after its own commit.
+- **Events after commit:** `UnitOfWork.afterCommit` runs an action after the outermost transaction commits and drops it on rollback. `AlertService` now announces alerts through it, which fixes the row 12 limitation.
+- **Who moves (FR-70):**
+  - Only a voyage In Transit or Diverted, with a route, whose vessel is On Voyage and has a speed above zero.
+  - A held voyage never moves, even if its vessel still shows On Voyage.
+  - Planned or route-less voyages, and retired, invalid or assisted vessels, do not move.
+- **Movement and fuel (FR-57):**
+  - A vessel advances by speed × simulated step, the heading follows the leg, and positions move on straight lines in latitude and longitude.
+  - Fuel per step is the fuel strategy's estimate for the path sailed (distance × burn rate by default).
+- **Arrival (FR-59):** the voyage becomes Completed and the vessel Idle.
+- **Low fuel during the voyage:** too little fuel for the rest of the route plus the reserve raises a low-fuel warning through `AlertService`. The voyage's fuel check is saved only when its result flips.
+- **Running dry (FR-78):** the vessel stops where the fuel ran out, its voyage is held and a critical out-of-fuel alert is raised with `raiseCritical`. The "enough fuel again" auto-resolve never resolves that alert while the fuel on board is zero.
+- **Severity in the "same condition" (FR-44):** an alert's severity is now part of it, so an open warning cannot hide a critical alert of the same type.
+- **Progress updates (FR-58, FR-80):**
+  - Rejected for a vessel without an active voyage, and for a position outside the water (FR-71).
+  - A jump farther than the vessel's speed allows since `position_updated_at` throws `ConfirmationRequiredException` until it is sent again confirmed. Without a previous time there is no check.
+  - Held holds the voyage. In Transit continues a held voyage only if it had started and has a route.
+- **The clock acts as the system:** `completeArrival` and `holdOutOfFuel` need only a login, and the logged-in user is recorded. The clock does nothing while nobody is logged in.
+- **Clock control (FR-57, FR-87):**
+  - The clock starts paused and runs on its own `ScheduledExecutorService`, never the Swing thread.
+  - The Dispatcher starts, stops, resumes and sets the speed: 1 to 3600 times real time, default 600 (FR-57 lists no fixed speeds).
+  - `stop()` shuts the executor down: shutdown, wait up to 5 s, then shutdownNow. A failing beat is logged and does not cancel the next ones.
+- **Reminder heartbeat (FR-82):** a separate heartbeat checks for unanswered help requests every 30 s, also while the clock is stopped. Its start-up wiring is pending in row 16.
+- **Plan changes:**
+  - FR-66 (list the vessels inside an area and confirm) was given to row 18.
+  - The start-up wiring was added to row 16: subscribe `VoyageService` and `ConflictDetectionService`, start the heartbeat, and stop the clock and heartbeat on exit.
