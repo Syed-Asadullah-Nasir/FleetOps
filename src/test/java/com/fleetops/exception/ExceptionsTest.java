@@ -47,6 +47,17 @@ class ExceptionsTest {
     }
 
     @Test
+    void confirmationRequiredGivesBothDistancesInPlainWords() {
+        ConfirmationRequiredException e = new ConfirmationRequiredException(42.25, 7.0);
+
+        assertEquals(42.25, e.getDistanceNm());
+        assertEquals(7.0, e.getLimitNm());
+        assertEquals("The new position is 42.3 NM from the previous one, but the vessel could only have travelled "
+                + "7.0 NM since then. Please confirm that the position is correct.", e.getMessage());
+        assertTrue(e instanceof FleetOpsException);
+    }
+
+    @Test
     void concurrentUpdateKeepsTheTechnicalCause() {
         IllegalStateException cause = new IllegalStateException("stale");
 
