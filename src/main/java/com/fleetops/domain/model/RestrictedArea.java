@@ -325,6 +325,18 @@ public class RestrictedArea implements Serializable {
     }
 
     /**
+     * Returns how far a point lies from the area, for the "approaching restricted area" alert (FR-38).
+     *
+     * @param point the point
+     * @return {@code 0} if the point is inside the area or on its edge, otherwise the distance to the
+     *         nearest edge in nautical miles
+     * @throws IllegalArgumentException if the area has fewer than 3 corners
+     */
+    public double distanceNmTo(GeoPoint point) {
+        return polygon().distanceNmTo(point);
+    }
+
+    /**
      * Activates the area so that it is used in route calculation and conflict checks (FR-19).
      */
     public void activate() {
