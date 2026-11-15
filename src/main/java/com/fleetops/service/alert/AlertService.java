@@ -71,6 +71,9 @@ public class AlertService {
     /** The note of an alert that the system resolved because its condition is gone (FR-81). */
     public static final String AUTO_RESOLVED = "auto-resolved";
 
+    /** Types where every record (incident, help request) is its own condition (FR-47). */
+    private static final Set<AlertType> PER_RECORD_TYPES = EnumSet.of(AlertType.INCIDENT, AlertType.HELP_REQUEST);
+
     /** Types that are critical unless a rule says otherwise. */
     private static final Set<AlertType> CRITICAL_BY_DEFAULT =
             EnumSet.of(AlertType.NO_ROUTE, AlertType.VESSEL_IN_RESTRICTED_AREA, AlertType.HELP_REQUEST_REMINDER);
@@ -437,12 +440,18 @@ public class AlertService {
         return value;
     }
 
-    /** FR-44: an open or acknowledged alert of the same type for the same vessel, voyage and area. */
+    /**
+     * FR-44: an open or acknowledged alert of the same type for the same vessel, voyage and area. For
+     * incidents and help requests each record is its own condition (FR-47), so the message, which names the
+     * record number, must be the same too.
+     */
     private static boolean sameCondition(Alert existing, Alert candidate) {
         return existing.getStatus() != AlertStatus.RESOLVED
                 && existing.getType() == candidate.getType()
                 && voyageId(existing) == voyageId(candidate)
-                && areaId(existing) == areaId(candidate);
+                && areaId(existing) == areaId(candidate)
+                && (!PER_RECORD_TYPES.contains(candidate.getType())
+                        || Objects.equals(existing.getMessage(), cut(candidate.getMessage().trim())));
     }
 
     private static int voyageId(Alert alert) {
