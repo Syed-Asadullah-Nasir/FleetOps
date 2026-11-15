@@ -3,6 +3,7 @@ package com.fleetops.service.alert;
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.AuditEntityType;
+import com.fleetops.domain.enums.IncidentSeverity;
 import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.VesselStatus;
@@ -28,6 +29,8 @@ import com.fleetops.security.AccessControl;
 import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -316,6 +319,70 @@ public class IncidentService {
         }
         publish(saved);
         return saved;
+    }
+
+    /**
+     * Lists incidents for the Dispatcher, newest first, optionally filtered (FR-49).
+     *
+     * @param status only this status, or {@code null} for all
+     * @param severity only this severity, or {@code null} for all
+     * @param vesselId only incidents of this vessel, or {@code null} for all
+     * @return the matching incidents, resolved ones included
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     */
+    public List<Incident> listIncidents(IncidentStatus status, IncidentSeverity severity, Integer vesselId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        return incidents.findAll().stream()
+                .filter(i -> status == null || i.getStatus() == status)
+                .filter(i -> severity == null || i.getSeverity() == severity)
+                .filter(i -> vesselId == null || i.getVessel().getVesselId() == vesselId)
+                .sorted(Comparator.comparing(Incident::getReportedAt).reversed().thenComparing(Incident::getIncidentId, Comparator.reverseOrder()))
+                .toList();
+    }
+
+    /**
+     * Lists help requests for the Dispatcher, newest first, optionally filtered (FR-49). Help requests have
+     * no severity, so they cannot be filtered by it.
+     *
+     * @param status only this status, or {@code null} for all
+     * @param vesselId only requests of this vessel, or {@code null} for all
+     * @return the matching help requests, resolved ones included
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     */
+    public List<AssistanceRequest> listRequests(IncidentStatus status, Integer vesselId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        return requests.findAll().stream()
+                .filter(r -> status == null || r.getStatus() == status)
+                .filter(r -> vesselId == null || r.getVessel().getVesselId() == vesselId)
+                .sorted(Comparator.comparing(AssistanceRequest::getCreatedAt).reversed()
+                        .thenComparing(AssistanceRequest::getRequestId, Comparator.reverseOrder()))
+                .toList();
+    }
+
+    /**
+     * Returns the incidents of the Vessel Operator's own vessel with their status and the Dispatchers'
+     * responses (FR-51).
+     *
+     * @return the incidents, newest first
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Vessel Operator
+     * @throws ValidationException if the account is not linked to a vessel or the vessel is retired (FR-85)
+     */
+    public List<Incident> myIncidents() {
+        User operator = AccessControl.requireRole(auth.currentUser(), Role.VESSEL_OPERATOR);
+        return incidents.findByVessel(ownVessel(operator).getVesselId());
+    }
+
+    /**
+     * Returns the help requests of the Vessel Operator's own vessel with their status and the Dispatchers'
+     * responses (FR-51).
+     *
+     * @return the help requests, newest first
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Vessel Operator
+     * @throws ValidationException if the account is not linked to a vessel or the vessel is retired (FR-85)
+     */
+    public List<AssistanceRequest> myRequests() {
+        User operator = AccessControl.requireRole(auth.currentUser(), Role.VESSEL_OPERATOR);
+        return requests.findByVessel(ownVessel(operator).getVesselId());
     }
 
     // --- shared steps --------------------------------------------------------------------------------
