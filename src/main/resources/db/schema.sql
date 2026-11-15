@@ -38,6 +38,7 @@ CREATE TABLE vessels (
     current_lng        DECIMAL(9,6)  NOT NULL,
     status             ENUM('IDLE', 'ON_VOYAGE', 'HELD', 'UNDER_ASSISTANCE', 'RETIRED', 'POSITION_INVALID') NOT NULL,
     heading_deg        DECIMAL(5,2)  NOT NULL,
+    position_updated_at DATETIME     NULL,
     version            INT           NOT NULL,
     CONSTRAINT pk_vessels PRIMARY KEY (vessel_id),
     CONSTRAINT uk_vessels_code UNIQUE (code),

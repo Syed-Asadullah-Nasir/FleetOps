@@ -91,6 +91,25 @@ class VesselTest {
     }
 
     @Test
+    void aNewVesselHasNoPositionTimeUntilItMoves() {
+        assertEquals(null, vessel(100).getPositionUpdatedAt());
+    }
+
+    @Test
+    void moveToRecordsWhenThePositionChanged() {
+        Vessel v = vessel(100);
+        java.time.LocalDateTime at = java.time.LocalDateTime.of(2026, 12, 1, 9, 30);
+
+        v.moveTo(new GeoPoint(26.0, 56.0), at);
+
+        assertEquals(at, v.getPositionUpdatedAt());
+        java.time.LocalDateTime before = java.time.LocalDateTime.now();
+        v.moveTo(new GeoPoint(26.1, 56.1));
+        assertTrue(!v.getPositionUpdatedAt().isBefore(before), "the overload without time uses now");
+        assertThrows(NullPointerException.class, () -> v.moveTo(new GeoPoint(26, 56), null));
+    }
+
+    @Test
     void moveToRejectsNull() {
         assertThrows(NullPointerException.class, () -> vessel(1).moveTo(null));
     }

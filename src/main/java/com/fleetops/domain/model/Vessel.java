@@ -16,6 +16,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
@@ -86,6 +87,10 @@ public class Vessel implements Serializable {
     @AttributeOverride(name = "lat", column = @Column(name = "current_lat", nullable = false))
     @AttributeOverride(name = "lng", column = @Column(name = "current_lng", nullable = false))
     private GeoPoint position;
+
+    /** When the position last changed, or null if it never changed since the vessel was added (FR-80). */
+    @Column(name = "position_updated_at")
+    private LocalDateTime positionUpdatedAt;
 
     /** The linked vessel operator, or null if none is linked. */
     @ManyToOne
@@ -379,12 +384,42 @@ public class Vessel implements Serializable {
     }
 
     /**
-     * Puts the vessel at a new position. The heading is not changed.
+     * Puts the vessel at a new position now. The heading is not changed.
      *
      * @param target the new position
      */
     public void moveTo(GeoPoint target) {
+        moveTo(target, LocalDateTime.now());
+    }
+
+    /**
+     * Puts the vessel at a new position and records when that happened, so that the next progress update
+     * can be compared with it (FR-80). The heading is not changed.
+     *
+     * @param target the new position
+     * @param at when the vessel was at that position
+     */
+    public void moveTo(GeoPoint target, LocalDateTime at) {
         this.position = Objects.requireNonNull(target, "target");
+        this.positionUpdatedAt = Objects.requireNonNull(at, "at");
+    }
+
+    /**
+     * Returns when the position last changed.
+     *
+     * @return the time, or {@code null} if the position never changed since the vessel was added
+     */
+    public LocalDateTime getPositionUpdatedAt() {
+        return positionUpdatedAt;
+    }
+
+    /**
+     * Sets when the position last changed.
+     *
+     * @param positionUpdatedAt the time, or {@code null}
+     */
+    public void setPositionUpdatedAt(LocalDateTime positionUpdatedAt) {
+        this.positionUpdatedAt = positionUpdatedAt;
     }
 
     /**
