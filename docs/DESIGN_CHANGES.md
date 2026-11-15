@@ -312,6 +312,80 @@ None.
 
 ---
 
+## Row 11: alerts and conflicts (`feature/alerts-conflicts`, PR #13)
+
+### Tables and columns
+None. Alert rules and their thresholds use the existing `alert_rules` table.
+
+### Changed signatures (catalog updated in `8863b0d`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `AlertService` | `+raise(alert: Alert): void` | `+raise(alert: Alert): Optional<Alert>`: empty if the rule is disabled or the same condition is still open (FR-40, FR-44) |
+| `AlertService` | `+acknowledge(alertId: int, user: User): void` | `+acknowledge(alertId: int, expectedVersion: int, comment: String): void` |
+| `AlertService` | `+resolve(alertId: int, user: User, note: String): void` | `+resolve(alertId: int, expectedVersion: int, comment: String): void` |
+
+The `user` parameters were dropped: the service takes the logged-in user from `AuthService` (NFR-11). `expectedVersion` makes FR-83 work for alerts. FR-42 allows a comment on both actions.
+
+### New members (catalog updated in `8863b0d`)
+- **`AlertService`:**
+  - `+AUTO_RESOLVED: String = "auto-resolved"`.
+  - `+autoResolve(vessel: Vessel, noLongerHolds: Predicate<Alert>): List<Alert>` (FR-81).
+  - `+listAlerts(type, severity, vesselId, status): List<Alert>` (FR-41).
+  - `+listRules(): List<AlertRule>` and `+updateRule(type, enabled, severity, threshold: Double): void` (FR-40).
+  - `+approachDistanceNm(): double`, `+reminderMinutes(): double`.
+  - `+remindUnansweredHelpRequests(now: LocalDateTime): List<Alert>` (FR-82).
+- **`ConflictDetectionService`:** `+onEvent(fleetEvent: FleetEvent): void`, because it now implements `FleetEventListener`.
+- **`RestrictedArea`** (domain): `+distanceNmTo(point: GeoPoint): double`, for the approach check (FR-40).
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `AlertService` | constants `MAX_TEXT_LENGTH = 255` (comments), `DEFAULT_APPROACH_NM = 5.0`, `MAX_APPROACH_NM = 500.0`, `DEFAULT_REMINDER_MINUTES = 15.0`, `MAX_REMINDER_MINUTES = 1440.0`. The catalog names the defaults in its text, not as members. |
+
+### Relationship arrows (catalog updated in `8863b0d`)
+- `VoyageService -> ConflictDetectionService` is now marked «via VOYAGE_CHANGED events». `VoyageService` never calls it directly.
+- Added: `AlertService -> SettingsRepository` (where the rules are read and saved), `-> AssistanceRequestRepository` (reminders), `-> UnitOfWork`.
+- Added: `ConflictDetectionService -> VoyageRepository`, `-> VesselRepository`, `-> RoutingService`, `-> FleetEventListener «implements»`.
+
+### Behaviour decisions
+- **Raising (FR-40, FR-44):**
+  - The alert rule decides whether the type is enabled and its severity.
+  - A new alert is skipped while an alert of the same condition is not resolved. The same condition means the same type, vessel, voyage and area. Row 12 added the message for incident and help-request alerts, and row 13 added the severity.
+  - Each new alert is announced with `ALERT_RAISED` (FR-43).
+- **Default rules** when none is stored:
+  - Critical for NO_ROUTE, VESSEL_IN_RESTRICTED_AREA and HELP_REQUEST_REMINDER; warning for the others.
+  - An approach distance of 5 NM: our own choice, because the SRS gives none.
+  - A reminder time of 15 minutes, from the SRS.
+  - The distance and the time are the thresholds of those two rules.
+- **Handling (FR-42, FR-83, NFR-13):**
+  - Acknowledge and resolve are Dispatcher actions on the version the user saw. A stale copy gives `ConcurrentUpdateException`. Both are audited.
+  - Comments go into `resolution_note` as "Acknowledged: …; Resolved: …".
+- **Auto-resolve (FR-81):** the note is "auto-resolved", and the alert stays in the history.
+- **Listing (FR-41):** most severe first, then newest. Without a status filter only active alerts (open or acknowledged) are listed; with Resolved, the history.
+- **Who may do what (NFR-11):** Dispatchers list and handle alerts. Only the Administrator lists and changes rules. Raising, auto-resolving and reminders need only a login, because other services call them.
+- **Conflict checks:**
+  - Voyage checks:
+    - No route, only while the router confirms there is still none (FR-26, FR-73).
+    - Insufficient fuel, from the voyage's fuel check (FR-35).
+    - A route crossing an active area, for example an overridden route. An exit leg does not count.
+  - Vessel checks: inside an area is critical and replaces "approaching" (FR-67). Approaching means within the rule's distance (FR-40).
+  - Each check raises what holds and auto-resolves the rest.
+- **Events:**
+  - `VOYAGE_CHANGED` checks that voyage and its vessel.
+  - `VESSEL_MOVED` checks the vessel.
+  - `ZONE_CHANGED` re-checks every voyage, including held ones, and every vessel (FR-21).
+- **FR-73:** once a route is possible again, the no-route alert is resolved and the Dispatcher recalculates. Held voyages are not recalculated automatically (row 10).
+- **Reminders (FR-82):**
+  - A critical reminder is raised for a help request still open after the reminder time, at most one per vessel.
+  - It is resolved once no such request is left.
+- **Plan changes:**
+  - Row 13 got the regular reminder check (FR-82).
+  - Row 19 got the highlight of help requests created while no Dispatcher was logged in (FR-82).
+
+---
+
 ## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
 
 ### Tables and columns
