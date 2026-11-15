@@ -1,0 +1,41 @@
+# Database Migrations
+
+Every change to the tables after the Phase 1 schema, as the `ALTER TABLE` statements to run on an existing database. A new database needs none of them: `src/main/resources/db/schema.sql` always contains the current schema.
+
+**Rule:** a table change updates `schema.sql`, `docs/DATABASE_SCHEMA.md` and this file in the same branch, and the `ALTER TABLE` statements are handed to the user, who runs them on the local database. Claude Code does not run them.
+
+**Baseline:** the schema of row 2 (`feature/database-schema`, PR #4), generated from `docs/diagrams/FleetOps_ERD.drawio`.
+
+| # | Row | Change | Commit | Local database |
+|---|---|---|---|---|
+| M001 | 6 (`feature/fleet-data-import`, PR #8) | Vessel and port codes; unknown fuel values and country allowed | `ebd63dc` | Applied (confirmed by the user on 2026-11-15) |
+| M002 | 13 (`feature/simulation-clock`, PR #15) | Time of the last position change | `def4fdd` | Applied (confirmed by the user on 2026-11-15 with `DESCRIBE vessels`) |
+
+## M001: vessel and port codes, nullable unknown values (row 6)
+
+The fleet file identifies ports and vessels by IDs such as `KWT-1` and `MV-1` (FR-07, FR-86), and it gives no tank capacity, burn rate or country, so these became nullable. A NULL burn rate means the vessel uses the system default (FR-33).
+
+```sql
+ALTER TABLE vessels ADD COLUMN code VARCHAR(20) NOT NULL AFTER operator_id;
+ALTER TABLE vessels ADD CONSTRAINT uk_vessels_code UNIQUE (code);
+ALTER TABLE vessels MODIFY COLUMN fuel_capacity_t DECIMAL(10,2) NULL;
+ALTER TABLE vessels MODIFY COLUMN fuel_burn_t_per_nm DECIMAL(8,4) NULL;
+
+ALTER TABLE ports ADD COLUMN code VARCHAR(20) NOT NULL AFTER port_id;
+ALTER TABLE ports ADD CONSTRAINT uk_ports_code UNIQUE (code);
+ALTER TABLE ports MODIFY COLUMN country VARCHAR(60) NULL;
+```
+
+The two `NOT NULL` code columns can only be added this way while `vessels` and `ports` are empty, as the local database was when the statements were run. A table that already holds rows needs the column added as `NULL`, a code filled in for every row, and then `MODIFY COLUMN code VARCHAR(20) NOT NULL` before the unique constraint.
+
+**Status:** applied on the local database. During row 6 the tables were still empty, so they were dropped and re-created from the new `schema.sql` (with the user's approval) instead of running the statements above; the result is the same. The user confirmed on 2026-11-15 that `vessels` has `code`, `fuel_capacity_t` and `fuel_burn_t_per_nm` and `ports` has `code` and `country` as above.
+
+## M002: time of the last position change (row 13)
+
+FR-80 compares a progress update with the time of the vessel's previous position. The column is NULL until the position changes for the first time.
+
+```sql
+ALTER TABLE vessels ADD COLUMN position_updated_at DATETIME NULL AFTER heading_deg;
+```
+
+**Status:** applied on the local database. The user ran the statement and confirmed the column with `DESCRIBE vessels` on 2026-11-15.

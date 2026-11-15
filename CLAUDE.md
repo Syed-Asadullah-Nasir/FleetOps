@@ -21,6 +21,8 @@ Roles: **Administrator**, **Dispatcher**, **Vessel Operator** (one operator is l
 | `docs/mockups/*.png` | UI mockups for the three role screens. |
 
 If code and documents disagree, stop and tell the user which one you think is wrong. Do not silently change a document. If a change to a diagram or the SRS is really needed, propose it first.
+- Read `docs/DESIGN_CHANGES.md` before changing `docs/CLASS_CATALOG.md`: it records how the code already differs from the Phase 1 diagrams and catalog.
+- Any table change must update `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md`, and give the user the `ALTER TABLE` to run (never run it on the user's database).
 
 ## Tech stack
 Java 26, Maven, Swing, Hibernate 6 (ORM) **and** JDBC (reports, settings snapshots, bulk work), MySQL 8, JTS (geometry), Jackson (reading the fleet JSON file), JUnit 5, Mockito, JaCoCo, JavaDoc. H2 in MySQL mode is allowed for repository tests only. No internet needed at run time: the map is drawn with Java2D from stored data (NFR-26). No SeaRoute, no JXMapViewer, no web tiles.

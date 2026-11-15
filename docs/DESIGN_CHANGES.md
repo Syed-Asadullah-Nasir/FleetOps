@@ -1,0 +1,505 @@
+# Design Changes
+
+Everything in the code that differs from the Phase 1 design: the diagrams in `docs/diagrams/*.drawio` and the original `docs/CLASS_CATALOG.md` and `docs/DATABASE_SCHEMA.md` (as merged in PR #1). The `.drawio` files are not updated; this file is the bridge between them and the code. Read it before changing the catalog.
+
+Each row lists:
+- tables and columns
+- changed signatures (before and after)
+- new classes and methods
+- relationship arrows
+- behaviour decisions
+
+Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
+
+**Covered so far:** rows 6 to 13 (PRs #8 to #15), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+
+---
+
+## Row 6: fleet data import (`feature/fleet-data-import`, PR #8)
+
+### Tables and columns (migration M001)
+
+| Table | Column | Phase 1 | Now |
+|---|---|---|---|
+| `vessels` | `code` | (none) | `VARCHAR(20) NOT NULL`, unique (`uk_vessels_code`) |
+| `vessels` | `fuel_capacity_t` | `DECIMAL(10,2) NOT NULL` | `DECIMAL(10,2) NULL` |
+| `vessels` | `fuel_burn_t_per_nm` | `DECIMAL(8,4) NOT NULL` | `DECIMAL(8,4) NULL` (NULL = system default, FR-33) |
+| `ports` | `code` | (none) | `VARCHAR(20) NOT NULL`, unique (`uk_ports_code`) |
+| `ports` | `country` | `VARCHAR(60) NOT NULL` | `VARCHAR(60) NULL` (the fleet file gives no country) |
+
+Why: the fleet file identifies ports and vessels by IDs such as `KWT-1` and `MV-1` (FR-07, FR-86) and has no capacity, burn rate or country. Commits `01e9778` (schema doc), `ebd63dc` (schema and entities).
+
+### Changed classes and signatures (catalog updated in `65f7987`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `Vessel` | no `code` | `-code: String` |
+| `Vessel` | `-fuelCapacityT: double`, `-fuelBurnPerNm: double` | `-fuelCapacityT: Double`, `-fuelBurnPerNm: Double` (may be unknown) |
+| `Vessel` | `Vessel(name, cargoType, fuelCapacityT, fuelCurrentT, fuelBurnPerNm, speedKnots, position)` | `Vessel(code, name, cargoType, fuelCapacityT, fuelCurrentT, fuelBurnPerNm, speedKnots, position)` (constructors are not drawn in the catalog) |
+| `Port` | no `code` | `-code: String` |
+| `Port` | `Port(name, country, location)` | `Port(code, name, country, location)` (not drawn in the catalog) |
+| `VesselRepository` | `findByOperator` only | adds `+findByCode(code: String): Vessel` |
+| `PortRepository` | `findByName`, `getNavigableArea` | adds `+findByCode(code: String): Port` |
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `PortRepository` | `+saveNavigableArea(area: NavigableArea): NavigableArea` |
+| `GeoPolygon`, `NavigableArea` | `+distanceNmTo(point: GeoPoint): double` (0 inside, otherwise NM to the nearest edge) |
+| `VesselService` | `+updateVessel(vesselId: int, changes: Vessel): Vessel` (FR-08), `+searchVessels(name: String, status: VesselStatus, cargoType: String): List<Vessel>` (FR-10), `+vesselOfOperator(userId: int): Vessel` (FR-85) |
+| `PortService` | `+listPorts(): List<Port>` (FR-16) |
+| `ImportService` | constants `SKIP = "skip"` and `UPDATE = "update"` for the `onDuplicate` argument |
+
+### New classes (not in the catalog)
+
+| Class | Package | Purpose |
+|---|---|---|
+| `UnitOfWork` (interface), `HibernateUnitOfWork` | `repository`, `repository.hibernate` | Several repository calls in one transaction (NFR-07, FR-86). The catalog only had arrows to it until row 13 added a section. |
+| `PositionCheck` | `service.fleet` | Is a position in the navigable water within the tolerance (FR-14, FR-71) |
+| `PolygonValidator` | `service.fleet` | Closed, at least 3 points, no crossing edges, no spike; problems listed with point numbers (FR-13, also used for FR-72) |
+| `FleetFileReader` | `service.fleet` | Reads and checks the TA's fleet JSON with Jackson (FR-11, FR-12) |
+| `FleetFile` (record, with `PortRecord` and `VesselRecord`) | `service.fleet` | The checked content of a fleet file |
+| `Inputs` (package-private) | `service.fleet` | Shared text and range checks (NFR-09) |
+
+### Relationship arrows in the code but not in the catalog
+Services also depend on `AuthService`. The catalog leaves that arrow out for every service.
+- `ImportService -> UnitOfWork`
+- `ImportService -> PositionCheck`
+- `VesselService -> VoyageRepository` (FR-76: no retiring with an unfinished voyage)
+- `VesselService -> UserRepository` (FR-05: linking operators)
+- `VesselService -> PortRepository` (the navigable water for position checks)
+- `VesselService -> PositionCheck`
+
+### Behaviour decisions
+- **Position tolerance (FR-14):** a system setting `position.tolerance.nm`, default 0.5 NM, allowed 0 to 10 NM.
+- **Import in two steps (FR-86):** everything is checked first and every problem is reported at once. Then everything is saved in one transaction, so all or nothing is imported.
+- **Existing IDs:** a port or vessel ID that already exists is skipped or updated, as the Administrator chooses (`skip`/`update`). An update keeps the stored tank capacity, burn rate and voyage status. A name that belongs to another ID is an error.
+- **Positions outside the water:** imported vessels outside the water get the status Position Invalid and are excluded from routing until corrected (FR-71). Ports outside the water are imported and listed.
+- **Fleet file (FR-15):** the file is never changed. `data/fleet_adjusted.json` fixes the Hormuz crossing and the spike, as explained in `docs/DATA_NOTES.md`. `.gitattributes` keeps both data files byte for byte.
+- **New vessels:** a new vessel can only be Idle or Retired; the system sets every other status. Correcting the position of a Position Invalid vessel makes it Idle.
+- **No navigable water yet:** before any navigable water is imported, positions cannot be checked and are accepted.
+- **Who may do what:** ports are listed for Administrators and Dispatchers. Any logged-in user may read the navigable water, because every role sees the map. There is only one navigable area; saving a new one replaces it.
+- **Build:** `jackson-databind` added for reading the fleet file (`ee326f5`).
+
+---
+
+## Row 7: restricted areas (`feature/restricted-areas`, PR #9)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `5ae07e5`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `RestrictedAreaService` | `+createArea(name: String, vertices: List<GeoPoint>): RestrictedArea` | `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>): RestrictedArea` (FR-17 asks for a description and a risk level) |
+
+### New members (catalog updated in `5ae07e5`)
+- **`RestrictedAreaService`:**
+  - `+listAreas(): List<RestrictedArea>`: all areas, active or not, so the Administrator can edit and reactivate them.
+  - `+getArea(areaId: int): RestrictedArea`.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `RestrictedAreaService` | constants `MAX_NAME_LENGTH = 100` and `MAX_DESCRIPTION_LENGTH = 255` (the column sizes) |
+
+### Relationship arrows
+- Added to the catalog in `5ae07e5`: `RestrictedAreaService -> FleetEventPublisher`.
+- In the code but not in the catalog: `RestrictedAreaService -> PolygonValidator` (row 6).
+
+### Behaviour decisions
+- **Re-check hook (FR-21):** create, edit, activate, deactivate and delete each publish `ZONE_CHANGED` with the area as payload. A delete publishes the deleted area, so voyages it blocked can be re-checked. The listeners came later: voyage recalculation in row 10 and conflict detection in row 11.
+- **Checks:**
+  - The polygon is checked with `PolygonValidator` from row 6: at least 3 points and no crossing edges (part of FR-72).
+  - The name is required and unique, ignoring case.
+- **New areas** are active.
+- **Edit (FR-18):** `update` changes the name, description, risk level and corners, but not the active flag. It saves with the version of the object the user loaded, so a stale copy gives `ConcurrentUpdateException` (FR-83).
+- **Activate (FR-19):** `setActive` does nothing if the area already has that state.
+- **Delete (FR-20):** the caller asks the user to confirm. Alerts that refer to the area stay in the history without an area, because the schema already has `alerts.restricted_area_id` `ON DELETE SET NULL`.
+- **Who may do what (NFR-11):**
+  - Only the Administrator writes, lists all areas and reads one area.
+  - Any logged-in user may read the active areas, because every role sees them on the map (FR-22).
+- **Deferred:**
+  - The rest of FR-72 (parts outside the water ignored, overlapping areas joined) was done in row 8.
+  - FR-73 was done in row 11.
+  - FR-66 (list the vessels already inside a new area and ask to confirm) went to row 18.
+
+---
+
+## Row 8: routing engine (`feature/routing-engine`, PR #10)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `463dc5d`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `ExitRouteStrategy` | `-nearestSafePoint(point: GeoPoint): GeoPoint` | `-nearestSafePoint(geometry: RouteGeometry, point: GeoPoint): GeoPoint` |
+| `VisibilityGraphRouteStrategy` | `-shortestPath(graph: RouteGraph): List<GeoPoint>` | `-shortestPath(graph: RouteGraph, from: GeoPoint, to: GeoPoint): List<GeoPoint>` |
+
+### New members (catalog updated in `463dc5d`)
+- **`ExitRouteStrategy`:** `-builder: RouteGraphBuilder`, `-next: RouteStrategy` and the constructor `+ExitRouteStrategy(builder: RouteGraphBuilder, next: RouteStrategy)`.
+- **`NoRouteAvailableException`:** `+NoRouteAvailableException(origin: String, destination: String, reason: String)`, `+getOrigin()`, `+getDestination()`.
+- **`RouteGraph`:** `-geometry: RouteGeometry`, `+getNodes(): List<GeoPoint>`, `~withPoints(points: GeoPoint...): RouteGraph` (adds the start and end points).
+- **`RouteGraphBuilder`:**
+  - `+DEFAULT_ZONE_MARGIN_DEG: double = 0.005` and `-zoneMarginDeg: double`.
+  - `+RouteGraphBuilder(zoneMarginDeg: double)`.
+  - `~geometry(area: NavigableArea, zones: List<RestrictedArea>): RouteGeometry`.
+- **`RouteResult`:** static `+of(points: List<GeoPoint>, exitLegPoints: int)` and `+notFound(message: String)`; `+getPoints()`, `+getDistanceNm()`, `+getMessage()`.
+- **`VisibilityGraphRouteStrategy`:** `-builder: RouteGraphBuilder` and `+VisibilityGraphRouteStrategy(builder: RouteGraphBuilder)`.
+
+### New classes
+- **`RouteGeometry`** (package-private, `strategy.route`, in the catalog since `463dc5d`): holds the JTS work, so the public API stays as drawn.
+  - Fields: `-zones`, `-water`, `-margin`.
+  - Methods: `~inWater`, `~isBlocked`, `~zoneNamesAt`, `~isClear`, `~staysInWater`, `~nodes`, `~exitCandidates`.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `RouteGraph` | `~geometry(): RouteGeometry` (the accessor the strategies use) |
+| `RouteGeometry` | the private prepared geometries `preparedWater` and `preparedBlocked`, kept for speed |
+| `ExitRouteStrategy`, `RouteGraphBuilder`, `VisibilityGraphRouteStrategy` | no-argument constructors with the defaults (constructors are not drawn unless they take dependencies) |
+
+### Relationship arrows (catalog updated in `463dc5d`)
+- `ExitRouteStrategy -> RouteGraphBuilder`.
+- `ExitRouteStrategy -> RouteStrategy «delegates to next»`.
+- `RouteGraph -> RouteGeometry`.
+- `RouteGraphBuilder -> RouteGeometry «create»`.
+- `VisibilityGraphRouteStrategy -> NoRouteAvailableException «throws»`.
+- `ExitRouteStrategy -> NoRouteAvailableException «throws»`.
+
+### Behaviour decisions
+- **Graph (FR-25):**
+  - The nodes are the corners of the navigable water, plus the corners of a thin margin around the union of the **active** restricted areas.
+  - An edge exists when the water covers the leg and the leg does not touch the blocked region. Edge weights are haversine distances in NM.
+- **Search:** A* with a great-circle heuristic.
+- **Inactive areas** are ignored (FR-19).
+- **Overlapping areas (FR-72):** they are joined into one blocked region, and the parts outside the water are ignored.
+- **Endpoints (FR-69):** a start or destination on land or inside an active area gives `NoRouteAvailableException`, and the message names the area. The same start and end gives a zero-length route.
+- **Exit route (FR-68):**
+  - A vessel inside an area first sails to the nearest safe point that can be reached without crossing land. Both points of that leg are marked `exitLeg`.
+  - The normal route follows from there. With no exit path there is no route.
+- **Margin:** 0.005° (about 0.3 NM), so a route passes an area at a small distance instead of touching its edge. It is small enough that the narrowest channel of the TA's Strait of Hormuz (about 1.3 NM) stays open while no area is active there.
+- **Speed (NFR-01):** tested on the TA data. All 15 vessels to all 10 ports take about 1.6 s in total, each well under 3 s.
+
+---
+
+## Row 9: fuel strategies (`feature/fuel-strategies`, PR #11)
+
+### Tables and columns
+None. The two fuel settings are rows in the existing `system_settings` table.
+
+### Changed signatures (catalog updated in `1b35aea`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `DistanceBasedFuelStrategy` | no fields, no constructor | `-defaultBurnPerNm: DoubleSupplier` and `+DistanceBasedFuelStrategy(defaultBurnPerNm: DoubleSupplier)`, so the system default is read when it is needed |
+| `SpeedAdjustedFuelStrategy` | `-speedFactor: double` | `+DEFAULT_REFERENCE_SPEED_KNOTS: double = 14.0`, `-defaultBurnPerNm: DoubleSupplier`, `-referenceSpeedKnots: double`, `+SpeedAdjustedFuelStrategy(defaultBurnPerNm: DoubleSupplier, referenceSpeedKnots: double)`, `+speedFactor(vessel: Vessel): double` (the factor depends on each vessel's speed, so it cannot be one stored number) |
+
+### New members (catalog updated in `1b35aea`)
+- **`FuelService`:**
+  - `-settings: SettingsRepository`.
+  - `+check(route: RouteResult, vessel: Vessel): FuelCheck`.
+  - `+requireFuelOnBoard(vessel: Vessel): void` (FR-77).
+  - `+defaultBurnPerNm()`, `+minimumReserveT()`, `+setDefaultBurnPerNm(tonsPerNm)`, `+setMinimumReserveT(tons)` (FR-33).
+
+### New classes
+- **`FuelCheck`** (record, `service.voyage`, in the catalog since `1b35aea`): `estimateT`, `reserveT`, `onBoardT`, `+requiredT()`, `+isSufficient()`, `+shortfallT()` (FR-34, FR-35, FR-37).
+- **`BurnRates`** (package-private, `strategy.fuel`, not in the catalog): the shared part of both strategies. It takes the vessel's own burn rate or the system default, and checks the route and vessel arguments.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `FuelService` | constants `BURN_KEY = "fuel.burn.default.t_per_nm"`, `RESERVE_KEY = "fuel.reserve.min.t"`, `DEFAULT_BURN_PER_NM = 1.0`, `DEFAULT_RESERVE_T = 100.0`. The catalog names the keys and defaults in its text, not as members. |
+| `SpeedAdjustedFuelStrategy` | the one-argument constructor that uses the 14 kn reference |
+
+### Relationship arrows (catalog updated in `1b35aea`)
+- `FuelService -> SettingsService` became `FuelService -> SettingsRepository`: `SettingsService` only comes in row 14.
+- Added: `FuelService -> FuelCheck «create»`.
+
+### Behaviour decisions
+- **Sufficient fuel (FR-34):** the fuel on board must be at least the estimate plus the minimum reserve. Equal counts as enough. A zero-length route needs only the reserve.
+- **Burn rate (FR-33):** the vessel's own rate wins. A vessel without one (NULL since row 6) uses the system default.
+- **Defaults:** 1.0 t/NM and a 100 t reserve when no setting is stored. Both are our own choice, because the SRS gives no numbers. A blank stored value also uses the default. A stored value that is not a number, or is out of range, gives a `ValidationException` asking for the setting to be corrected.
+- **Settings:** stored in `system_settings` under `fuel.burn.default.t_per_nm` and `fuel.reserve.min.t`. Only the Administrator changes them.
+- **Speed-adjusted formula:** burn rate × (vessel speed / 14 kn)². This is our own choice; the SRS has no formula. Distance × burn rate stays the default strategy.
+- **No fuel (FR-77):** `requireFuelOnBoard` rejects a vessel with zero, negative or missing fuel.
+- **Deferred:** the low-fuel alert went to row 11 and running dry during the simulation (FR-78) to row 13. `VoyageService` (row 10) calls the check after every route change (FR-36).
+
+---
+
+## Row 10: voyage service (`feature/voyage-service`, PR #12)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `7b7087a`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `VoyageService` | `+planVoyage(vesselId: int, originId: int, destinationId: int): Voyage` | `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`. FR-23 needs a departure time and planning from the current position (`originPortId` 0 = the vessel's current position). |
+| `VoyageService` | `+divert(voyageId: int): Voyage` | `+divert(voyageId: int, portId: int, overrideReason: String): Voyage`. FR-28 lets the Dispatcher pick the port; FR-79 needs a reason for a port the fuel cannot reach. |
+| `RoutingService` | `+calculateExit(vessel: Vessel): RouteResult` | `+calculateExit(vessel: Vessel, destination: Port): RouteResult` (the exit leg is followed by the route to the destination, FR-68) |
+
+### New members (catalog updated in `7b7087a`)
+- **`VoyageService`:**
+  - `+editVoyage(voyageId, originPortId, destinationId, departureTime): Voyage` (FR-32).
+  - `+start(voyageId): void`.
+  - `+divertOptions(voyageId): List<DivertOption>` (FR-28).
+  - `+onEvent(fleetEvent: FleetEvent): void`, because it now implements `FleetEventListener`.
+- **`RoutingService`:**
+  - `+calculate(origin: Port, destination: Port)` and `+calculate(from: GeoPoint, destination: Port)`.
+  - `+calculateIgnoringZones(from: GeoPoint, destination: Port)` for overrides (FR-29).
+  - `+CAUSE_BLOCKED` and `+CAUSE_NO_CONNECTION` (FR-75).
+- **`AuditService`:** `+record(user, type, id, action, oldValue: String, newValue: String): void`.
+- **`NoRouteAvailableException`:** `-reason: String` and `+getReason(): String`.
+- **`Voyage`:** `-routeMessage: String`, transient and not stored: the last route message, for example why there is no route.
+- **`updateProgress`** was marked "(row 13)" in the catalog; it was built and changed there.
+
+### New classes
+- **`DivertOption`** (record, `service.voyage`, in the catalog since `7b7087a`): `port`, `route`, `fuel`, `+selectableWithoutOverride()` (false if the fuel cannot reach the port, FR-79).
+- **`AuditService`** was drawn in Phase 1 but planned for row 15. It was built here, because overrides must be audited (NFR-13). Row 15 now only adds audit hooks to the remaining services.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `AuditService` | constants `MAX_ACTION_LENGTH = 40` and `MAX_VALUE_LENGTH = 60` (the `audit_log` column sizes; longer text is cut) |
+| `VoyageService` | constant `MAX_NOTE_LENGTH = 255` (override reasons) |
+| `RoutingService` | a second constructor that also takes the exit strategy (constructors are not drawn) |
+| `Voyage` | getter and setter of `routeMessage` (not drawn) |
+
+### Relationship arrows
+- Added to the catalog in `7b7087a`:
+  - `VoyageService -> PortRepository`, `-> UnitOfWork`, `-> FleetEventPublisher`.
+  - `VoyageService -> FleetEventListener «implements»`, `VoyageService -> DivertOption «create»`.
+  - `RoutingService -> PositionCheck`.
+- In the code but not in the catalog: `VoyageService -> PositionCheck` (FR-71: no voyage for a vessel with an invalid position).
+
+### Behaviour decisions
+- **One transaction per action (NFR-07):** the voyage with its route, a voyage event, and where needed the vessel status and an audit entry are saved together. `VOYAGE_CHANGED` is published afterwards.
+- **Who may do what (NFR-11):** every `VoyageService` action is for the Dispatcher.
+- **Planning (FR-23, FR-24, FR-74):**
+  - One active voyage per vessel, and no retired or invalid-position vessels (FR-71).
+  - The origin and destination must differ.
+  - The fuel check is stored with the voyage and repeated after every route change (FR-34 to FR-36).
+- **No route (FR-26, FR-75):**
+  - Saved as `NO_ROUTE` with no route drawn. The reason is kept in the transient `Voyage.routeMessage`, so the planner can offer Hold, Divert and Override.
+  - The reason starts with the cause: blocked by an active restricted area, or no connection inside the navigable water.
+- **Positions near the coast:** a position just outside the water but within the FR-14 tolerance is moved onto the water before routing.
+- **Override (FR-29):**
+  - The route ignores the restricted areas and the voyage is marked Overridden. The reason, user and time go into the voyage history and the audit log.
+  - The override is refused with `NoRouteAvailableException` if even the navigable water alone has no connection.
+  - A held voyage continues.
+- **Divert (FR-28, FR-79):**
+  - The options are every active port other than the destination (and, before the start, the origin) that can be reached without crossing an active area, nearest by route first.
+  - A port the fuel cannot reach needs an override reason. The voyage is then also marked Overridden and the override is audited.
+- **Cancel (FR-32, FR-76):** allowed for every unfinished voyage, not only planned ones, because FR-76 needs it before a vessel is retired.
+- **Recalculation (FR-30):**
+  - On `ZONE_CHANGED`, planned, in-transit and diverted voyages are recalculated.
+  - Held voyages are left for the Dispatcher (FR-73). Overridden voyages keep the route the Dispatcher accepted.
+  - A voyage that cannot be saved is logged and skipped, so the others are still updated.
+- **Plan changes:**
+  - `updateProgress` and FR-80 moved to row 13, which needs the simulated clock and a position time.
+  - Row 15 was reworded, because `AuditService` was built here.
+  - The FR-26 and FR-35 alerts went to row 11, listening to `VOYAGE_CHANGED`.
+
+---
+
+## Row 11: alerts and conflicts (`feature/alerts-conflicts`, PR #13)
+
+### Tables and columns
+None. Alert rules and their thresholds use the existing `alert_rules` table.
+
+### Changed signatures (catalog updated in `8863b0d`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `AlertService` | `+raise(alert: Alert): void` | `+raise(alert: Alert): Optional<Alert>`: empty if the rule is disabled or the same condition is still open (FR-40, FR-44) |
+| `AlertService` | `+acknowledge(alertId: int, user: User): void` | `+acknowledge(alertId: int, expectedVersion: int, comment: String): void` |
+| `AlertService` | `+resolve(alertId: int, user: User, note: String): void` | `+resolve(alertId: int, expectedVersion: int, comment: String): void` |
+
+The `user` parameters were dropped: the service takes the logged-in user from `AuthService` (NFR-11). `expectedVersion` makes FR-83 work for alerts. FR-42 allows a comment on both actions.
+
+### New members (catalog updated in `8863b0d`)
+- **`AlertService`:**
+  - `+AUTO_RESOLVED: String = "auto-resolved"`.
+  - `+autoResolve(vessel: Vessel, noLongerHolds: Predicate<Alert>): List<Alert>` (FR-81).
+  - `+listAlerts(type, severity, vesselId, status): List<Alert>` (FR-41).
+  - `+listRules(): List<AlertRule>` and `+updateRule(type, enabled, severity, threshold: Double): void` (FR-40).
+  - `+approachDistanceNm(): double`, `+reminderMinutes(): double`.
+  - `+remindUnansweredHelpRequests(now: LocalDateTime): List<Alert>` (FR-82).
+- **`ConflictDetectionService`:** `+onEvent(fleetEvent: FleetEvent): void`, because it now implements `FleetEventListener`.
+- **`RestrictedArea`** (domain): `+distanceNmTo(point: GeoPoint): double`, for the approach check (FR-40).
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `AlertService` | constants `MAX_TEXT_LENGTH = 255` (comments), `DEFAULT_APPROACH_NM = 5.0`, `MAX_APPROACH_NM = 500.0`, `DEFAULT_REMINDER_MINUTES = 15.0`, `MAX_REMINDER_MINUTES = 1440.0`. The catalog names the defaults in its text, not as members. |
+
+### Relationship arrows (catalog updated in `8863b0d`)
+- `VoyageService -> ConflictDetectionService` is now marked «via VOYAGE_CHANGED events». `VoyageService` never calls it directly.
+- Added: `AlertService -> SettingsRepository` (where the rules are read and saved), `-> AssistanceRequestRepository` (reminders), `-> UnitOfWork`.
+- Added: `ConflictDetectionService -> VoyageRepository`, `-> VesselRepository`, `-> RoutingService`, `-> FleetEventListener «implements»`.
+
+### Behaviour decisions
+- **Raising (FR-40, FR-44):**
+  - The alert rule decides whether the type is enabled and its severity.
+  - A new alert is skipped while an alert of the same condition is not resolved. The same condition means the same type, vessel, voyage and area. Row 12 added the message for incident and help-request alerts, and row 13 added the severity.
+  - Each new alert is announced with `ALERT_RAISED` (FR-43).
+- **Default rules** when none is stored:
+  - Critical for NO_ROUTE, VESSEL_IN_RESTRICTED_AREA and HELP_REQUEST_REMINDER; warning for the others.
+  - An approach distance of 5 NM: our own choice, because the SRS gives none.
+  - A reminder time of 15 minutes, from the SRS.
+  - The distance and the time are the thresholds of those two rules.
+- **Handling (FR-42, FR-83, NFR-13):**
+  - Acknowledge and resolve are Dispatcher actions on the version the user saw. A stale copy gives `ConcurrentUpdateException`. Both are audited.
+  - Comments go into `resolution_note` as "Acknowledged: …; Resolved: …".
+- **Auto-resolve (FR-81):** the note is "auto-resolved", and the alert stays in the history.
+- **Listing (FR-41):** most severe first, then newest. Without a status filter only active alerts (open or acknowledged) are listed; with Resolved, the history.
+- **Who may do what (NFR-11):** Dispatchers list and handle alerts. Only the Administrator lists and changes rules. Raising, auto-resolving and reminders need only a login, because other services call them.
+- **Conflict checks:**
+  - Voyage checks:
+    - No route, only while the router confirms there is still none (FR-26, FR-73).
+    - Insufficient fuel, from the voyage's fuel check (FR-35).
+    - A route crossing an active area, for example an overridden route. An exit leg does not count.
+  - Vessel checks: inside an area is critical and replaces "approaching" (FR-67). Approaching means within the rule's distance (FR-40).
+  - Each check raises what holds and auto-resolves the rest.
+- **Events:**
+  - `VOYAGE_CHANGED` checks that voyage and its vessel.
+  - `VESSEL_MOVED` checks the vessel.
+  - `ZONE_CHANGED` re-checks every voyage, including held ones, and every vessel (FR-21).
+- **FR-73:** once a route is possible again, the no-route alert is resolved and the Dispatcher recalculates. Held voyages are not recalculated automatically (row 10).
+- **Reminders (FR-82):**
+  - A critical reminder is raised for a help request still open after the reminder time, at most one per vessel.
+  - It is resolved once no such request is left.
+- **Plan changes:**
+  - Row 13 got the regular reminder check (FR-82).
+  - Row 19 got the highlight of help requests created while no Dispatcher was logged in (FR-82).
+
+---
+
+## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `dcadb6e`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `IncidentService` | `+requestAssistance(assistanceRequest: AssistanceRequest): void` | `+requestAssistance(request: AssistanceRequest): AssistanceRequest` (the caller needs the saved record) |
+| `IncidentService` | `+assign(requestId: int, dispatcherId: int): void` | `+assign(requestId: int, expectedVersion: int, dispatcherId: int): AssistanceRequest` |
+| `IncidentService` | `+respond(id: int, text: String, user: User): void` | `+respondToIncident(incidentId: int, expectedVersion: int, text: String): Incident` and `+respondToRequest(requestId: int, expectedVersion: int, text: String): AssistanceRequest` (one `id` could not tell an incident from a request) |
+| `IncidentService` | `+updateStatus(id: int, status: IncidentStatus, user: User): void` | `+updateIncidentStatus(incidentId: int, expectedVersion: int, status: IncidentStatus): Incident` and `+updateRequestStatus(requestId: int, expectedVersion: int, status: IncidentStatus): AssistanceRequest` |
+| `IncidentService` | `+reportIncident(incident: Incident): Incident` | Same signature; only type, severity and description of the draft are used |
+| `ChatService` | `+send(vesselId: int, sender: User, body: String, contextId: Integer): ChatMessage` | `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage` (the sender is always the logged-in user; one `contextId` could not tell an incident from a request) |
+
+The `user` parameters were dropped: the services take the logged-in user from `AuthService`, so nobody can act in someone else's name (NFR-11). The `expectedVersion` parameters make FR-83 work for incidents and help requests: a stale copy gives `ConcurrentUpdateException`.
+
+### New members (catalog updated in `dcadb6e`)
+- **`IncidentService`:**
+  - `+listIncidents(status: IncidentStatus, severity: IncidentSeverity, vesselId: Integer): List<Incident>`
+  - `+listRequests(status: IncidentStatus, vesselId: Integer): List<AssistanceRequest>` (FR-49)
+  - `+myIncidents(): List<Incident>`, `+myRequests(): List<AssistanceRequest>` (FR-51)
+  - `+MAX_TEXT_LENGTH = 2000`
+- **`ChatService`:** `+MAX_MESSAGE_LENGTH = 2000`.
+- **`IncidentRepository`:** `+findByVessel(vesselId: int): List<Incident>` (`c69db01`).
+
+### New classes (not in the catalog)
+- `Texts` (package-private, `service.alert`): the shared required-text check (NFR-09).
+
+### Relationship arrows (catalog updated in `dcadb6e`)
+- Added: `IncidentService -> VesselRepository`, `-> VoyageRepository`, `-> UserRepository`, `-> UnitOfWork`.
+- Added: `ChatService -> VesselRepository`, `-> IncidentRepository`, `-> AssistanceRequestRepository`.
+
+### Behaviour decisions
+- **Reports come from the account:** the vessel of a report is taken from the operator's account, never from the input. The position, time and active voyage are added automatically (FR-45). An operator without a vessel, or with a retired one, gets a clear message (FR-85).
+- **One transaction (NFR-07):** a new incident or help request is saved together with its alert.
+- **One alert per record (FR-47 together with FR-44):** for INCIDENT and HELP_REQUEST alerts the message, which names the record number, is part of the "same condition", so a second incident is not hidden by the first one's open alert (`1c5027c`, in `AlertService`).
+- **Responding:** a response on an Open record moves it to Acknowledged, so the FR-82 reminder stops for answered requests.
+- **Status changes:** any status can be set except on a Resolved record, and setting the same status again is rejected. Resolving a record auto-resolves its alert (FR-81). Every status change is written to the audit log with old status, new status, user and time (FR-52).
+- **`assign`:** built as drawn in the catalog, although no SRS row asks for it; it requires an active Dispatcher.
+- **Vessel status:** a help request does not set the vessel to `UNDER_ASSISTANCE`, because no SRS row asks for it. The "help requested" map colour (FR-54) comes from open requests.
+- **Events:**
+  - `FleetEventType.INCIDENT_REPORTED` carries either an `Incident` or an `AssistanceRequest`; the Javadoc was updated (`d675382`).
+  - `CHAT_MESSAGE` carries the `ChatMessage`.
+- **Chat access:** a Dispatcher may use any vessel's chat, an operator only the assigned vessel's. Administrators have no chat. A message belongs to at most one incident or help request of the same vessel.
+- **Known limitation, fixed in row 13:** the alert's own event was published before the incident's transaction committed.
+
+---
+
+## Row 13: simulated clock (`feature/simulation-clock`, PR #15)
+
+### Tables and columns (migration M002)
+
+| Table | Column | Phase 1 | Now |
+|---|---|---|---|
+| `vessels` | `position_updated_at` | (none) | `DATETIME NULL`: when the position last changed; FR-80 compares a progress update with it (`def4fdd`) |
+
+### Changed signatures (catalog updated in `8fe1946`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `VoyageService` | `+updateProgress(voyageId: int, percent: double): void` | `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel`. The old one could not express FR-58 (position, speed, fuel, status) or the FR-80 confirmation. It acts on the operator's own vessel; the status may be In Transit, Held or null. |
+| `SimulationService` | `-tickSeconds: int`, `-running: boolean`, `start`, `stop`, `tick`, `resume`, `setSpeed` | Constants `TICK_SECONDS = 1`, `DEFAULT_SPEED = 600`, `MIN_SPEED = 1`, `MAX_SPEED = 3600`, `HEARTBEAT_SECONDS = 30`; `-speed: double`, `-running: boolean`; the same five methods, with `stop()` now shutting the clock's executor down |
+
+### New members (catalog updated in `8fe1946`, unless noted)
+- **`SimulationService`:**
+  - Constructors with a `Clock`, and with a `Clock` and a `Supplier<ScheduledExecutorService>`.
+  - `+getSpeed(): double`, `+isRunning(): boolean`.
+  - `+startHeartbeat(): void`, `+shutdownHeartbeat(): void`, `+checkReminders(): void`.
+- **`VoyageService`:**
+  - `+completeArrival(voyageId: int): Voyage` and `+holdOutOfFuel(voyageId: int): Voyage`, for the clock; they need only a login.
+  - A constructor overload that takes a `Clock`. Not in the catalog; constructors are not drawn there.
+- **`AlertService`:** `+raiseCritical(alert: Alert): Optional<Alert>`.
+- **`Vessel`:**
+  - `-positionUpdatedAt: LocalDateTime`, `+moveTo(target: GeoPoint, at: LocalDateTime): void`.
+  - Its getter and setter, which are not drawn.
+- **`UnitOfWork`:** now has its own catalog section, with `+inTransaction(work: Supplier<T>): T` (from row 6) and the new `+afterCommit(action: Runnable): void`.
+- **`ConflictDetectionService`:** `+OUT_OF_FUEL_PREFIX: String = "Out of fuel: "`.
+
+### New classes
+- **`ConfirmationRequiredException`** (`exception`, in the catalog): `-distanceNm`, `-limitNm`, `+getDistanceNm()`, `+getLimitNm()`; thrown by `updateProgress` for an implausible jump (FR-80).
+- **`RouteProgress`** (package-private, `service.voyage`, in the catalog): `~advance(...)` returns a `Step` record with position, heading, distance, path, remaining route and arrival; `~bearing(...)`.
+- **Test support only:** `FakeUnitOfWork` and `MutableClock`.
+
+### Relationship arrows (catalog updated in `8fe1946`)
+- `SimulationService -> VesselService` became `SimulationService -> VesselRepository`; the clock saves vessels directly.
+- Added: `SimulationService -> VoyageRepository`, `-> FuelService`, `-> AlertService`, `-> UnitOfWork`.
+- `SimulationService -> ConflictDetectionService` is now marked "via VESSEL_MOVED events". The clock never calls it directly; `ConflictDetectionService` listens to the events.
+
+### Behaviour decisions
+- **One transaction per vessel within a tick:** a version conflict skips only that vessel for that beat and the others still move (FR-83). A vessel's events go through `FleetEventPublisher` only after its own commit.
+- **Events after commit:** `UnitOfWork.afterCommit` runs an action after the outermost transaction commits and drops it on rollback. `AlertService` now announces alerts through it, which fixes the row 12 limitation.
+- **Who moves (FR-70):**
+  - Only a voyage In Transit or Diverted, with a route, whose vessel is On Voyage and has a speed above zero.
+  - A held voyage never moves, even if its vessel still shows On Voyage.
+  - Planned or route-less voyages, and retired, invalid or assisted vessels, do not move.
+- **Movement and fuel (FR-57):**
+  - A vessel advances by speed × simulated step, the heading follows the leg, and positions move on straight lines in latitude and longitude.
+  - Fuel per step is the fuel strategy's estimate for the path sailed (distance × burn rate by default).
+- **Arrival (FR-59):** the voyage becomes Completed and the vessel Idle.
+- **Low fuel during the voyage:** too little fuel for the rest of the route plus the reserve raises a low-fuel warning through `AlertService`. The voyage's fuel check is saved only when its result flips.
+- **Running dry (FR-78):** the vessel stops where the fuel ran out, its voyage is held and a critical out-of-fuel alert is raised with `raiseCritical`. The "enough fuel again" auto-resolve never resolves that alert while the fuel on board is zero.
+- **Severity in the "same condition" (FR-44):** an alert's severity is now part of it, so an open warning cannot hide a critical alert of the same type.
+- **Progress updates (FR-58, FR-80):**
+  - Rejected for a vessel without an active voyage, and for a position outside the water (FR-71).
+  - A jump farther than the vessel's speed allows since `position_updated_at` throws `ConfirmationRequiredException` until it is sent again confirmed. Without a previous time there is no check.
+  - Held holds the voyage. In Transit continues a held voyage only if it had started and has a route.
+- **The clock acts as the system:** `completeArrival` and `holdOutOfFuel` need only a login, and the logged-in user is recorded. The clock does nothing while nobody is logged in.
+- **Clock control (FR-57, FR-87):**
+  - The clock starts paused and runs on its own `ScheduledExecutorService`, never the Swing thread.
+  - The Dispatcher starts, stops, resumes and sets the speed: 1 to 3600 times real time, default 600 (FR-57 lists no fixed speeds).
+  - `stop()` shuts the executor down: shutdown, wait up to 5 s, then shutdownNow. A failing beat is logged and does not cancel the next ones.
+- **Reminder heartbeat (FR-82):** a separate heartbeat checks for unanswered help requests every 30 s, also while the clock is stopped. Its start-up wiring is pending in row 16.
+- **Plan changes:**
+  - FR-66 (list the vessels inside an area and confirm) was given to row 18.
+  - The start-up wiring was added to row 16: subscribe `VoyageService` and `ConflictDetectionService`, start the heartbeat, and stop the clock and heartbeat on exit.
