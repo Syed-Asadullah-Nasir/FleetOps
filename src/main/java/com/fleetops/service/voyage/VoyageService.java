@@ -1,10 +1,12 @@
 package com.fleetops.service.voyage;
 
+import com.fleetops.domain.enums.AuditEntityType;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageEventType;
 import com.fleetops.domain.enums.VoyageStatus;
+import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Port;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
@@ -216,7 +218,108 @@ public class VoyageService {
         published(saved);
     }
 
+    /**
+     * Holds a voyage: the vessel keeps its position (FR-27). The voyage becomes Held and the vessel Held,
+     * unless the vessel is under assistance.
+     *
+     * @param voyageId the voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist, is already held, or is finished
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public void hold(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            if (voyage.getStatus() == VoyageStatus.HELD) {
+                throw new ValidationException("status", "This voyage is already held.");
+            }
+            voyage.hold();
+            Vessel vessel = voyage.getVessel();
+            if (vessel.getStatus() != VesselStatus.UNDER_ASSISTANCE) {
+                vessel.setStatus(VesselStatus.HELD);
+                vessels.save(vessel);
+            }
+            addEvent(voyage, dispatcher, VoyageEventType.HELD, null);
+            return voyages.save(voyage);
+        });
+        published(saved);
+    }
+
+    /**
+     * Overrides "No route available" (FR-27, FR-29): the voyage gets a route inside the navigable water
+     * that ignores the restricted areas and is marked Overridden. The reason, the Dispatcher and the time
+     * are kept in the voyage history and in the audit log (NFR-13). A held voyage continues.
+     *
+     * @param voyageId the voyage
+     * @param reason why the Dispatcher overrides, required
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished, or the reason is missing or
+     *         too long
+     * @throws NoRouteAvailableException if even the navigable water alone has no connection
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public void overrideRoute(int voyageId, String reason) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String text = requireReason(reason);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            applyRoute(voyage, routing.calculateIgnoringZones(currentStart(voyage), voyage.getDestination()));
+            markOverridden(voyage, dispatcher, text);
+            resumeIfHeld(voyage);
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        published(saved);
+    }
+
     // --- shared steps --------------------------------------------------------------------------------
+
+    private static String requireReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new ValidationException("reason", "Please write a reason for the override.");
+        }
+        String text = reason.trim();
+        if (text.length() > MAX_NOTE_LENGTH) {
+            throw new ValidationException("reason", "The reason can have at most " + MAX_NOTE_LENGTH + " characters.");
+        }
+        return text;
+    }
+
+    /** Marks the voyage as overridden and records it in the history and the audit log (FR-29, NFR-13). */
+    private void markOverridden(Voyage voyage, User dispatcher, String reason) {
+        RouteStatus before = voyage.getRouteStatus();
+        voyage.override(reason);
+        voyage.setRouteMessage("Overridden: " + reason);
+        addEvent(voyage, dispatcher, VoyageEventType.OVERRIDDEN, reason);
+        audit.record(dispatcher, AuditEntityType.VOYAGE, voyage.getVoyageId(), "OVERRIDE", before.name(), RouteStatus.OVERRIDDEN.name());
+    }
+
+    /**
+     * A held voyage that gets a route again continues: In Transit if it had started, otherwise Planned.
+     * The vessel follows, unless it is under assistance.
+     */
+    private void resumeIfHeld(Voyage voyage) {
+        if (voyage.getStatus() != VoyageStatus.HELD) {
+            return;
+        }
+        boolean underway = started(voyage);
+        voyage.setStatus(underway ? VoyageStatus.IN_TRANSIT : VoyageStatus.PLANNED);
+        Vessel vessel = voyage.getVessel();
+        if (vessel.getStatus() == VesselStatus.HELD) {
+            vessel.setStatus(underway ? VesselStatus.ON_VOYAGE : VesselStatus.IDLE);
+            vessels.save(vessel);
+        }
+    }
+
+    /** The point the route starts from now: the vessel once the voyage has started, otherwise the origin. */
+    private static GeoPoint currentStart(Voyage voyage) {
+        if (started(voyage) || voyage.getOrigin() == null) {
+            return voyage.getVessel().getPosition();
+        }
+        return voyage.getOrigin().getLocation();
+    }
 
     private Voyage loadVoyage(int voyageId) {
         return voyages.findById(voyageId)
