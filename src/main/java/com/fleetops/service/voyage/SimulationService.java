@@ -2,6 +2,7 @@ package com.fleetops.service.voyage;
 
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
+import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageStatus;
@@ -11,12 +12,14 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.domain.model.Waypoint;
 import com.fleetops.exception.ConcurrentUpdateException;
+import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.repository.UnitOfWork;
 import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
+import com.fleetops.security.AccessControl;
 import com.fleetops.service.alert.AlertService;
 import com.fleetops.service.auth.AuthService;
 import com.fleetops.strategy.route.RouteResult;
@@ -25,6 +28,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -47,6 +54,10 @@ import java.util.logging.Logger;
  * vessel, such as {@link FleetEventType#VESSEL_MOVED}, are published through the {@link
  * FleetEventPublisher} only after that vessel's transaction has committed.
  *
+ * <p>The clock starts paused (FR-87). The Dispatcher starts, stops and resumes it and sets its speed; it
+ * runs on its own executor, never on the Swing thread. A separate heartbeat checks for unanswered help
+ * requests (FR-82), also while the clock is stopped.
+ *
  * <p>The clock acts as the system: its actions are recorded for the logged-in user. While nobody is
  * logged in the clock does nothing.
  */
@@ -57,6 +68,18 @@ public class SimulationService {
 
     /** Default speed: one real second is ten simulated minutes. */
     public static final double DEFAULT_SPEED = 600.0;
+
+    /** Slowest allowed speed: real time. */
+    public static final double MIN_SPEED = 1.0;
+
+    /** Fastest allowed speed: one real second is one simulated hour. */
+    public static final double MAX_SPEED = 3600.0;
+
+    /** Real seconds between two checks of the heartbeat for unanswered help requests (FR-82). */
+    public static final int HEARTBEAT_SECONDS = 30;
+
+    /** How long stopping waits for a running beat to finish before it interrupts it. */
+    private static final long STOP_TIMEOUT_SECONDS = 5;
 
     private static final Logger LOGGER = Logger.getLogger(SimulationService.class.getName());
 
@@ -69,7 +92,11 @@ public class SimulationService {
     private final FleetEventPublisher events;
     private final AuthService auth;
     private final Clock clock;
+    private final Supplier<ScheduledExecutorService> executors;
     private volatile double speed = DEFAULT_SPEED;
+    private volatile boolean running;
+    private ScheduledExecutorService clockExecutor;
+    private ScheduledExecutorService heartbeatExecutor;
 
     /**
      * Creates the clock, paused (FR-87).
@@ -86,6 +113,27 @@ public class SimulationService {
      */
     public SimulationService(VoyageRepository voyages, VesselRepository vessels, VoyageService voyageService, FuelService fuel,
             AlertService alerts, UnitOfWork work, FleetEventPublisher events, AuthService auth, Clock clock) {
+        this(voyages, vessels, voyageService, fuel, alerts, work, events, auth, clock, SimulationService::newExecutor);
+    }
+
+    /**
+     * Creates the clock, paused (FR-87), with a given source of executors, so that tests control the beat.
+     *
+     * @param voyages where voyages are stored
+     * @param vessels where vessels are stored
+     * @param voyageService completes arrived voyages and holds voyages whose vessel ran out of fuel
+     * @param fuel estimates the fuel burned on each step
+     * @param alerts raises the fuel alerts and checks the help-request reminders
+     * @param work runs the step of one vessel in one transaction
+     * @param events told about moved vessels
+     * @param auth tells who is logged in
+     * @param clock gives the current time
+     * @param executors makes a new single-threaded executor for the clock and one for the heartbeat
+     */
+    public SimulationService(VoyageRepository voyages, VesselRepository vessels, VoyageService voyageService, FuelService fuel,
+            AlertService alerts, UnitOfWork work, FleetEventPublisher events, AuthService auth, Clock clock,
+            Supplier<ScheduledExecutorService> executors) {
+        this.executors = Objects.requireNonNull(executors, "executors");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
         this.voyageService = Objects.requireNonNull(voyageService, "voyageService");
@@ -104,6 +152,150 @@ public class SimulationService {
      */
     public double getSpeed() {
         return speed;
+    }
+
+    /**
+     * Tells whether the clock is running. It is paused when the application starts (FR-87).
+     *
+     * @return {@code true} if the clock is running
+     */
+    public boolean isRunning() {
+        return running;
+    }
+
+    /**
+     * Starts the clock: from now on a beat runs every {@value #TICK_SECONDS} second (FR-57). Nothing happens
+     * if it is already running.
+     *
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     */
+    public synchronized void start() {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        if (running) {
+            return;
+        }
+        clockExecutor = executors.get();
+        clockExecutor.scheduleAtFixedRate(this::safeTick, TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
+        running = true;
+    }
+
+    /**
+     * Resumes the clock after it was stopped (FR-57); the same as {@link #start()}.
+     *
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     */
+    public void resume() {
+        start();
+    }
+
+    /**
+     * Pauses the clock (FR-57) and shuts its executor down cleanly: no new beat starts, a running beat may
+     * finish for up to {@value #STOP_TIMEOUT_SECONDS} seconds and is interrupted after that. Nothing happens
+     * if the clock is not running. The heartbeat for reminders is not affected.
+     *
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     */
+    public void stop() {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        ScheduledExecutorService executor;
+        synchronized (this) {
+            if (!running) {
+                return;
+            }
+            running = false;
+            executor = clockExecutor;
+            clockExecutor = null;
+        }
+        // Waiting outside the lock, because a running beat holds it until it is done.
+        shutDownCleanly(executor);
+    }
+
+    /**
+     * Changes how fast simulated time passes (FR-57).
+     *
+     * @param factor simulated seconds per real second, from {@value #MIN_SPEED} to {@value #MAX_SPEED}
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the factor is not a number in that range
+     */
+    public void setSpeed(double factor) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        if (Double.isNaN(factor) || factor < MIN_SPEED || factor > MAX_SPEED) {
+            throw new ValidationException("speed", "The clock speed must be from " + (int) MIN_SPEED + " to "
+                    + (int) MAX_SPEED + " times real time.");
+        }
+        speed = factor;
+    }
+
+    /**
+     * Starts the heartbeat that checks every {@value #HEARTBEAT_SECONDS} seconds for help requests that
+     * stayed unanswered too long (FR-82). It runs whether the clock is running or not, so the application
+     * starts it once at start-up. Nothing happens if it is already running.
+     */
+    public synchronized void startHeartbeat() {
+        if (heartbeatExecutor != null) {
+            return;
+        }
+        heartbeatExecutor = executors.get();
+        heartbeatExecutor.scheduleAtFixedRate(this::checkReminders, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Stops the heartbeat, for example when the application closes.
+     */
+    public void shutdownHeartbeat() {
+        ScheduledExecutorService executor;
+        synchronized (this) {
+            executor = heartbeatExecutor;
+            heartbeatExecutor = null;
+        }
+        if (executor != null) {
+            shutDownCleanly(executor);
+        }
+    }
+
+    /**
+     * One check of the heartbeat: raises reminders for help requests that stayed unanswered too long
+     * (FR-82). Does nothing while nobody is logged in; a problem is logged, so the heartbeat keeps running.
+     */
+    public void checkReminders() {
+        if (auth.currentUser() == null) {
+            return;
+        }
+        try {
+            alerts.remindUnansweredHelpRequests(LocalDateTime.now(clock));
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "The check for unanswered help requests failed", e);
+        }
+    }
+
+    /** A beat run by the executor: an exception would cancel all later beats, so it is logged instead. */
+    private void safeTick() {
+        try {
+            tick();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "A beat of the clock failed", e);
+        }
+    }
+
+    private static void shutDownCleanly(ScheduledExecutorService executor) {
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** One daemon thread, so a forgotten clock never keeps the application alive. */
+    private static ScheduledExecutorService newExecutor() {
+        return Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "fleetops-clock");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     /**
