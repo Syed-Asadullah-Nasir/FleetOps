@@ -140,4 +140,14 @@ class RestrictedAreaTest {
         assertEquals(a, b);
         assertEquals(a.hashCode(), b.hashCode());
     }
+
+    @Test
+    void distanceIsZeroInsideAndOnTheEdgeAndInNauticalMilesOutside() {
+        RestrictedArea zone = zone();
+
+        assertEquals(0.0, zone.distanceNmTo(p(11, 51)));
+        assertEquals(0.0, zone.distanceNmTo(p(10, 51)));
+        assertEquals(60.0, zone.distanceNmTo(p(9, 51)), 0.5, "one degree of latitude south of the edge");
+        assertEquals(p(13, 51).distanceNmTo(p(12, 51)), zone.distanceNmTo(p(13, 51)), 0.5);
+    }
 }
