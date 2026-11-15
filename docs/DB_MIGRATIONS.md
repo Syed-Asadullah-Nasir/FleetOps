@@ -28,7 +28,7 @@ ALTER TABLE ports MODIFY COLUMN country VARCHAR(60) NULL;
 
 The two `NOT NULL` code columns can only be added this way while `vessels` and `ports` are empty, as the local database was when the statements were run. A table that already holds rows needs the column added as `NULL`, a code filled in for every row, and then `MODIFY COLUMN code VARCHAR(20) NOT NULL` before the unique constraint.
 
-**Status:** applied on the local database. The user confirmed on 2026-11-15 that `vessels` has `code`, `fuel_capacity_t` and `fuel_burn_t_per_nm` and `ports` has `code` and `country` as above.
+**Status:** applied on the local database. During row 6 the tables were still empty, so they were dropped and re-created from the new `schema.sql` (with the user's approval) instead of running the statements above; the result is the same. The user confirmed on 2026-11-15 that `vessels` has `code`, `fuel_capacity_t` and `fuel_burn_t_per_nm` and `ports` has `code` and `country` as above.
 
 ## M002: time of the last position change (row 13)
 
