@@ -7,11 +7,13 @@ import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageEventType;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.NavigableArea;
 import com.fleetops.domain.model.Port;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.domain.model.VoyageEvent;
+import com.fleetops.exception.ConfirmationRequiredException;
 import com.fleetops.exception.NoRouteAvailableException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
@@ -26,7 +28,10 @@ import com.fleetops.security.AccessControl;
 import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.PositionCheck;
+import com.fleetops.service.fleet.VesselService;
 import com.fleetops.strategy.route.RouteResult;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -73,6 +78,7 @@ public class VoyageService implements FleetEventListener {
     private final UnitOfWork work;
     private final FleetEventPublisher events;
     private final AuthService auth;
+    private final Clock clock;
 
     /**
      * Creates the service.
@@ -91,6 +97,28 @@ public class VoyageService implements FleetEventListener {
     public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
             FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
             AuthService auth) {
+        this(voyages, vessels, ports, routing, fuel, audit, positions, work, events, auth, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Creates the service with a given clock, so that tests control the time of progress updates (FR-80).
+     *
+     * @param voyages where voyages are stored
+     * @param vessels where vessels are stored
+     * @param ports where ports are stored
+     * @param routing calculates routes
+     * @param fuel checks the fuel
+     * @param audit records overrides (NFR-13)
+     * @param positions gives the position tolerance
+     * @param work runs several saves in one transaction
+     * @param events told when a voyage or vessel changed
+     * @param auth tells who is logged in
+     * @param clock gives the current time
+     */
+    public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
+            FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
+            AuthService auth, Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
         this.ports = Objects.requireNonNull(ports, "ports");
@@ -459,7 +487,148 @@ public class VoyageService implements FleetEventListener {
         }
     }
 
+    /**
+     * Records a progress update from the Vessel Operator: position, speed, fuel on board and, optionally,
+     * the voyage status (FR-58). The update is for the vessel the operator's account is linked to.
+     *
+     * <p>It is rejected if the vessel has no active voyage (FR-80) or the position lies outside the
+     * navigable water (FR-71). If the new position is farther from the previous one than the vessel could
+     * have travelled at its speed since the previous position was recorded, a {@link
+     * ConfirmationRequiredException} asks the operator to confirm, and nothing is saved until the update is
+     * sent again with {@code confirmed} set (FR-80). Without a previous time there is nothing to compare with.
+     *
+     * <p>The status may be Held, which holds the voyage, or In Transit, which continues a held voyage that
+     * had started and has a route. Vessel and voyage are saved in one transaction (NFR-07); afterwards
+     * {@link FleetEventType#VESSEL_MOVED} and, if the status changed, {@link FleetEventType#VOYAGE_CHANGED}
+     * are published (NFR-02).
+     *
+     * @param position the vessel's position
+     * @param speedKnots the speed in knots, from 0 to {@value VesselService#MAX_SPEED_KNOTS}
+     * @param fuelT the fuel on board in tons, from 0 to the tank capacity
+     * @param status {@link VoyageStatus#IN_TRANSIT}, {@link VoyageStatus#HELD} or {@code null} to keep it
+     * @param confirmed {@code true} if the operator confirmed a position the vessel could hardly have reached
+     * @return the saved vessel
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Vessel Operator
+     * @throws ValidationException if a value is missing or out of range, the account has no usable vessel
+     *         (FR-85), the vessel has no active voyage, or the status cannot be set
+     * @throws ConfirmationRequiredException if the jump needs the operator's confirmation
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the vessel was changed at the same time,
+     *         for example by the simulated clock (FR-83)
+     */
+    public Vessel updateProgress(GeoPoint position, double speedKnots, double fuelT, VoyageStatus status, boolean confirmed) {
+        User operator = AccessControl.requireRole(auth.currentUser(), Role.VESSEL_OPERATOR);
+        if (position == null) {
+            throw new ValidationException("position", "Please choose the position on the map.");
+        }
+        requireRange(speedKnots, "speedKnots", "The speed", VesselService.MAX_SPEED_KNOTS);
+        requireRange(fuelT, "fuelCurrentT", "The fuel on board", VesselService.MAX_FUEL_T);
+        if (status != null && status != VoyageStatus.IN_TRANSIT && status != VoyageStatus.HELD) {
+            throw new ValidationException("status", "The voyage status can be set to In Transit or Held.");
+        }
+        return work.inTransaction(() -> {
+            Vessel vessel = operatorsVessel(operator);
+            if (vessel.getFuelCapacityT() != null && fuelT > vessel.getFuelCapacityT()) {
+                throw new ValidationException("fuelCurrentT", String.format(Locale.ROOT,
+                        "The fuel on board cannot be more than the tank capacity of %.2f t.", vessel.getFuelCapacityT()));
+            }
+            Voyage voyage = voyages.findByVessel(vessel.getVesselId()).stream()
+                    .filter(v -> v.getStatus() != VoyageStatus.COMPLETED && v.getStatus() != VoyageStatus.CANCELLED)
+                    .findFirst()
+                    .orElseThrow(() -> new ValidationException("voyage",
+                            "Your vessel has no active voyage, so there is no progress to update."));
+            requireInWater(position);
+            LocalDateTime now = LocalDateTime.now(clock);
+            if (!confirmed && vessel.getPositionUpdatedAt() != null) {
+                double hours = Math.max(0, Duration.between(vessel.getPositionUpdatedAt(), now).toMillis() / 3_600_000.0);
+                double limit = vessel.getSpeedKnots() * hours;
+                double distance = vessel.getPosition().distanceNmTo(position);
+                if (distance > limit + 1e-6) {
+                    throw new ConfirmationRequiredException(distance, limit);
+                }
+            }
+            vessel.moveTo(position, now);
+            vessel.setSpeedKnots(speedKnots);
+            vessel.setFuelCurrentT(fuelT);
+            boolean voyageChanged = applyOperatorStatus(voyage, vessel, status, operator);
+            Vessel savedVessel = vessels.save(vessel);
+            if (voyageChanged) {
+                Voyage savedVoyage = voyages.save(voyage);
+                work.afterCommit(() -> published(savedVoyage));
+            }
+            work.afterCommit(() -> events.publish(new FleetEvent(FleetEventType.VESSEL_MOVED, savedVessel)));
+            return savedVessel;
+        });
+    }
+
     // --- shared steps --------------------------------------------------------------------------------
+
+    /** The vessel the operator's account is linked to (FR-85). */
+    private Vessel operatorsVessel(User operator) {
+        Vessel vessel = vessels.findByOperator(operator.getUserId());
+        if (vessel == null) {
+            throw new ValidationException("vessel", "Your account is not linked to a vessel. Please ask an Administrator.");
+        }
+        if (vessel.getStatus() == VesselStatus.RETIRED) {
+            throw new ValidationException("vessel", "Your vessel " + vessel.getName() + " is retired. Please ask an Administrator.");
+        }
+        return vessel;
+    }
+
+    private static void requireRange(double value, String field, String label, double max) {
+        if (Double.isNaN(value) || value < 0 || value > max) {
+            throw new ValidationException(field, label + " must be from 0 to " + max + ".");
+        }
+    }
+
+    /** FR-71: a position entered by an operator must lie in the navigable water (within the tolerance). */
+    private void requireInWater(GeoPoint position) {
+        NavigableArea area = ports.getNavigableArea();
+        if (area == null) {
+            return;
+        }
+        double tolerance = positions.toleranceNm();
+        double outside = positions.distanceOutsideNm(area, position);
+        if (outside > tolerance) {
+            throw new ValidationException("position", String.format(Locale.ROOT,
+                    "The position %s is %.2f NM outside the navigable water (allowed: %.2f NM).", position, outside, tolerance));
+        }
+    }
+
+    /**
+     * Applies the status an operator chose: Held holds the voyage; In Transit continues a held voyage that
+     * had started and has a route.
+     *
+     * @return {@code true} if the voyage changed
+     */
+    private boolean applyOperatorStatus(Voyage voyage, Vessel vessel, VoyageStatus status, User operator) {
+        if (status == VoyageStatus.HELD && voyage.getStatus() != VoyageStatus.HELD) {
+            voyage.hold();
+            if (vessel.getStatus() != VesselStatus.UNDER_ASSISTANCE) {
+                vessel.setStatus(VesselStatus.HELD);
+            }
+            addEvent(voyage, operator, VoyageEventType.HELD, "Held by the vessel operator");
+            return true;
+        }
+        if (status != VoyageStatus.IN_TRANSIT) {
+            return false;
+        }
+        if (!started(voyage)) {
+            throw new ValidationException("status", "The Dispatcher has not started this voyage yet.");
+        }
+        if (voyage.getStatus() != VoyageStatus.HELD) {
+            return false;
+        }
+        if (voyage.getRouteStatus() == RouteStatus.NO_ROUTE) {
+            throw new ValidationException("status",
+                    "This voyage has no route. The Dispatcher must recalculate, divert or override it first.");
+        }
+        voyage.setStatus(VoyageStatus.IN_TRANSIT);
+        if (vessel.getStatus() == VesselStatus.HELD) {
+            vessel.setStatus(VesselStatus.ON_VOYAGE);
+        }
+        addEvent(voyage, operator, VoyageEventType.STARTED, "Continued by the vessel operator");
+        return true;
+    }
 
     private Voyage recalculate(Voyage voyage, User user, String notePrefix) {
         if (tryRoute(voyage, () -> routeFromCurrent(voyage, voyage.getDestination()))) {
