@@ -2,6 +2,8 @@ package com.fleetops.service.alert;
 
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
+import com.fleetops.domain.enums.AuditEntityType;
+import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageStatus;
@@ -11,6 +13,7 @@ import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
+import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventPublisher;
@@ -24,6 +27,8 @@ import com.fleetops.repository.VoyageRepository;
 import com.fleetops.security.AccessControl;
 import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
+import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -149,7 +154,220 @@ public class IncidentService {
         return saved;
     }
 
+    /**
+     * Assigns a help request to a Dispatcher.
+     *
+     * @param requestId the help request
+     * @param expectedVersion the version of the request the Dispatcher saw; if it changed since, the action is
+     *        rejected (FR-83)
+     * @param dispatcherId the id of an active Dispatcher account
+     * @return the saved help request
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the request does not exist or is resolved, or the account is not an
+     *         active Dispatcher
+     * @throws ConcurrentUpdateException if someone else changed the request meanwhile
+     */
+    public AssistanceRequest assign(int requestId, int expectedVersion, int dispatcherId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        User assignee = users.findById(dispatcherId).filter(u -> u.isActive() && u.hasRole(Role.DISPATCHER))
+                .orElseThrow(() -> new ValidationException("dispatcherId", "Please choose an active Dispatcher."));
+        AssistanceRequest saved = work.inTransaction(() -> {
+            AssistanceRequest request = loadRequest(requestId, expectedVersion);
+            requireNotResolved(request.getStatus(), "help request");
+            request.setAssignedTo(assignee);
+            return requests.save(request);
+        });
+        publish(saved);
+        return saved;
+    }
+
+    /**
+     * Answers an incident with a response text (FR-50). An open incident becomes Acknowledged, because it
+     * has now been answered.
+     *
+     * @param incidentId the incident
+     * @param expectedVersion the version the Dispatcher saw; if it changed since, the action is rejected (FR-83)
+     * @param text the response, required
+     * @return the saved incident
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the incident does not exist or is resolved, or the text is missing or too long
+     * @throws ConcurrentUpdateException if someone else changed the incident meanwhile
+     */
+    public Incident respondToIncident(int incidentId, int expectedVersion, String text) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String response = Texts.required(text, "response", "The response", MAX_TEXT_LENGTH);
+        Incident saved = work.inTransaction(() -> {
+            Incident incident = loadIncident(incidentId, expectedVersion);
+            requireNotResolved(incident.getStatus(), "incident");
+            IncidentStatus before = incident.getStatus();
+            incident.setResponse(response);
+            if (before == IncidentStatus.OPEN) {
+                incident.setStatus(IncidentStatus.ACKNOWLEDGED);
+            }
+            Incident result = incidents.save(incident);
+            if (before == IncidentStatus.OPEN) {
+                auditStatus(dispatcher, AuditEntityType.INCIDENT, incidentId, before, IncidentStatus.ACKNOWLEDGED);
+            }
+            return result;
+        });
+        publish(saved);
+        return saved;
+    }
+
+    /**
+     * Answers a help request with a response text (FR-50). An open request becomes Acknowledged, because it
+     * has now been answered; the reminder for unanswered requests (FR-82) then stops.
+     *
+     * @param requestId the help request
+     * @param expectedVersion the version the Dispatcher saw; if it changed since, the action is rejected (FR-83)
+     * @param text the response, required
+     * @return the saved help request
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the request does not exist or is resolved, or the text is missing or too long
+     * @throws ConcurrentUpdateException if someone else changed the request meanwhile
+     */
+    public AssistanceRequest respondToRequest(int requestId, int expectedVersion, String text) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String response = Texts.required(text, "response", "The response", MAX_TEXT_LENGTH);
+        AssistanceRequest saved = work.inTransaction(() -> {
+            AssistanceRequest request = loadRequest(requestId, expectedVersion);
+            requireNotResolved(request.getStatus(), "help request");
+            IncidentStatus before = request.getStatus();
+            request.setResponse(response);
+            if (before == IncidentStatus.OPEN) {
+                request.setStatus(IncidentStatus.ACKNOWLEDGED);
+            }
+            AssistanceRequest result = requests.save(request);
+            if (before == IncidentStatus.OPEN) {
+                auditStatus(dispatcher, AuditEntityType.ASSISTANCE_REQUEST, requestId, before, IncidentStatus.ACKNOWLEDGED);
+            }
+            return result;
+        });
+        publish(saved);
+        return saved;
+    }
+
+    /**
+     * Changes the status of an incident (FR-50). Any status can be chosen except the one it already has;
+     * a resolved incident cannot be changed. Resolving also resolves its alert (FR-81). The change is written
+     * to the audit log with old status, new status, user and time (FR-52).
+     *
+     * @param incidentId the incident
+     * @param expectedVersion the version the Dispatcher saw; if it changed since, the action is rejected (FR-83)
+     * @param status the new status
+     * @return the saved incident
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the incident does not exist or is resolved, or the status is missing or
+     *         unchanged
+     * @throws ConcurrentUpdateException if someone else changed the incident meanwhile
+     */
+    public Incident updateIncidentStatus(int incidentId, int expectedVersion, IncidentStatus status) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        requireStatus(status);
+        Incident saved = work.inTransaction(() -> {
+            Incident incident = loadIncident(incidentId, expectedVersion);
+            requireChange(incident.getStatus(), status, "incident");
+            IncidentStatus before = incident.getStatus();
+            incident.setStatus(status);
+            if (status == IncidentStatus.RESOLVED) {
+                incident.setResolvedAt(LocalDateTime.now());
+            }
+            Incident result = incidents.save(incident);
+            auditStatus(dispatcher, AuditEntityType.INCIDENT, incidentId, before, status);
+            return result;
+        });
+        if (status == IncidentStatus.RESOLVED) {
+            resolveAlert(saved.getVessel(), AlertType.INCIDENT, "Incident #" + incidentId + " ");
+        }
+        publish(saved);
+        return saved;
+    }
+
+    /**
+     * Changes the status of a help request (FR-50), under the same rules as
+     * {@link #updateIncidentStatus(int, int, IncidentStatus)}.
+     *
+     * @param requestId the help request
+     * @param expectedVersion the version the Dispatcher saw; if it changed since, the action is rejected (FR-83)
+     * @param status the new status
+     * @return the saved help request
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the request does not exist or is resolved, or the status is missing or
+     *         unchanged
+     * @throws ConcurrentUpdateException if someone else changed the request meanwhile
+     */
+    public AssistanceRequest updateRequestStatus(int requestId, int expectedVersion, IncidentStatus status) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        requireStatus(status);
+        AssistanceRequest saved = work.inTransaction(() -> {
+            AssistanceRequest request = loadRequest(requestId, expectedVersion);
+            requireChange(request.getStatus(), status, "help request");
+            IncidentStatus before = request.getStatus();
+            request.setStatus(status);
+            if (status == IncidentStatus.RESOLVED) {
+                request.setClosedAt(LocalDateTime.now());
+            }
+            AssistanceRequest result = requests.save(request);
+            auditStatus(dispatcher, AuditEntityType.ASSISTANCE_REQUEST, requestId, before, status);
+            return result;
+        });
+        if (status == IncidentStatus.RESOLVED) {
+            resolveAlert(saved.getVessel(), AlertType.HELP_REQUEST, "Help request #" + requestId + " ");
+        }
+        publish(saved);
+        return saved;
+    }
+
     // --- shared steps --------------------------------------------------------------------------------
+
+    private Incident loadIncident(int incidentId, int expectedVersion) {
+        Incident incident = incidents.findById(incidentId)
+                .orElseThrow(() -> new ValidationException("incidentId", "The incident no longer exists. Please reload the list."));
+        if (incident.getVersion() != expectedVersion) {
+            throw new ConcurrentUpdateException("incident");
+        }
+        return incident;
+    }
+
+    private AssistanceRequest loadRequest(int requestId, int expectedVersion) {
+        AssistanceRequest request = requests.findById(requestId)
+                .orElseThrow(() -> new ValidationException("requestId", "The help request no longer exists. Please reload the list."));
+        if (request.getVersion() != expectedVersion) {
+            throw new ConcurrentUpdateException("help request");
+        }
+        return request;
+    }
+
+    private static void requireStatus(IncidentStatus status) {
+        if (status == null) {
+            throw new ValidationException("status", "Please choose a status.");
+        }
+    }
+
+    private static void requireNotResolved(IncidentStatus current, String what) {
+        if (current == IncidentStatus.RESOLVED) {
+            throw new ValidationException("status", "This " + what + " is already resolved and cannot be changed.");
+        }
+    }
+
+    /** A resolved record is closed, and setting the same status again is not a change. */
+    private static void requireChange(IncidentStatus current, IncidentStatus wanted, String what) {
+        requireNotResolved(current, what);
+        if (current == wanted) {
+            throw new ValidationException("status", "This " + what + " already has the status "
+                    + wanted.name().toLowerCase(Locale.ROOT).replace('_', ' ') + ".");
+        }
+    }
+
+    /** FR-52: old status, new status, user and time in the audit log. */
+    private void auditStatus(User user, AuditEntityType type, int id, IncidentStatus before, IncidentStatus after) {
+        audit.record(user, type, id, "STATUS", before.name(), after.name());
+    }
+
+    /** FR-81: the alert of a resolved record is resolved too; it is found by the record number in its message. */
+    private void resolveAlert(Vessel vessel, AlertType type, String messagePrefix) {
+        alerts.autoResolve(vessel, a -> a.getType() == type && a.getMessage().startsWith(messagePrefix));
+    }
 
     /** The vessel the operator's account is linked to (FR-85). */
     private Vessel ownVessel(User operator) {
