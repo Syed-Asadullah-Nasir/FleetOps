@@ -474,9 +474,11 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 ## RestrictedAreaService
 
-- `+createArea(name: String, vertices: List<GeoPoint>): RestrictedArea`
+- `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>): RestrictedArea`
 - `+setActive(areaId: int, active: boolean): void`
 - `+getActiveAreas(): List<RestrictedArea>`
+- `+listAreas(): List<RestrictedArea>`
+- `+getArea(areaId: int): RestrictedArea`
 - `+update(area: RestrictedArea): void`
 - `+delete(areaId: int): void`
 
@@ -775,6 +777,7 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - VesselService -> VesselRepository
 - PortService -> PortRepository
 - RestrictedAreaService -> RestrictedAreaRepository
+- RestrictedAreaService -> FleetEventPublisher
 - VoyageService -> VoyageRepository
 - VoyageService -> VesselRepository
 - IncidentService -> IncidentRepository
