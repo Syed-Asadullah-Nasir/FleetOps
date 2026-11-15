@@ -46,6 +46,22 @@ class VoyageTest {
         assertNull(v.getFuelShortfallT());
         assertEquals("Dubai", v.getOrigin().getName());
         assertEquals("Muscat", v.getDestination().getName());
+        assertNull(v.getRouteMessage());
+    }
+
+    @Test
+    void theRouteMessageIsKeptButNotSerialized() throws Exception {
+        Voyage v = voyage();
+        v.setRouteMessage("No route available: blocked by a restricted area.");
+
+        assertEquals("No route available: blocked by a restricted area.", v.getRouteMessage());
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(v);
+        }
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            assertNull(((Voyage) in.readObject()).getRouteMessage(), "transient, like the database");
+        }
     }
 
     @Test

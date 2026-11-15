@@ -127,6 +127,12 @@ public class Voyage implements Serializable {
     private List<VoyageEvent> history = new ArrayList<>();
 
     /**
+     * The message of the last route calculation, for example why no route is available (FR-26, FR-75).
+     * Not stored in the database; it is set by the voyage service for the planner and the alerts.
+     */
+    private transient String routeMessage;
+
+    /**
      * Creates an empty Voyage. Needed by Hibernate; use the other constructor in code.
      */
     public Voyage() {
@@ -453,6 +459,25 @@ public class Voyage implements Serializable {
      */
     public List<VoyageEvent> getHistory() {
         return history;
+    }
+
+    /**
+     * Returns the message of the last route calculation, for example why no route is available
+     * (FR-26, FR-75). It is not stored, so a voyage loaded from the database has none.
+     *
+     * @return the message, or {@code null}
+     */
+    public String getRouteMessage() {
+        return routeMessage;
+    }
+
+    /**
+     * Sets the message of the last route calculation.
+     *
+     * @param routeMessage the message, or {@code null}
+     */
+    public void setRouteMessage(String routeMessage) {
+        this.routeMessage = routeMessage;
     }
 
     /**
