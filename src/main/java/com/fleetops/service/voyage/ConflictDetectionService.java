@@ -54,6 +54,12 @@ import java.util.logging.Logger;
  */
 public class ConflictDetectionService implements FleetEventListener {
 
+    /**
+     * Start of the message of the critical alert raised when a vessel runs out of fuel (FR-78). Such an
+     * alert is only resolved automatically once the vessel has fuel on board again.
+     */
+    public static final String OUT_OF_FUEL_PREFIX = "Out of fuel: ";
+
     private static final Logger LOGGER = Logger.getLogger(ConflictDetectionService.class.getName());
 
     /** Alert types that belong to a voyage. */
@@ -121,9 +127,20 @@ public class ConflictDetectionService implements FleetEventListener {
         }
         alerts.autoResolve(vessel, a -> sameVoyage(a, voyage)
                 && (a.getType() == AlertType.NO_ROUTE && noRoute.isEmpty()
-                    || a.getType() == AlertType.LOW_FUEL && !shortOfFuel
+                    || a.getType() == AlertType.LOW_FUEL && fuelConditionGone(a, vessel, shortOfFuel)
                     || a.getType() == AlertType.RESTRICTED_AREA_CONFLICT && !crossed.contains(areaId(a))));
         return raised;
+    }
+
+    /**
+     * An out-of-fuel alert (FR-78) only goes when the vessel has fuel on board again, whatever the voyage's
+     * fuel check says; any other low-fuel alert goes when the fuel check passes again (FR-35, FR-81).
+     */
+    private static boolean fuelConditionGone(Alert alert, Vessel vessel, boolean shortOfFuel) {
+        if (alert.getMessage().startsWith(OUT_OF_FUEL_PREFIX)) {
+            return vessel.getFuelCurrentT() > 0;
+        }
+        return !shortOfFuel;
     }
 
     /**

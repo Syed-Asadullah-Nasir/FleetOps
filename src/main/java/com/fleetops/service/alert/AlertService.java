@@ -120,6 +120,27 @@ public class AlertService {
      * @throws IllegalArgumentException if the type, message or vessel is missing
      */
     public Optional<Alert> raise(Alert alert) {
+        return raiseWith(alert, null);
+    }
+
+    /**
+     * Raises an alert that the SRS requires to be critical whatever its rule says, for example when a
+     * vessel runs out of fuel (FR-78). The rule still decides whether alerts of the type are raised at all.
+     * An open alert of the same type with another severity is a different condition, so an open warning
+     * does not hide the critical alert (FR-44).
+     *
+     * @param alert the new alert with type, message, vessel and, where they apply, voyage and restricted area
+     * @return the saved alert, or empty if the rule of its type is disabled or the same critical alert is
+     *         still open
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws IllegalArgumentException if the type, message or vessel is missing
+     */
+    public Optional<Alert> raiseCritical(Alert alert) {
+        return raiseWith(alert, AlertSeverity.CRITICAL);
+    }
+
+    /** Raises with the rule's severity, or with {@code forced} if it is given; announced after the commit. */
+    private Optional<Alert> raiseWith(Alert alert, AlertSeverity forced) {
         AccessControl.requireLoggedIn(auth.currentUser());
         Objects.requireNonNull(alert, "alert");
         if (alert.getType() == null || alert.getVessel() == null || alert.getMessage() == null || alert.getMessage().isBlank()) {
@@ -129,17 +150,17 @@ public class AlertService {
         if (!rule.isEnabled()) {
             return Optional.empty();
         }
-        Optional<Alert> saved = work.inTransaction(() -> {
+        return work.inTransaction(() -> {
+            alert.setSeverity(forced != null ? forced : rule.getSeverity());
             if (alerts.findByVessel(alert.getVessel().getVesselId()).stream().anyMatch(open -> sameCondition(open, alert))) {
-                return Optional.empty();
+                return Optional.<Alert>empty();
             }
-            alert.setSeverity(rule.getSeverity());
             alert.setStatus(AlertStatus.OPEN);
             alert.setMessage(cut(alert.getMessage().trim()));
-            return Optional.of(alerts.save(alert));
+            Alert saved = alerts.save(alert);
+            work.afterCommit(() -> announce(saved));
+            return Optional.of(saved);
         });
-        saved.ifPresent(this::announce);
-        return saved;
     }
 
     /**
@@ -157,7 +178,7 @@ public class AlertService {
     public void acknowledge(int alertId, int expectedVersion, String comment) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         String text = optionalComment(comment);
-        Alert saved = work.inTransaction(() -> {
+        work.inTransaction(() -> {
             Alert alert = load(alertId, expectedVersion);
             if (alert.getStatus() != AlertStatus.OPEN) {
                 throw new ValidationException("status", "This alert is already " + describe(alert.getStatus())
@@ -168,9 +189,9 @@ public class AlertService {
             Alert result = alerts.save(alert);
             audit.record(dispatcher, AuditEntityType.ALERT, alertId, "ACKNOWLEDGE", AlertStatus.OPEN.name(),
                     AlertStatus.ACKNOWLEDGED.name());
+            work.afterCommit(() -> announce(result));
             return result;
         });
-        announce(saved);
     }
 
     /**
@@ -189,7 +210,7 @@ public class AlertService {
     public void resolve(int alertId, int expectedVersion, String comment) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         String text = optionalComment(comment);
-        Alert saved = work.inTransaction(() -> {
+        work.inTransaction(() -> {
             Alert alert = load(alertId, expectedVersion);
             AlertStatus before = alert.getStatus();
             if (before == AlertStatus.RESOLVED) {
@@ -198,9 +219,9 @@ public class AlertService {
             alert.resolve(dispatcher, appendNote(alert.getResolutionNote(), "Resolved", text));
             Alert result = alerts.save(alert);
             audit.record(dispatcher, AuditEntityType.ALERT, alertId, "RESOLVE", before.name(), AlertStatus.RESOLVED.name());
+            work.afterCommit(() -> announce(result));
             return result;
         });
-        announce(saved);
     }
 
     /**
@@ -225,10 +246,11 @@ public class AlertService {
             try {
                 Alert saved = work.inTransaction(() -> {
                     alert.resolve(null, appendNote(alert.getResolutionNote(), null, AUTO_RESOLVED));
-                    return alerts.save(alert);
+                    Alert result = alerts.save(alert);
+                    work.afterCommit(() -> announce(result));
+                    return result;
                 });
                 resolved.add(saved);
-                announce(saved);
             } catch (ConcurrentUpdateException handledMeanwhile) {
                 // someone else acknowledged or resolved it at the same time; their change stands
             }
@@ -441,13 +463,15 @@ public class AlertService {
     }
 
     /**
-     * FR-44: an open or acknowledged alert of the same type for the same vessel, voyage and area. For
+     * FR-44: an open or acknowledged alert of the same type and severity for the same vessel, voyage and
+     * area. A critical alert is a different condition from a warning of the same type (FR-78). For
      * incidents and help requests each record is its own condition (FR-47), so the message, which names the
-     * record number, must be the same too.
+     * record number, must be the same too. The candidate's severity is already set when this is checked.
      */
     private static boolean sameCondition(Alert existing, Alert candidate) {
         return existing.getStatus() != AlertStatus.RESOLVED
                 && existing.getType() == candidate.getType()
+                && existing.getSeverity() == candidate.getSeverity()
                 && voyageId(existing) == voyageId(candidate)
                 && areaId(existing) == areaId(candidate)
                 && (!PER_RECORD_TYPES.contains(candidate.getType())

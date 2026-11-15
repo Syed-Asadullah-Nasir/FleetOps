@@ -100,5 +100,89 @@ class HibernateUnitOfWorkTest {
     void argumentsAreRequired() {
         assertThrows(NullPointerException.class, () -> new HibernateUnitOfWork(null));
         assertThrows(NullPointerException.class, () -> unitOfWork.inTransaction(null));
+        assertThrows(NullPointerException.class, () -> unitOfWork.afterCommit(null));
+    }
+
+    // --- afterCommit ---------------------------------------------------------------------------------
+
+    @Test
+    void anAfterCommitActionRunsOnlyOnceTheDataIsCommitted() {
+        java.util.List<Integer> seenByAction = new java.util.ArrayList<>();
+
+        unitOfWork.inTransaction(() -> {
+            users.save(user("a"));
+            unitOfWork.afterCommit(() -> seenByAction.add(db.countUnchecked("users")));
+            assertTrue(seenByAction.isEmpty(), "not run inside the transaction");
+            return null;
+        });
+
+        assertEquals(java.util.List.of(1), seenByAction, "ran once, and the row was already committed");
+    }
+
+    @Test
+    void anAfterCommitActionIsDroppedOnRollback() {
+        java.util.List<String> ran = new java.util.ArrayList<>();
+
+        assertThrows(IllegalStateException.class, () -> unitOfWork.inTransaction(() -> {
+            unitOfWork.afterCommit(() -> ran.add("should not run"));
+            throw new IllegalStateException("rollback");
+        }));
+        unitOfWork.inTransaction(() -> users.save(user("b")));
+
+        assertTrue(ran.isEmpty(), "dropped, and not run by the next unit of work either");
+    }
+
+    @Test
+    void anActionFromAnInnerUnitOfWorkWaitsForTheOuterCommit() {
+        java.util.List<String> order = new java.util.ArrayList<>();
+
+        unitOfWork.inTransaction(() -> {
+            new HibernateUnitOfWork(db.sessionFactory()).inTransaction(() -> {
+                unitOfWork.afterCommit(() -> order.add("inner action"));
+                return null;
+            });
+            order.add("outer work ends");
+            return null;
+        });
+
+        assertEquals(java.util.List.of("outer work ends", "inner action"), order);
+    }
+
+    @Test
+    void actionsRunInOrderAndAFailingOneDoesNotStopTheOthersOrUndoTheCommit() {
+        java.util.List<String> order = new java.util.ArrayList<>();
+
+        unitOfWork.inTransaction(() -> {
+            users.save(user("a"));
+            unitOfWork.afterCommit(() -> order.add("first"));
+            unitOfWork.afterCommit(() -> {
+                throw new IllegalStateException("listener failed");
+            });
+            unitOfWork.afterCommit(() -> order.add("third"));
+            return null;
+        });
+
+        assertEquals(java.util.List.of("first", "third"), order);
+        assertEquals(1, db.countUnchecked("users"));
+    }
+
+    @Test
+    void anActionMayStartANewUnitOfWork() {
+        unitOfWork.inTransaction(() -> {
+            users.save(user("a"));
+            unitOfWork.afterCommit(() -> unitOfWork.inTransaction(() -> users.save(user("b"))));
+            return null;
+        });
+
+        assertEquals(2, db.countUnchecked("users"));
+    }
+
+    @Test
+    void outsideAUnitOfWorkTheActionRunsAtOnce() {
+        java.util.List<String> ran = new java.util.ArrayList<>();
+
+        unitOfWork.afterCommit(() -> ran.add("now"));
+
+        assertEquals(java.util.List.of("now"), ran);
     }
 }

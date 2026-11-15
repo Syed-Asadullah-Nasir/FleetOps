@@ -20,4 +20,14 @@ public interface UnitOfWork {
      * @return what {@code work} returns
      */
     <T> T inTransaction(Supplier<T> work);
+
+    /**
+     * Runs an action once the current transaction has been committed, for example to publish an event
+     * only for changes that were really saved. If the transaction is rolled back the action is dropped.
+     * When called inside an inner unit of work that joined an outer one, the action waits for the commit
+     * of the outer one. Outside any unit of work the action runs at once.
+     *
+     * @param action what to do after the commit
+     */
+    void afterCommit(Runnable action);
 }

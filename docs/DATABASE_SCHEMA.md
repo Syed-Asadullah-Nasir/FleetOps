@@ -4,6 +4,8 @@ Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of tru
 
 > **Change in row 6 (fleet import), not yet drawn in the ERD:** `vessels.code` and `ports.code` (the IDs from the fleet file, for example `MV-1` and `KWT-1`; required by FR-07 and FR-86) were added, and `vessels.fuel_capacity_t`, `vessels.fuel_burn_t_per_nm` and `ports.country` became nullable. A NULL burn rate means the vessel uses the system default (FR-33); capacity and country are NULL when they are not known.
 
+> **Change in row 13 (simulated clock), not yet drawn in the ERD:** `vessels.position_updated_at` (DATETIME NULL) records when the position last changed. FR-80 needs it to tell whether a progress update moved the vessel farther than its speed allows in the elapsed time. It is NULL until the first position change.
+
 ## alert_rules
 
 | Key | Column | Type |
@@ -213,6 +215,7 @@ Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of tru
 |  | current_lng | DECIMAL(9,6) NOT NULL |
 |  | status | ENUM NOT NULL |
 |  | heading_deg | DECIMAL(5,2) NOT NULL |
+|  | position_updated_at | DATETIME NULL |
 |  | version | INT NOT NULL |
 
 ## voyage_events

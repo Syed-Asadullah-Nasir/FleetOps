@@ -80,6 +80,10 @@ abstract class AlertServiceFixture {
 
         when(auth.currentUser()).thenReturn(DISPATCHER);
         when(work.inTransaction(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();   // the mocked transaction "commits" at once
+            return null;
+        }).when(work).afterCommit(any());
         when(settings.getRules()).thenAnswer(call -> List.copyOf(storedRules));
         doAnswer(call -> {
             AlertRule rule = call.getArgument(0);

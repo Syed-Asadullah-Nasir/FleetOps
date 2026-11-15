@@ -150,6 +150,55 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
         assertEquals(1, storedAlerts.size());
     }
 
+    // --- critical alerts (FR-78) and announcing after the commit ------------------------------------
+
+    @Test
+    void raiseCriticalIsAlwaysCriticalWhateverTheRuleSays() {
+        storedRules.add(new AlertRule(AlertType.LOW_FUEL, null, true, AlertSeverity.INFORMATION, ADMIN));
+
+        Alert saved = service.raiseCritical(alert(AlertType.LOW_FUEL)).orElseThrow();
+
+        assertEquals(AlertSeverity.CRITICAL, saved.getSeverity());
+        assertEquals(AlertStatus.OPEN, saved.getStatus());
+        assertEquals(1, published.size());
+    }
+
+    @Test
+    void raiseCriticalStillRespectsADisabledRule() {
+        storedRules.add(new AlertRule(AlertType.LOW_FUEL, null, false, AlertSeverity.WARNING, ADMIN));
+
+        assertTrue(service.raiseCritical(alert(AlertType.LOW_FUEL)).isEmpty());
+        assertTrue(storedAlerts.isEmpty());
+    }
+
+    @Test
+    void anOpenWarningDoesNotHideACriticalAlertOfTheSameType() {
+        Alert warning = alert(AlertType.LOW_FUEL);
+        warning.setVoyage(voyage);
+        raised(warning);
+        Alert critical = alert(AlertType.LOW_FUEL);
+        critical.setVoyage(voyage);
+
+        assertTrue(service.raiseCritical(critical).isPresent());
+        Alert again = alert(AlertType.LOW_FUEL);
+        again.setVoyage(voyage);
+        assertTrue(service.raiseCritical(again).isEmpty(), "but the same critical alert is not raised twice");
+        assertEquals(2, storedAlerts.size());
+    }
+
+    @Test
+    void anAlertIsAnnouncedOnlyWhenTheTransactionCommits() {
+        List<Runnable> waitingForCommit = new java.util.ArrayList<>();
+        org.mockito.Mockito.doAnswer(call -> waitingForCommit.add(call.getArgument(0))).when(work).afterCommit(any());
+
+        Alert saved = raised(alert(AlertType.NO_ROUTE));
+
+        assertTrue(published.isEmpty(), "nothing is announced before the commit");
+        waitingForCommit.forEach(Runnable::run);
+        assertEquals(1, published.size());
+        assertSame(saved, published.get(0).getPayload());
+    }
+
     @Test
     void otherVoyagesAreasTypesAndVesselsAreDifferentConditions() {
         raised(alert(AlertType.RESTRICTED_AREA_CONFLICT));

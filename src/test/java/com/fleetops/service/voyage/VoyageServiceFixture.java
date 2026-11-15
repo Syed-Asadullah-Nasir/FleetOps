@@ -57,14 +57,18 @@ abstract class VoyageServiceFixture {
     PortRepository ports;
     RestrictedAreaRepository areas;
     AuditService audit;
-    UnitOfWork work;
+    /** Commits and rolls back like the real unit of work, without a database. */
+    FakeUnitOfWork work;
     AuthService auth;
+    FuelService fuel;
+    FleetEventPublisher publisher;
     final List<FleetEvent> published = new ArrayList<>();
     final List<RestrictedArea> activeZones = new ArrayList<>();
     final Map<Integer, Voyage> storedVoyages = new LinkedHashMap<>();
     final Map<Integer, Port> storedPorts = new LinkedHashMap<>();
     RoutingService routing;
     VoyageService service;
+    final MutableClock clock = new MutableClock(LocalDateTime.of(2026, 12, 1, 6, 0));
 
     @BeforeEach
     void setUpFixture() {
@@ -81,12 +85,13 @@ abstract class VoyageServiceFixture {
         ports = mock(PortRepository.class);
         areas = mock(RestrictedAreaRepository.class);
         audit = mock(AuditService.class);
-        work = mock(UnitOfWork.class);
+        work = new FakeUnitOfWork();
         auth = mock(AuthService.class);
         SettingsRepository settings = mock(SettingsRepository.class);
 
         when(auth.currentUser()).thenReturn(DISPATCHER);
-        when(work.inTransaction(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        OPERATOR.setUserId(30);
+        when(vessels.findByOperator(OPERATOR.getUserId())).thenAnswer(call -> vessel);
         when(ports.getNavigableArea()).thenReturn(RoutingServiceTest.WATER);
         when(ports.findById(any())).thenAnswer(call -> Optional.ofNullable(storedPorts.get(call.<Integer>getArgument(0))));
         when(ports.findAll()).thenAnswer(call -> List.copyOf(storedPorts.values()));
@@ -110,10 +115,10 @@ abstract class VoyageServiceFixture {
 
         PositionCheck positions = new PositionCheck(settings);
         routing = new RoutingService(areas, ports, positions, auth);
-        FuelService fuel = new FuelService(settings, auth);
-        FleetEventPublisher publisher = new FleetEventPublisher();
+        fuel = new FuelService(settings, auth);
+        publisher = new FleetEventPublisher();
         publisher.subscribe(published::add);
-        service = new VoyageService(voyages, vessels, ports, routing, fuel, audit, positions, work, publisher, auth);
+        service = new VoyageService(voyages, vessels, ports, routing, fuel, audit, positions, work, publisher, auth, clock);
     }
 
     private Port port(int id, String code, String name, GeoPoint at) {

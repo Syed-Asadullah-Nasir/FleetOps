@@ -64,6 +64,18 @@ class HibernateVesselAndPortRepositoryTest {
     }
 
     @Test
+    void theTimeOfTheLastPositionChangeIsStored() {
+        Vessel v = TestData.saveVessel(db.sessionFactory(), "Aurora");
+        assertNull(vessels.findById(v.getVesselId()).orElseThrow().getPositionUpdatedAt(), "NULL until it moves");
+        java.time.LocalDateTime at = java.time.LocalDateTime.of(2026, 12, 1, 9, 30, 15);
+
+        v.moveTo(point(26.5, 56.25), at);
+        vessels.save(v);
+
+        assertEquals(at, vessels.findById(v.getVesselId()).orElseThrow().getPositionUpdatedAt());
+    }
+
+    @Test
     void findByNameReturnsThePortOrNull() {
         TestData.savePort(db.sessionFactory(), "Dubai");
         TestData.savePort(db.sessionFactory(), "Muscat");
