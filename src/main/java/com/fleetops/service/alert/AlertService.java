@@ -4,9 +4,11 @@ import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertStatus;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.AuditEntityType;
+import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.Alert;
 import com.fleetops.domain.model.AlertRule;
+import com.fleetops.domain.model.AssistanceRequest;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.exception.ConcurrentUpdateException;
@@ -21,6 +23,8 @@ import com.fleetops.repository.UnitOfWork;
 import com.fleetops.security.AccessControl;
 import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -31,6 +35,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Raises, lists and handles alerts and manages the alert rules (FR-38 to FR-44, FR-81 to FR-83).
@@ -226,6 +231,41 @@ public class AlertService {
             }
         }
         return resolved;
+    }
+
+    /**
+     * Raises a critical reminder for help requests that are still open (not yet acknowledged by a
+     * Dispatcher) for longer than the configured time, default {@value #DEFAULT_REMINDER_MINUTES} minutes
+     * (FR-82). There is at most one open reminder per vessel (FR-44). Reminders of vessels that no longer
+     * have such a request are resolved automatically (FR-81). Meant to be called regularly, for example by
+     * the simulated clock.
+     *
+     * @param now the current time
+     * @return the reminders that were raised
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     */
+    public List<Alert> remindUnansweredHelpRequests(LocalDateTime now) {
+        AccessControl.requireLoggedIn(auth.currentUser());
+        Objects.requireNonNull(now, "now");
+        LocalDateTime limit = now.minusSeconds(Math.round(reminderMinutes() * 60));
+        List<AssistanceRequest> overdue = requests.findOpen().stream()
+                .filter(r -> r.getStatus() == IncidentStatus.OPEN && r.getCreatedAt().isBefore(limit))
+                .toList();
+        List<Alert> raised = new ArrayList<>();
+        for (AssistanceRequest request : overdue) {
+            long waited = Duration.between(request.getCreatedAt(), now).toMinutes();
+            Alert reminder = new Alert(AlertType.HELP_REQUEST_REMINDER, AlertSeverity.CRITICAL,
+                    "Help request #" + request.getRequestId() + " from " + request.getVessel().getName()
+                            + " has not been answered for " + waited + " minutes.", request.getVessel());
+            raise(reminder).ifPresent(raised::add);
+        }
+        Set<Integer> stillWaiting = overdue.stream().map(r -> r.getVessel().getVesselId()).collect(Collectors.toSet());
+        alerts.findOpen().stream()
+                .filter(a -> a.getType() == AlertType.HELP_REQUEST_REMINDER && !stillWaiting.contains(a.getVessel().getVesselId()))
+                .map(Alert::getVessel)
+                .distinct()
+                .forEach(vessel -> autoResolve(vessel, a -> a.getType() == AlertType.HELP_REQUEST_REMINDER));
+        return raised;
     }
 
     /**
