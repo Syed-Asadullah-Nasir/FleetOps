@@ -187,6 +187,142 @@ class RestrictedAreaServiceTest {
         assertEquals(List.of("Alpha", "zeta"), service.listAreas().stream().map(RestrictedArea::getName).toList());
     }
 
+    private RestrictedArea edited(RestrictedArea original, String name, List<GeoPoint> vertices) {
+        RestrictedArea edit = new RestrictedArea(name, "new text", RiskLevel.LOW, ADMIN, vertices);
+        edit.setAreaId(original.getAreaId());
+        edit.setVersion(original.getVersion());
+        return edit;
+    }
+
+    private static final List<GeoPoint> TRIANGLE =
+            List.of(new GeoPoint(24, 54), new GeoPoint(24, 55), new GeoPoint(25, 54.5));
+
+    @Test
+    void updateChangesDetailsAndShapeButNotTheStateOrOwner() {
+        RestrictedArea area = create("Reef");
+        area.deactivate();
+        events.published.clear();
+
+        service.update(edited(area, " Big reef ", TRIANGLE));
+
+        assertEquals("Big reef", area.getName());
+        assertEquals("new text", area.getDescription());
+        assertEquals(RiskLevel.LOW, area.getRiskLevel());
+        assertEquals(TRIANGLE, area.getVertices());
+        assertTrue(!area.isActive(), "the active flag is only changed by setActive");
+        assertSame(ADMIN, area.getCreatedBy());
+        assertEquals(1, events.published.size());
+        assertEquals(FleetEventType.ZONE_CHANGED, events.published.get(0).getType());
+        assertSame(area, events.published.get(0).getPayload());
+    }
+
+    @Test
+    void updateKeepsTheVersionTheUserLoadedSoStaleEditsAreDetected() {
+        RestrictedArea area = create("Reef");
+        RestrictedArea edit = edited(area, "Reef", SQUARE);
+        edit.setVersion(7);
+
+        service.update(edit);
+
+        assertEquals(7, area.getVersion());
+    }
+
+    @Test
+    void updateAllowsKeepingTheOwnNameEvenInOtherCase() {
+        RestrictedArea area = create("Reef");
+
+        service.update(edited(area, "REEF", SQUARE));
+
+        assertEquals("REEF", area.getName());
+    }
+
+    @Test
+    void updateRejectsTheNameOfAnotherArea() {
+        create("Reef");
+        RestrictedArea other = create("Bank");
+
+        assertField("name", () -> service.update(edited(other, "reef", SQUARE)));
+        assertEquals("Bank", other.getName());
+    }
+
+    @Test
+    void updateRejectsInvalidDetailsAndPolygons() {
+        RestrictedArea area = create("Reef");
+
+        assertField("name", () -> service.update(edited(area, " ", SQUARE)));
+        assertField("vertices", () -> service.update(edited(area, "Reef", BOW_TIE)));
+        RestrictedArea noRisk = edited(area, "Reef", SQUARE);
+        noRisk.setRiskLevel(null);
+        assertField("riskLevel", () -> service.update(noRisk));
+        RestrictedArea longText = edited(area, "Reef", SQUARE);
+        longText.setDescription("x".repeat(256));
+        assertField("description", () -> service.update(longText));
+        assertEquals(SQUARE, area.getVertices());
+        assertEquals(1, events.published.size(), "only the creation was published");
+    }
+
+    @Test
+    void updateRejectsAnAreaThatNoLongerExists() {
+        RestrictedArea ghost = edited(create("Reef"), "Reef", SQUARE);
+        ghost.setAreaId(99);
+
+        assertField("areaId", () -> service.update(ghost));
+    }
+
+    @Test
+    void updatePassesOnAConcurrentChangeAndPublishesNothing() {
+        RestrictedArea area = create("Reef");
+        events.published.clear();
+        when(areas.save(any(RestrictedArea.class))).thenThrow(new com.fleetops.exception.ConcurrentUpdateException("RestrictedArea"));
+
+        assertThrows(com.fleetops.exception.ConcurrentUpdateException.class, () -> service.update(edited(area, "Reef", SQUARE)));
+        assertTrue(events.published.isEmpty());
+    }
+
+    @Test
+    void onlyAdministratorsUpdateAndActivate() {
+        RestrictedArea area = create("Reef");
+        for (User other : List.of(DISPATCHER, OPERATOR)) {
+            when(auth.currentUser()).thenReturn(other);
+            assertThrows(AccessDeniedException.class, () -> service.update(edited(area, "X", SQUARE)));
+            assertThrows(AccessDeniedException.class, () -> service.setActive(area.getAreaId(), false));
+        }
+        assertEquals("Reef", area.getName());
+        assertTrue(area.isActive());
+    }
+
+    @Test
+    void setActiveDeactivatesAndReactivatesAndPublishesEachChange() {
+        RestrictedArea area = create("Reef");
+        events.published.clear();
+
+        service.setActive(area.getAreaId(), false);
+        assertTrue(!area.isActive());
+        assertTrue(service.getActiveAreas().isEmpty());
+
+        service.setActive(area.getAreaId(), true);
+        assertTrue(area.isActive());
+        assertEquals(List.of(area), service.getActiveAreas());
+        assertEquals(2, events.published.size());
+        assertEquals(FleetEventType.ZONE_CHANGED, events.published.get(1).getType());
+    }
+
+    @Test
+    void setActiveDoesNothingWhenTheStateIsAlreadyRight() {
+        RestrictedArea area = create("Reef");
+        events.published.clear();
+
+        service.setActive(area.getAreaId(), true);
+
+        verify(areas, org.mockito.Mockito.times(1)).save(any());
+        assertTrue(events.published.isEmpty());
+    }
+
+    @Test
+    void setActiveRejectsAnUnknownArea() {
+        assertField("areaId", () -> service.setActive(99, false));
+    }
+
     @Test
     void getAreaReturnsTheAreaOrRejectsAnUnknownId() {
         RestrictedArea area = create("A");
