@@ -133,6 +133,24 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
     }
 
     @Test
+    void everyIncidentAndHelpRequestGetsItsOwnAlertEvenWhileAnotherIsOpen() {
+        assertTrue(service.raise(new Alert(AlertType.INCIDENT, AlertSeverity.WARNING, "Incident #1 (MECHANICAL, HIGH)", vessel)).isPresent());
+        assertTrue(service.raise(new Alert(AlertType.INCIDENT, AlertSeverity.WARNING, "Incident #2 (MEDICAL, LOW)", vessel)).isPresent());
+        assertTrue(service.raise(new Alert(AlertType.HELP_REQUEST, AlertSeverity.WARNING, "Help request #1 (TOWING)", vessel)).isPresent());
+        assertTrue(service.raise(new Alert(AlertType.HELP_REQUEST, AlertSeverity.WARNING, "Help request #2 (ESCORT)", vessel)).isPresent());
+
+        assertEquals(4, storedAlerts.size());
+    }
+
+    @Test
+    void theSameIncidentIsNotAnnouncedTwiceWhileItsAlertIsOpen() {
+        assertTrue(service.raise(new Alert(AlertType.INCIDENT, AlertSeverity.WARNING, "Incident #1 (MECHANICAL, HIGH)", vessel)).isPresent());
+
+        assertTrue(service.raise(new Alert(AlertType.INCIDENT, AlertSeverity.WARNING, "  Incident #1 (MECHANICAL, HIGH)  ", vessel)).isEmpty());
+        assertEquals(1, storedAlerts.size());
+    }
+
+    @Test
     void otherVoyagesAreasTypesAndVesselsAreDifferentConditions() {
         raised(alert(AlertType.RESTRICTED_AREA_CONFLICT));
 

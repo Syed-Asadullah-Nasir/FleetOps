@@ -122,6 +122,25 @@ class HibernateAlertIncidentRepositoryTest {
         assertEquals("Aurora", open.get(0).getVessel().getName());
     }
 
+    @Test
+    void findIncidentsByVesselIsNewestFirstAndIncludesResolvedOnes() {
+        LocalDateTime t = LocalDateTime.of(2026, 11, 20, 10, 0);
+        Incident first = newIncident(t);
+        Incident other = incidents.save(new Incident(borealis, null, operator, IncidentType.MEDICAL, "Injury",
+                point(25.2, 56.2), IncidentSeverity.LOW));
+        Incident second = newIncident(t.plusMinutes(2));
+        first.setStatus(IncidentStatus.RESOLVED);
+        incidents.save(first);
+
+        List<Incident> found = incidents.findByVessel(aurora.getVesselId());
+
+        assertEquals(List.of(second.getIncidentId(), first.getIncidentId()),
+                found.stream().map(Incident::getIncidentId).toList());
+        assertEquals(List.of(other.getIncidentId()),
+                incidents.findByVessel(borealis.getVesselId()).stream().map(Incident::getIncidentId).toList());
+        assertEquals(List.of(), incidents.findByVessel(99_999));
+    }
+
     private Incident newIncident(LocalDateTime reportedAt) {
         Incident i = new Incident(aurora, null, operator, IncidentType.MECHANICAL, "Engine", point(25.1, 56.1),
                 IncidentSeverity.HIGH);
