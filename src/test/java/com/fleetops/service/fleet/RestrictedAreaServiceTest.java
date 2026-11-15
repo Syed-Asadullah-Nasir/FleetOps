@@ -324,6 +324,39 @@ class RestrictedAreaServiceTest {
     }
 
     @Test
+    void deleteRemovesTheAreaAndPublishesTheDeletedArea() {
+        RestrictedArea area = create("Reef");
+        events.published.clear();
+        org.mockito.Mockito.doAnswer(call -> stored.removeIf(a -> a.getAreaId() == (int) call.getArgument(0)))
+                .when(areas).delete(area.getAreaId());
+
+        service.delete(area.getAreaId());
+
+        verify(areas).delete(area.getAreaId());
+        assertTrue(stored.isEmpty());
+        assertEquals(1, events.published.size());
+        assertEquals(FleetEventType.ZONE_CHANGED, events.published.get(0).getType());
+        assertSame(area, events.published.get(0).getPayload());
+    }
+
+    @Test
+    void deleteRejectsAnUnknownAreaAndPublishesNothing() {
+        assertField("areaId", () -> service.delete(99));
+        verify(areas, never()).delete(any());
+        assertTrue(events.published.isEmpty());
+    }
+
+    @Test
+    void onlyAdministratorsDelete() {
+        RestrictedArea area = create("Reef");
+        for (User other : List.of(DISPATCHER, OPERATOR)) {
+            when(auth.currentUser()).thenReturn(other);
+            assertThrows(AccessDeniedException.class, () -> service.delete(area.getAreaId()));
+        }
+        verify(areas, never()).delete(any());
+    }
+
+    @Test
     void getAreaReturnsTheAreaOrRejectsAnUnknownId() {
         RestrictedArea area = create("A");
 
