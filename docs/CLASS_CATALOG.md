@@ -51,9 +51,19 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 ## AlertService
 
-- `+raise(alert: Alert): void`
-- `+acknowledge(alertId: int, user: User): void`
-- `+resolve(alertId: int, user: User, note: String): void`
+Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_AREA and HELP_REQUEST_REMINDER, warning for the others; approach distance 5 NM and reminder time 15 minutes (the thresholds of those two rules). Acknowledge and resolve comments go into `resolution_note` ("Acknowledged: …; Resolved: …").
+
+- `+AUTO_RESOLVED: String = "auto-resolved"`
+- `+raise(alert: Alert): Optional<Alert>` (empty if the rule is disabled or the same condition is still open)
+- `+acknowledge(alertId: int, expectedVersion: int, comment: String): void`
+- `+resolve(alertId: int, expectedVersion: int, comment: String): void`
+- `+autoResolve(vessel: Vessel, noLongerHolds: Predicate<Alert>): List<Alert>`
+- `+listAlerts(type: AlertType, severity: AlertSeverity, vesselId: Integer, status: AlertStatus): List<Alert>`
+- `+listRules(): List<AlertRule>`
+- `+updateRule(type: AlertType, enabled: boolean, severity: AlertSeverity, threshold: Double): void`
+- `+approachDistanceNm(): double`
+- `+reminderMinutes(): double`
+- `+remindUnansweredHelpRequests(now: LocalDateTime): List<Alert>`
 
 ## «enumeration» AlertSeverity
 
@@ -171,10 +181,13 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 ## ConflictDetectionService
 
+Implements `FleetEventListener`: checks a voyage and its vessel on `VOYAGE_CHANGED`, a vessel on `VESSEL_MOVED`, everything on `ZONE_CHANGED`. Each check raises the alerts that hold and auto-resolves the rest.
+
 - `+checkVoyage(voyage: Voyage): List<Alert>`
 - `+checkVessel(vessel: Vessel): List<Alert>`
 - `+isInsideZone(point: GeoPoint): boolean`
 - `+checkAreaChange(area: RestrictedArea): List<Alert>`
+- `+onEvent(fleetEvent: FleetEvent): void`
 
 ## DatabaseManager
 
@@ -505,6 +518,7 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `-updatedAt: LocalDateTime`
 - `+contains(point: GeoPoint): boolean`
 - `+intersects(from: GeoPoint, to: GeoPoint): boolean`
+- `+distanceNmTo(point: GeoPoint): double`
 - `+activate(): void`
 - `+deactivate(): void`
 
@@ -847,7 +861,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - IncidentService -> FleetEventPublisher
 - VoyageService -> RoutingService
 - VoyageService -> FuelService
-- VoyageService -> ConflictDetectionService
+- VoyageService -> ConflictDetectionService «via VOYAGE_CHANGED events»
 - ConflictDetectionService -> AlertService
 - SimulationService -> ConflictDetectionService
 - SimulationService -> VesselService
@@ -880,7 +894,14 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - ReportService -> ReportRepository
 - SettingsService -> SettingsRepository
 - AlertService -> AlertRepository
+- AlertService -> SettingsRepository
+- AlertService -> AssistanceRequestRepository
+- AlertService -> UnitOfWork
 - ConflictDetectionService -> RestrictedAreaRepository
+- ConflictDetectionService -> VoyageRepository
+- ConflictDetectionService -> VesselRepository
+- ConflictDetectionService -> RoutingService
+- ConflictDetectionService -> FleetEventListener «implements»
 - UserRepository -> Repository
 - VesselRepository -> Repository
 - PortRepository -> Repository
