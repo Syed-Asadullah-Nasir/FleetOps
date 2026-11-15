@@ -1,8 +1,11 @@
 package com.fleetops.service.voyage;
 
+import com.fleetops.domain.enums.AlertSeverity;
+import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageStatus;
+import com.fleetops.domain.model.Alert;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
@@ -16,9 +19,11 @@ import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
 import com.fleetops.service.alert.AlertService;
 import com.fleetops.service.auth.AuthService;
+import com.fleetops.strategy.route.RouteResult;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -31,6 +36,11 @@ import java.util.logging.Logger;
  * voyage never moves, whatever the vessel's status says (FR-70); neither does a planned voyage, a voyage
  * without a route, or a vessel that is retired, has an invalid position or is under assistance. A vessel
  * that reaches its destination port completes its voyage and becomes Idle (FR-59).
+ *
+ * <p>Each step burns fuel as the fuel strategy says for the path sailed, by default distance times the
+ * vessel's burn rate (FR-57). If the fuel runs out on the way, the vessel stops where it ran out, its voyage
+ * is held and a critical alert is raised (FR-78). Otherwise, if the fuel left does not cover the rest of the
+ * route plus the reserve, a low-fuel alert is raised through the alert service (FR-35, FR-38).
  *
  * <p>Each vessel is moved in its own transaction. If someone else changed the vessel or its voyage at the
  * same moment, that vessel is skipped for this beat and the others still move (FR-83). The events of a
@@ -132,15 +142,69 @@ public class SimulationService {
         }
         Vessel vessel = voyage.getVessel();
         List<GeoPoint> route = voyage.getRoute().stream().map(Waypoint::getPoint).toList();
-        RouteProgress.Step move = RouteProgress.advance(route, vessel.getPosition(), vessel.getHeading(),
-                vessel.getSpeedKnots() * stepHours);
+        GeoPoint from = vessel.getPosition();
+        RouteProgress.Step move = RouteProgress.advance(route, from, vessel.getHeading(), vessel.getSpeedKnots() * stepHours);
+        double burn = burnFor(move, vessel);
+        boolean outOfFuel = false;
+        if (burn > vessel.getFuelCurrentT()) {
+            // FR-78: the fuel runs out on the way; the vessel gets as far as the fuel on board takes it.
+            double affordable = move.distanceNm() * vessel.getFuelCurrentT() / burn;
+            move = RouteProgress.advance(route, from, vessel.getHeading(), affordable);
+            burn = vessel.getFuelCurrentT();
+            outOfFuel = !move.arrived();
+        }
+        vessel.consumeFuel(burn);
         vessel.moveTo(move.position(), LocalDateTime.now(clock));
         vessel.setHeading(move.heading());
         Vessel saved = vessels.save(vessel);
         work.afterCommit(() -> events.publish(new FleetEvent(FleetEventType.VESSEL_MOVED, saved)));
         if (move.arrived()) {
             voyageService.completeArrival(voyageId);
+        } else if (outOfFuel) {
+            voyageService.holdOutOfFuel(voyageId);
+            raiseOutOfFuel(voyage, vessel);
+        } else {
+            checkFuelForTheRest(voyage, vessel, move.remaining());
         }
+    }
+
+    /** The fuel the vessel burns on the path sailed, from the fuel strategy (distance times burn rate by default). */
+    private double burnFor(RouteProgress.Step move, Vessel vessel) {
+        if (move.distanceNm() <= 0) {
+            return 0;
+        }
+        return fuel.estimate(RouteResult.of(move.path(), 0), vessel);
+    }
+
+    /**
+     * FR-35 and FR-38 while sailing: if the fuel left does not cover the rest of the route plus the reserve,
+     * a low-fuel alert is raised (the alert service raises it once while it is open). The voyage's fuel check
+     * is saved when its result flips, not on every beat.
+     */
+    private void checkFuelForTheRest(Voyage voyage, Vessel vessel, List<GeoPoint> remaining) {
+        FuelCheck check = fuel.check(RouteResult.of(remaining, 0), vessel);
+        boolean flipped = !Boolean.valueOf(check.isSufficient()).equals(voyage.getFuelSufficient());
+        if (flipped) {
+            voyage.setFuelSufficient(check.isSufficient());
+            voyage.setFuelShortfallT(check.shortfallT());
+            voyages.save(voyage);
+        }
+        if (!check.isSufficient()) {
+            Alert alert = new Alert(AlertType.LOW_FUEL, AlertSeverity.WARNING, String.format(Locale.ROOT,
+                    "Not enough fuel for the rest of voyage #%d to %s: %.1f t short.", voyage.getVoyageId(),
+                    voyage.getDestination().getName(), check.shortfallT()), vessel);
+            alert.setVoyage(voyage);
+            alerts.raise(alert);
+        }
+    }
+
+    /** FR-78: the critical alert when a vessel runs out of fuel. */
+    private void raiseOutOfFuel(Voyage voyage, Vessel vessel) {
+        Alert alert = new Alert(AlertType.LOW_FUEL, AlertSeverity.CRITICAL, ConflictDetectionService.OUT_OF_FUEL_PREFIX
+                + vessel.getName() + " ran out of fuel at " + vessel.getPosition() + " on voyage #" + voyage.getVoyageId()
+                + " to " + voyage.getDestination().getName() + ".", vessel);
+        alert.setVoyage(voyage);
+        alerts.raiseCritical(alert);
     }
 
     /** FR-70 and the other rules about who moves: see the class description. */
