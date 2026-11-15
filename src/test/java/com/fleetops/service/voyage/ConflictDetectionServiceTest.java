@@ -64,6 +64,7 @@ class ConflictDetectionServiceTest {
     private RestrictedArea strait;
     private AuthService auth;
     private ConflictDetectionService service;
+    private AlertService alertService;
 
     @BeforeEach
     void setUp() {
@@ -89,6 +90,10 @@ class ConflictDetectionServiceTest {
 
         when(auth.currentUser()).thenReturn(RoutingServiceTest.DISPATCHER);
         when(work.inTransaction(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        org.mockito.Mockito.doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();
+            return null;
+        }).when(work).afterCommit(any());
         when(settings.getRules()).thenAnswer(call -> List.copyOf(storedRules));
         when(alertRepository.save(any(Alert.class))).thenAnswer(call -> {
             Alert alert = call.getArgument(0);
@@ -108,10 +113,10 @@ class ConflictDetectionServiceTest {
         when(voyages.findByVessel(anyInt())).thenAnswer(call -> List.copyOf(storedVoyages));
         when(vessels.findAll()).thenAnswer(call -> List.of(vessel));
 
-        AlertService alerts = new AlertService(alertRepository, settings, mock(AssistanceRequestRepository.class),
+        alertService = new AlertService(alertRepository, settings, mock(AssistanceRequestRepository.class),
                 mock(AuditService.class), work, new FleetEventPublisher(), auth);
         RoutingService routing = new RoutingService(areas, ports, new PositionCheck(settings), auth);
-        service = new ConflictDetectionService(alerts, areas, voyages, vessels, routing);
+        service = new ConflictDetectionService(alertService, areas, voyages, vessels, routing);
     }
 
     /** A planned voyage West to East with the given route status and route. */
@@ -210,6 +215,44 @@ class ConflictDetectionServiceTest {
         service.checkVoyage(voyage);
 
         assertAutoResolved(alert);
+    }
+
+    /** The critical alert the clock raises when a vessel runs out of fuel (FR-78). */
+    private Alert outOfFuelAlert(Voyage voyage) {
+        Alert alert = new Alert(AlertType.LOW_FUEL, AlertSeverity.CRITICAL,
+                ConflictDetectionService.OUT_OF_FUEL_PREFIX + "Aurora ran out of fuel.", vessel);
+        alert.setVoyage(voyage);
+        return alertService.raiseCritical(alert).orElseThrow();
+    }
+
+    @Test
+    void enoughFuelAgainNeverResolvesTheOutOfFuelAlertWhileTheFuelIsZero() {
+        Voyage voyage = voyage(RouteStatus.ROUTED, p(2, 1), p(2, 9));
+        vessel.setFuelCurrentT(0);
+        Alert outOfFuel = outOfFuelAlert(voyage);
+        voyage.setFuelSufficient(true);   // the voyage's fuel check says "enough" (for example a stale value)
+
+        service.checkVoyage(voyage);
+        service.onEvent(new FleetEvent(FleetEventType.VOYAGE_CHANGED, voyage));
+
+        assertEquals(AlertStatus.OPEN, outOfFuel.getStatus());
+        assertEquals(AlertSeverity.CRITICAL, outOfFuel.getSeverity());
+    }
+
+    @Test
+    void theOutOfFuelAlertIsResolvedOnceTheVesselHasFuelAgainButAWarningFollowsItsOwnRule() {
+        Voyage voyage = voyage(RouteStatus.ROUTED, p(2, 1), p(2, 9));
+        voyage.setFuelSufficient(false);
+        voyage.setFuelShortfallT(50.0);
+        vessel.setFuelCurrentT(0);
+        Alert warning = service.checkVoyage(voyage).get(0);
+        Alert outOfFuel = outOfFuelAlert(voyage);
+
+        vessel.setFuelCurrentT(20);   // refuelled, but still not enough for the voyage
+        service.checkVoyage(voyage);
+
+        assertAutoResolved(outOfFuel);
+        assertEquals(AlertStatus.OPEN, warning.getStatus(), "the shortfall warning still holds");
     }
 
     // --- restricted-area conflict --------------------------------------------------------------------
