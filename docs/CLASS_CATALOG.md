@@ -55,6 +55,7 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 
 - `+AUTO_RESOLVED: String = "auto-resolved"`
 - `+raise(alert: Alert): Optional<Alert>` (empty if the rule is disabled or the same condition is still open)
+- `+raiseCritical(alert: Alert): Optional<Alert>` (always critical, FR-78; the rule still decides whether the type is raised)
 - `+acknowledge(alertId: int, expectedVersion: int, comment: String): void`
 - `+resolve(alertId: int, expectedVersion: int, comment: String): void`
 - `+autoResolve(vessel: Vessel, noLongerHolds: Predicate<Alert>): List<Alert>`
@@ -178,13 +179,25 @@ The sender is the logged-in user. A Dispatcher may use the chat of any vessel, a
 - `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage`
 - `+history(vesselId: int): List<ChatMessage>` (oldest first)
 
+## ConfirmationRequiredException
+
+A progress update moves the vessel farther than its speed allows in the elapsed time (FR-80); nothing was saved.
+
+- `-distanceNm: double`
+- `-limitNm: double`
+- `+ConfirmationRequiredException(distanceNm: double, limitNm: double)`
+- `+getDistanceNm(): double`
+- `+getLimitNm(): double`
+
 ## ConcurrentUpdateException
 
 - `-entityName: String`
 
 ## ConflictDetectionService
 
-Implements `FleetEventListener`: checks a voyage and its vessel on `VOYAGE_CHANGED`, a vessel on `VESSEL_MOVED`, everything on `ZONE_CHANGED`. Each check raises the alerts that hold and auto-resolves the rest.
+Implements `FleetEventListener`: checks a voyage and its vessel on `VOYAGE_CHANGED`, a vessel on `VESSEL_MOVED`, everything on `ZONE_CHANGED`. Each check raises the alerts that hold and auto-resolves the rest. An out-of-fuel alert (message starting with `OUT_OF_FUEL_PREFIX`) is only resolved once the vessel has fuel again.
+
+- `+OUT_OF_FUEL_PREFIX: String = "Out of fuel: "`
 
 - `+checkVoyage(voyage: Voyage): List<Alert>`
 - `+checkVessel(vessel: Vessel): List<Alert>`
@@ -655,13 +668,34 @@ A position just outside the navigable water but within the FR-14 tolerance is mo
 
 ## SimulationService
 
-- `-tickSeconds: int`
+Starts paused (FR-87). Each tick moves the vessels under way, one transaction per vessel (a conflict skips only that vessel); events are published after that vessel's commit. Does nothing while nobody is logged in. Runs on its own executor, never on the Swing thread. A separate heartbeat checks for unanswered help requests every 30 seconds (FR-82).
+
+- `+TICK_SECONDS: int = 1`
+- `+DEFAULT_SPEED: double = 600`
+- `+MIN_SPEED: double = 1`
+- `+MAX_SPEED: double = 3600`
+- `+HEARTBEAT_SECONDS: int = 30`
+- `-speed: double`
 - `-running: boolean`
+- `+SimulationService(voyages, vessels, voyageService, fuel, alerts, work, events, auth, clock: Clock)`
+- `+SimulationService(voyages, vessels, voyageService, fuel, alerts, work, events, auth, clock: Clock, executors: Supplier<ScheduledExecutorService>)`
 - `+start(): void`
-- `+stop(): void`
-- `+tick(): void`
+- `+stop(): void` (shuts the clock's executor down cleanly)
 - `+resume(): void`
+- `+tick(): void`
 - `+setSpeed(factor: double): void`
+- `+getSpeed(): double`
+- `+isRunning(): boolean`
+- `+startHeartbeat(): void`
+- `+shutdownHeartbeat(): void`
+- `+checkReminders(): void`
+
+## RouteProgress
+
+Package-private helper in `service.voyage`: moves a position along a route for the clock.
+
+- `~advance(route: List<GeoPoint>, from: GeoPoint, heading: double, distanceNm: double): Step`
+- `~bearing(from: GeoPoint, to: GeoPoint): double`
 
 ## SpeedAdjustedFuelStrategy
 
@@ -696,6 +730,13 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 - `+hasRole(role: Role): boolean`
 - `+isLocked(): boolean`
 
+## «interface» UnitOfWork
+
+Runs several repository calls in one transaction (NFR-07). Implemented by `HibernateUnitOfWork`.
+
+- `+inTransaction(work: Supplier<T>): T`
+- `+afterCommit(action: Runnable): void` (runs after the outermost transaction commits; dropped on rollback)
+
 ## «interface» UserRepository
 
 - `+findByUsername(username: String): User`
@@ -726,7 +767,9 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 - `-heading: double`
 - `+consumeFuel(tonnes: double): void`
 - `+isLowFuel(thresholdT: double): boolean`
+- `-positionUpdatedAt: LocalDateTime` (when the position last changed, FR-80)
 - `+moveTo(target: GeoPoint): void`
+- `+moveTo(target: GeoPoint, at: LocalDateTime): void`
 
 ## «interface» VesselRepository
 
@@ -822,7 +865,9 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+divertOptions(voyageId: int): List<DivertOption>`
 - `+divert(voyageId: int, portId: int, overrideReason: String): Voyage`
 - `+overrideRoute(voyageId: int, reason: String): void`
-- `+updateProgress(voyageId: int, percent: double): void` (row 13)
+- `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel` (the operator's own vessel; status In Transit, Held or null)
+- `+completeArrival(voyageId: int): Voyage` (for the clock; needs only a login)
+- `+holdOutOfFuel(voyageId: int): Voyage` (for the clock; needs only a login)
 - `+cancel(voyageId: int): void`
 - `+recalculate(voyageId: int): Voyage`
 - `+requestExitRoute(voyageId: int): Voyage`
@@ -876,8 +921,12 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - VoyageService -> FuelService
 - VoyageService -> ConflictDetectionService «via VOYAGE_CHANGED events»
 - ConflictDetectionService -> AlertService
-- SimulationService -> ConflictDetectionService
-- SimulationService -> VesselService
+- SimulationService -> ConflictDetectionService «via VESSEL_MOVED events»
+- SimulationService -> VesselRepository
+- SimulationService -> VoyageRepository
+- SimulationService -> FuelService
+- SimulationService -> AlertService
+- SimulationService -> UnitOfWork
 - RoutingService -> RouteStrategy
 - FuelService -> FuelStrategy
 - VisibilityGraphRouteStrategy -> RouteStrategy
