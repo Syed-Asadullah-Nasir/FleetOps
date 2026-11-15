@@ -560,6 +560,79 @@ public class VoyageService implements FleetEventListener {
         });
     }
 
+    /**
+     * Completes a voyage whose vessel has reached its destination port, for the simulated clock (FR-59).
+     * The voyage becomes Completed and the vessel Idle (unless it is under assistance).
+     *
+     * <p>The clock acts as the system, so only a login is needed, not the Dispatcher role; the logged-in
+     * user is recorded on the voyage event. The clock does nothing while nobody is logged in, so this method
+     * is never reached without a user. Inside the clock's transaction for the vessel, the voyage change is
+     * published only after that transaction commits.
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws ValidationException if the voyage does not exist or is not under way (In Transit or Diverted)
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
+     */
+    public Voyage completeArrival(int voyageId) {
+        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        return work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            if (voyage.getStatus() != VoyageStatus.IN_TRANSIT && voyage.getStatus() != VoyageStatus.DIVERTED) {
+                throw new ValidationException("status", "Only a voyage under way can arrive.");
+            }
+            voyage.complete();
+            Vessel vessel = voyage.getVessel();
+            if (vessel.getStatus() == VesselStatus.ON_VOYAGE || vessel.getStatus() == VesselStatus.HELD) {
+                vessel.setStatus(VesselStatus.IDLE);
+            }
+            vessels.save(vessel);
+            addEvent(voyage, user, VoyageEventType.COMPLETED, "Arrived at " + voyage.getDestination().getName());
+            Voyage saved = voyages.save(voyage);
+            work.afterCommit(() -> published(saved));
+            return saved;
+        });
+    }
+
+    /**
+     * Holds a voyage because its vessel ran out of fuel, for the simulated clock (FR-78). The voyage becomes
+     * Held with its fuel check marked insufficient, and the vessel Held (unless it is under assistance).
+     * Nothing changes if the voyage is already held.
+     *
+     * <p>The clock acts as the system, so only a login is needed, not the Dispatcher role; the logged-in
+     * user is recorded on the voyage event. The clock does nothing while nobody is logged in, so this method
+     * is never reached without a user. Inside the clock's transaction for the vessel, the voyage change is
+     * published only after that transaction commits.
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws ValidationException if the voyage does not exist or is finished
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
+     */
+    public Voyage holdOutOfFuel(int voyageId) {
+        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        return work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            if (voyage.getStatus() == VoyageStatus.HELD) {
+                return voyage;
+            }
+            voyage.hold();
+            voyage.setFuelSufficient(false);
+            Vessel vessel = voyage.getVessel();
+            if (vessel.getStatus() != VesselStatus.UNDER_ASSISTANCE) {
+                vessel.setStatus(VesselStatus.HELD);
+            }
+            vessels.save(vessel);
+            addEvent(voyage, user, VoyageEventType.HELD, "Out of fuel");
+            Voyage saved = voyages.save(voyage);
+            work.afterCommit(() -> published(saved));
+            return saved;
+        });
+    }
+
     // --- shared steps --------------------------------------------------------------------------------
 
     /** The vessel the operator's account is linked to (FR-85). */
