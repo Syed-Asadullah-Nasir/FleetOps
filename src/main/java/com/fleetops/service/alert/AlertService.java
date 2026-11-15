@@ -3,10 +3,13 @@ package com.fleetops.service.alert;
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertStatus;
 import com.fleetops.domain.enums.AlertType;
+import com.fleetops.domain.enums.AuditEntityType;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.Alert;
 import com.fleetops.domain.model.AlertRule;
 import com.fleetops.domain.model.User;
+import com.fleetops.domain.model.Vessel;
+import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventPublisher;
@@ -18,13 +21,16 @@ import com.fleetops.repository.UnitOfWork;
 import com.fleetops.security.AccessControl;
 import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Raises, lists and handles alerts and manages the alert rules (FR-38 to FR-44, FR-81 to FR-83).
@@ -56,6 +62,9 @@ public class AlertService {
 
     /** Largest reminder time an Administrator may set, in minutes (one day). */
     public static final double MAX_REMINDER_MINUTES = 1440.0;
+
+    /** The note of an alert that the system resolved because its condition is gone (FR-81). */
+    public static final String AUTO_RESOLVED = "auto-resolved";
 
     /** Types that are critical unless a rule says otherwise. */
     private static final Set<AlertType> CRITICAL_BY_DEFAULT =
@@ -123,6 +132,100 @@ public class AlertService {
         });
         saved.ifPresent(this::announce);
         return saved;
+    }
+
+    /**
+     * Acknowledges an open alert with an optional comment (FR-42). The Dispatcher and the time are kept on
+     * the alert and in the audit log (NFR-13).
+     *
+     * @param alertId the alert
+     * @param expectedVersion the version of the alert the Dispatcher saw; if it changed since, the action is
+     *        rejected (FR-83)
+     * @param comment an optional comment, at most {@value #MAX_TEXT_LENGTH} characters
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the alert does not exist or is not open, or the comment is too long
+     * @throws ConcurrentUpdateException if someone else changed the alert meanwhile
+     */
+    public void acknowledge(int alertId, int expectedVersion, String comment) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String text = optionalComment(comment);
+        Alert saved = work.inTransaction(() -> {
+            Alert alert = load(alertId, expectedVersion);
+            if (alert.getStatus() != AlertStatus.OPEN) {
+                throw new ValidationException("status", "This alert is already " + describe(alert.getStatus())
+                        + ". Please reload the list.");
+            }
+            alert.acknowledge(dispatcher);
+            alert.setResolutionNote(appendNote(alert.getResolutionNote(), "Acknowledged", text));
+            Alert result = alerts.save(alert);
+            audit.record(dispatcher, AuditEntityType.ALERT, alertId, "ACKNOWLEDGE", AlertStatus.OPEN.name(),
+                    AlertStatus.ACKNOWLEDGED.name());
+            return result;
+        });
+        announce(saved);
+    }
+
+    /**
+     * Resolves an open or acknowledged alert with an optional comment (FR-42). It stays in the history.
+     * The Dispatcher and the time are kept on the alert and in the audit log (NFR-13).
+     *
+     * @param alertId the alert
+     * @param expectedVersion the version of the alert the Dispatcher saw; if it changed since, the action is
+     *        rejected (FR-83)
+     * @param comment an optional comment, at most {@value #MAX_TEXT_LENGTH} characters
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the alert does not exist or is already resolved, or the comment is too
+     *         long
+     * @throws ConcurrentUpdateException if someone else changed the alert meanwhile
+     */
+    public void resolve(int alertId, int expectedVersion, String comment) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String text = optionalComment(comment);
+        Alert saved = work.inTransaction(() -> {
+            Alert alert = load(alertId, expectedVersion);
+            AlertStatus before = alert.getStatus();
+            if (before == AlertStatus.RESOLVED) {
+                throw new ValidationException("status", "This alert is already resolved. Please reload the list.");
+            }
+            alert.resolve(dispatcher, appendNote(alert.getResolutionNote(), "Resolved", text));
+            Alert result = alerts.save(alert);
+            audit.record(dispatcher, AuditEntityType.ALERT, alertId, "RESOLVE", before.name(), AlertStatus.RESOLVED.name());
+            return result;
+        });
+        announce(saved);
+    }
+
+    /**
+     * Resolves the open alerts of a vessel whose condition no longer holds (FR-81). They get the note
+     * {@value #AUTO_RESOLVED} and stay in the history. An alert that someone else changed at the same time
+     * is skipped.
+     *
+     * @param vessel the vessel whose alerts are checked
+     * @param noLongerHolds tells for an open alert whether its condition is gone
+     * @return the alerts that were resolved
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     */
+    public List<Alert> autoResolve(Vessel vessel, Predicate<Alert> noLongerHolds) {
+        AccessControl.requireLoggedIn(auth.currentUser());
+        Objects.requireNonNull(vessel, "vessel");
+        Objects.requireNonNull(noLongerHolds, "noLongerHolds");
+        List<Alert> resolved = new ArrayList<>();
+        for (Alert alert : alerts.findByVessel(vessel.getVesselId())) {
+            if (alert.getStatus() == AlertStatus.RESOLVED || !noLongerHolds.test(alert)) {
+                continue;
+            }
+            try {
+                Alert saved = work.inTransaction(() -> {
+                    alert.resolve(null, appendNote(alert.getResolutionNote(), null, AUTO_RESOLVED));
+                    return alerts.save(alert);
+                });
+                resolved.add(saved);
+                announce(saved);
+            } catch (ConcurrentUpdateException handledMeanwhile) {
+                // someone else acknowledged or resolved it at the same time; their change stands
+            }
+        }
+        return resolved;
     }
 
     /**
@@ -215,6 +318,39 @@ public class AlertService {
     }
 
     // --- shared steps --------------------------------------------------------------------------------
+
+    private Alert load(int alertId, int expectedVersion) {
+        Alert alert = alerts.findById(alertId)
+                .orElseThrow(() -> new ValidationException("alertId", "The alert no longer exists. Please reload the list."));
+        if (alert.getVersion() != expectedVersion) {
+            throw new ConcurrentUpdateException("alert");
+        }
+        return alert;
+    }
+
+    private static String optionalComment(String comment) {
+        if (comment == null || comment.isBlank()) {
+            return null;
+        }
+        String text = comment.trim();
+        if (text.length() > MAX_TEXT_LENGTH) {
+            throw new ValidationException("comment", "The comment can have at most " + MAX_TEXT_LENGTH + " characters.");
+        }
+        return text;
+    }
+
+    /** Adds a part to the note, for example "Acknowledged: on it; Resolved: tug arrived", cut to the column. */
+    private static String appendNote(String existing, String label, String text) {
+        if (text == null) {
+            return existing;
+        }
+        String part = label == null ? text : label + ": " + text;
+        return cut(existing == null || existing.isBlank() ? part : existing + "; " + part);
+    }
+
+    private static String describe(AlertStatus status) {
+        return status.name().toLowerCase(Locale.ROOT);
+    }
 
     /** The stored rule of a type, or the default rule; a stored rule without threshold gets the default one. */
     private AlertRule rule(AlertType type) {
