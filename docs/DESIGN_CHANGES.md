@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 13 (PRs #8 to #15), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 14 (rows 6 to 13 are PRs #8 to #15; row 14 was written together with its code, so its section has no PR number), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
@@ -503,3 +503,62 @@ The `user` parameters were dropped: the services take the logged-in user from `A
 - **Plan changes:**
   - FR-66 (list the vessels inside an area and confirm) was given to row 18.
   - The start-up wiring was added to row 16: subscribe `VoyageService` and `ConflictDetectionService`, start the heartbeat, and stop the clock and heartbeat on exit.
+
+---
+
+## Row 14: reports and settings snapshots (`feature/reports-snapshots`)
+
+### Tables and columns
+None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` already had everything this row needs. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog not updated yet)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `SettingsService` | `+restoreSnapshot(snapshotId: int): void` | `+restoreSnapshot(snapshotId: int, confirmed: boolean): void`. FR-64 asks for a confirmation; the service refuses with a `ValidationException` (field `confirmed`) until it is called with `true`, and only after the snapshot passed every check. |
+| `ReportService` | `+generate(type: String, parameters: Map): Report` | The map is `Map<String, String>`: `voyageId`, or `from` and `to` as `yyyy-MM-dd`. The other two Phase 1 methods are unchanged. |
+
+### New members (catalog not updated yet)
+- **`ReportService`:**
+  - Constants `TYPE_VOYAGE = "VOYAGE"`, `TYPE_PERIOD = "PERIOD"`, `PARAM_VOYAGE_ID`, `PARAM_FROM`, `PARAM_TO`.
+  - `+listReports(): List<Report>` (newest first), `+open(report: Report): ReportData`, `+exportReport(report: Report, file: Path): void`, `+importReport(file: Path): ReportData`.
+- **`SettingsService`:**
+  - Constants `MAX_NAME_LENGTH = 100` and `MAX_VALUE_LENGTH = 255`.
+  - `+listSnapshots(): List<SettingsSnapshot>` (newest first), `+exportSnapshot(snapshotId: int, file: Path): void`, `+restoreFromFile(file: Path, confirmed: boolean): void`.
+- **`AlertService`:** `+checkThreshold(type: AlertType, threshold: Double): Double` was private and is now `public static`, so a restored snapshot uses the same ranges as a new rule.
+
+### New classes (not in the catalog)
+
+| Class | Package | Purpose |
+|---|---|---|
+| `ReportData` (with nested `VoyageSection`) | `domain.model` | What is serialized for a report: title, parameters, author name, a message, and one section per voyage (vessel, route as `[lat, lng]` pairs, distance, fuel, alert lines, incident lines). Fixed `serialVersionUID = 1L` on both classes. |
+| `SettingsData` (with nested `RuleEntry`) | `domain.model` | What is serialized for a snapshot: the settings map and the alert rules. Alert type and severity are kept as text, so a bad name is rejected by the FR-89 check and not by the reader. Fixed `serialVersionUID = 1L` on both classes. |
+| `SerialCodec` (package-private) | `service.admin` | Writes and reads these objects as bytes and files. Reading only allows the expected class and basic `java.*` types (an `ObjectInputFilter`), because files come from outside. |
+| `JdbcUnitOfWork` | `repository.jdbc` | `UnitOfWork` for the JDBC repositories, built on `DatabaseManager.begin/commit/rollback`. |
+| Test support only | `src/test` | `ListRepository`, `FakeReportRepository`, `FakeVoyageRepository`, `FakeAlertRepository`, `FakeIncidentRepository`, `FakeSettingsRepository`. |
+
+### Relationship arrows (catalog not updated yet)
+- Kept: `ReportService -> ReportRepository`, `SettingsService -> SettingsRepository`, `Report -> Serializable`, `SettingsSnapshot -> Serializable`. The two entities are still serializable with a fixed UID, but the bytes in `payload` are a `ReportData` or `SettingsData`, not the entity.
+- Added: `ReportService -> VoyageRepository`, `-> AlertRepository`, `-> IncidentRepository`, `-> AuthService`, `-> SerialCodec`.
+- Added: `SettingsService -> ReportRepository` (snapshots are stored there, as in Phase 1 `JdbcReportRepository.saveSnapshot`), `-> UnitOfWork`, `-> AuthService`, `-> SerialCodec`, and `-> AlertService`, `PositionCheck`, `FuelService`, `VesselService` for the ranges.
+- Added: `ReportData -> Serializable`, `SettingsData -> Serializable`, `JdbcUnitOfWork -> UnitOfWork`, `JdbcUnitOfWork -> DatabaseManager`.
+
+### Behaviour decisions
+- **Permissions (NFR-11):**
+  - Reports (generate, save, list, open, export, import): Dispatcher and Administrator only (FR-61).
+  - A Vessel Operator gets no access to generated reports. FR-51 ("view their own reports") is about the incident and help-request reports of FR-45 and FR-46, which `IncidentService` already serves.
+  - Snapshots (save, list, export, restore): Administrator only (FR-63, FR-64). Any logged-in user may read one setting with `getSetting`.
+- **Report types:** a voyage report takes a voyage id. A period report takes the voyages whose departure time falls on a day from `from` to `to`, both days included; voyages without a departure time are not in any period. A start after the end is rejected with "The start date must not be after the end date."
+- **No data (FR-88):** a valid period with no voyages is not an error. It returns, and can save, a report whose message says "There is no data: no voyage departed from ... to ...", with `noData` set.
+- **Storing and files (FR-62, FR-63):** `reports.payload` and `settings_snapshots.payload` hold the serialized `ReportData` or `SettingsData`. An export file is exactly those bytes. Opening a report file only displays it and does not store it; restoring a snapshot from a file applies it and does not add it to the database.
+- **Bad files (FR-65, NFR-24, NFR-28):** a damaged file, a file of another kind and a file with another `serialVersionUID` each give one `FleetOpsException` message ("...cannot be opened because it is damaged or is not a FleetOps ... file" or "...was made by an incompatible version of FleetOps..."), always ending "Nothing was changed". Details go to the log, never to the user. The check happens before anything is written.
+- **Why `ReportData` and not a record:** the serialVersionUID match is not applied to records, which would defeat NFR-24.
+- **Restore (FR-64, FR-89):**
+  - The snapshot is read, then every value is checked, then the confirmation is required, then it is applied. Nothing is written before all three.
+  - Allowed settings: `position.tolerance.nm` 0 to 10, `fuel.burn.default.t_per_nm` above 0 up to 9999.9999, `fuel.reserve.min.t` 0 to 99,999,999.99. Any other setting name is rejected. Rules use the `AlertService` threshold ranges; a repeated alert type, an unknown type or an unknown severity is rejected.
+  - All problems are listed together (the first 10, then "and N more"), followed by "The current settings were not changed."
+  - Settings and rules that are not in the snapshot are kept; nothing is deleted. A threshold on an alert type that has none is dropped.
+  - The writes run in one transaction through `UnitOfWork`; a failure part-way undoes all of them.
+- **Why `JdbcUnitOfWork`:** `HibernateUnitOfWork` only opens a Hibernate transaction, which the JDBC settings and report repositories do not join. Without `JdbcUnitOfWork` a restore through the existing `UnitOfWork` would not have been all-or-nothing. Wiring note for row 16: give `SettingsService` a `JdbcUnitOfWork` built on the same `DatabaseManager` as the JDBC repositories.
+- **Background work (NFR-03):** the services are synchronous; the UI must call them from a `SwingWorker`.
+- **Not in this row:** audit-log entries for snapshots and restores (row 15), and all screens.
