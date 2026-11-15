@@ -123,6 +123,22 @@ public class RestrictedAreaService {
     }
 
     /**
+     * Deletes a restricted area (FR-20). The caller is expected to have asked the user to confirm.
+     * Alerts that refer to the area are kept in the history; they just no longer point to an area.
+     * The published event carries the deleted area, so voyages that were blocked by it can be re-checked.
+     *
+     * @param areaId the id of the area
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException if the area does not exist
+     */
+    public void delete(int areaId) {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        RestrictedArea area = load(areaId);
+        areas.delete(areaId);
+        publishChange(area);
+    }
+
+    /**
      * Returns the active restricted areas, the only ones used in route calculation and conflict checks
      * (FR-19), with their names and risk levels for the map (FR-22).
      *
