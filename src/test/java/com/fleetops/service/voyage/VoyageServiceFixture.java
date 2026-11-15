@@ -65,6 +65,7 @@ abstract class VoyageServiceFixture {
     final Map<Integer, Port> storedPorts = new LinkedHashMap<>();
     RoutingService routing;
     VoyageService service;
+    final MutableClock clock = new MutableClock(LocalDateTime.of(2026, 12, 1, 6, 0));
 
     @BeforeEach
     void setUpFixture() {
@@ -87,6 +88,12 @@ abstract class VoyageServiceFixture {
 
         when(auth.currentUser()).thenReturn(DISPATCHER);
         when(work.inTransaction(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        org.mockito.Mockito.doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();   // the mocked transaction "commits" at once
+            return null;
+        }).when(work).afterCommit(any());
+        OPERATOR.setUserId(30);
+        when(vessels.findByOperator(OPERATOR.getUserId())).thenAnswer(call -> vessel);
         when(ports.getNavigableArea()).thenReturn(RoutingServiceTest.WATER);
         when(ports.findById(any())).thenAnswer(call -> Optional.ofNullable(storedPorts.get(call.<Integer>getArgument(0))));
         when(ports.findAll()).thenAnswer(call -> List.copyOf(storedPorts.values()));
@@ -113,7 +120,7 @@ abstract class VoyageServiceFixture {
         FuelService fuel = new FuelService(settings, auth);
         FleetEventPublisher publisher = new FleetEventPublisher();
         publisher.subscribe(published::add);
-        service = new VoyageService(voyages, vessels, ports, routing, fuel, audit, positions, work, publisher, auth);
+        service = new VoyageService(voyages, vessels, ports, routing, fuel, audit, positions, work, publisher, auth, clock);
     }
 
     private Port port(int id, String code, String name, GeoPoint at) {
