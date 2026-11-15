@@ -197,8 +197,11 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 ## ExitRouteStrategy
 
+- `-builder: RouteGraphBuilder`
+- `-next: RouteStrategy`
+- `+ExitRouteStrategy(builder: RouteGraphBuilder, next: RouteStrategy)`
 - `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
-- `-nearestSafePoint(point: GeoPoint): GeoPoint`
+- `-nearestSafePoint(geometry: RouteGeometry, point: GeoPoint): GeoPoint`
 
 ## FleetEvent
 
@@ -393,6 +396,9 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 - `-origin: String`
 - `-destination: String`
+- `+NoRouteAvailableException(origin: String, destination: String, reason: String)`
+- `+getOrigin(): String`
+- `+getDestination(): String`
 
 ## OperatorConsole
 
@@ -494,16 +500,38 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - `DISPATCHER`
 - `VESSEL_OPERATOR`
 
+## RouteGeometry
+
+Package-private helper in `strategy.route` that holds the JTS geometry.
+
+- `-zones: List<RestrictedArea>`
+- `-water: Polygon`
+- `-margin: Geometry`
+- `~inWater(point: GeoPoint): boolean`
+- `~isBlocked(point: GeoPoint): boolean`
+- `~zoneNamesAt(point: GeoPoint): List<String>`
+- `~isClear(from: GeoPoint, to: GeoPoint): boolean`
+- `~staysInWater(from: GeoPoint, to: GeoPoint): boolean`
+- `~nodes(): List<GeoPoint>`
+- `~exitCandidates(point: GeoPoint): List<GeoPoint>`
+
 ## RouteGraph
 
 - `-nodes: List<GeoPoint>`
 - `-adjacency: Map<GeoPoint, List<GeoPoint>>`
+- `-geometry: RouteGeometry`
+- `+getNodes(): List<GeoPoint>`
 - `+neighbors(node: GeoPoint): List<GeoPoint>`
 - `+distance(a: GeoPoint, b: GeoPoint): double`
+- `~withPoints(points: GeoPoint...): RouteGraph`
 
 ## RouteGraphBuilder
 
+- `+DEFAULT_ZONE_MARGIN_DEG: double = 0.005`
+- `-zoneMarginDeg: double`
+- `+RouteGraphBuilder(zoneMarginDeg: double)`
 - `+build(area: NavigableArea, zones: List<RestrictedArea>): RouteGraph`
+- `~geometry(area: NavigableArea, zones: List<RestrictedArea>): RouteGeometry`
 
 ## RouteResult
 
@@ -511,8 +539,13 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - `-waypoints: List<Waypoint>`
 - `-distanceNm: double`
 - `-message: String`
+- `+of(points: List<GeoPoint>, exitLegPoints: int): RouteResult` «static»
+- `+notFound(message: String): RouteResult` «static»
 - `+isFound(): boolean`
 - `+getWaypoints(): List<Waypoint>`
+- `+getPoints(): List<GeoPoint>`
+- `+getDistanceNm(): double`
+- `+getMessage(): String`
 
 ## «enumeration» RouteStatus
 
@@ -646,8 +679,10 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 ## VisibilityGraphRouteStrategy
 
+- `-builder: RouteGraphBuilder`
+- `+VisibilityGraphRouteStrategy(builder: RouteGraphBuilder)`
 - `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
-- `-shortestPath(graph: RouteGraph): List<GeoPoint>`
+- `-shortestPath(graph: RouteGraph, from: GeoPoint, to: GeoPoint): List<GeoPoint>`
 
 ## Voyage
 
@@ -772,6 +807,9 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - SpeedAdjustedFuelStrategy -> FuelStrategy
 - RouteStrategy -> RouteResult «use»
 - VisibilityGraphRouteStrategy -> RouteGraphBuilder
+- ExitRouteStrategy -> RouteGraphBuilder
+- ExitRouteStrategy -> RouteStrategy «delegates to next»
+- RouteGraph -> RouteGeometry
 - AuthService -> UserRepository
 - UserService -> UserRepository
 - VesselService -> VesselRepository
@@ -842,6 +880,9 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - ChatMessage -> User
 - VisibilityGraphRouteStrategy -> RouteGraph «use»
 - RouteGraphBuilder -> RouteGraph «create»
+- RouteGraphBuilder -> RouteGeometry «create»
+- VisibilityGraphRouteStrategy -> NoRouteAvailableException «throws»
+- ExitRouteStrategy -> NoRouteAvailableException «throws»
 - NoRouteAvailableException -> FleetOpsException
 - ValidationException -> FleetOpsException
 - AuthenticationException -> FleetOpsException
