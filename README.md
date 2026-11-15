@@ -66,6 +66,8 @@ docs/                         SRS, class catalog, database schema, architecture,
 | `docs/ARCHITECTURE.md` | Layers, packages, patterns, routing design |
 | `docs/CLASS_CATALOG.md` | Classes, attributes, methods, relationships |
 | `docs/DATABASE_SCHEMA.md` | MySQL tables and ENUM values |
+| `docs/DB_MIGRATIONS.md` | `ALTER TABLE` statements for every table change since Phase 1, and whether they are applied locally |
+| `docs/DESIGN_CHANGES.md` | How the code differs from the Phase 1 diagrams and catalog (tables, signatures, classes, arrows, decisions) |
 | `docs/mockups/` | UI mockups (dispatcher, planner, operator) |
 | `docs/diagrams/` | Use case, class, ERD and package diagrams (draw.io) |
 | `docs/GIT_WORKFLOW.md` | Branching and commit rules |
