@@ -28,6 +28,8 @@ import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.strategy.route.RouteResult;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -274,7 +276,104 @@ public class VoyageService {
         published(saved);
     }
 
+    /**
+     * Lists the ports a voyage can be diverted to (FR-28): every active port other than the destination
+     * (and, before the start, the origin) that can be reached without crossing an active restricted area,
+     * nearest by route first. Each option carries its fuel check; a port the fuel on board plus the reserve
+     * cannot reach may only be chosen through an override (FR-79).
+     *
+     * @param voyageId the voyage
+     * @return the reachable ports ordered by route distance, possibly empty
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished
+     */
+    public List<DivertOption> divertOptions(int voyageId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage voyage = loadVoyage(voyageId);
+        requireUnfinished(voyage);
+        List<DivertOption> options = new ArrayList<>();
+        for (Port port : ports.findAll()) {
+            if (!port.isActive() || port.getPortId() == voyage.getDestination().getPortId() || isPlannedOrigin(voyage, port)) {
+                continue;
+            }
+            try {
+                RouteResult route = routeFromCurrent(voyage, port);
+                options.add(new DivertOption(port, route, fuel.check(route, voyage.getVessel())));
+            } catch (NoRouteAvailableException unreachable) {
+                // not listed: it cannot be reached without crossing an active restricted area (FR-28)
+            }
+        }
+        options.sort(Comparator.comparingDouble(option -> option.route().getDistanceNm()));
+        return options;
+    }
+
+    /**
+     * Diverts a voyage to another port (FR-27, FR-28): the voyage gets the route to that port and the
+     * status Diverted. A port that the fuel on board plus the reserve cannot reach needs an override
+     * reason (FR-79); the voyage is then also marked Overridden and the override is audited (NFR-13). A
+     * held voyage continues.
+     *
+     * @param voyageId the voyage
+     * @param portId the new destination
+     * @param overrideReason why the Dispatcher chooses a port the fuel cannot reach; {@code null} or blank
+     *        otherwise, and ignored when the fuel is sufficient
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage or port does not exist or cannot be used, the port is the
+     *         current destination, or the fuel is not sufficient and no reason was given
+     * @throws NoRouteAvailableException if the port cannot be reached without crossing an active area
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage divert(int voyageId, int portId, String overrideReason) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String reason = overrideReason == null || overrideReason.isBlank() ? null : requireReason(overrideReason);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            Port port = loadPort(portId, "portId");
+            if (port.getPortId() == voyage.getDestination().getPortId()) {
+                throw new ValidationException("portId", "The voyage already goes to " + port.getName() + ".");
+            }
+            RouteResult route = routeFromCurrent(voyage, port);
+            FuelCheck check = fuel.check(route, voyage.getVessel());
+            if (!check.isSufficient() && reason == null) {
+                throw new ValidationException("portId", String.format(Locale.ROOT,
+                        "The fuel on board plus the reserve is not enough to reach %s (%.1f t short). "
+                                + "This port can only be chosen through an override with a written reason.",
+                        port.getName(), check.shortfallT()));
+            }
+            boolean wasHeld = voyage.getStatus() == VoyageStatus.HELD;
+            voyage.setDestination(port);
+            applyRoute(voyage, route);
+            voyage.divert(new ArrayList<>(voyage.getRoute()));
+            voyage.setOverrideReason(null);
+            addEvent(voyage, dispatcher, VoyageEventType.DIVERTED, "Diverted to " + port.getName());
+            if (!check.isSufficient()) {
+                markOverridden(voyage, dispatcher, reason);
+            }
+            Vessel vessel = voyage.getVessel();
+            if (wasHeld && vessel.getStatus() == VesselStatus.HELD) {
+                vessel.setStatus(started(voyage) ? VesselStatus.ON_VOYAGE : VesselStatus.IDLE);
+                vessels.save(vessel);
+            }
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
     // --- shared steps --------------------------------------------------------------------------------
+
+    /** The route from where the voyage is now: the vessel once started (or planned from it), else the origin port. */
+    private RouteResult routeFromCurrent(Voyage voyage, Port destination) {
+        if (started(voyage) || voyage.getOrigin() == null) {
+            return routing.calculate(voyage.getVessel(), destination);
+        }
+        return routing.calculate(voyage.getOrigin(), destination);
+    }
+
+    private static boolean isPlannedOrigin(Voyage voyage, Port port) {
+        return !started(voyage) && voyage.getOrigin() != null && voyage.getOrigin().getPortId() == port.getPortId();
+    }
 
     private static String requireReason(String reason) {
         if (reason == null || reason.isBlank()) {
