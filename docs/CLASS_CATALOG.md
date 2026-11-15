@@ -193,6 +193,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 ## DistanceBasedFuelStrategy
 
+- `-defaultBurnPerNm: DoubleSupplier`
+- `+DistanceBasedFuelStrategy(defaultBurnPerNm: DoubleSupplier)`
 - `+estimateFuel(route: RouteResult, vessel: Vessel): double`
 
 ## ExitRouteStrategy
@@ -236,11 +238,31 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 - `-message: String`
 - `+getMessage(): String`
 
+## FuelCheck
+
+Result of a fuel check (FR-34, FR-35, FR-37); a record in `service.voyage`. Sufficient when the fuel on board covers the estimate plus the reserve.
+
+- `-estimateT: double`
+- `-reserveT: double`
+- `-onBoardT: double`
+- `+requiredT(): double`
+- `+isSufficient(): boolean`
+- `+shortfallT(): double`
+
 ## FuelService
 
+The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per_nm` and `fuel.reserve.min.t`; without a stored value 1.0 t/NM and 100 t apply. Only the Administrator changes them.
+
 - `-strategy: FuelStrategy`
+- `-settings: SettingsRepository`
 - `+estimate(route: RouteResult, vessel: Vessel): double`
+- `+check(route: RouteResult, vessel: Vessel): FuelCheck`
 - `+isSufficient(route: RouteResult, vessel: Vessel): boolean`
+- `+requireFuelOnBoard(vessel: Vessel): void`
+- `+defaultBurnPerNm(): double`
+- `+minimumReserveT(): double`
+- `+setDefaultBurnPerNm(tonsPerNm: double): void`
+- `+setMinimumReserveT(tons: double): void`
 - `+setStrategy(fuelStrategy: FuelStrategy): void`
 
 ## «interface» FuelStrategy
@@ -599,7 +621,13 @@ Package-private helper in `strategy.route` that holds the JTS geometry.
 
 ## SpeedAdjustedFuelStrategy
 
-- `-speedFactor: double`
+Burn rate multiplied by (vessel speed / reference speed) squared; the reference speed is 14 knots unless given.
+
+- `+DEFAULT_REFERENCE_SPEED_KNOTS: double = 14.0`
+- `-defaultBurnPerNm: DoubleSupplier`
+- `-referenceSpeedKnots: double`
+- `+SpeedAdjustedFuelStrategy(defaultBurnPerNm: DoubleSupplier, referenceSpeedKnots: double)`
+- `+speedFactor(vessel: Vessel): double`
 - `+estimateFuel(route: RouteResult, vessel: Vessel): double`
 
 ## SystemSetting
@@ -911,7 +939,8 @@ Package-private helper in `strategy.route` that holds the JTS geometry.
 - AlertService -> AuditService
 - VoyageService -> AuditService
 - SimulationService -> VoyageService
-- FuelService -> SettingsService
+- FuelService -> SettingsRepository
+- FuelService -> FuelCheck «create»
 - RoutingService -> RestrictedAreaRepository
 - RoutingService -> PortRepository
 - ImportService -> VesselRepository

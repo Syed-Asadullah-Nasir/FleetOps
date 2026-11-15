@@ -13,7 +13,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 6 | [x] | `feature/fleet-data-import` | `ImportService` for `fleet.json`, polygon validation (closed, self-crossing, spike), position checks, adjusted copy, `VesselService`, `PortService` | FR-07..16, FR-86 | O |
 | 7 | [x] | `feature/restricted-areas` | `RestrictedAreaService` (create/edit/activate/delete, risk level), re-check hook | FR-17..22 | S |
 | 8 | [x] | `feature/routing-engine` | `RouteGraphBuilder`, `RouteGraph`, `VisibilityGraphRouteStrategy`, `ExitRouteStrategy`, `RouteResult`, `NoRouteAvailableException`, thorough tests incl. blocked strait | FR-23..32, FR-66..73, NFR-01, 19 | O |
-| 9 | [ ] | `feature/fuel-strategies` | `FuelStrategy`, distance-based and speed-adjusted, `FuelService`, sufficiency check, edge cases | FR-33..37, FR-74..80 | S |
+| 9 | [x] | `feature/fuel-strategies` | `FuelStrategy`, distance-based and speed-adjusted, `FuelService`, sufficiency check, edge cases | FR-33..37, FR-74..80 | S |
 | 10 | [ ] | `feature/voyage-service` | `VoyageService` (plan, start, hold, divert, override, cancel, recalculate, exit route), `RoutingService`, events, audit | FR-23..32, 74..80 | O |
 | 11 | [ ] | `feature/alerts-conflicts` | `ConflictDetectionService`, `AlertService`, alert rules, reminders, auto-resolve, optimistic locking | FR-38..44, FR-81..89 | O |
 | 12 | [ ] | `feature/incidents-chat` | `IncidentService`, assistance requests, status history in audit log, `ChatService` with incident/request context | FR-45..52 | S |
