@@ -189,6 +189,51 @@ None.
 
 ---
 
+## Row 9: fuel strategies (`feature/fuel-strategies`, PR #11)
+
+### Tables and columns
+None. The two fuel settings are rows in the existing `system_settings` table.
+
+### Changed signatures (catalog updated in `1b35aea`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `DistanceBasedFuelStrategy` | no fields, no constructor | `-defaultBurnPerNm: DoubleSupplier` and `+DistanceBasedFuelStrategy(defaultBurnPerNm: DoubleSupplier)`, so the system default is read when it is needed |
+| `SpeedAdjustedFuelStrategy` | `-speedFactor: double` | `+DEFAULT_REFERENCE_SPEED_KNOTS: double = 14.0`, `-defaultBurnPerNm: DoubleSupplier`, `-referenceSpeedKnots: double`, `+SpeedAdjustedFuelStrategy(defaultBurnPerNm: DoubleSupplier, referenceSpeedKnots: double)`, `+speedFactor(vessel: Vessel): double` (the factor depends on each vessel's speed, so it cannot be one stored number) |
+
+### New members (catalog updated in `1b35aea`)
+- **`FuelService`:**
+  - `-settings: SettingsRepository`.
+  - `+check(route: RouteResult, vessel: Vessel): FuelCheck`.
+  - `+requireFuelOnBoard(vessel: Vessel): void` (FR-77).
+  - `+defaultBurnPerNm()`, `+minimumReserveT()`, `+setDefaultBurnPerNm(tonsPerNm)`, `+setMinimumReserveT(tons)` (FR-33).
+
+### New classes
+- **`FuelCheck`** (record, `service.voyage`, in the catalog since `1b35aea`): `estimateT`, `reserveT`, `onBoardT`, `+requiredT()`, `+isSufficient()`, `+shortfallT()` (FR-34, FR-35, FR-37).
+- **`BurnRates`** (package-private, `strategy.fuel`, not in the catalog): the shared part of both strategies. It takes the vessel's own burn rate or the system default, and checks the route and vessel arguments.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `FuelService` | constants `BURN_KEY = "fuel.burn.default.t_per_nm"`, `RESERVE_KEY = "fuel.reserve.min.t"`, `DEFAULT_BURN_PER_NM = 1.0`, `DEFAULT_RESERVE_T = 100.0`. The catalog names the keys and defaults in its text, not as members. |
+| `SpeedAdjustedFuelStrategy` | the one-argument constructor that uses the 14 kn reference |
+
+### Relationship arrows (catalog updated in `1b35aea`)
+- `FuelService -> SettingsService` became `FuelService -> SettingsRepository`: `SettingsService` only comes in row 14.
+- Added: `FuelService -> FuelCheck «create»`.
+
+### Behaviour decisions
+- **Sufficient fuel (FR-34):** the fuel on board must be at least the estimate plus the minimum reserve. Equal counts as enough. A zero-length route needs only the reserve.
+- **Burn rate (FR-33):** the vessel's own rate wins. A vessel without one (NULL since row 6) uses the system default.
+- **Defaults:** 1.0 t/NM and a 100 t reserve when no setting is stored. Both are our own choice, because the SRS gives no numbers. A blank stored value also uses the default. A stored value that is not a number, or is out of range, gives a `ValidationException` asking for the setting to be corrected.
+- **Settings:** stored in `system_settings` under `fuel.burn.default.t_per_nm` and `fuel.reserve.min.t`. Only the Administrator changes them.
+- **Speed-adjusted formula:** burn rate × (vessel speed / 14 kn)². This is our own choice; the SRS has no formula. Distance × burn rate stays the default strategy.
+- **No fuel (FR-77):** `requireFuelOnBoard` rejects a vessel with zero, negative or missing fuel.
+- **Deferred:** the low-fuel alert went to row 11 and running dry during the simulation (FR-78) to row 13. `VoyageService` (row 10) calls the check after every route change (FR-36).
+
+---
+
 ## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
 
 ### Tables and columns
