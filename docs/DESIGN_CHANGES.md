@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6, 12 and 13, collected from the git history of PRs #8, #14 and #15. Rows 7 to 11 (PRs #9 to #13) also changed the catalog. Those changes are in `CLASS_CATALOG.md` and the PR descriptions but are not recorded here yet.
+**Covered so far:** rows 6 to 13 (PRs #8 to #15), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
