@@ -15,6 +15,7 @@ import com.fleetops.domain.model.VoyageEvent;
 import com.fleetops.exception.NoRouteAvailableException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
+import com.fleetops.observer.FleetEventListener;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.repository.PortRepository;
@@ -29,10 +30,14 @@ import com.fleetops.strategy.route.RouteResult;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Plans and changes voyages (FR-23 to FR-32, FR-74, FR-77).
@@ -47,10 +52,16 @@ import java.util.function.Supplier;
  * {@link RouteStatus#NO_ROUTE}, no route through a restricted area, and the reason in
  * {@link Voyage#getRouteMessage()}, so the planner can offer hold, divert or override (FR-26, FR-27).
  */
-public class VoyageService {
+public class VoyageService implements FleetEventListener {
 
     /** Longest note of a voyage event; the same as the database column. */
     public static final int MAX_NOTE_LENGTH = 255;
+
+    private static final Logger LOGGER = Logger.getLogger(VoyageService.class.getName());
+
+    /** Voyages whose route follows a change of a restricted area automatically (FR-30). */
+    private static final Set<VoyageStatus> AUTO_RECALCULATED =
+            EnumSet.of(VoyageStatus.PLANNED, VoyageStatus.IN_TRANSIT, VoyageStatus.DIVERTED);
 
     private final VoyageRepository voyages;
     private final VesselRepository vessels;
@@ -361,7 +372,102 @@ public class VoyageService {
         return published(saved);
     }
 
+    /**
+     * Calculates the route of a voyage again on demand (FR-30), from the vessel's position once the voyage
+     * has started. The fuel check is repeated (FR-36). If a route is found, an override is no longer needed
+     * and a held voyage continues; if not, the voyage gets the route status No route (FR-26).
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage; its route message says what was found
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage recalculate(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            return recalculate(voyage, dispatcher, "Recalculated on request. ");
+        });
+        return published(saved);
+    }
+
+    /**
+     * Gives a vessel inside an active restricted area an exit route (FR-68): an exit leg to the nearest
+     * safe point, marked for the map, then the route to the destination. If there is no exit path, the
+     * voyage gets the route status No route, so hold, divert or override can follow (FR-26, FR-27).
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist or is finished, or the vessel is not inside
+     *         an active restricted area
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage requestExitRoute(int voyageId) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            RouteResult route;
+            try {
+                route = routing.calculateExit(voyage.getVessel(), voyage.getDestination());
+            } catch (NoRouteAvailableException e) {
+                clearRoute(voyage, e.getMessage());
+                addEvent(voyage, dispatcher, VoyageEventType.EXIT_ROUTE, voyage.getRouteMessage());
+                return keepMessage(voyage, voyages.save(voyage));
+            }
+            if (!route.getWaypoints().get(0).isExitLeg()) {
+                throw new ValidationException("vesselId", "The vessel " + voyage.getVessel().getName()
+                        + " is not inside an active restricted area. Please recalculate the route instead.");
+            }
+            applyRoute(voyage, route);
+            voyage.setRouteStatus(RouteStatus.ROUTED);
+            voyage.setOverrideReason(null);
+            resumeIfHeld(voyage);
+            addEvent(voyage, dispatcher, VoyageEventType.EXIT_ROUTE, voyage.getRouteMessage());
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
+    /**
+     * Recalculates the routes of planned, in-transit and diverted voyages when a restricted area changes
+     * (FR-30). Held voyages are left for the Dispatcher to recalculate (FR-73) and overridden voyages keep
+     * the route the Dispatcher accepted. The change is recorded for the user who changed the area. A
+     * voyage that cannot be saved is logged and skipped, so the others are still updated.
+     *
+     * @param fleetEvent the event; only {@link FleetEventType#ZONE_CHANGED} is handled
+     */
+    @Override
+    public void onEvent(FleetEvent fleetEvent) {
+        User user = auth.currentUser();
+        if (fleetEvent.getType() != FleetEventType.ZONE_CHANGED || user == null) {
+            return;
+        }
+        for (Voyage candidate : voyages.findActive()) {
+            if (!AUTO_RECALCULATED.contains(candidate.getStatus()) || candidate.getRouteStatus() == RouteStatus.OVERRIDDEN) {
+                continue;
+            }
+            try {
+                published(work.inTransaction(() ->
+                        recalculate(loadVoyage(candidate.getVoyageId()), user, "Recalculated after a restricted area changed. ")));
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "Voyage " + candidate.getVoyageId() + " could not be recalculated", e);
+            }
+        }
+    }
+
     // --- shared steps --------------------------------------------------------------------------------
+
+    private Voyage recalculate(Voyage voyage, User user, String notePrefix) {
+        if (tryRoute(voyage, () -> routeFromCurrent(voyage, voyage.getDestination()))) {
+            resumeIfHeld(voyage);
+        }
+        addEvent(voyage, user, VoyageEventType.RECALCULATED, notePrefix + voyage.getRouteMessage());
+        return keepMessage(voyage, voyages.save(voyage));
+    }
 
     /** The route from where the voyage is now: the vessel once started (or planned from it), else the origin port. */
     private RouteResult routeFromCurrent(Voyage voyage, Port destination) {
