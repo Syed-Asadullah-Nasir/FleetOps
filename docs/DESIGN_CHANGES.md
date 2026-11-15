@@ -84,6 +84,51 @@ Services also depend on `AuthService`. The catalog leaves that arrow out for eve
 
 ---
 
+## Row 7: restricted areas (`feature/restricted-areas`, PR #9)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `5ae07e5`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `RestrictedAreaService` | `+createArea(name: String, vertices: List<GeoPoint>): RestrictedArea` | `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>): RestrictedArea` (FR-17 asks for a description and a risk level) |
+
+### New members (catalog updated in `5ae07e5`)
+- **`RestrictedAreaService`:**
+  - `+listAreas(): List<RestrictedArea>`: all areas, active or not, so the Administrator can edit and reactivate them.
+  - `+getArea(areaId: int): RestrictedArea`.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `RestrictedAreaService` | constants `MAX_NAME_LENGTH = 100` and `MAX_DESCRIPTION_LENGTH = 255` (the column sizes) |
+
+### Relationship arrows
+- Added to the catalog in `5ae07e5`: `RestrictedAreaService -> FleetEventPublisher`.
+- In the code but not in the catalog: `RestrictedAreaService -> PolygonValidator` (row 6).
+
+### Behaviour decisions
+- **Re-check hook (FR-21):** create, edit, activate, deactivate and delete each publish `ZONE_CHANGED` with the area as payload. A delete publishes the deleted area, so voyages it blocked can be re-checked. The listeners came later: voyage recalculation in row 10 and conflict detection in row 11.
+- **Checks:**
+  - The polygon is checked with `PolygonValidator` from row 6: at least 3 points and no crossing edges (part of FR-72).
+  - The name is required and unique, ignoring case.
+- **New areas** are active.
+- **Edit (FR-18):** `update` changes the name, description, risk level and corners, but not the active flag. It saves with the version of the object the user loaded, so a stale copy gives `ConcurrentUpdateException` (FR-83).
+- **Activate (FR-19):** `setActive` does nothing if the area already has that state.
+- **Delete (FR-20):** the caller asks the user to confirm. Alerts that refer to the area stay in the history without an area, because the schema already has `alerts.restricted_area_id` `ON DELETE SET NULL`.
+- **Who may do what (NFR-11):**
+  - Only the Administrator writes, lists all areas and reads one area.
+  - Any logged-in user may read the active areas, because every role sees them on the map (FR-22).
+- **Deferred:**
+  - The rest of FR-72 (parts outside the water ignored, overlapping areas joined) was done in row 8.
+  - FR-73 was done in row 11.
+  - FR-66 (list the vessels already inside a new area and ask to confirm) went to row 18.
+
+---
+
 ## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
 
 ### Tables and columns
