@@ -151,8 +151,9 @@ final class RouteGeometry {
     }
 
     /**
-     * Returns places just outside the blocked region where an exit leg could end (FR-68), nearest first:
-     * the nearest point of the margin's edge inside the water, then the corners of that edge.
+     * Returns places just outside the blocked region where an exit leg could end (FR-68), nearest first.
+     * The edge of the margin inside the water may fall into several pieces (for example one in each
+     * basin); the candidates are the nearest point of each piece and the corners of every piece.
      *
      * @param point a point inside the blocked region
      * @return the candidates in the water and outside every active area, nearest first; empty if the
@@ -160,18 +161,18 @@ final class RouteGeometry {
      */
     List<GeoPoint> exitCandidates(GeoPoint point) {
         Geometry rim = margin.getBoundary().intersection(water);
-        if (rim.isEmpty()) {
-            return List.of();
-        }
-        Coordinate nearest = DistanceOp.nearestPoints(rim, FACTORY.createPoint(coordinate(point)))[0];
-        Set<GeoPoint> corners = new LinkedHashSet<>();
-        addUsable(rim.getCoordinates(), corners);
-        List<GeoPoint> sortedCorners = new ArrayList<>(corners);
-        sortedCorners.sort(Comparator.comparingDouble(point::distanceNmTo));
+        Geometry origin = FACTORY.createPoint(coordinate(point));
         Set<GeoPoint> candidates = new LinkedHashSet<>();
-        addUsable(new Coordinate[] {nearest}, candidates);
-        candidates.addAll(sortedCorners);
-        return new ArrayList<>(candidates);
+        for (int i = 0; i < rim.getNumGeometries(); i++) {
+            Geometry piece = rim.getGeometryN(i);
+            if (!piece.isEmpty()) {
+                addUsable(new Coordinate[] {DistanceOp.nearestPoints(piece, origin)[0]}, candidates);
+                addUsable(piece.getCoordinates(), candidates);
+            }
+        }
+        List<GeoPoint> sorted = new ArrayList<>(candidates);
+        sorted.sort(Comparator.comparingDouble(point::distanceNmTo));
+        return sorted;
     }
 
     private void addUsable(Coordinate[] coordinates, Set<GeoPoint> target) {
