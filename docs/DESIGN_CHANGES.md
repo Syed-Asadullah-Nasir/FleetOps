@@ -129,6 +129,66 @@ None.
 
 ---
 
+## Row 8: routing engine (`feature/routing-engine`, PR #10)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `463dc5d`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `ExitRouteStrategy` | `-nearestSafePoint(point: GeoPoint): GeoPoint` | `-nearestSafePoint(geometry: RouteGeometry, point: GeoPoint): GeoPoint` |
+| `VisibilityGraphRouteStrategy` | `-shortestPath(graph: RouteGraph): List<GeoPoint>` | `-shortestPath(graph: RouteGraph, from: GeoPoint, to: GeoPoint): List<GeoPoint>` |
+
+### New members (catalog updated in `463dc5d`)
+- **`ExitRouteStrategy`:** `-builder: RouteGraphBuilder`, `-next: RouteStrategy` and the constructor `+ExitRouteStrategy(builder: RouteGraphBuilder, next: RouteStrategy)`.
+- **`NoRouteAvailableException`:** `+NoRouteAvailableException(origin: String, destination: String, reason: String)`, `+getOrigin()`, `+getDestination()`.
+- **`RouteGraph`:** `-geometry: RouteGeometry`, `+getNodes(): List<GeoPoint>`, `~withPoints(points: GeoPoint...): RouteGraph` (adds the start and end points).
+- **`RouteGraphBuilder`:**
+  - `+DEFAULT_ZONE_MARGIN_DEG: double = 0.005` and `-zoneMarginDeg: double`.
+  - `+RouteGraphBuilder(zoneMarginDeg: double)`.
+  - `~geometry(area: NavigableArea, zones: List<RestrictedArea>): RouteGeometry`.
+- **`RouteResult`:** static `+of(points: List<GeoPoint>, exitLegPoints: int)` and `+notFound(message: String)`; `+getPoints()`, `+getDistanceNm()`, `+getMessage()`.
+- **`VisibilityGraphRouteStrategy`:** `-builder: RouteGraphBuilder` and `+VisibilityGraphRouteStrategy(builder: RouteGraphBuilder)`.
+
+### New classes
+- **`RouteGeometry`** (package-private, `strategy.route`, in the catalog since `463dc5d`): holds the JTS work, so the public API stays as drawn.
+  - Fields: `-zones`, `-water`, `-margin`.
+  - Methods: `~inWater`, `~isBlocked`, `~zoneNamesAt`, `~isClear`, `~staysInWater`, `~nodes`, `~exitCandidates`.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `RouteGraph` | `~geometry(): RouteGeometry` (the accessor the strategies use) |
+| `RouteGeometry` | the private prepared geometries `preparedWater` and `preparedBlocked`, kept for speed |
+| `ExitRouteStrategy`, `RouteGraphBuilder`, `VisibilityGraphRouteStrategy` | no-argument constructors with the defaults (constructors are not drawn unless they take dependencies) |
+
+### Relationship arrows (catalog updated in `463dc5d`)
+- `ExitRouteStrategy -> RouteGraphBuilder`.
+- `ExitRouteStrategy -> RouteStrategy «delegates to next»`.
+- `RouteGraph -> RouteGeometry`.
+- `RouteGraphBuilder -> RouteGeometry «create»`.
+- `VisibilityGraphRouteStrategy -> NoRouteAvailableException «throws»`.
+- `ExitRouteStrategy -> NoRouteAvailableException «throws»`.
+
+### Behaviour decisions
+- **Graph (FR-25):**
+  - The nodes are the corners of the navigable water, plus the corners of a thin margin around the union of the **active** restricted areas.
+  - An edge exists when the water covers the leg and the leg does not touch the blocked region. Edge weights are haversine distances in NM.
+- **Search:** A* with a great-circle heuristic.
+- **Inactive areas** are ignored (FR-19).
+- **Overlapping areas (FR-72):** they are joined into one blocked region, and the parts outside the water are ignored.
+- **Endpoints (FR-69):** a start or destination on land or inside an active area gives `NoRouteAvailableException`, and the message names the area. The same start and end gives a zero-length route.
+- **Exit route (FR-68):**
+  - A vessel inside an area first sails to the nearest safe point that can be reached without crossing land. Both points of that leg are marked `exitLeg`.
+  - The normal route follows from there. With no exit path there is no route.
+- **Margin:** 0.005° (about 0.3 NM), so routes keep clear of area edges. A side effect: gaps narrower than about 0.6 NM between an area and the coast are closed.
+- **Speed (NFR-01):** tested on the TA data. All 15 vessels to all 10 ports take about 1.6 s in total, each well under 3 s.
+
+---
+
 ## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
 
 ### Tables and columns
