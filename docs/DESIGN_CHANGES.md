@@ -234,6 +234,84 @@ None. The two fuel settings are rows in the existing `system_settings` table.
 
 ---
 
+## Row 10: voyage service (`feature/voyage-service`, PR #12)
+
+### Tables and columns
+None.
+
+### Changed signatures (catalog updated in `7b7087a`)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `VoyageService` | `+planVoyage(vesselId: int, originId: int, destinationId: int): Voyage` | `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`. FR-23 needs a departure time and planning from the current position (`originPortId` 0 = the vessel's current position). |
+| `VoyageService` | `+divert(voyageId: int): Voyage` | `+divert(voyageId: int, portId: int, overrideReason: String): Voyage`. FR-28 lets the Dispatcher pick the port; FR-79 needs a reason for a port the fuel cannot reach. |
+| `RoutingService` | `+calculateExit(vessel: Vessel): RouteResult` | `+calculateExit(vessel: Vessel, destination: Port): RouteResult` (the exit leg is followed by the route to the destination, FR-68) |
+
+### New members (catalog updated in `7b7087a`)
+- **`VoyageService`:**
+  - `+editVoyage(voyageId, originPortId, destinationId, departureTime): Voyage` (FR-32).
+  - `+start(voyageId): void`.
+  - `+divertOptions(voyageId): List<DivertOption>` (FR-28).
+  - `+onEvent(fleetEvent: FleetEvent): void`, because it now implements `FleetEventListener`.
+- **`RoutingService`:**
+  - `+calculate(origin: Port, destination: Port)` and `+calculate(from: GeoPoint, destination: Port)`.
+  - `+calculateIgnoringZones(from: GeoPoint, destination: Port)` for overrides (FR-29).
+  - `+CAUSE_BLOCKED` and `+CAUSE_NO_CONNECTION` (FR-75).
+- **`AuditService`:** `+record(user, type, id, action, oldValue: String, newValue: String): void`.
+- **`NoRouteAvailableException`:** `-reason: String` and `+getReason(): String`.
+- **`Voyage`:** `-routeMessage: String`, transient and not stored: the last route message, for example why there is no route.
+- **`updateProgress`** was marked "(row 13)" in the catalog; it was built and changed there.
+
+### New classes
+- **`DivertOption`** (record, `service.voyage`, in the catalog since `7b7087a`): `port`, `route`, `fuel`, `+selectableWithoutOverride()` (false if the fuel cannot reach the port, FR-79).
+- **`AuditService`** was drawn in Phase 1 but planned for row 15. It was built here, because overrides must be audited (NFR-13). Row 15 now only adds audit hooks to the remaining services.
+
+### In the code but not yet in the catalog
+
+| Class | Member |
+|---|---|
+| `AuditService` | constants `MAX_ACTION_LENGTH = 40` and `MAX_VALUE_LENGTH = 60` (the `audit_log` column sizes; longer text is cut) |
+| `VoyageService` | constant `MAX_NOTE_LENGTH = 255` (override reasons) |
+| `RoutingService` | a second constructor that also takes the exit strategy (constructors are not drawn) |
+| `Voyage` | getter and setter of `routeMessage` (not drawn) |
+
+### Relationship arrows
+- Added to the catalog in `7b7087a`:
+  - `VoyageService -> PortRepository`, `-> UnitOfWork`, `-> FleetEventPublisher`.
+  - `VoyageService -> FleetEventListener «implements»`, `VoyageService -> DivertOption «create»`.
+  - `RoutingService -> PositionCheck`.
+- In the code but not in the catalog: `VoyageService -> PositionCheck` (FR-71: no voyage for a vessel with an invalid position).
+
+### Behaviour decisions
+- **One transaction per action (NFR-07):** the voyage with its route, a voyage event, and where needed the vessel status and an audit entry are saved together. `VOYAGE_CHANGED` is published afterwards.
+- **Who may do what (NFR-11):** every `VoyageService` action is for the Dispatcher.
+- **Planning (FR-23, FR-24, FR-74):**
+  - One active voyage per vessel, and no retired or invalid-position vessels (FR-71).
+  - The origin and destination must differ.
+  - The fuel check is stored with the voyage and repeated after every route change (FR-34 to FR-36).
+- **No route (FR-26, FR-75):**
+  - Saved as `NO_ROUTE` with no route drawn. The reason is kept in the transient `Voyage.routeMessage`, so the planner can offer Hold, Divert and Override.
+  - The reason starts with the cause: blocked by an active restricted area, or no connection inside the navigable water.
+- **Positions near the coast:** a position just outside the water but within the FR-14 tolerance is moved onto the water before routing.
+- **Override (FR-29):**
+  - The route ignores the restricted areas and the voyage is marked Overridden. The reason, user and time go into the voyage history and the audit log.
+  - The override is refused with `NoRouteAvailableException` if even the navigable water alone has no connection.
+  - A held voyage continues.
+- **Divert (FR-28, FR-79):**
+  - The options are every active port other than the destination (and, before the start, the origin) that can be reached without crossing an active area, nearest by route first.
+  - A port the fuel cannot reach needs an override reason. The voyage is then also marked Overridden and the override is audited.
+- **Cancel (FR-32, FR-76):** allowed for every unfinished voyage, not only planned ones, because FR-76 needs it before a vessel is retired.
+- **Recalculation (FR-30):**
+  - On `ZONE_CHANGED`, planned, in-transit and diverted voyages are recalculated.
+  - Held voyages are left for the Dispatcher (FR-73). Overridden voyages keep the route the Dispatcher accepted.
+  - A voyage that cannot be saved is logged and skipped, so the others are still updated.
+- **Plan changes:**
+  - `updateProgress` and FR-80 moved to row 13, which needs the simulated clock and a position time.
+  - Row 15 was reworded, because `AuditService` was built here.
+  - The FR-26 and FR-35 alerts went to row 11, listening to `VOYAGE_CHANGED`.
+
+---
+
 ## Row 12: incidents, help requests and chat (`feature/incidents-chat`, PR #14)
 
 ### Tables and columns
