@@ -36,6 +36,16 @@ class ExceptionsTest {
     }
 
     @Test
+    void noRouteAvailableNamesBothEndsAndTheReason() {
+        NoRouteAvailableException e = new NoRouteAvailableException("Doha", "Muscat", "the strait is blocked.");
+
+        assertEquals("Doha", e.getOrigin());
+        assertEquals("Muscat", e.getDestination());
+        assertEquals("No route available from Doha to Muscat: the strait is blocked.", e.getMessage());
+        assertTrue(e instanceof FleetOpsException);
+    }
+
+    @Test
     void concurrentUpdateKeepsTheTechnicalCause() {
         IllegalStateException cause = new IllegalStateException("stale");
 
