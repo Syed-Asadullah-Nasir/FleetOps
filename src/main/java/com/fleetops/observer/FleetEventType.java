@@ -17,7 +17,11 @@ public enum FleetEventType {
     /** A voyage, its route or its status changed; the payload is the {@code Voyage}. */
     VOYAGE_CHANGED,
 
-    /** An operator reported a new incident or an incident changed; the payload is the {@code Incident}. */
+    /**
+     * An operator reported a new incident or help request, or a Dispatcher answered or changed one. The
+     * payload is the {@code Incident} or the {@code AssistanceRequest} concerned, so a listener checks
+     * which of the two it received.
+     */
     INCIDENT_REPORTED,
 
     /** A new chat message was sent; the payload is the {@code ChatMessage}. */
