@@ -183,6 +183,18 @@ public class NavigableArea implements Serializable {
     }
 
     /**
+     * Tells how far a point lies outside the navigable water (FR-14, FR-71).
+     *
+     * @param point the point to measure
+     * @return {@code 0} if the point is inside or on the edge, otherwise the distance to the water in
+     *         nautical miles
+     * @throws IllegalArgumentException if the area has fewer than 3 corners
+     */
+    public double distanceNmTo(GeoPoint point) {
+        return polygon().distanceNmTo(point);
+    }
+
+    /**
      * Two objects are equal when they have the same saved id. Unsaved objects (id 0) are only equal to themselves.
      *
      * @param o the object to compare with

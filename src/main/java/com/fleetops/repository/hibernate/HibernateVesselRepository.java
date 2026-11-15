@@ -19,6 +19,11 @@ public class HibernateVesselRepository extends HibernateRepository<Vessel, Integ
     }
 
     @Override
+    public Vessel findByCode(String code) {
+        return first("from Vessel v where v.code = :code", "code", code);
+    }
+
+    @Override
     public Vessel findByOperator(int userId) {
         return first("from Vessel v where v.operator.userId = :userId", "userId", userId);
     }

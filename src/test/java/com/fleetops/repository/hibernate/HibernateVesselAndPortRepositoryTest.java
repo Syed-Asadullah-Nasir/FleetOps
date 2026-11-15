@@ -85,6 +85,34 @@ class HibernateVesselAndPortRepositoryTest {
     }
 
     @Test
+    void findByCodeReturnsTheVesselOrPortWithThatIdOrNull() {
+        TestData.saveVessel(db.sessionFactory(), "Aurora");
+        TestData.saveVessel(db.sessionFactory(), "Borealis");
+        TestData.savePort(db.sessionFactory(), "Dubai");
+
+        assertEquals("Borealis", vessels.findByCode("V-Borealis").getName());
+        assertEquals("Dubai", ports.findByCode("P-Dubai").getName());
+        assertNull(vessels.findByCode("MV-99"));
+        assertNull(ports.findByCode("XXX-1"));
+    }
+
+    @Test
+    void aConflictingNavigableAreaSaveIsReportedAsAConcurrentUpdate() {
+        ports.saveNavigableArea(new NavigableArea("Gulf", List.of(point(24, 51), point(24, 57), point(27, 57))));
+        NavigableArea first = ports.getNavigableArea();
+        NavigableArea second = ports.getNavigableArea();
+        first.setName("First edit");
+        ports.saveNavigableArea(first);
+        second.setName("Second edit");
+
+        com.fleetops.exception.ConcurrentUpdateException e = org.junit.jupiter.api.Assertions.assertThrows(
+                com.fleetops.exception.ConcurrentUpdateException.class, () -> ports.saveNavigableArea(second));
+
+        assertEquals("navigable area", e.getEntityName());
+        assertEquals("First edit", ports.getNavigableArea().getName());
+    }
+
+    @Test
     void thereIsNoNavigableAreaUntilOneIsSaved() {
         assertNull(ports.getNavigableArea());
     }

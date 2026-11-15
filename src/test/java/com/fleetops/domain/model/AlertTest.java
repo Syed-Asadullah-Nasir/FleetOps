@@ -19,7 +19,7 @@ class AlertTest {
     private static final User OTHER = new User("omar", "h", "Omar", Role.DISPATCHER);
 
     private static Alert alert() {
-        Vessel vessel = new Vessel("Aurora", "Container", 500, 300, 0.25, 14, new GeoPoint(25, 55));
+        Vessel vessel = new Vessel("V-Aurora", "Aurora", "Container", 500, 300, 0.25, 14, new GeoPoint(25, 55));
         return new Alert(AlertType.LOW_FUEL, AlertSeverity.WARNING, "Fuel is low", vessel);
     }
 

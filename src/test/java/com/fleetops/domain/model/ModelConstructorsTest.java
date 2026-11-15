@@ -24,7 +24,7 @@ class ModelConstructorsTest {
 
     private static final User USER = new User("u", "h", "User", Role.DISPATCHER);
     private static final GeoPoint POINT = new GeoPoint(25, 55);
-    private static final Vessel VESSEL = new Vessel("V", "Oil", 100, 50, 0.1, 10, POINT);
+    private static final Vessel VESSEL = new Vessel("V-V", "V", "Oil", 100, 50, 0.1, 10, POINT);
 
     private static void assertJustNow(LocalDateTime time) {
         assertNotNull(time);
@@ -34,7 +34,7 @@ class ModelConstructorsTest {
 
     @Test
     void portIsActive() {
-        Port port = new Port("Dubai", "UAE", POINT);
+        Port port = new Port("P-Dubai", "Dubai", "UAE", POINT);
 
         assertTrue(port.isActive());
         assertEquals("Dubai", port.getName());

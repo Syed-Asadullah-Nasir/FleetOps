@@ -10,7 +10,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 3 | [x] | `feature/repositories` | `Repository<T,ID>`, `HibernateRepository`, all entity repositories, `JdbcReportRepository`, `JdbcSettingsRepository`, H2 tests | NFR-07, 12, 23 | S |
 | 4 | [x] | `feature/security-auth` | `PasswordHasher`, `AuthService` (lockout), `UserService`, role checks in services, exceptions | FR-01..06, NFR-10, 11, 27 | S |
 | 5 | [x] | `feature/observer-events` | `FleetEvent`, `FleetEventType`, `FleetEventPublisher`, `FleetEventListener` + tests | NFR-16 | S |
-| 6 | [ ] | `feature/fleet-data-import` | `ImportService` for `fleet.json`, polygon validation (closed, self-crossing, spike), position checks, adjusted copy, `VesselService`, `PortService` | FR-07..16, FR-86 | O |
+| 6 | [x] | `feature/fleet-data-import` | `ImportService` for `fleet.json`, polygon validation (closed, self-crossing, spike), position checks, adjusted copy, `VesselService`, `PortService` | FR-07..16, FR-86 | O |
 | 7 | [ ] | `feature/restricted-areas` | `RestrictedAreaService` (create/edit/activate/delete, risk level), re-check hook | FR-17..22 | S |
 | 8 | [ ] | `feature/routing-engine` | `RouteGraphBuilder`, `RouteGraph`, `VisibilityGraphRouteStrategy`, `ExitRouteStrategy`, `RouteResult`, `NoRouteAvailableException`, thorough tests incl. blocked strait | FR-23..32, FR-66..73, NFR-01, 19 | O |
 | 9 | [ ] | `feature/fuel-strategies` | `FuelStrategy`, distance-based and speed-adjusted, `FuelService`, sufficiency check, edge cases | FR-33..37, FR-74..80 | S |

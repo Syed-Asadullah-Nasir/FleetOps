@@ -28,12 +28,16 @@ public class Port implements Serializable {
     @Column(name = "port_id")
     private int portId;
 
+    /** The port ID from the fleet file or the Administrator, for example KWT-1 (FR-86). */
+    @Column(name = "code", nullable = false, length = 20, unique = true)
+    private String code;
+
     /** The port name. */
     @Column(name = "name", nullable = false, length = 80, unique = true)
     private String name;
 
-    /** The country. */
-    @Column(name = "country", nullable = false, length = 60)
+    /** The country, or null if it is not known. */
+    @Column(name = "country", length = 60)
     private String country;
 
     /** Whether the port can be used for voyages. */
@@ -55,11 +59,13 @@ public class Port implements Serializable {
     /**
      * Creates an active port.
      *
+     * @param code the port ID, for example KWT-1
      * @param name the port name
-     * @param country the country
+     * @param country the country, or null if not known
      * @param location the position
      */
-    public Port(String name, String country, GeoPoint location) {
+    public Port(String code, String name, String country, GeoPoint location) {
+        this.code = code;
         this.name = name;
         this.country = country;
         this.location = location;
@@ -84,6 +90,24 @@ public class Port implements Serializable {
     }
 
     /**
+     * Returns the port ID from the fleet file or the Administrator, for example KWT-1 (FR-86).
+     *
+     * @return the port ID from the fleet file or the Administrator, for example KWT-1 (FR-86)
+     */
+    public String getCode() {
+        return code;
+    }
+
+    /**
+     * Sets the port ID from the fleet file or the Administrator, for example KWT-1 (FR-86).
+     *
+     * @param code the port ID from the fleet file or the Administrator, for example KWT-1 (FR-86)
+     */
+    public void setCode(String code) {
+        this.code = code;
+    }
+
+    /**
      * Returns the port name.
      *
      * @return the port name
@@ -102,18 +126,18 @@ public class Port implements Serializable {
     }
 
     /**
-     * Returns the country.
+     * Returns the country, or null if it is not known.
      *
-     * @return the country
+     * @return the country, or null if it is not known
      */
     public String getCountry() {
         return country;
     }
 
     /**
-     * Sets the country.
+     * Sets the country, or null if it is not known.
      *
-     * @param country the country
+     * @param country the country, or null if it is not known
      */
     public void setCountry(String country) {
         this.country = country;

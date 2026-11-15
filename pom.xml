@@ -23,6 +23,7 @@
         <bytebuddy.version>1.18.17</bytebuddy.version>
         <mysql.version>9.7.0</mysql.version>
         <jts.version>1.20.0</jts.version>
+        <jackson.version>2.22.4</jackson.version>
         <junit.version>5.14.4</junit.version>
         <mockito.version>5.24.0</mockito.version>
         <h2.version>2.5.252</h2.version>
@@ -78,6 +79,13 @@
             <groupId>org.locationtech.jts</groupId>
             <artifactId>jts-core</artifactId>
             <version>${jts.version}</version>
+        </dependency>
+
+        <!-- Reads the TA's fleet JSON file for the data import (FR-11, FR-12). -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
         </dependency>
 
         <!-- Tests. -->

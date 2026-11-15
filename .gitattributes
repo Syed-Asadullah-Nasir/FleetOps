@@ -1,0 +1,3 @@
+# The fleet data files must stay byte-for-byte identical on every machine (FR-15):
+# never convert their line endings.
+data/*.json -text

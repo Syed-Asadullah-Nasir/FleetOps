@@ -165,9 +165,9 @@ class HibernateMappingTest {
     private final class World {
         User admin = new User("admin", "salt:hash", "Ada Admin", Role.ADMINISTRATOR);
         User operator = new User("op1", "salt:hash2", "Omar Operator", Role.VESSEL_OPERATOR);
-        Port dubai = new Port("Dubai", "UAE", p(25.270000, 55.300000));
-        Port muscat = new Port("Muscat", "Oman", p(23.610000, 58.590000));
-        Vessel vessel = new Vessel("Aurora", "Container", 500.25, 300.5, 0.1234, 14.5, p(25.123456, 55.654321));
+        Port dubai = new Port("P-Dubai", "Dubai", "UAE", p(25.270000, 55.300000));
+        Port muscat = new Port("P-Muscat", "Muscat", "Oman", p(23.610000, 58.590000));
+        Vessel vessel = new Vessel("V-Aurora", "Aurora", "Container", 500.25, 300.5, 0.1234, 14.5, p(25.123456, 55.654321));
         RestrictedArea zone;
         Voyage voyage;
 
@@ -502,6 +502,43 @@ class HibernateMappingTest {
         assertNotEquals(0, w.admin.getUserId());
         assertEquals(w.admin, reloaded);
         assertNotEquals(w.operator, reloaded);
+    }
+
+    @Test
+    void codesAreStoredAndUnknownCapacityBurnRateAndCountryStayNull() throws SQLException {
+        Vessel vessel = new Vessel();
+        vessel.setCode("MV-1");
+        vessel.setName("Aurora");
+        vessel.setCargoType("crude oil");
+        vessel.setFuelCurrentT(6800);
+        vessel.setSpeedKnots(14);
+        vessel.setHeading(105);
+        vessel.setPosition(p(26.55, 56.20));
+        Port port = new Port("KWT-1", "Kuwait City", null, p(29.48, 48.34));
+        inTransaction(s -> {
+            s.persist(vessel);
+            s.persist(port);
+        });
+
+        Vessel v = read(s -> s.get(Vessel.class, vessel.getVesselId()));
+        Port loaded = read(s -> s.get(Port.class, port.getPortId()));
+
+        assertEquals("MV-1", v.getCode());
+        assertNull(v.getFuelCapacityT(), "capacity is unknown");
+        assertNull(v.getFuelBurnPerNm(), "no own burn rate: the system default applies");
+        assertEquals("KWT-1", loaded.getCode());
+        assertNull(loaded.getCountry());
+        assertEquals(1, count("SELECT COUNT(*) FROM vessels WHERE fuel_burn_t_per_nm IS NULL"));
+    }
+
+    @Test
+    void vesselAndPortCodesAreUnique() {
+        new World().save();
+
+        assertThrows(ConstraintViolationException.class, () -> inTransaction(s -> s.persist(
+                new Vessel("V-Aurora", "Other name", "Oil", 100, 50, 0.1, 10, p(25, 55)))));
+        assertThrows(ConstraintViolationException.class, () -> inTransaction(s -> s.persist(
+                new Port("P-Dubai", "Other port", null, p(25, 55)))));
     }
 
     @Test

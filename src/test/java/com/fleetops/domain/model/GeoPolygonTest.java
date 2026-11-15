@@ -117,6 +117,46 @@ class GeoPolygonTest {
     }
 
     @Test
+    void distanceIsZeroInsideAndOnTheEdge() {
+        GeoPolygon sq = square();
+
+        assertEquals(0.0, sq.distanceNmTo(p(1, 1)));
+        assertEquals(0.0, sq.distanceNmTo(p(0, 1)));
+        assertEquals(0.0, sq.distanceNmTo(p(2, 2)));
+    }
+
+    @Test
+    void distanceOutsideIsMeasuredToTheNearestEdgeInNauticalMiles() {
+        GeoPolygon sq = square();
+
+        // Half a degree of latitude north of the top edge is 30 NM.
+        assertEquals(30.0, sq.distanceNmTo(p(2.5, 1)), 0.01);
+        // One degree of longitude east of the right edge, near the equator, is about 60 NM.
+        assertEquals(60.0, sq.distanceNmTo(p(1, 3)), 0.05);
+        // Diagonally off a corner the nearest point is the corner itself.
+        assertEquals(Math.hypot(30.0, 30.0), sq.distanceNmTo(p(-0.5, -0.5)), 0.05);
+    }
+
+    @Test
+    void longitudeDegreesAreShorterFarFromTheEquator() {
+        GeoPolygon north = new GeoPolygon(List.of(p(60, 0), p(60, 2), p(62, 2), p(62, 0)));
+
+        // At 61 degrees north one degree of longitude is about 60 * cos(61) = 29 NM.
+        assertEquals(60.0 * Math.cos(Math.toRadians(61)), north.distanceNmTo(p(61, 3)), 0.05);
+    }
+
+    @Test
+    void distanceUsesTheClosingEdgeToo() {
+        // The edge from the last corner back to the first is the left edge (longitude 0).
+        assertEquals(30.0, square().distanceNmTo(p(1, -0.5)), 0.05);
+    }
+
+    @Test
+    void distanceRejectsNull() {
+        assertThrows(NullPointerException.class, () -> square().distanceNmTo(null));
+    }
+
+    @Test
     void needsAtLeastThreePoints() {
         assertThrows(IllegalArgumentException.class, () -> new GeoPolygon(List.of()));
         assertThrows(IllegalArgumentException.class, () -> new GeoPolygon(List.of(p(0, 0), p(1, 1))));

@@ -21,7 +21,9 @@ import java.util.Objects;
 /**
  * A vessel of the fleet (FR-07 to FR-11).
  *
- * <p>Fuel is in tons, speed in knots and the burn rate in tons per nautical mile (NFR-25).
+ * <p>Fuel is in tons, speed in knots and the burn rate in tons per nautical mile (NFR-25). The tank
+ * capacity and the vessel's own burn rate may be unknown (null); without its own burn rate a vessel
+ * uses the system default (FR-33).
  */
 @Entity
 @Table(name = "vessels")
@@ -37,6 +39,10 @@ public class Vessel implements Serializable {
     @Column(name = "vessel_id")
     private int vesselId;
 
+    /** The vessel ID from the fleet file or the Administrator, for example MV-1 (FR-07, FR-86). */
+    @Column(name = "code", nullable = false, length = 20, unique = true)
+    private String code;
+
     /** The vessel name. */
     @Column(name = "name", nullable = false, length = 80, unique = true)
     private String name;
@@ -45,17 +51,17 @@ public class Vessel implements Serializable {
     @Column(name = "cargo_type", nullable = false, length = 40)
     private String cargoType;
 
-    /** The fuel tank capacity in tons. */
-    @Column(name = "fuel_capacity_t", nullable = false)
-    private double fuelCapacityT;
+    /** The fuel tank capacity in tons, or null if it is not known. */
+    @Column(name = "fuel_capacity_t")
+    private Double fuelCapacityT;
 
     /** The fuel on board in tons. */
     @Column(name = "fuel_current_t", nullable = false)
     private double fuelCurrentT;
 
-    /** The fuel burned per nautical mile in tons. */
-    @Column(name = "fuel_burn_t_per_nm", nullable = false)
-    private double fuelBurnPerNm;
+    /** The vessel's own fuel burn in tons per nautical mile, or null to use the system default (FR-33). */
+    @Column(name = "fuel_burn_t_per_nm")
+    private Double fuelBurnPerNm;
 
     /** The speed in knots. */
     @Column(name = "speed_knots", nullable = false)
@@ -95,15 +101,17 @@ public class Vessel implements Serializable {
     /**
      * Creates an idle vessel.
      *
+     * @param code the vessel ID, for example MV-1
      * @param name the vessel name
      * @param cargoType the type of cargo
      * @param fuelCapacityT the tank capacity in tons
      * @param fuelCurrentT the fuel on board in tons
-     * @param fuelBurnPerNm the burn rate in tons per nautical mile
+     * @param fuelBurnPerNm the vessel's own burn rate in tons per nautical mile
      * @param speedKnots the speed in knots
      * @param position the current position
      */
-    public Vessel(String name, String cargoType, double fuelCapacityT, double fuelCurrentT, double fuelBurnPerNm, double speedKnots, GeoPoint position) {
+    public Vessel(String code, String name, String cargoType, double fuelCapacityT, double fuelCurrentT, double fuelBurnPerNm, double speedKnots, GeoPoint position) {
+        this.code = code;
         this.name = name;
         this.cargoType = cargoType;
         this.fuelCapacityT = fuelCapacityT;
@@ -129,6 +137,24 @@ public class Vessel implements Serializable {
      */
     public void setVesselId(int vesselId) {
         this.vesselId = vesselId;
+    }
+
+    /**
+     * Returns the vessel ID from the fleet file or the Administrator, for example MV-1 (FR-07, FR-86).
+     *
+     * @return the vessel ID from the fleet file or the Administrator, for example MV-1 (FR-07, FR-86)
+     */
+    public String getCode() {
+        return code;
+    }
+
+    /**
+     * Sets the vessel ID from the fleet file or the Administrator, for example MV-1 (FR-07, FR-86).
+     *
+     * @param code the vessel ID from the fleet file or the Administrator, for example MV-1 (FR-07, FR-86)
+     */
+    public void setCode(String code) {
+        this.code = code;
     }
 
     /**
@@ -168,20 +194,20 @@ public class Vessel implements Serializable {
     }
 
     /**
-     * Returns the fuel tank capacity in tons.
+     * Returns the fuel tank capacity in tons, or null if it is not known.
      *
-     * @return the fuel tank capacity in tons
+     * @return the fuel tank capacity in tons, or null if it is not known
      */
-    public double getFuelCapacityT() {
+    public Double getFuelCapacityT() {
         return fuelCapacityT;
     }
 
     /**
-     * Sets the fuel tank capacity in tons.
+     * Sets the fuel tank capacity in tons, or null if it is not known.
      *
-     * @param fuelCapacityT the fuel tank capacity in tons
+     * @param fuelCapacityT the fuel tank capacity in tons, or null if it is not known
      */
-    public void setFuelCapacityT(double fuelCapacityT) {
+    public void setFuelCapacityT(Double fuelCapacityT) {
         this.fuelCapacityT = fuelCapacityT;
     }
 
@@ -204,20 +230,20 @@ public class Vessel implements Serializable {
     }
 
     /**
-     * Returns the fuel burned per nautical mile in tons.
+     * Returns the vessel's own fuel burn in tons per nautical mile, or null to use the system default (FR-33).
      *
-     * @return the fuel burned per nautical mile in tons
+     * @return the vessel's own fuel burn in tons per nautical mile, or null to use the system default (FR-33)
      */
-    public double getFuelBurnPerNm() {
+    public Double getFuelBurnPerNm() {
         return fuelBurnPerNm;
     }
 
     /**
-     * Sets the fuel burned per nautical mile in tons.
+     * Sets the vessel's own fuel burn in tons per nautical mile, or null to use the system default (FR-33).
      *
-     * @param fuelBurnPerNm the fuel burned per nautical mile in tons
+     * @param fuelBurnPerNm the vessel's own fuel burn in tons per nautical mile, or null to use the system default (FR-33)
      */
-    public void setFuelBurnPerNm(double fuelBurnPerNm) {
+    public void setFuelBurnPerNm(Double fuelBurnPerNm) {
         this.fuelBurnPerNm = fuelBurnPerNm;
     }
 
