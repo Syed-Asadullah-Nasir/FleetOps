@@ -14,12 +14,12 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 7 | [x] | `feature/restricted-areas` | `RestrictedAreaService` (create/edit/activate/delete, risk level), re-check hook | FR-17..22 | S |
 | 8 | [x] | `feature/routing-engine` | `RouteGraphBuilder`, `RouteGraph`, `VisibilityGraphRouteStrategy`, `ExitRouteStrategy`, `RouteResult`, `NoRouteAvailableException`, thorough tests incl. blocked strait | FR-23..32, FR-66..73, NFR-01, 19 | O |
 | 9 | [x] | `feature/fuel-strategies` | `FuelStrategy`, distance-based and speed-adjusted, `FuelService`, sufficiency check, edge cases | FR-33..37, FR-74..80 | S |
-| 10 | [ ] | `feature/voyage-service` | `VoyageService` (plan, start, hold, divert, override, cancel, recalculate, exit route), `RoutingService`, events, audit | FR-23..32, 74..80 | O |
+| 10 | [x] | `feature/voyage-service` | `VoyageService` (plan, start, hold, divert, override, cancel, recalculate, exit route), `RoutingService`, events, audit | FR-23..32, 74..80 | O |
 | 11 | [ ] | `feature/alerts-conflicts` | `ConflictDetectionService`, `AlertService`, alert rules, reminders, auto-resolve, optimistic locking | FR-38..44, FR-81..89 | O |
 | 12 | [ ] | `feature/incidents-chat` | `IncidentService`, assistance requests, status history in audit log, `ChatService` with incident/request context | FR-45..52 | S |
-| 13 | [ ] | `feature/simulation-clock` | `SimulationService` (start, pause, resume, speed), vessel movement, fuel burn, arrivals | FR-57, FR-87, NFR-02 | O |
+| 13 | [ ] | `feature/simulation-clock` | `SimulationService` (start, pause, resume, speed), vessel movement, fuel burn, arrivals; `VoyageService.updateProgress` with the FR-80 speed check (adds `vessels.position_updated_at`) | FR-57, FR-80, FR-87, NFR-02 | O |
 | 14 | [ ] | `feature/reports-snapshots` | `ReportService`, `SettingsService`, serialization with `serialVersionUID`, DB blob + file export, restore | FR-61..65, NFR-24 | S |
-| 15 | [ ] | `feature/audit-log` | `AuditService`, `AuditLogRepository`, hooks in services | NFR-13, FR-52 | S |
+| 15 | [ ] | `feature/audit-log` | Audit hooks in the remaining services (`AuditService` was built in row 10) | NFR-13, FR-52 | S |
 | 16 | [ ] | `feature/ui-shell-login` | Look and feel, `LoginFrame`, `MainFrame` with role routing, error dialogs | FR-01, NFR-04..06 | S |
 | 17 | [ ] | `feature/ui-live-map` | `LiveMapPanel` (Java2D: polygon, ports, vessels, routes, zones, pan/zoom, click to pick point) | FR-22, FR-53..60, NFR-02, 26 | O |
 | 18 | [ ] | `feature/ui-admin` | `AdminPanel`: users, vessels, ports, import, draw restricted area, settings, snapshots, reports | FR-01..22, FR-61..65 | S |
