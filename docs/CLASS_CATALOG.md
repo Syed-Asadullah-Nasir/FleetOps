@@ -172,8 +172,11 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 
 ## ChatService
 
-- `+send(vesselId: int, sender: User, body: String, contextId: Integer): ChatMessage`
-- `+history(vesselId: int): List<ChatMessage>`
+The sender is the logged-in user. A Dispatcher may use the chat of any vessel, a Vessel Operator only the chat of the assigned vessel. A message belongs to at most one incident or one help request of the vessel. `CHAT_MESSAGE` is published for each new message.
+
+- `+MAX_MESSAGE_LENGTH: int = 2000`
+- `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage`
+- `+history(vesselId: int): List<ChatMessage>` (oldest first)
 
 ## ConcurrentUpdateException
 
@@ -365,14 +368,24 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 ## «interface» IncidentRepository
 
 - `+findOpen(): List<Incident>`
+- `+findByVessel(vesselId: int): List<Incident>`
 
 ## IncidentService
 
-- `+reportIncident(incident: Incident): Incident`
-- `+requestAssistance(assistanceRequest: AssistanceRequest): void`
-- `+assign(requestId: int, dispatcherId: int): void`
-- `+respond(id: int, text: String, user: User): void`
-- `+updateStatus(id: int, status: IncidentStatus, user: User): void`
+The vessel, position, time and active voyage of a report come from the Vessel Operator's account, not from the draft. Each new record is saved with its alert in one transaction; each status change goes to the audit log (old status, new status, user, time). Responding to an Open record makes it Acknowledged; a Resolved record cannot be changed; resolving resolves the record's alert. After each change `INCIDENT_REPORTED` is published, with an `Incident` or an `AssistanceRequest` as payload.
+
+- `+MAX_TEXT_LENGTH: int = 2000`
+- `+reportIncident(incident: Incident): Incident` (only type, severity and description of the draft are used)
+- `+requestAssistance(request: AssistanceRequest): AssistanceRequest` (only assistance type and optional incident are used)
+- `+assign(requestId: int, expectedVersion: int, dispatcherId: int): AssistanceRequest`
+- `+respondToIncident(incidentId: int, expectedVersion: int, text: String): Incident`
+- `+respondToRequest(requestId: int, expectedVersion: int, text: String): AssistanceRequest`
+- `+updateIncidentStatus(incidentId: int, expectedVersion: int, status: IncidentStatus): Incident`
+- `+updateRequestStatus(requestId: int, expectedVersion: int, status: IncidentStatus): AssistanceRequest`
+- `+listIncidents(status: IncidentStatus, severity: IncidentSeverity, vesselId: Integer): List<Incident>`
+- `+listRequests(status: IncidentStatus, vesselId: Integer): List<AssistanceRequest>`
+- `+myIncidents(): List<Incident>`
+- `+myRequests(): List<AssistanceRequest>`
 
 ## «enumeration» IncidentSeverity
 
@@ -986,6 +999,13 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - IncidentService -> AlertService
 - IncidentService -> AssistanceRequestRepository
 - IncidentService -> AuditService
+- IncidentService -> VesselRepository
+- IncidentService -> VoyageRepository
+- IncidentService -> UserRepository
+- IncidentService -> UnitOfWork
+- ChatService -> VesselRepository
+- ChatService -> IncidentRepository
+- ChatService -> AssistanceRequestRepository
 - AlertService -> AuditService
 - VoyageService -> AuditService
 - SimulationService -> VoyageService
