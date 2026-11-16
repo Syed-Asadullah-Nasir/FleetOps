@@ -8,6 +8,7 @@ import com.fleetops.ui.frame.FirstAdministratorDialog;
 import com.fleetops.ui.frame.LoginFrame;
 import com.fleetops.ui.frame.MainFrame;
 import com.fleetops.ui.frame.RoleViews;
+import com.fleetops.ui.frame.StartupWindow;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -30,6 +31,7 @@ public final class Main {
     private static final Logger LOGGER = Logger.getLogger(Main.class.getName());
 
     private static AppContext context;
+    private static StartupWindow startup;
 
     private Main() {
     }
@@ -51,9 +53,14 @@ public final class Main {
         SwingUtilities.invokeLater(Main::start);
     }
 
-    /** Builds the application off the Swing thread, then continues with the first-start check. */
+    /**
+     * Shows the start-up window, then builds the application off the Swing thread and continues with the
+     * first-start check. The window must stay open until the next one is shown, or Java ends the program.
+     */
     private static void start() {
         Theme.install();
+        startup = new StartupWindow();
+        startup.setVisible(true);
         Background.run(AppContext::create, Main::checkFirstStart, Main::failStart);
     }
 
@@ -61,16 +68,28 @@ public final class Main {
         context = created;
         Runtime.getRuntime().addShutdownHook(new Thread(created::close, "fleetops-shutdown"));
         Background.run(() -> created.bootstrap().isNeeded(), needed -> {
-            if (needed && !FirstAdministratorDialog.showDialog(created.bootstrap())) {
-                exit();
-                return;
+            if (needed) {
+                closeStartupWindow();
+                if (!FirstAdministratorDialog.showDialog(created.bootstrap())) {
+                    exit();
+                    return;
+                }
             }
             created.start();
             showLogin();
+            closeStartupWindow();
         }, Main::failStart);
     }
 
+    private static void closeStartupWindow() {
+        if (startup != null) {
+            startup.dispose();
+            startup = null;
+        }
+    }
+
     private static void failStart(Throwable error) {
+        closeStartupWindow();
         ErrorDialogs.showStartupFailure(error);
         if (context != null) {
             context.close();
