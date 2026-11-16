@@ -2,7 +2,6 @@ package com.fleetops.ui.common;
 
 import java.awt.Color;
 import java.awt.Font;
-import java.util.Enumeration;
 import javax.swing.UIManager;
 import javax.swing.UIManager.LookAndFeelInfo;
 import javax.swing.plaf.FontUIResource;
@@ -52,10 +51,18 @@ public final class Theme {
     }
 
     /**
-     * Installs Nimbus with the FleetOps colours and fonts. If Nimbus is not available the
-     * default look and feel stays, so the application still starts.
+     * Installs Nimbus with the FleetOps colours and fonts. The Nimbus colour keys have to be set before
+     * the look and feel is created, and the font has to be set as Nimbus's own default font, otherwise
+     * texts are measured with one font and drawn with another and get cut off. If Nimbus is not
+     * available the default look and feel stays, so the application still starts.
      */
     public static void install() {
+        UIManager.put("nimbusBase", PRIMARY);
+        UIManager.put("nimbusBlueGrey", new Color(0x8A, 0x97, 0xAB));
+        UIManager.put("nimbusFocus", PRIMARY);
+        UIManager.put("nimbusSelectionBackground", PRIMARY);
+        UIManager.put("control", BACKGROUND);
+        UIManager.put("text", TEXT);
         try {
             for (LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
@@ -66,14 +73,7 @@ public final class Theme {
         } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException e) {
             return;
         }
-        UIManager.put("nimbusBase", PRIMARY);
-        UIManager.put("nimbusBlueGrey", new Color(0x8A, 0x97, 0xAB));
-        UIManager.put("nimbusFocus", PRIMARY);
-        UIManager.put("nimbusSelectionBackground", PRIMARY);
-        UIManager.put("control", BACKGROUND);
-        UIManager.put("text", TEXT);
-        UIManager.put("Button.arc", 6);
-        applyFont(new FontUIResource(FONT_FAMILY, Font.PLAIN, FONT_SIZE));
+        UIManager.getLookAndFeelDefaults().put("defaultFont", new FontUIResource(FONT_FAMILY, Font.PLAIN, FONT_SIZE));
     }
 
     /**
@@ -85,16 +85,5 @@ public final class Theme {
      */
     public static Font font(int style, int size) {
         return new Font(FONT_FAMILY, style, size);
-    }
-
-    private static void applyFont(FontUIResource font) {
-        Enumeration<Object> keys = UIManager.getDefaults().keys();
-        while (keys.hasMoreElements()) {
-            Object key = keys.nextElement();
-            if (key.toString().endsWith(".font")) {
-                UIManager.put(key, font);
-            }
-        }
-        UIManager.put("defaultFont", font);
     }
 }
