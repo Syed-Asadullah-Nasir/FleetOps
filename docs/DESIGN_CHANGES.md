@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 14 (rows 6 to 13 are PRs #8 to #15; row 14 was written together with its code, so its section has no PR number), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 15 (rows 6 to 13 are PRs #8 to #15; rows 14 and 15 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
@@ -562,3 +562,57 @@ None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` alrea
 - **Why `JdbcUnitOfWork`:** `HibernateUnitOfWork` only opens a Hibernate transaction, which the JDBC settings and report repositories do not join. Without `JdbcUnitOfWork` a restore through the existing `UnitOfWork` would not have been all-or-nothing. Wiring note for row 16: give `SettingsService` a `JdbcUnitOfWork` built on the same `DatabaseManager` as the JDBC repositories.
 - **Background work (NFR-03):** the services are synchronous; the UI must call them from a `SwingWorker`.
 - **Not in this row:** audit-log entries for snapshots and restores (row 15), and all screens.
+
+---
+
+## Row 15: audit hooks (`feature/audit-log`)
+
+### Tables and columns (migration M003)
+
+| Table | Column | Phase 1 | Now |
+|---|---|---|---|
+| `audit_log` | `entity_type` | `ENUM('USER','ALERT','INCIDENT','ASSISTANCE_REQUEST','VOYAGE','RESTRICTED_AREA')` | the same values plus `'SETTINGS_SNAPSHOT'` |
+
+Why: a snapshot restore needs its own kind of audit record. Commit `41f8060` (enum, `schema.sql`, `docs/DATABASE_SCHEMA.md`, `docs/DB_MIGRATIONS.md`). The `ALTER TABLE` is in `docs/DB_MIGRATIONS.md` (M003); it lists all seven values. **It is not applied on the local database yet**: the user runs it in Workbench, and until then a snapshot restore on that database fails when it writes its audit entry (and is rolled back).
+
+### Changed signatures (catalog updated in `8f57da9`)
+
+| Class | Before | Now |
+|---|---|---|
+| `UserService` | `UserService(users, hasher, auth)` | `UserService(users, hasher, auth, audit: AuditService, work: UnitOfWork)`: the account change and its audit entry are saved in one transaction (NFR-07) |
+| `SettingsService` | `SettingsService(settings, snapshots, work, auth)` | `SettingsService(settings, snapshots, work, auth, audit: AuditService)` |
+
+### New members and classes (catalog updated in `8f57da9`)
+- **`AuditEntityType.SETTINGS_SNAPSHOT`**
+- **`SettingsService`:** constants `ACTION_RESTORE = "RESTORE"`, `ACTION_RESTORE_FILE = "RESTORE_FILE"` and `FILE_SNAPSHOT_ID = 0`.
+- **`JdbcAuditLogRepository`** (`repository.jdbc`): `AuditLogRepository` on `DatabaseManager`, so that an audit entry can join a JDBC transaction. It is append-only: `save` of a saved entry throws `IllegalArgumentException`, `delete` throws `UnsupportedOperationException`.
+- Test support only: `AuditIntegrationTest`, `UserServiceAuditTest`, `SettingsServiceAuditTest`.
+
+### Relationship arrows (catalog updated in `8f57da9`)
+- Added: `UserService -> AuthService`, `UserService -> UnitOfWork` (the `UserService -> AuditService` arrow was already in Phase 1), `SettingsService -> AuditService`, `JdbcAuditLogRepository -> AuditLogRepository`, `JdbcAuditLogRepository -> DatabaseManager`.
+
+### Audit coverage review (NFR-13, FR-52)
+
+NFR-13 says: "Overrides, alert actions, incident status changes and account changes shall be recorded with the user and the time in the audit log." FR-52 asks for the status history of incidents and help requests (old status, new status, user and time). NFR-13 does **not** list Administrator configuration changes, so `AlertService.updateRule` was left without a hook.
+
+| Service and action | Audited | Entity type and action |
+|---|---|---|
+| `VoyageService` overrides (override route, divert with an override reason, fuel override) | yes (row 10) | `VOYAGE`, `OVERRIDE` |
+| `AlertService.acknowledge`, `resolve` | yes (row 11) | `ALERT`, `ACKNOWLEDGE`, `RESOLVE` |
+| `IncidentService` incident and help request status changes, including a response that acknowledges (FR-52) | yes (row 12) | `INCIDENT` / `ASSISTANCE_REQUEST`, `STATUS` with old and new status |
+| `UserService` create, update, change role, deactivate, activate | **yes (this row)** | `USER`, `CREATE`, `UPDATE`, `ROLE_CHANGE`, `DEACTIVATE`, `ACTIVATE` |
+| `SettingsService` restore from the database or a file | **yes (this row)** | `SETTINGS_SNAPSHOT`, `RESTORE`, `RESTORE_FILE` |
+| `SettingsService` save and export of a snapshot | no: they do not change the live settings | |
+| `AlertService.updateRule`, `RestrictedAreaService`, `VesselService`, `PortService`, `ImportService` | no: not in NFR-13 (decision of the user) | |
+| `AlertService.autoResolve`, `AuthService` lockouts | no: no acting user, and `audit_log.user_id` is `NOT NULL` | |
+| Voyage and vessel status changes (start, hold, cancel, arrival, ...) | not in the audit log: voyage changes are in `voyage_events`; NFR-13 does not list them | |
+
+### Behaviour decisions
+- **Account changes:** `CREATE` stores the new role as the new value. `UPDATE` stores "user name (full name)" before and after, and only when one of them changed. `ROLE_CHANGE` stores the old and new role. `DEACTIVATE` and `ACTIVATE` store `ACTIVE` and `INACTIVE`. A password, plain or hashed, is never written to the log (tested).
+- **Nothing is logged for a change that did not happen:** a refused change (permission, validation, last Administrator, own account), a change that sets the value it already has, and a conflicting save (FR-83) write no entry.
+- **Restores:** a restore of a stored snapshot uses the snapshot id and the snapshot name as the new value. A restore from a file has no stored snapshot, so it uses id 0 and the name inside the file. An unconfirmed, rejected (FR-89), damaged (FR-65) or refused restore changes nothing and logs nothing.
+- **One transaction (NFR-07):** the audit entry is written inside the same transaction as the change. If the entry cannot be written, the change is undone (tested on the real repositories for both account changes and restores).
+- **Why `JdbcAuditLogRepository`:** `SettingsService` restores through `JdbcUnitOfWork`, which the Hibernate audit repository does not join. A second `AuditService`, built on the JDBC repository, is given to `SettingsService`. Entries written through JDBC are read back by `AuditService.history` through Hibernate (tested).
+- **Wiring note for row 16:** build `UserService` with `HibernateUnitOfWork` and an `AuditService` on `HibernateAuditLogRepository`. Build `SettingsService` with `JdbcUnitOfWork` and an `AuditService` on `JdbcAuditLogRepository`, both on the same `DatabaseManager` as the JDBC settings and report repositories. The two `AuditService` instances may share one `AuthService`.
+- **Row 14 note closed:** row 14 listed "audit-log entries for snapshots and restores (row 15)" as not done; they are done here.
+- **Catalog drift found and fixed:** the `UserService` entry of the catalog still showed the Phase 1 members (`createUser(user)` and three methods). The code has had `createUser(user, password)`, `updateUser` and `listUsers` since the account row; the catalog now shows them. They were not recorded in this file before.

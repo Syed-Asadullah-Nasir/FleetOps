@@ -10,7 +10,7 @@ Every change to the tables after the Phase 1 schema, as the `ALTER TABLE` statem
 |---|---|---|---|---|
 | M001 | 6 (`feature/fleet-data-import`, PR #8) | Vessel and port codes; unknown fuel values and country allowed | `ebd63dc` | Applied (confirmed by the user on 2026-11-15) |
 | M002 | 13 (`feature/simulation-clock`, PR #15) | Time of the last position change | `def4fdd` | Applied (confirmed by the user on 2026-11-15 with `DESCRIBE vessels`) |
-| M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | this commit | **Not applied yet**: the user runs it in Workbench |
+| M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | `41f8060` | **Not applied yet**: the user runs it in Workbench |
 
 ## M001: vessel and port codes, nullable unknown values (row 6)
 
