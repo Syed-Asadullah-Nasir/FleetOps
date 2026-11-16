@@ -48,7 +48,7 @@ mvn exec:java             # start the app
 Coverage report: `target/site/jacoco/index.html`. JavaDoc: `mvn javadoc:javadoc`.
 
 ### 5. First login and sample data
-A default Administrator account is created on first start (see the console message or `docs/`). Log in, open **Import fleet data** and choose `data/fleet.json` (or `data/fleet_adjusted.json`).
+On the first start, when the database has no account yet, FleetOps asks you to create the first Administrator (user name and password; there is no default password). Sign in with it, open **Import fleet data** and choose `data/fleet.json` (or `data/fleet_adjusted.json`).
 
 ## Project layout
 ```
