@@ -442,7 +442,16 @@ public class AlertService {
         };
     }
 
-    private static Double checkThreshold(AlertType type, Double threshold) {
+    /**
+     * Checks the threshold of an alert rule against the allowed range of its type (FR-40, FR-89). It is
+     * used for new rules and for rules in a restored settings snapshot, so both follow the same limits.
+     *
+     * @param type the alert type
+     * @param threshold the threshold, or {@code null}
+     * @return the threshold if it is allowed, or {@code null} if there is none or the type has no threshold
+     * @throws ValidationException if the type has a threshold and the value is out of range
+     */
+    public static Double checkThreshold(AlertType type, Double threshold) {
         if (threshold == null) {
             return null;
         }

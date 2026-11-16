@@ -62,6 +62,7 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 - `+listAlerts(type: AlertType, severity: AlertSeverity, vesselId: Integer, status: AlertStatus): List<Alert>`
 - `+listRules(): List<AlertRule>`
 - `+updateRule(type: AlertType, enabled: boolean, severity: AlertSeverity, threshold: Double): void`
+- `+checkThreshold(type: AlertType, threshold: Double): Double` (static; the allowed range of a rule's threshold, also used when a settings snapshot is restored, FR-89)
 - `+approachDistanceNm(): double`
 - `+reminderMinutes(): double`
 - `+remindUnansweredHelpRequests(now: LocalDateTime): List<Alert>`
@@ -434,6 +435,15 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 - `+get(key: String): SystemSetting`
 - `+getRules(): List<AlertRule>`
 
+## JdbcUnitOfWork
+
+`UnitOfWork` for the JDBC repositories (NFR-07). It opens the transaction of `DatabaseManager`, which the JDBC repositories on the same thread join; `HibernateUnitOfWork` does not cover them. A unit started inside another one joins it.
+
+- `-db: DatabaseManager`
+- `+JdbcUnitOfWork(db: DatabaseManager)`
+- `+inTransaction(work: Supplier<T>): T` (commits when the work returns, rolls back and rethrows if it throws)
+- `+afterCommit(action: Runnable): void`
+
 ## LiveMapPanel
 
 - `-vessels: List<Vessel>`
@@ -507,12 +517,48 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 
 ## Report
 
+The stored row of a report. The bytes in `payload` are a serialized `ReportData`, not this entity.
+
 - `-reportId: int`
 - `-reportType: String`
 - `-generatedBy: User`
 - `-generatedAt: LocalDateTime`
 - `-payload: byte[]`
 - `-parameters: String`
+
+## ReportData
+
+The content of a report: what is turned into bytes with Java serialization, stored in `reports.payload` and written to an export file (FR-61, FR-62). A normal class with a fixed `serialVersionUID` (a record would skip the version check, NFR-24). It holds only text, numbers and dates. In `domain.model`.
+
+- `-reportType: String`
+- `-parameters: String`
+- `-title: String`
+- `-generatedAt: LocalDateTime`
+- `-generatedBy: String` (the user's full name)
+- `-noData: boolean` (true when there is no voyage section, FR-88)
+- `-message: String` (for a report without records: "There is no data: ...")
+- `-voyages: List<VoyageSection>`
+- `+ReportData(reportType, parameters, title, generatedAt, generatedBy, message, voyages)`
+- `+getVoyages(): List<VoyageSection>` (unmodifiable; the other attributes have getters, `isNoData()` for the flag)
+
+## ReportData.VoyageSection
+
+One voyage in a report; a nested class of `ReportData` with its own fixed `serialVersionUID`.
+
+- `-voyageId: int`
+- `-vessel: String` (code and name)
+- `-origin: String`
+- `-destination: String`
+- `-status: String`
+- `-departureTime: LocalDateTime`
+- `-eta: LocalDateTime`
+- `-distanceNm: Double`
+- `-estFuelT: Double`
+- `-fuelSufficient: Boolean`
+- `-route: List<double[]>` (`[latitude, longitude]` pairs)
+- `-alerts: List<String>` (one line per alert)
+- `-incidents: List<String>` (one line per incident)
+- `+getRoute(): List<double[]>` (a copy; the other attributes have plain getters)
 
 ## «interface» ReportRepository
 
@@ -521,9 +567,21 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 
 ## ReportService
 
-- `+generate(type: String, parameters: Map): Report`
+Only the Dispatcher and the Administrator may use reports (FR-61, NFR-11); a Vessel Operator may not. A period report holds the voyages whose departure day is in the period (both days included); a period without voyages gives a report that says there is no data (FR-88). A damaged file or one from an incompatible version is rejected with one clear message and nothing is stored (FR-65). The methods are synchronous; the UI runs them in a `SwingWorker` (NFR-03).
+
+- `+TYPE_VOYAGE: String = "VOYAGE"` (parameter `voyageId`)
+- `+TYPE_PERIOD: String = "PERIOD"` (parameters `from` and `to` as `yyyy-MM-dd`)
+- `+PARAM_VOYAGE_ID: String = "voyageId"`
+- `+PARAM_FROM: String = "from"`
+- `+PARAM_TO: String = "to"`
+- `+ReportService(reports, voyages, alerts, incidents, auth)`
+- `+generate(type: String, parameters: Map<String, String>): Report` (not stored; a start after the end is rejected)
 - `+saveReport(report: Report): void`
 - `+loadReport(reportId: int): Report`
+- `+listReports(): List<Report>` (newest first)
+- `+open(report: Report): ReportData` (reads the stored content for display, FR-62)
+- `+exportReport(report: Report, file: Path): void`
+- `+importReport(file: Path): ReportData` (displays the file; nothing is stored)
 
 ## «interface» Repository
 
@@ -644,8 +702,39 @@ A position just outside the navigable water but within the FR-14 tolerance is mo
 - `+setStrategy(routeStrategy: RouteStrategy): void`
 - `+calculateExit(vessel: Vessel, destination: Port): RouteResult`
 
+## SerialCodec
+
+Package-private helper in `service.admin`: writes and reads `ReportData` and `SettingsData` as bytes and files (FR-62, FR-63). Reading uses an `ObjectInputFilter` that only allows the expected class, its nested classes and basic `java.*` types, because files come from outside. A damaged file, another kind of file or a file with another `serialVersionUID` gives one `FleetOpsException` message ending "Nothing was changed"; the details go to the log (FR-65, NFR-24, NFR-28).
+
+- `~MAX_BYTES: long = 33554432`
+- `~toBytes(object: Serializable): byte[]`
+- `~fromBytes(bytes: byte[], type: Class<T>, what: String): T`
+- `~writeFile(file: Path, bytes: byte[], what: String): void`
+- `~readFile(file: Path, what: String): byte[]`
+
 ## «interface» Serializable
 
+
+## SettingsData
+
+The content of a settings snapshot: what is turned into bytes with Java serialization, stored in `settings_snapshots.payload` and written to an export file (FR-63). A normal class with a fixed `serialVersionUID`. Alert types and severities are kept as text, so that a name that does not exist is rejected by the range check (FR-89) and not by the reader. In `domain.model`.
+
+- `-name: String`
+- `-createdAt: LocalDateTime`
+- `-settings: Map<String, String>` (setting name to value)
+- `-rules: List<RuleEntry>`
+- `+SettingsData(name, createdAt, settings, rules)`
+- `+getSettings(): Map<String, String>` (unmodifiable; the other attributes have getters)
+- `+getRules(): List<RuleEntry>` (unmodifiable)
+
+## SettingsData.RuleEntry
+
+One alert rule in a snapshot; a nested class of `SettingsData` with its own fixed `serialVersionUID`.
+
+- `-alertType: String`
+- `-enabled: boolean`
+- `-severity: String`
+- `-threshold: Double`
 
 ## «interface» SettingsRepository
 
@@ -654,11 +743,21 @@ A position just outside the navigable water but within the FR-14 tolerance is mo
 
 ## SettingsService
 
-- `+getSetting(key: String): String`
+Only the Administrator may save, list, export and restore snapshots (FR-63, FR-64, NFR-11); any logged-in user may read a setting. A snapshot holds the system settings and the alert rules. A restore reads the snapshot, checks every value against its allowed range and lists all problems together (FR-89), requires the confirmation, and only then writes everything in one transaction (NFR-07); a rejected snapshot, damaged file or incompatible file leaves the current settings unchanged (FR-65). Allowed settings: `position.tolerance.nm`, `fuel.burn.default.t_per_nm` and `fuel.reserve.min.t`. Settings and rules that are not in the snapshot are kept. Give it a `JdbcUnitOfWork` (the JDBC repositories do not join a Hibernate transaction).
+
+- `+MAX_NAME_LENGTH: int = 100`
+- `+MAX_VALUE_LENGTH: int = 255`
+- `+SettingsService(settings: SettingsRepository, snapshots: ReportRepository, work: UnitOfWork, auth: AuthService)`
+- `+getSetting(key: String): String` (null if it was never stored)
 - `+saveSnapshot(name: String): SettingsSnapshot`
-- `+restoreSnapshot(snapshotId: int): void`
+- `+listSnapshots(): List<SettingsSnapshot>` (newest first)
+- `+exportSnapshot(snapshotId: int, file: Path): void`
+- `+restoreSnapshot(snapshotId: int, confirmed: boolean): void` (without `confirmed` a `ValidationException` is thrown and nothing changes)
+- `+restoreFromFile(file: Path, confirmed: boolean): void` (the snapshot is not added to the database)
 
 ## SettingsSnapshot
+
+The stored row of a snapshot. The bytes in `payload` are a serialized `SettingsData`, not this entity.
 
 - `-snapshotId: int`
 - `-name: String`
@@ -732,7 +831,7 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 
 ## «interface» UnitOfWork
 
-Runs several repository calls in one transaction (NFR-07). Implemented by `HibernateUnitOfWork`.
+Runs several repository calls in one transaction (NFR-07). Implemented by `HibernateUnitOfWork` (Hibernate repositories) and `JdbcUnitOfWork` (JDBC repositories).
 
 - `+inTransaction(work: Supplier<T>): T`
 - `+afterCommit(action: Runnable): void` (runs after the outermost transaction commits; dropped on rollback)
@@ -954,7 +1053,22 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - IncidentService -> IncidentRepository
 - ChatService -> ChatRepository
 - ReportService -> ReportRepository
+- ReportService -> VoyageRepository
+- ReportService -> AlertRepository
+- ReportService -> IncidentRepository
+- ReportService -> AuthService
+- ReportService -> SerialCodec «use»
+- ReportService -> ReportData «create»
 - SettingsService -> SettingsRepository
+- SettingsService -> ReportRepository «stores snapshots»
+- SettingsService -> UnitOfWork
+- SettingsService -> AuthService
+- SettingsService -> SerialCodec «use»
+- SettingsService -> SettingsData «create»
+- SettingsService -> AlertService «use checkThreshold»
+- SettingsService -> PositionCheck «use limits»
+- SettingsService -> FuelService «use keys»
+- SettingsService -> VesselService «use limits»
 - AlertService -> AlertRepository
 - AlertService -> SettingsRepository
 - AlertService -> AssistanceRequestRepository
@@ -978,6 +1092,8 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - HibernateRepository -> HibernateUtil
 - JdbcReportRepository -> DatabaseManager
 - JdbcSettingsRepository -> DatabaseManager
+- JdbcUnitOfWork -> DatabaseManager
+- JdbcUnitOfWork -> UnitOfWork «implements»
 - HibernateUserRepository -> UserRepository
 - HibernateUserRepository -> HibernateRepository «bind»&lt;User, Integer&gt;
 - HibernateVesselRepository -> VesselRepository
@@ -998,6 +1114,12 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - JdbcSettingsRepository -> SettingsRepository
 - Report -> Serializable
 - SettingsSnapshot -> Serializable
+- ReportData -> Serializable
+- ReportData -> ReportData.VoyageSection
+- ReportData.VoyageSection -> Serializable
+- SettingsData -> Serializable
+- SettingsData -> SettingsData.RuleEntry
+- SettingsData.RuleEntry -> Serializable
 - Voyage -> Vessel assigned to ▶
 - Voyage -> Port
 - Voyage -> Port

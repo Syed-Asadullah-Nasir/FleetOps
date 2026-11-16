@@ -18,7 +18,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 11 | [x] | `feature/alerts-conflicts` | `ConflictDetectionService`, `AlertService`, alert rules, reminders, auto-resolve, optimistic locking | FR-38..44, FR-81..89 | O |
 | 12 | [x] | `feature/incidents-chat` | `IncidentService`, assistance requests, status history in audit log, `ChatService` with incident/request context | FR-45..52 | S |
 | 13 | [x] | `feature/simulation-clock` | `SimulationService` (start, pause, resume, speed), vessel movement, fuel burn, arrivals; `VoyageService.updateProgress` with the FR-80 speed check (adds `vessels.position_updated_at`); calls the help-request reminder check regularly | FR-57, FR-80, FR-82, FR-87, NFR-02 | O |
-| 14 | [ ] | `feature/reports-snapshots` | `ReportService`, `SettingsService`, serialization with `serialVersionUID`, DB blob + file export, restore | FR-61..65, NFR-24 | S |
+| 14 | [x] | `feature/reports-snapshots` | `ReportService`, `SettingsService`, serialization with `serialVersionUID`, DB blob + file export, restore | FR-61..65, NFR-24 | S |
 | 15 | [ ] | `feature/audit-log` | Audit hooks in the remaining services (`AuditService` was built in row 10) | NFR-13, FR-52 | S |
 | 16 | [ ] | `feature/ui-shell-login` | Look and feel, `LoginFrame`, `MainFrame` with role routing, error dialogs; start-up wiring (pending from rows 10-13): subscribe `VoyageService` and `ConflictDetectionService` to the publisher, call `SimulationService.startHeartbeat()` at start-up and `shutdownHeartbeat()` and `stop()` on exit | FR-01, NFR-04..06 | S |
 | 17 | [ ] | `feature/ui-live-map` | `LiveMapPanel` (Java2D: polygon, ports, vessels, routes, zones, pan/zoom, click to pick point) | FR-22, FR-53..60, NFR-02, 26 | O |
