@@ -13,6 +13,7 @@ import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.repository.TestDatabase;
 import com.fleetops.repository.hibernate.HibernateUserRepository;
 import com.fleetops.security.PasswordHasher;
+import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.voyage.ConflictDetectionService;
 import com.fleetops.service.voyage.VoyageService;
 import java.sql.SQLException;
@@ -118,6 +119,17 @@ class AppContextTest {
         context.logout();
 
         assertNull(context.auth().currentUser());
+    }
+
+    @Test
+    void mapServiceIsWiredAndShowsAnEmptySystem() {
+        new HibernateUserRepository(db.sessionFactory())
+                .save(new User("ada", hasher.hash("ada-pw"), "Ada Admin", Role.ADMINISTRATOR));
+        context.auth().login("ada", "ada-pw");
+
+        MapSnapshot snapshot = context.map().snapshot();
+
+        assertEquals(MapSnapshot.empty(), snapshot);
     }
 
     @Test

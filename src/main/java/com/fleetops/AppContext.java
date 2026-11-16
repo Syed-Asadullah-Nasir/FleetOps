@@ -42,6 +42,7 @@ import com.fleetops.service.auth.AdminBootstrap;
 import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.auth.UserService;
 import com.fleetops.service.fleet.ImportService;
+import com.fleetops.service.fleet.MapService;
 import com.fleetops.service.fleet.PortService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.fleet.RestrictedAreaService;
@@ -93,6 +94,7 @@ public final class AppContext implements AutoCloseable {
     private final PortService ports;
     private final RestrictedAreaService areas;
     private final ImportService imports;
+    private final MapService map;
     private final RoutingService routing;
     private final FuelService fuel;
     private final VoyageService voyages;
@@ -178,6 +180,8 @@ public final class AppContext implements AutoCloseable {
         this.ports = new PortService(portRepository, auth);
         this.areas = new RestrictedAreaService(areaRepository, auth, events);
         this.imports = new ImportService(hibernateWork, vesselRepository, portRepository, positions, auth);
+        this.map = new MapService(vesselRepository, portRepository, areaRepository, voyageRepository, alertRepository,
+                requestRepository, auth);
 
         this.fuel = new FuelService(settingsRepository, auth);
         this.routing = new RoutingService(areaRepository, portRepository, positions, auth);
@@ -294,6 +298,11 @@ public final class AppContext implements AutoCloseable {
     /** @return the fleet data import service */
     public ImportService imports() {
         return imports;
+    }
+
+    /** @return the read-only service behind the live map */
+    public MapService map() {
+        return map;
     }
 
     /** @return the routing service */
