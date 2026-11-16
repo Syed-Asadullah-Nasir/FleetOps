@@ -10,7 +10,7 @@ Every change to the tables after the Phase 1 schema, as the `ALTER TABLE` statem
 |---|---|---|---|---|
 | M001 | 6 (`feature/fleet-data-import`, PR #8) | Vessel and port codes; unknown fuel values and country allowed | `ebd63dc` | Applied (confirmed by the user on 2026-11-15) |
 | M002 | 13 (`feature/simulation-clock`, PR #15) | Time of the last position change | `def4fdd` | Applied (confirmed by the user on 2026-11-15 with `DESCRIBE vessels`) |
-| M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | `41f8060` | **Not applied yet**: the user runs it in Workbench |
+| M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | `41f8060` | Applied (confirmed by the user on 2026-11-16 with `SHOW COLUMNS FROM audit_log`) |
 
 ## M001: vessel and port codes, nullable unknown values (row 6)
 
@@ -52,4 +52,4 @@ ALTER TABLE audit_log MODIFY COLUMN entity_type
 
 Check it with `SHOW COLUMNS FROM audit_log LIKE 'entity_type';`: the type must list all seven values.
 
-**Status:** not applied yet. The user runs it in Workbench; Claude Code does not run DDL on the user's database. The code that writes `SETTINGS_SNAPSHOT` entries (the next commits of this row) fails on a database that does not have the new value, so run M003 before using snapshot restores on the local database.
+**Status:** applied on the local database. The user ran the statement in Workbench and confirmed on 2026-11-16 that `SHOW COLUMNS FROM audit_log LIKE 'entity_type';` lists all seven values. Claude Code did not run it.
