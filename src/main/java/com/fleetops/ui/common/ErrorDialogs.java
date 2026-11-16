@@ -17,6 +17,7 @@ public final class ErrorDialogs {
 
     private static final Logger LOGGER = Logger.getLogger(ErrorDialogs.class.getName());
     private static final String TITLE = "FleetOps";
+    private static final int DIALOG_TEXT_WIDTH = 340;
 
     private ErrorDialogs() {
     }
@@ -29,10 +30,21 @@ public final class ErrorDialogs {
      * @param error what went wrong
      */
     public static void show(Component parent, Throwable error) {
+        logIfUnexpected(error);
+        showMessage(parent, ErrorMessages.messageFor(error));
+    }
+
+    /**
+     * Writes an error with its stack trace to the log unless it is an expected refusal, that is a
+     * {@link FleetOpsException} without a technical cause. Screens that show the message in their own
+     * way, such as the login banner, call this and then use {@link ErrorMessages#messageFor(Throwable)}.
+     *
+     * @param error what went wrong
+     */
+    public static void logIfUnexpected(Throwable error) {
         if (!(error instanceof FleetOpsException) || error.getCause() != null) {
             LOGGER.log(Level.SEVERE, "Unexpected error shown to the user", error);
         }
-        showMessage(parent, ErrorMessages.messageFor(error));
     }
 
     /**
@@ -57,19 +69,11 @@ public final class ErrorDialogs {
     }
 
     private static void showOnEdt(Component parent, String message, int type) {
-        Runnable show = () -> JOptionPane.showMessageDialog(parent, wrap(message), TITLE, type);
+        Runnable show = () -> JOptionPane.showMessageDialog(parent, Html.wrap(message, DIALOG_TEXT_WIDTH), TITLE, type);
         if (SwingUtilities.isEventDispatchThread()) {
             show.run();
         } else {
             SwingUtilities.invokeLater(show);
         }
-    }
-
-    private static String wrap(String message) {
-        return "<html><body style='width: 340px'>" + escape(message).replace("\n", "<br>") + "</body></html>";
-    }
-
-    private static String escape(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }
