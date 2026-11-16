@@ -1,0 +1,963 @@
+package com.fleetops.ui.map;
+
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.observer.FleetEvent;
+import com.fleetops.observer.FleetEventListener;
+import com.fleetops.observer.FleetEventPublisher;
+import com.fleetops.observer.FleetEventType;
+import com.fleetops.service.fleet.MapSnapshot;
+import com.fleetops.service.fleet.MapSnapshot.PortMark;
+import com.fleetops.service.fleet.MapSnapshot.RouteLine;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
+import com.fleetops.ui.common.ErrorDialogs;
+import com.fleetops.ui.common.ErrorMessages;
+import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.map.LabelLayout.Box;
+import com.fleetops.ui.map.LabelLayout.Candidate;
+import java.awt.BorderLayout;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import javax.swing.ToolTipManager;
+
+/**
+ * The live map (FR-53 to FR-55), drawn with Java2D from stored data only (NFR-26): the navigable
+ * water, ports, vessels turned to their heading and coloured by state, routes with exit legs, active
+ * restricted areas with name and risk level (FR-22), and active alerts as badges. Place names come
+ * from the bundled label file.
+ *
+ * <p>The panel has no business logic and never touches a repository or Hibernate: it draws the
+ * {@link MapSnapshot} its {@link MapDataSource} returns (in the application the map service, which
+ * also decides what a Vessel Operator may see, FR-60). The Administrator, Dispatcher and Vessel
+ * Operator screens embed the same panel and use its {@link MapMode modes}:
+ * <ul>
+ *   <li>{@link MapMode#VIEW}: click a vessel to see its details (FR-55);</li>
+ *   <li>{@link MapMode#PICK_POINT}: click to pick a position (FR-23);</li>
+ *   <li>{@link MapMode#DRAW_POLYGON}: click corners, double-click to close (FR-17).</li>
+ * </ul>
+ * In every mode dragging pans and the mouse wheel zooms around the cursor; "Fit to water" shows the
+ * whole navigable water again.
+ *
+ * <p>Live updates (NFR-02, NFR-03): while the panel is on screen it listens to the
+ * {@link FleetEventPublisher}. Events arrive on the thread that published them; the panel moves them to
+ * the Swing thread, merges a burst (one clock step moves every vessel) with a short timer, and reloads
+ * the snapshot in a {@link SwingWorker}. The background (land, grid, water, areas, routes, ports and
+ * place names) is drawn once into a cached picture; when only vessels changed, only their old and new
+ * places are repainted.
+ */
+public class LiveMapPanel extends JPanel implements FleetEventListener {
+
+    /** How long events are collected before the map reloads, in milliseconds. */
+    public static final int REFRESH_DELAY_MS = 150;
+    /** The default title in the header. */
+    public static final String DEFAULT_TITLE = "Live fleet map";
+    /** Shown when there is nothing to draw yet (NFR-06). */
+    public static final String NO_DATA_MESSAGE =
+            "No navigable water has been imported yet. An Administrator can import the fleet file.";
+
+    private static final long serialVersionUID = 1L;
+    private static final Set<FleetEventType> MAP_EVENTS = EnumSet.of(FleetEventType.VESSEL_MOVED,
+            FleetEventType.VOYAGE_CHANGED, FleetEventType.ALERT_RAISED, FleetEventType.ZONE_CHANGED,
+            FleetEventType.INCIDENT_REPORTED);
+    private static final double CLICK_TOLERANCE_PX = 12;
+    private static final int DRAG_THRESHOLD_PX = 4;
+    private static final double WHEEL_ZOOM = 1.25;
+    private static final int FIT_MARGIN_PX = 40;
+    private static final int HEADER_HEIGHT = 46;
+    private static final double SCALE_BAR_PX = 130;
+
+    private final transient MapDataSource source;
+    private final transient FleetEventPublisher publisher;
+    private final transient MapViewport viewport = new MapViewport();
+    private final transient List<MapListener> listeners = new CopyOnWriteArrayList<>();
+    private final Timer refreshTimer;
+    private final JLabel titleLabel = new JLabel();
+
+    private transient MapSnapshot snapshot = MapSnapshot.empty();
+    private transient List<MapLabel> placeLabels = List.of();
+    private transient MapMode mode = MapMode.VIEW;
+    private Integer selectedVesselId;
+    private final transient List<GeoPoint> draft = new ArrayList<>();
+    private boolean draftClosed;
+    private transient GeoPoint picked;
+    private transient GeoPoint cursor;
+    private String message;
+    private String title = DEFAULT_TITLE;
+    private boolean fitted;
+    private boolean loading;
+    private boolean reloadPending;
+    private boolean subscribed;
+    private transient Runnable afterApply = () -> { };
+
+    private transient BufferedImage background;
+    private long backgroundVersion = -1;
+    private double backgroundScale;
+    private boolean backgroundStale = true;
+    private int backgroundBuilds;
+    private long layoutVersion = -1;
+    private transient List<Candidate<String>> staticNames = List.of();
+    private transient List<Box> zoneLabelBoxes = List.of();
+    private transient Map<Integer, Candidate<String>> vesselNames = Map.of();
+
+    private transient Point pressPoint;
+    private transient Point lastDrag;
+    private boolean dragging;
+
+    /**
+     * Creates the map.
+     *
+     * @param source where the map gets what it draws; in the application {@code context.map()::snapshot}
+     * @param publisher the events that trigger a reload while the map is on screen, or {@code null} for a
+     *        map that only reloads on {@link #refresh()}
+     */
+    public LiveMapPanel(MapDataSource source, FleetEventPublisher publisher) {
+        super(new BorderLayout());
+        this.source = Objects.requireNonNull(source, "source");
+        this.publisher = publisher;
+        this.refreshTimer = new Timer(REFRESH_DELAY_MS, e -> load());
+        refreshTimer.setRepeats(false);
+        setOpaque(true);
+        setBackground(MapStyle.LAND);
+        setFocusable(true);
+        setPreferredSize(new Dimension(800, 600));
+        add(header(), BorderLayout.NORTH);
+        installMouse();
+        installKeys();
+        ToolTipManager.sharedInstance().registerComponent(this);
+        updateTitle();
+    }
+
+    // --- public API ---------------------------------------------------------------------------------
+
+    /**
+     * Sets what a click does. Switching clears the picked point and the polygon being drawn.
+     *
+     * @param newMode the mode
+     */
+    public void setMode(MapMode newMode) {
+        Objects.requireNonNull(newMode, "newMode");
+        if (newMode == mode) {
+            return;
+        }
+        mode = newMode;
+        picked = null;
+        boolean hadDraft = !draft.isEmpty();
+        draft.clear();
+        draftClosed = false;
+        if (hadDraft) {
+            listeners.forEach(l -> l.polygonChanged(List.of()));
+        }
+        setCursor(mode == MapMode.VIEW ? Cursor.getDefaultCursor() : Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+        repaint();
+    }
+
+    /** @return what a click does now */
+    public MapMode getMode() {
+        return mode;
+    }
+
+    /**
+     * Sets the title shown in the header, before the vessel and port counts.
+     *
+     * @param newTitle the title, for example "Restricted areas"
+     */
+    public void setTitle(String newTitle) {
+        title = Objects.requireNonNull(newTitle, "newTitle");
+        updateTitle();
+    }
+
+    /**
+     * Adds a listener for selections, picked points and drawn polygons.
+     *
+     * @param listener the listener
+     */
+    public void addMapListener(MapListener listener) {
+        listeners.add(Objects.requireNonNull(listener, "listener"));
+    }
+
+    /**
+     * Removes a listener; does nothing if it was not added.
+     *
+     * @param listener the listener
+     */
+    public void removeMapListener(MapListener listener) {
+        listeners.remove(listener);
+    }
+
+    /**
+     * Reloads the map soon, in the background. Screens call this after a change that publishes no event,
+     * for example resolving an alert. Call it on the Swing thread.
+     */
+    public void refresh() {
+        if (!refreshTimer.isRunning()) {
+            refreshTimer.start();
+        }
+    }
+
+    /** Shows the whole navigable water (or, without water, everything there is) with a margin. */
+    public void fitToWater() {
+        viewport.setSize(getWidth(), getHeight());
+        MapViewport.Bounds bounds = dataBounds();
+        if (bounds != null) {
+            viewport.fitTo(bounds, FIT_MARGIN_PX);
+            fitted = true;
+        }
+        repaint();
+    }
+
+    /** @return what the map shows now */
+    public MapSnapshot getSnapshot() {
+        return snapshot;
+    }
+
+    /** @return the selected vessel, or {@code null} if none is selected */
+    public VesselMark getSelectedVessel() {
+        return selectedVesselId == null ? null : snapshot.vessel(selectedVesselId);
+    }
+
+    /** @return the corners of the polygon being drawn, possibly empty */
+    public List<GeoPoint> getDraftPolygon() {
+        return List.copyOf(draft);
+    }
+
+    /** @return whether the polygon being drawn was closed with a double click */
+    public boolean isDraftClosed() {
+        return draftClosed;
+    }
+
+    /**
+     * Shows an existing polygon for editing, for example a restricted area being changed (FR-18).
+     *
+     * @param corners the corners
+     * @param closed whether it is shown as closed
+     */
+    public void setDraftPolygon(List<GeoPoint> corners, boolean closed) {
+        draft.clear();
+        draft.addAll(corners);
+        draftClosed = closed && draft.size() >= 3;
+        repaint();
+    }
+
+    /** Clears the polygon being drawn. */
+    public void clearDraft() {
+        draft.clear();
+        draftClosed = false;
+        listeners.forEach(l -> l.polygonChanged(List.of()));
+        repaint();
+    }
+
+    /** @return the picked position, or {@code null} */
+    public GeoPoint getPickedPoint() {
+        return picked;
+    }
+
+    /** Clears the picked position. */
+    public void clearPickedPoint() {
+        picked = null;
+        repaint();
+    }
+
+    /**
+     * Returns the geographic position under a point of this panel.
+     *
+     * @param point a point in panel coordinates
+     * @return the position as [latitude, longitude]
+     */
+    public GeoPoint toGeoPoint(Point point) {
+        viewport.setSize(getWidth(), getHeight());
+        return viewport.toGeo(point.getX(), point.getY());
+    }
+
+    /**
+     * Receives fleet events on the publisher's thread and reloads the map on the Swing thread when the
+     * event changes what it shows (vessel moves, voyages, alerts, areas, incidents and help requests).
+     *
+     * @param fleetEvent the event
+     */
+    @Override
+    public void onEvent(FleetEvent fleetEvent) {
+        if (fleetEvent != null && MAP_EVENTS.contains(fleetEvent.getType())) {
+            SwingUtilities.invokeLater(this::refresh);
+        }
+    }
+
+    // --- lifecycle ------------------------------------------------------------------------------------
+
+    /** Starts listening to events and loads the map when the panel is put on screen. */
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        if (publisher != null && !subscribed) {
+            publisher.subscribe(this);
+            subscribed = true;
+        }
+        refresh();
+    }
+
+    /** Stops listening to events when the panel is taken off screen, so it can be garbage collected. */
+    @Override
+    public void removeNotify() {
+        if (publisher != null && subscribed) {
+            publisher.unsubscribe(this);
+            subscribed = false;
+        }
+        refreshTimer.stop();
+        super.removeNotify();
+    }
+
+    // --- loading --------------------------------------------------------------------------------------
+
+    private record Loaded(MapSnapshot snapshot, List<MapLabel> labels) {
+    }
+
+    private void load() {
+        if (loading) {
+            reloadPending = true;
+            return;
+        }
+        loading = true;
+        new SwingWorker<Loaded, Void>() {
+            @Override
+            protected Loaded doInBackground() {
+                List<MapLabel> labels = MapLabels.bundled();
+                return new Loaded(Objects.requireNonNull(source.load(), "snapshot"), labels);
+            }
+
+            @Override
+            protected void done() {
+                loading = false;
+                try {
+                    Loaded result = get();
+                    apply(result.snapshot(), result.labels());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause() == null ? e : e.getCause();
+                    ErrorDialogs.logIfUnexpected(cause);
+                    showMessage("The map could not be loaded. " + ErrorMessages.messageFor(cause));
+                }
+                afterApply.run();
+                if (reloadPending) {
+                    reloadPending = false;
+                    load();
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * Shows a new snapshot and repaints only what changed. Runs on the Swing thread.
+     *
+     * @param next the new snapshot
+     * @param labels the place names
+     */
+    void apply(MapSnapshot next, List<MapLabel> labels) {
+        viewport.setSize(getWidth(), getHeight());
+        MapSnapshot before = snapshot;
+        MapSnapshotDiff diff = MapSnapshotDiff.between(before, next);
+        boolean labelsChanged = !labels.equals(placeLabels);
+        String newMessage = next.water().isEmpty() && next.vessels().isEmpty() && next.ports().isEmpty()
+                ? NO_DATA_MESSAGE : null;
+        boolean messageChanged = !Objects.equals(message, newMessage);
+        snapshot = next;
+        placeLabels = labels;
+        message = newMessage;
+        updateTitle();
+
+        boolean selectionLost = selectedVesselId != null && next.vessel(selectedVesselId) == null;
+        if (selectionLost) {
+            selectedVesselId = null;
+            listeners.forEach(l -> l.vesselSelected(null));
+        }
+        if (!fitted && dataBounds() != null && getWidth() > 1) {
+            fitToWater();
+        } else if (diff.backgroundChanged() || labelsChanged || messageChanged || selectionLost) {
+            backgroundStale = true;
+            layoutVersion = -1;
+            repaint();
+        } else if (!diff.changedVessels().isEmpty()) {
+            repaintVessels(before, diff.changedVessels());
+        }
+    }
+
+    private void repaintVessels(MapSnapshot before, Set<Integer> changed) {
+        Map<Integer, Candidate<String>> oldNames = vesselNames;
+        layoutVesselNames();
+        for (int id : changed) {
+            repaintVesselAt(before.vessel(id));
+            repaintVesselAt(snapshot.vessel(id));
+        }
+        Set<Integer> ids = new HashSet<>(oldNames.keySet());
+        ids.addAll(vesselNames.keySet());
+        for (int id : ids) {
+            Candidate<String> was = oldNames.get(id);
+            Candidate<String> now = vesselNames.get(id);
+            if (!Objects.equals(was, now)) {
+                repaintBox(was == null ? null : was.box());
+                repaintBox(now == null ? null : now.box());
+            }
+        }
+        if (selectedVesselId != null && changed.contains(selectedVesselId)) {
+            repaint(toRectangle(cardBox(before.vessel(selectedVesselId))));
+            repaint(toRectangle(cardBox(snapshot.vessel(selectedVesselId))));
+        }
+    }
+
+    private void repaintVesselAt(VesselMark vessel) {
+        if (vessel != null) {
+            double x = viewport.screenX(vessel.position().lng());
+            double y = viewport.screenY(vessel.position().lat());
+            repaintBox(Box.centred(x, y, 2 * MapPainter.VESSEL_REPAINT_HALF, 2 * MapPainter.VESSEL_REPAINT_HALF));
+        }
+    }
+
+    private void repaintBox(Box box) {
+        if (box != null) {
+            repaint(toRectangle(box.grow(LabelLayout.PADDING)));
+        }
+    }
+
+    private void showMessage(String text) {
+        message = text;
+        backgroundStale = true;
+        repaint();
+    }
+
+    /** @return the message shown in the middle of the map, or {@code null}; for tests */
+    String message() {
+        return message;
+    }
+
+    /** @return how often the cached background was drawn; for tests */
+    int backgroundBuilds() {
+        return backgroundBuilds;
+    }
+
+    /** Lets a test wait until a load has finished, successfully or not. */
+    void setAfterApply(Runnable hook) {
+        afterApply = hook == null ? () -> { } : hook;
+    }
+
+    /** @return the projection, for tests */
+    MapViewport viewport() {
+        return viewport;
+    }
+
+    // --- painting -------------------------------------------------------------------------------------
+
+    /**
+     * Paints the cached background and then everything that changes often: the selected route,
+     * vessels, their names, the polygon being drawn, the picked point, the legend, scale bar, north
+     * arrow, cursor position and the details of the selected vessel.
+     *
+     * @param g the graphics
+     */
+    @Override
+    public void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            viewport.setSize(getWidth(), getHeight());
+            if (!fitted && dataBounds() != null && getWidth() > 1) {
+                MapViewport.Bounds bounds = dataBounds();
+                viewport.fitTo(bounds, FIT_MARGIN_PX);
+                fitted = true;
+            }
+            ensureLayout();
+            ensureBackground(g2);
+            g2.drawImage(background, 0, 0, getWidth(), getHeight(), null);
+            MapPainter.smooth(g2);
+            paintOverlay(g2);
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    private void paintOverlay(Graphics2D g) {
+        VesselMark selected = getSelectedVessel();
+        if (selected != null) {
+            RouteLine route = snapshot.routeOf(selected.vesselId());
+            PortMark destination = selected.destinationPortId() == null ? null
+                    : snapshot.ports().stream().filter(p -> p.portId() == selected.destinationPortId()).findFirst()
+                            .orElse(null);
+            MapPainter.paintSelectedRoute(g, viewport, route, destination);
+        }
+        for (VesselMark vessel : snapshot.vessels()) {
+            if (selected == null || vessel.vesselId() != selected.vesselId()) {
+                MapPainter.paintVessel(g, viewport, vessel, false);
+            }
+        }
+        if (selected != null) {
+            MapPainter.paintVessel(g, viewport, selected, true);
+        }
+        MapPainter.paintNames(g, new ArrayList<>(vesselNames.values()));
+        MapPainter.paintDraft(g, viewport, draft, draftClosed);
+        if (picked != null) {
+            MapPainter.paintPicked(g, viewport, picked);
+        }
+        MapPainter.paintLegend(g, legendBox());
+        MapPainter.paintScaleBar(g, viewport, getWidth() - MapPainter.MARGIN - 8.0, getHeight() - 22.0, SCALE_BAR_PX);
+        MapPainter.paintCompass(g, getWidth() - 36.0, getHeight() - 92.0);
+        if (cursor != null) {
+            MapPainter.paintReadout(g, readoutBox(), MapFormat.position(cursor));
+        }
+        if (selected != null) {
+            MapPainter.paintCard(g, cardBox(selected), selected);
+        }
+        if (message != null) {
+            MapPainter.paintMessage(g, getWidth(), getHeight(), message);
+        }
+    }
+
+    private void ensureBackground(Graphics2D target) {
+        AffineTransform t = target.getTransform();
+        double scale = Math.max(1, Math.max(t.getScaleX(), t.getScaleY()));
+        int w = (int) Math.ceil(getWidth() * scale);
+        int h = (int) Math.ceil(getHeight() * scale);
+        if (!backgroundStale && background != null && backgroundVersion == viewport.version()
+                && backgroundScale == scale && background.getWidth() == w && background.getHeight() == h) {
+            return;
+        }
+        background = new BufferedImage(Math.max(1, w), Math.max(1, h), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = background.createGraphics();
+        try {
+            g.scale(scale, scale);
+            MapPainter.smooth(g);
+            MapPainter.paintLand(g, getWidth(), getHeight());
+            MapPainter.paintGrid(g, viewport);
+            MapPainter.paintWater(g, viewport, snapshot.water());
+            MapPainter.paintZones(g, viewport, snapshot.zones());
+            MapPainter.paintRoutes(g, viewport, snapshot.routes());
+            MapPainter.paintPorts(g, viewport, snapshot.ports());
+            MapPainter.paintNames(g, staticNames);
+        } finally {
+            g.dispose();
+        }
+        backgroundVersion = viewport.version();
+        backgroundBuilds++;
+        backgroundScale = scale;
+        backgroundStale = false;
+    }
+
+    /** Recomputes which names are shown when the view or the data changed. */
+    private void ensureLayout() {
+        if (layoutVersion == viewport.version()) {
+            return;
+        }
+        layoutStaticNames();
+        layoutVesselNames();
+        layoutVersion = viewport.version();
+        backgroundStale = true;
+    }
+
+    private void layoutStaticNames() {
+        List<Candidate<String>> candidates = new ArrayList<>();
+        for (MapLabel label : placeLabels) {
+            String text = MapPainter.textFor(label.kind(), label.text());
+            FontMetrics fm = getFontMetrics(MapPainter.fontFor(label.kind()));
+            candidates.add(new Candidate<>(text, label.kind(), MapPainter.nameBox(fm, label.kind(), text,
+                    viewport.screenX(label.position().lng()), viewport.screenY(label.position().lat())), false));
+        }
+        FontMetrics portFm = getFontMetrics(MapPainter.PORT_FONT);
+        List<Box> obstacles = reservedBoxes();
+        for (PortMark port : snapshot.ports()) {
+            double x = viewport.screenX(port.location().lng());
+            double y = viewport.screenY(port.location().lat());
+            obstacles.add(Box.centred(x, y, 10, 10));
+            candidates.add(new Candidate<>(port.name(), MapLabel.Kind.PORT,
+                    MapPainter.nameBox(portFm, MapLabel.Kind.PORT, port.name(), x, y), false));
+        }
+        zoneLabelBoxes = zoneLabelBoxes();
+        obstacles.addAll(zoneLabelBoxes);
+        staticNames = LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox());
+    }
+
+    private void layoutVesselNames() {
+        FontMetrics fm = getFontMetrics(MapPainter.VESSEL_FONT);
+        List<Box> obstacles = reservedBoxes();
+        obstacles.addAll(zoneLabelBoxes);
+        staticNames.forEach(n -> obstacles.add(n.box()));
+        List<Candidate<String>> candidates = new ArrayList<>();
+        Map<Candidate<String>, Integer> idOf = new IdentityHashMap<>();
+        for (VesselMark vessel : snapshot.vessels()) {
+            double x = viewport.screenX(vessel.position().lng());
+            double y = viewport.screenY(vessel.position().lat());
+            double half = MapPainter.VESSEL_OBSTACLE_HALF;
+            obstacles.add(Box.centred(x, y, 2 * half, 2 * half));
+            String text = vessel.code() == null || vessel.code().isBlank() ? vessel.name() : vessel.code();
+            boolean selected = Objects.equals(selectedVesselId, vessel.vesselId());
+            Candidate<String> candidate = new Candidate<>(text, MapLabel.Kind.VESSEL,
+                    MapPainter.nameBox(fm, MapLabel.Kind.VESSEL, text, x, y), selected);
+            candidates.add(candidate);
+            idOf.put(candidate, vessel.vesselId());
+        }
+        Map<Integer, Candidate<String>> chosen = new HashMap<>();
+        for (Candidate<String> c : LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox())) {
+            chosen.put(idOf.get(c), c);
+        }
+        vesselNames = chosen;
+    }
+
+    private List<Box> zoneLabelBoxes() {
+        // The labels are drawn by the painter; measure them the same way so names avoid them.
+        FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
+        List<Box> boxes = new ArrayList<>();
+        for (ZoneShape zone : snapshot.zones()) {
+            if (zone.corners().size() < 3) {
+                continue;
+            }
+            double minX = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE;
+            double minY = Double.MAX_VALUE;
+            for (GeoPoint p : zone.corners()) {
+                minX = Math.min(minX, viewport.screenX(p.lng()));
+                maxX = Math.max(maxX, viewport.screenX(p.lng()));
+                minY = Math.min(minY, viewport.screenY(p.lat()));
+            }
+            double w = fm.stringWidth(MapPainter.zoneLabel(zone)) + 12;
+            double h = fm.getHeight() + 4;
+            boxes.add(new Box((minX + maxX) / 2 - w / 2, minY - h - 6, w, h));
+        }
+        return boxes;
+    }
+
+    private List<Box> reservedBoxes() {
+        List<Box> boxes = new ArrayList<>();
+        boxes.add(new Box(0, 0, getWidth(), HEADER_HEIGHT));
+        Rectangle2D legend = legendBox();
+        boxes.add(new Box(legend.getX(), legend.getY(), legend.getWidth(), legend.getHeight()));
+        boxes.add(new Box(getWidth() - 170.0, getHeight() - 120.0, 170, 120));
+        Rectangle2D readout = readoutBox();
+        boxes.add(new Box(readout.getX(), readout.getY(), readout.getWidth(), readout.getHeight()));
+        return boxes;
+    }
+
+    private Box screenBox() {
+        return new Box(0, 0, getWidth(), getHeight());
+    }
+
+    private Rectangle2D legendBox() {
+        Rectangle2D size = MapPainter.legendSize(getFontMetrics(MapPainter.BOX_FONT));
+        return new Rectangle2D.Double(MapPainter.MARGIN, getHeight() - MapPainter.MARGIN - size.getHeight() - 14,
+                size.getWidth(), size.getHeight());
+    }
+
+    private Rectangle2D readoutBox() {
+        double w = 170;
+        return new Rectangle2D.Double((getWidth() - w) / 2, getHeight() - MapPainter.READOUT_HEIGHT - 18, w,
+                MapPainter.READOUT_HEIGHT);
+    }
+
+    private Rectangle2D cardBox(VesselMark vessel) {
+        int h = vessel == null ? 0 : MapPainter.cardHeight(vessel);
+        return new Rectangle2D.Double(getWidth() - MapPainter.CARD_WIDTH - MapPainter.MARGIN, HEADER_HEIGHT + 4.0,
+                MapPainter.CARD_WIDTH, h);
+    }
+
+    private static Rectangle toRectangle(Rectangle2D r) {
+        return new Rectangle((int) Math.floor(r.getX()) - 1, (int) Math.floor(r.getY()) - 1,
+                (int) Math.ceil(r.getWidth()) + 3, (int) Math.ceil(r.getHeight()) + 3);
+    }
+
+    private static Rectangle toRectangle(Box b) {
+        return toRectangle(new Rectangle2D.Double(b.x(), b.y(), b.width(), b.height()));
+    }
+
+    private MapViewport.Bounds dataBounds() {
+        if (!snapshot.water().isEmpty()) {
+            return MapViewport.Bounds.of(snapshot.water());
+        }
+        List<GeoPoint> all = new ArrayList<>();
+        snapshot.ports().forEach(p -> all.add(p.location()));
+        snapshot.vessels().forEach(v -> all.add(v.position()));
+        return MapViewport.Bounds.of(all);
+    }
+
+    // --- header ---------------------------------------------------------------------------------------
+
+    private JComponent header() {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setOpaque(false);
+        bar.setBorder(BorderFactory.createEmptyBorder(8, 10, 0, 10));
+        titleLabel.setOpaque(true);
+        titleLabel.setBackground(MapStyle.PANEL);
+        titleLabel.setForeground(Theme.TEXT);
+        titleLabel.setFont(Theme.font(Font.BOLD, 13));
+        titleLabel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(MapStyle.PANEL_BORDER),
+                BorderFactory.createEmptyBorder(5, 10, 5, 10)));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        left.setOpaque(false);
+        left.add(titleLabel);
+        bar.add(left, BorderLayout.WEST);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        buttons.setOpaque(false);
+        buttons.add(button("Fit to water", "Show the whole navigable water", e -> fitToWater()));
+        buttons.add(button("+", "Zoom in", e -> zoomBy(WHEEL_ZOOM)));
+        buttons.add(button("−", "Zoom out", e -> zoomBy(1 / WHEEL_ZOOM)));
+        bar.add(buttons, BorderLayout.EAST);
+        return bar;
+    }
+
+    private static JButton button(String text, String tip, java.awt.event.ActionListener action) {
+        JButton b = new JButton(text);
+        b.setToolTipText(tip);
+        b.setFocusable(false);
+        b.addActionListener(action);
+        return b;
+    }
+
+    private void updateTitle() {
+        titleLabel.setText(title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
+                + count(snapshot.ports().size(), "port"));
+    }
+
+    private static String count(int n, String word) {
+        return n + " " + word + (n == 1 ? "" : "s");
+    }
+
+    private void zoomBy(double factor) {
+        viewport.setSize(getWidth(), getHeight());
+        viewport.zoom(factor);
+        repaint();
+    }
+
+    // --- mouse and keys -------------------------------------------------------------------------------
+
+    private void installMouse() {
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+                pressPoint = e.getPoint();
+                lastDrag = e.getPoint();
+                dragging = false;
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (pressPoint == null) {
+                    return;
+                }
+                if (!dragging && pressPoint.distance(e.getPoint()) >= DRAG_THRESHOLD_PX) {
+                    dragging = true;
+                    setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                }
+                if (dragging) {
+                    viewport.setSize(getWidth(), getHeight());
+                    viewport.pan(e.getX() - lastDrag.x, e.getY() - lastDrag.y);
+                    lastDrag = e.getPoint();
+                    moveCursor(e.getPoint());
+                    repaint();
+                }
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (pressPoint != null && !dragging && SwingUtilities.isLeftMouseButton(e)) {
+                    clickAt(e.getX(), e.getY(), e.getClickCount());
+                }
+                if (dragging) {
+                    setCursor(mode == MapMode.VIEW ? Cursor.getDefaultCursor()
+                            : Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+                }
+                pressPoint = null;
+                dragging = false;
+            }
+
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent e) {
+                viewport.setSize(getWidth(), getHeight());
+                viewport.zoomAt(Math.pow(WHEEL_ZOOM, -e.getPreciseWheelRotation()), e.getX(), e.getY());
+                repaint();
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                moveCursor(e.getPoint());
+                if (mode == MapMode.VIEW) {
+                    setCursor(vesselAt(e.getX(), e.getY()) != null ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                            : Cursor.getDefaultCursor());
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (cursor != null) {
+                    cursor = null;
+                    repaint(toRectangle(readoutBox()));
+                }
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+        addMouseWheelListener(mouse);
+    }
+
+    private void moveCursor(Point p) {
+        viewport.setSize(getWidth(), getHeight());
+        cursor = viewport.toGeo(p.getX(), p.getY());
+        repaint(toRectangle(readoutBox()));
+    }
+
+    private void installKeys() {
+        bindKey(KeyEvent.VK_BACK_SPACE, "fleetops.map.backspace");
+        bindKey(KeyEvent.VK_ESCAPE, "fleetops.map.escape");
+    }
+
+    private void bindKey(int keyCode, String name) {
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(keyCode, 0), name);
+        getActionMap().put(name, new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pressKey(keyCode);
+            }
+        });
+    }
+
+    /**
+     * Handles a click as the mouse does: selects a vessel, picks a point or adds a corner, by mode.
+     *
+     * @param x the x in panel coordinates
+     * @param y the y in panel coordinates
+     * @param clickCount 2 for the second click of a double click
+     */
+    void clickAt(double x, double y, int clickCount) {
+        viewport.setSize(getWidth(), getHeight());
+        switch (mode) {
+            case VIEW -> select(vesselAt(x, y));
+            case PICK_POINT -> {
+                if (clickCount == 1) {
+                    picked = viewport.toGeo(x, y);
+                    GeoPoint point = picked;
+                    listeners.forEach(l -> l.pointPicked(point));
+                    repaint();
+                }
+            }
+            case DRAW_POLYGON -> drawClick(x, y, clickCount);
+            default -> throw new IllegalStateException("Unknown mode " + mode);
+        }
+    }
+
+    private void drawClick(double x, double y, int clickCount) {
+        if (clickCount >= 2) {
+            if (!draftClosed && draft.size() >= 3) {
+                draftClosed = true;
+                List<GeoPoint> corners = List.copyOf(draft);
+                listeners.forEach(l -> l.polygonClosed(corners));
+                repaint();
+            }
+            return;
+        }
+        if (draftClosed) {
+            return;
+        }
+        draft.add(viewport.toGeo(x, y));
+        List<GeoPoint> corners = List.copyOf(draft);
+        listeners.forEach(l -> l.polygonChanged(corners));
+        repaint();
+    }
+
+    /**
+     * Handles a key as the keyboard does: Backspace removes the last corner, Escape clears the drawing,
+     * the picked point or the selection.
+     *
+     * @param keyCode {@link KeyEvent#VK_BACK_SPACE} or {@link KeyEvent#VK_ESCAPE}
+     */
+    void pressKey(int keyCode) {
+        if (keyCode == KeyEvent.VK_BACK_SPACE && mode == MapMode.DRAW_POLYGON && !draft.isEmpty()) {
+            draft.remove(draft.size() - 1);
+            draftClosed = false;
+            List<GeoPoint> corners = List.copyOf(draft);
+            listeners.forEach(l -> l.polygonChanged(corners));
+            repaint();
+        } else if (keyCode == KeyEvent.VK_ESCAPE) {
+            switch (mode) {
+                case DRAW_POLYGON -> clearDraft();
+                case PICK_POINT -> clearPickedPoint();
+                case VIEW -> select(null);
+                default -> throw new IllegalStateException("Unknown mode " + mode);
+            }
+        }
+    }
+
+    private void select(VesselMark vessel) {
+        Integer id = vessel == null ? null : vessel.vesselId();
+        if (Objects.equals(id, selectedVesselId)) {
+            return;
+        }
+        selectedVesselId = id;
+        layoutVesselNames();
+        listeners.forEach(l -> l.vesselSelected(vessel));
+        repaint();
+    }
+
+    private VesselMark vesselAt(double x, double y) {
+        return MapHitTester.nearest(snapshot.vessels(), VesselMark::position, viewport, x, y, CLICK_TOLERANCE_PX);
+    }
+
+    /**
+     * Shows the vessel, port or restricted area under the mouse: a vessel's code, name and state, a
+     * port's name, or an area's name, risk level and description (FR-22).
+     *
+     * @param e the mouse event
+     * @return the tooltip, or {@code null} for none
+     */
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        viewport.setSize(getWidth(), getHeight());
+        VesselMark vessel = vesselAt(e.getX(), e.getY());
+        if (vessel != null) {
+            return vessel.code() + " " + vessel.name() + " - " + MapFormat.words(vessel.state());
+        }
+        PortMark port = MapHitTester.nearest(snapshot.ports(), PortMark::location, viewport, e.getX(), e.getY(), 8);
+        if (port != null) {
+            return port.name() + (port.code() == null ? "" : " (" + port.code() + ")");
+        }
+        ZoneShape zone = MapHitTester.topmostContaining(snapshot.zones(), ZoneShape::corners,
+                viewport.toGeo(e.getX(), e.getY()));
+        if (zone != null) {
+            String description = zone.description() == null || zone.description().isBlank() ? ""
+                    : ": " + zone.description();
+            return MapPainter.zoneLabel(zone) + description;
+        }
+        return null;
+    }
+}
