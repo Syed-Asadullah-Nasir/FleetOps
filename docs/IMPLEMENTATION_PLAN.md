@@ -21,7 +21,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 14 | [x] | `feature/reports-snapshots` | `ReportService`, `SettingsService`, serialization with `serialVersionUID`, DB blob + file export, restore | FR-61..65, NFR-24 | S |
 | 15 | [x] | `feature/audit-log` | Audit hooks in the remaining services (`AuditService` was built in row 10) | NFR-13, FR-52 | S |
 | 16 | [x] | `feature/ui-shell-login` | Look and feel, `LoginFrame`, `MainFrame` with role routing, error dialogs; start-up wiring (pending from rows 10-13): subscribe `VoyageService` and `ConflictDetectionService` to the publisher, call `SimulationService.startHeartbeat()` at start-up and `shutdownHeartbeat()` and `stop()` on exit | FR-01, NFR-04..06 | S |
-| 17 | [ ] | `feature/ui-live-map` | `LiveMapPanel` (Java2D: polygon, ports, vessels, routes, zones, pan/zoom, click to pick point) | FR-22, FR-53..60, NFR-02, 26 | O |
+| 17 | [x] | `feature/ui-live-map` | `LiveMapPanel` (Java2D: polygon, ports, vessels, routes, zones, pan/zoom, click to pick point) | FR-22, FR-53..60, NFR-02, 26 | O |
 | 18 | [ ] | `feature/ui-admin` | `AdminPanel`: users, vessels, ports, import, draw restricted area (list the vessels already inside it and ask to confirm), settings, snapshots, reports | FR-01..22, FR-61..65, FR-66 | S |
 | 19 | [ ] | `feature/ui-dispatcher` | `DispatcherDashboard`, `VoyagePlannerPanel` (No route available + Hold/Divert/Override), `AlertPanel`, incident handling, clock control, `ChatPanel`, highlight help requests created while no Dispatcher was logged in | FR-23..52, FR-82 | S |
 | 20 | [ ] | `feature/ui-operator` | `OperatorConsole`: own vessel, map, report incident, request assistance, chat | FR-45..60 | S |
