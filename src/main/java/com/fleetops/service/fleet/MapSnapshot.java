@@ -1,0 +1,190 @@
+package com.fleetops.service.fleet;
+
+import com.fleetops.domain.enums.AlertSeverity;
+import com.fleetops.domain.enums.AlertType;
+import com.fleetops.domain.enums.RiskLevel;
+import com.fleetops.domain.enums.VesselStatus;
+import com.fleetops.domain.enums.VoyageStatus;
+import com.fleetops.domain.model.GeoPoint;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Everything the live map shows at one moment (FR-53), as immutable values made by {@link MapService}.
+ * The map screen only draws these values; it never sees an entity, a repository or Hibernate. Two
+ * snapshots with the same content are equal, so the map can find out what changed.
+ *
+ * @param water the corners of the navigable water, empty if none has been imported yet
+ * @param ports the active ports
+ * @param vessels the vessels the current user may see (FR-60), with their colour state (FR-54)
+ * @param routes the routes of the active voyages of those vessels
+ * @param zones the active restricted areas (FR-22); inactive areas are not part of the snapshot
+ */
+public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<VesselMark> vessels,
+        List<RouteLine> routes, List<ZoneShape> zones) {
+
+    /**
+     * Copies every list, so the snapshot cannot change afterwards.
+     *
+     * @throws NullPointerException if a list or one of its elements is {@code null}
+     */
+    public MapSnapshot {
+        water = List.copyOf(water);
+        ports = List.copyOf(ports);
+        vessels = List.copyOf(vessels);
+        routes = List.copyOf(routes);
+        zones = List.copyOf(zones);
+    }
+
+    /**
+     * Returns a snapshot with nothing in it, for example before the first load.
+     *
+     * @return the empty snapshot
+     */
+    public static MapSnapshot empty() {
+        return new MapSnapshot(List.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
+    /**
+     * Finds a vessel of this snapshot.
+     *
+     * @param vesselId the id of the vessel
+     * @return the vessel, or {@code null} if it is not in the snapshot
+     */
+    public VesselMark vessel(int vesselId) {
+        return vessels.stream().filter(v -> v.vesselId() == vesselId).findFirst().orElse(null);
+    }
+
+    /**
+     * Finds the route of a vessel's active voyage.
+     *
+     * @param vesselId the id of the vessel
+     * @return the route, or {@code null} if the vessel has no routed active voyage
+     */
+    public RouteLine routeOf(int vesselId) {
+        return routes.stream().filter(r -> r.vesselId() == vesselId).findFirst().orElse(null);
+    }
+
+    /**
+     * The colour state of a vessel on the map (FR-54). When several apply, the higher one wins, in
+     * the order {@link #HELP_REQUESTED}, {@link #ROUTE_BLOCKED}, {@link #LOW_FUEL}, {@link #NORMAL}.
+     * The SRS fixes no order; this one was chosen because a help request is about people on board,
+     * and a vessel inside a restricted area must show the blocked colour (FR-67).
+     */
+    public enum VesselState {
+        /** No conflict, fuel enough, no open help request. */
+        NORMAL,
+        /** An open low-fuel alert, a failed fuel check, or no fuel on board. */
+        LOW_FUEL,
+        /** Inside an active restricted area, without a route, or with an open route or zone alert. */
+        ROUTE_BLOCKED,
+        /** An open help request that is not resolved yet. */
+        HELP_REQUESTED
+    }
+
+    /**
+     * A port on the map.
+     *
+     * @param portId the database id
+     * @param code the ID from the fleet file, for example {@code KWT-1}
+     * @param name the port name
+     * @param location where the port is
+     */
+    public record PortMark(int portId, String code, String name, GeoPoint location) {
+        /** @throws NullPointerException if the name or location is {@code null} */
+        public PortMark {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(location, "location");
+        }
+    }
+
+    /**
+     * An open or acknowledged alert of a vessel, shown as a badge on the map (FR-43, FR-53).
+     *
+     * @param type the alert type
+     * @param severity the alert severity
+     * @param message the alert text
+     */
+    public record AlertMark(AlertType type, AlertSeverity severity, String message) {
+        /** @throws NullPointerException if the type or severity is {@code null} */
+        public AlertMark {
+            Objects.requireNonNull(type, "type");
+            Objects.requireNonNull(severity, "severity");
+        }
+    }
+
+    /**
+     * A vessel on the map with the details shown when it is selected (FR-55).
+     *
+     * @param vesselId the database id
+     * @param code the ID from the fleet file, for example {@code MV-1}
+     * @param name the vessel name
+     * @param position the current position
+     * @param speedKnots the speed in knots
+     * @param heading the heading in degrees, 0 = north, clockwise
+     * @param fuelT the fuel on board in tons
+     * @param status the vessel status
+     * @param state the colour state (FR-54)
+     * @param destinationPortId the destination port of the active voyage, or {@code null} without one
+     * @param destination the name of that port, or {@code null} without an active voyage
+     * @param voyageStatus the status of the active voyage, or {@code null} without one
+     * @param alerts the open and acknowledged alerts of the vessel, most severe first
+     */
+    public record VesselMark(int vesselId, String code, String name, GeoPoint position, double speedKnots,
+            double heading, double fuelT, VesselStatus status, VesselState state, Integer destinationPortId,
+            String destination, VoyageStatus voyageStatus, List<AlertMark> alerts) {
+        /** @throws NullPointerException if the name, position, status, state or alerts are {@code null} */
+        public VesselMark {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(position, "position");
+            Objects.requireNonNull(status, "status");
+            Objects.requireNonNull(state, "state");
+            alerts = List.copyOf(alerts);
+        }
+
+        /** @return the most severe alert, or {@code null} if the vessel has no active alert */
+        public AlertMark worstAlert() {
+            return alerts.isEmpty() ? null : alerts.get(0);
+        }
+    }
+
+    /**
+     * The route of an active voyage (FR-53). The first {@code exitLegPoints} points form the exit leg
+     * out of a restricted area (FR-68), which is drawn in its own colour; 0 means there is none.
+     *
+     * @param voyageId the voyage id
+     * @param vesselId the vessel of the voyage
+     * @param points the route from origin to destination
+     * @param exitLegPoints how many points at the start belong to the exit leg
+     * @param distanceNm the route length in nautical miles
+     */
+    public record RouteLine(int voyageId, int vesselId, List<GeoPoint> points, int exitLegPoints,
+            double distanceNm) {
+        /** @throws IllegalArgumentException if {@code exitLegPoints} is negative or too large */
+        public RouteLine {
+            points = List.copyOf(points);
+            if (exitLegPoints < 0 || exitLegPoints > points.size()) {
+                throw new IllegalArgumentException("Invalid number of exit-leg points: " + exitLegPoints);
+            }
+        }
+    }
+
+    /**
+     * An active restricted area (FR-22).
+     *
+     * @param areaId the database id
+     * @param name the area name
+     * @param description the description, may be {@code null}
+     * @param riskLevel the risk level
+     * @param corners the corners of the polygon
+     */
+    public record ZoneShape(int areaId, String name, String description, RiskLevel riskLevel,
+            List<GeoPoint> corners) {
+        /** @throws NullPointerException if the name, risk level or corners are {@code null} */
+        public ZoneShape {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(riskLevel, "riskLevel");
+            corners = List.copyOf(corners);
+        }
+    }
+}
