@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 15 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17 and row 15 is PR #18; rows 14 and 15 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 16 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17 and row 15 is PR #18; rows 14 to 16 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
@@ -616,3 +616,90 @@ NFR-13 says: "Overrides, alert actions, incident status changes and account chan
 - **Wiring note for row 16:** build `UserService` with `HibernateUnitOfWork` and an `AuditService` on `HibernateAuditLogRepository`. Build `SettingsService` with `JdbcUnitOfWork` and an `AuditService` on `JdbcAuditLogRepository`, both on the same `DatabaseManager` as the JDBC settings and report repositories. The two `AuditService` instances may share one `AuthService`.
 - **Row 14 note closed:** row 14 listed "audit-log entries for snapshots and restores (row 15)" as not done; they are done here.
 - **Catalog drift found and fixed:** the `UserService` entry of the catalog still showed the Phase 1 members (`createUser(user)` and three methods). The code has had `createUser(user, password)`, `updateUser` and `listUsers` since the account row; the catalog now shows them. They were not recorded in this file before.
+
+---
+
+## Row 16: UI shell and login (`feature/ui-shell-login`)
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog updated in this row)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `LoginFrame` | fields only, `+onLogin()` | `+LoginFrame(auth: AuthService, onLoggedIn: Consumer<User>)`, `+MINIMUM_SIZE`; `onLogin()` is unchanged |
+| `MainFrame` | `-currentUser`, `+showRoleView(role)`, `+onLogout()` | adds `-views: RoleViews`, `+MainFrame(user: User, views: RoleViews, onLogout: Runnable)` and `+MINIMUM_SIZE` |
+| `Main` | printed a start-up message | builds `AppContext`, runs the first-start check, opens the login window (see "Start-up flow") |
+
+### New classes
+
+| Class | Package | In the catalog | Purpose |
+|---|---|---|---|
+| `AppContext` | `com.fleetops` | yes | Composition root: builds and wires all repositories and services, subscribes the listeners, starts the heartbeat, shuts down on exit. |
+| `AdminBootstrap` | `service.auth` | yes | Creates the first Administrator on an empty system. |
+| `FirstAdministratorDialog` | `ui.frame` | yes | The "Create first administrator" dialog. |
+| `RoleViews` (interface) | `ui.frame` | yes | Which screen each role gets in `MainFrame`; `placeholders()` until rows 18 to 20. |
+| `StartupWindow` | `ui.frame` | no | Small window shown while the application connects to the database (see "Start-up flow"). |
+| `RoleHomePanel`, `RoleLabels` | `ui.common` | no | The welcome page of a role and the words used for a role (FR-02). |
+| `Theme`, `LogoBadge` | `ui.common` | no | Nimbus colours and fonts from the mockups; the anchor logo drawn with Java2D, so no image file is needed (NFR-04, NFR-26). |
+| `ErrorMessages`, `ErrorDialogs` | `ui.common` | no | Turn an exception into plain text; log it and show it (NFR-06, NFR-28). |
+| `Background` | `ui.common` | no | Runs a service call in a `SwingWorker` and hands the result back on the Swing thread (NFR-03). |
+| `WrappedLabel`, `FixedWidthPanel`, `Html` | `ui.common` | no | A label that wraps plain text without cutting it off; a fixed-width row for forms; HTML escaping for them. |
+| `AccountRules` (package-private) | `service.auth` | no | The user name and password rules of `UserService`, moved out unchanged so `AdminBootstrap` uses the same ones. |
+
+### Relationship arrows (catalog updated in this row)
+- Added: `MainFrame -> RoleViews`, `FirstAdministratorDialog -> AdminBootstrap`, `AdminBootstrap -> UserRepository`, `-> PasswordHasher`, `-> AuditService`, `-> UnitOfWork`, `AppContext -> ` every service, repository and unit of work, `AppContext -> FleetEventPublisher`, and the subscriptions and heartbeat of `AppContext`.
+- Changed: `MainFrame -> LoginFrame` is now "via the onLogout callback in Main". `MainFrame` does not know the login window; `Main` opens it. The arrows `MainFrame -> AdminPanel`, `-> DispatcherDashboard` and `-> OperatorConsole` are realised through `RoleViews`, as those screens are built in rows 18 to 20.
+
+### Wiring (`AppContext`)
+- **One database, two ways in.** One `DatabaseManager` is created from `config.properties`. Hibernate is built on its data source with `HibernateUtil.build`. The JDBC repositories and `JdbcUnitOfWork` share that one `DatabaseManager`, so they join the same JDBC transaction.
+- **`UserService`** gets `HibernateUnitOfWork` and an `AuditService` on `HibernateAuditLogRepository`.
+- **`SettingsService`** gets `JdbcUnitOfWork` and an `AuditService` on `JdbcAuditLogRepository`. Both `AuditService` instances share one `AuthService`.
+- **Events:** `VoyageService` (zone changes) and `ConflictDetectionService` (voyage, vessel and zone events) are subscribed to the one `FleetEventPublisher` that all services publish to.
+- **Clock and heartbeat (FR-87):** the simulated clock is paused at start-up. `AppContext.start()` starts only the reminder heartbeat (FR-82). Vessels, voyages and alerts live in the database only, so there is nothing to restore in memory.
+- **Test support:** a constructor that takes the publisher, so a test can see who subscribes. `AppContextTest` runs the wiring on H2.
+
+### Start-up flow (`Main`)
+1. Logging is configured. Uncaught exceptions are logged and shown as the standard plain message in a dialog (NFR-28).
+2. The theme is installed and the **start-up window** opens. `AppContext.create()` runs in a `SwingWorker`, because connecting to MySQL can take seconds (NFR-03).
+3. If the system has no account, **`FirstAdministratorDialog`** opens. Cancelling ends the program.
+4. The heartbeat starts and the login window opens. On login the main window opens for the user's role; closing the main or login window ends the program after the clock and heartbeat have been stopped.
+5. A start-up failure (missing or incomplete `config.properties`, MySQL not running) shows one plain dialog and ends the program with the details in `logs/fleetops.log`.
+
+**Why a start-up window:** Java ends a program when no window is open and the Swing thread is idle. The first version of `Main` had no window while the database connection was built in the background, so the program exited a second after Hibernate started. This was found by running it against the local MySQL database.
+
+### Behaviour decisions
+- **First Administrator (FR-03):**
+  - Asked on the first start, when there is no account at all. The person chooses user name, password and its confirmation. **There is no default password anywhere in the source**, and nothing is printed or logged.
+  - The rules are those of `UserService` through `AccountRules`: a user name is required and has at most 50 characters, a password must not be empty or blank. The SRS has no stronger password rule. If one is wanted later, it changes in one place, `AccountRules.requirePassword`.
+  - The two passwords must be the same. The password is stored only as a PBKDF2 salted hash (NFR-10).
+  - The account (role Administrator, full name "Administrator") and its audit entry (`USER`, `CREATE`) are saved in one transaction (NFR-07). The new Administrator is the user of that entry, because `audit_log.user_id` is `NOT NULL` and nobody else exists yet. The password is never written to the log.
+  - If an account exists when the form is submitted (for example another instance created one first), nothing is created.
+  - The SRS has no "change password" feature, so the first password stays until one is added.
+- **Login (FR-01):** the call runs in the background and the fields are locked meanwhile. Messages are the exception texts of `AuthService`: unknown user and wrong password give the same text, a blocked account says "Please try again in N minutes." (NFR-27), and a deactivated account is only reported after the right password. The password field is emptied after a failure.
+- **Role routing (FR-02):** `MainFrame` asks `RoleViews` for the screen of the user's role and puts "Administrator Console", "Dispatcher Console" or "Vessel Operator Console" in the window title. Until rows 18 to 20 each role sees a welcome page with what the role can do. The services still enforce the permissions (NFR-11).
+- **Logout (FR-06):** back to a new login window. A Dispatcher's running clock is **paused first**, because only a Dispatcher may pause it and a clock that keeps running with nobody logged in would be confusing (it does nothing without a login). This is our own decision; the SRS does not say. The pause can take a few seconds while a beat finishes, so it runs in the background.
+- **Exit:** `AppContext.close()` pauses a Dispatcher's running clock, stops the heartbeat and closes the session factory, off the Swing thread. It is idempotent and also runs as a JVM shutdown hook. A problem in one step is logged and does not stop the others.
+- **Errors (NFR-06, NFR-08, NFR-28):** a `FleetOpsException` shows its own message. A lost database connection shows "FleetOps cannot reach the database. Check that MySQL is running, then try again. Data that was already saved is not lost." Anything else is logged with its stack trace and shown as "An unexpected error occurred. The details were saved in the log file." The log line carries the user name (`AppLogging.setCurrentUser` on login and logout).
+- **Background work (NFR-03):** every service call of this row (create context, first-start check, first administrator, login, logout, exit) runs through `Background` or a `SwingWorker`.
+- **Look and feel (NFR-04):** Nimbus with the colours of the mockups, no new dependency. Two things were learnt from screenshots: the Nimbus colour keys must be set before the look and feel is created, and the font must be set as Nimbus's `defaultFont`; and Swing reads CSS `px` in HTML labels as points, so a label with an HTML width is laid out wider than the label and the text is cut off. `WrappedLabel` computes the wrapped height itself instead.
+- **Window sizes:** the login window is at least 560 x 680, the first-administrator dialog at least 480 x 520 and the main window at least 1024 x 680 (it opens at 1280 x 800, or the screen size if that is smaller).
+
+### Differences from the mockups (the SRS wins)
+
+| Mockup | Code | Why |
+|---|---|---|
+| Login error "Invalid username or password. 2 attempts remaining." | The message without the attempts. A blocked account shows the minutes to wait. | `AuthService` deliberately gives one text for an unknown user and a wrong password, so that user names cannot be probed. NFR-27 only asks for the 5-attempt, 5-minute block. |
+| "Database: connected" footer | None | The SRS has no indicator. NFR-08 only asks for a clear message when the connection is lost, which `ErrorMessages` gives. |
+| Status bar with the simulation clock and "Restricted areas active" | None in the shell | The clock display belongs to the Dispatcher screen (FR-57, row 19). The area count is not in the SRS. |
+| Role tabs (Users, Fleet, Ports, ... / Dashboard, Voyages, ... / My Vessel, ...) | A welcome page per role | The tabs come with the real screens in rows 18 to 20. |
+| Signed-in text in the tab bar | In the header next to Log out | The tab bar does not exist yet; FR-06 needs a Log out button. |
+| "Illustrative mockup - sample data" label, and the role sentence under the login button | Not shown. The note about the 5-minute block is kept. | Mockup decoration. |
+| Anchor icon | Drawn with Java2D (`LogoBadge`) | No image file or font needed (NFR-26). |
+
+### Not in this row
+- **FR-85** (message for a Vessel Operator without a vessel, or with a retired one) goes with the operator screen in row 20. `VesselService.vesselOfOperator` already exists.
+- The simulation clock display goes with row 19.
+- There are no screens to test the other roles' permissions in the UI yet. Dispatcher and operator accounts have to be created by hand until the user screen of row 18 exists (see the PR description).
+- UI tests of the windows are skipped on a machine without a display (headless).
