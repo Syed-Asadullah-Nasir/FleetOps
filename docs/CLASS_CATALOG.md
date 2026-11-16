@@ -123,6 +123,7 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 - `ASSISTANCE_REQUEST`
 - `VOYAGE`
 - `RESTRICTED_AREA`
+- `SETTINGS_SNAPSHOT` (row 15: a snapshot restore; the entity id is the snapshot id, or 0 for a restore from a file)
 
 ## AuditLog
 
@@ -140,6 +141,8 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 - `+findByEntity(type: AuditEntityType, id: int): List<AuditLog>`
 
 ## AuditService
+
+Writes the audit entries of NFR-13. The other services call `record` inside their own transaction after they checked the role, so `record` checks no role; reading the history is for the Administrator (NFR-11). Written by `UserService` (account changes), `AlertService` (acknowledge, resolve), `IncidentService` (status changes, FR-52), `VoyageService` (overrides) and `SettingsService` (snapshot restores). A service that works through JDBC is given an `AuditService` on `JdbcAuditLogRepository`, so the entry joins its JDBC transaction.
 
 - `+record(user: User, type: AuditEntityType, id: int, action: String): void`
 - `+record(user: User, type: AuditEntityType, id: int, action: String, oldValue: String, newValue: String): void`
@@ -422,6 +425,14 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 - `COLLISION_RISK`
 - `SECURITY`
 - `OTHER`
+
+## JdbcAuditLogRepository
+
+`AuditLogRepository` for work that runs in a JDBC transaction (NFR-07), such as a settings restore; `HibernateAuditLogRepository` cannot join that transaction. It is append-only: `save` inserts a new entry and rejects a saved one, `delete` throws `UnsupportedOperationException`.
+
+- `-db: DatabaseManager`
+- `+JdbcAuditLogRepository(db: DatabaseManager)`
+- `+findByEntity(type: AuditEntityType, id: int): List<AuditLog>` (oldest first)
 
 ## JdbcReportRepository
 
@@ -743,11 +754,12 @@ One alert rule in a snapshot; a nested class of `SettingsData` with its own fixe
 
 ## SettingsService
 
-Only the Administrator may save, list, export and restore snapshots (FR-63, FR-64, NFR-11); any logged-in user may read a setting. A snapshot holds the system settings and the alert rules. A restore reads the snapshot, checks every value against its allowed range and lists all problems together (FR-89), requires the confirmation, and only then writes everything in one transaction (NFR-07); a rejected snapshot, damaged file or incompatible file leaves the current settings unchanged (FR-65). Allowed settings: `position.tolerance.nm`, `fuel.burn.default.t_per_nm` and `fuel.reserve.min.t`. Settings and rules that are not in the snapshot are kept. Give it a `JdbcUnitOfWork` (the JDBC repositories do not join a Hibernate transaction).
+Only the Administrator may save, list, export and restore snapshots (FR-63, FR-64, NFR-11); any logged-in user may read a setting. A snapshot holds the system settings and the alert rules. A restore reads the snapshot, checks every value against its allowed range and lists all problems together (FR-89), requires the confirmation, and only then writes everything in one transaction (NFR-07); a rejected snapshot, damaged file or incompatible file leaves the current settings unchanged (FR-65). Allowed settings: `position.tolerance.nm`, `fuel.burn.default.t_per_nm` and `fuel.reserve.min.t`. Settings and rules that are not in the snapshot are kept. Give it a `JdbcUnitOfWork` (the JDBC repositories do not join a Hibernate transaction). An applied restore is written to the audit log (`SETTINGS_SNAPSHOT`, with the Administrator, the time and the snapshot name) in the same transaction as the settings, so both are stored or neither (NFR-13, NFR-07); a rejected or unconfirmed restore logs nothing.
 
 - `+MAX_NAME_LENGTH: int = 100`
 - `+MAX_VALUE_LENGTH: int = 255`
-- `+SettingsService(settings: SettingsRepository, snapshots: ReportRepository, work: UnitOfWork, auth: AuthService)`
+- `+ACTION_RESTORE: String = "RESTORE"`, `+ACTION_RESTORE_FILE: String = "RESTORE_FILE"`, `+FILE_SNAPSHOT_ID: int = 0` (the audit action and entity id of a restore, NFR-13)
+- `+SettingsService(settings: SettingsRepository, snapshots: ReportRepository, work: UnitOfWork, auth: AuthService, audit: AuditService)` (`audit` must write through a repository that joins `work`: the JDBC audit repository for the JDBC unit of work)
 - `+getSetting(key: String): String` (null if it was never stored)
 - `+saveSnapshot(name: String): SettingsSnapshot`
 - `+listSnapshots(): List<SettingsSnapshot>` (newest first)
@@ -842,10 +854,16 @@ Runs several repository calls in one transaction (NFR-07). Implemented by `Hiber
 
 ## UserService
 
-- `+createUser(user: User): User`
+Administrator only (NFR-11). Every account change is written to the audit log with the Administrator and the time (NFR-13), in the same transaction as the change (NFR-07): `CREATE` (new value: the role), `UPDATE` (old and new "user name (full name)", only if something changed), `ROLE_CHANGE`, `DEACTIVATE` and `ACTIVATE` (`ACTIVE` and `INACTIVE`). A password or hash is never logged; a refused change or one that does nothing logs nothing.
+
+- `+MAX_USERNAME_LENGTH: int = 50`, `+MAX_FULL_NAME_LENGTH: int = 100`
+- `+UserService(users: UserRepository, hasher: PasswordHasher, auth: AuthService, audit: AuditService, work: UnitOfWork)`
+- `+createUser(user: User, password: String): User` (the plain password is needed once to make the hash)
+- `+updateUser(userId: int, username: String, fullName: String): User`
 - `+changeRole(userId: int, role: Role): void`
 - `+deactivate(userId: int): void`
 - `+activate(userId: int): void`
+- `+listUsers(): List<User>` (ordered by user name)
 
 ## ValidationException
 
@@ -1039,6 +1057,8 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - RouteGraph -> RouteGeometry
 - AuthService -> UserRepository
 - UserService -> UserRepository
+- UserService -> AuthService
+- UserService -> UnitOfWork
 - VesselService -> VesselRepository
 - PortService -> PortRepository
 - RestrictedAreaService -> RestrictedAreaRepository
@@ -1063,6 +1083,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - SettingsService -> ReportRepository «stores snapshots»
 - SettingsService -> UnitOfWork
 - SettingsService -> AuthService
+- SettingsService -> AuditService
 - SettingsService -> SerialCodec «use»
 - SettingsService -> SettingsData «create»
 - SettingsService -> AlertService «use checkThreshold»
@@ -1093,6 +1114,8 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - JdbcReportRepository -> DatabaseManager
 - JdbcSettingsRepository -> DatabaseManager
 - JdbcUnitOfWork -> DatabaseManager
+- JdbcAuditLogRepository -> DatabaseManager
+- JdbcAuditLogRepository -> AuditLogRepository «implements»
 - JdbcUnitOfWork -> UnitOfWork «implements»
 - HibernateUserRepository -> UserRepository
 - HibernateUserRepository -> HibernateRepository «bind»&lt;User, Integer&gt;
