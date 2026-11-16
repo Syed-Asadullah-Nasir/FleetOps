@@ -2,6 +2,7 @@ package com.fleetops.service.admin;
 
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
+import com.fleetops.domain.enums.AuditEntityType;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.AlertRule;
 import com.fleetops.domain.model.SettingsData;
@@ -45,6 +46,12 @@ import java.util.Set;
  *
  * <p>Only the Administrator may save, export and restore snapshots (NFR-11); every logged-in user may read a
  * setting.
+ *
+ * <p>Every restore that is applied is written to the audit log with the Administrator and the time (NFR-13),
+ * inside the same transaction as the settings, so either both are stored or neither. A restore from the
+ * database is logged as {@value #ACTION_RESTORE} for the snapshot id; a restore from a file has no stored
+ * snapshot and is logged as {@value #ACTION_RESTORE_FILE} with the id {@value #FILE_SNAPSHOT_ID}. A rejected
+ * or unconfirmed restore changes nothing and logs nothing.
  */
 public class SettingsService {
 
@@ -53,6 +60,15 @@ public class SettingsService {
 
     /** The longest value of a setting, as in the database column. */
     public static final int MAX_VALUE_LENGTH = 255;
+
+    /** Audit action for a restore of a stored snapshot. */
+    public static final String ACTION_RESTORE = "RESTORE";
+
+    /** Audit action for a restore from an exported file. */
+    public static final String ACTION_RESTORE_FILE = "RESTORE_FILE";
+
+    /** The audit entity id of a restore from a file, which has no stored snapshot. */
+    public static final int FILE_SNAPSHOT_ID = 0;
 
     private static final String WHAT = "settings snapshot";
     private static final int MAX_PROBLEMS_SHOWN = 10;
@@ -67,21 +83,26 @@ public class SettingsService {
     private final ReportRepository snapshots;
     private final UnitOfWork work;
     private final AuthService auth;
+    private final AuditService audit;
 
     /**
      * Creates the service.
      *
      * @param settings where settings and alert rules are stored
      * @param snapshots where snapshots are stored
-     * @param work runs a restore in one transaction; it must cover the repositories given here
+     * @param work runs a restore in one transaction; it must cover the repositories given here and the
+     *        repository behind {@code audit}
      * @param auth tells who is logged in
+     * @param audit records the restores (NFR-13); it must write through a repository that joins {@code work}
+     *        (the JDBC audit repository for the JDBC unit of work)
      */
     public SettingsService(SettingsRepository settings, ReportRepository snapshots, UnitOfWork work,
-                           AuthService auth) {
+                           AuthService auth, AuditService audit) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
         this.work = Objects.requireNonNull(work, "work");
         this.auth = Objects.requireNonNull(auth, "auth");
+        this.audit = Objects.requireNonNull(audit, "audit");
     }
 
     /**
@@ -161,12 +182,14 @@ public class SettingsService {
      * @param confirmed {@code true} once the Administrator has confirmed that the current settings are replaced
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
      * @throws ValidationException if there is no such snapshot, a value is not allowed (FR-89), or the
-     *         restore has not been confirmed; nothing is changed
+     *         restore has not been confirmed; nothing is changed and nothing is logged
      * @throws com.fleetops.exception.FleetOpsException if the stored data is damaged or incompatible
      */
     public void restoreSnapshot(int snapshotId, boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
-        restore(SerialCodec.fromBytes(find(snapshotId).getPayload(), SettingsData.class, WHAT), confirmed, admin);
+        SettingsSnapshot snapshot = find(snapshotId);
+        restore(SerialCodec.fromBytes(snapshot.getPayload(), SettingsData.class, WHAT), confirmed, admin,
+                ACTION_RESTORE, snapshotId, snapshot.getName());
     }
 
     /**
@@ -185,7 +208,7 @@ public class SettingsService {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(file, "file");
         SettingsData data = SerialCodec.fromBytes(SerialCodec.readFile(file, WHAT), SettingsData.class, WHAT);
-        restore(data, confirmed, admin);
+        restore(data, confirmed, admin, ACTION_RESTORE_FILE, FILE_SNAPSHOT_ID, data.getName());
     }
 
     // --- restoring -----------------------------------------------------------------------------------
@@ -195,8 +218,12 @@ public class SettingsService {
                 "The snapshot no longer exists. Please reload the list."));
     }
 
-    /** Checks everything, asks for the confirmation, and only then writes, all in one transaction. */
-    private void restore(SettingsData data, boolean confirmed, User admin) {
+    /**
+     * Checks everything, asks for the confirmation, and only then writes the settings, the rules and the audit
+     * entry, all in one transaction.
+     */
+    private void restore(SettingsData data, boolean confirmed, User admin, String action, int snapshotId,
+                         String snapshotName) {
         Checked checked = check(data);
         if (!confirmed) {
             throw new ValidationException("confirmed",
@@ -205,6 +232,7 @@ public class SettingsService {
         work.inTransaction(() -> {
             checked.settings().forEach((key, value) -> writeSetting(key, value, admin));
             checked.rules().forEach(rule -> writeRule(rule, admin));
+            audit.record(admin, AuditEntityType.SETTINGS_SNAPSHOT, snapshotId, action, null, snapshotName);
             return null;
         });
     }

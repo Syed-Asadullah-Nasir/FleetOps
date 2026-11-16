@@ -50,6 +50,7 @@ class SettingsServiceTest {
     private final FakeSettingsRepository settings = new FakeSettingsRepository();
     private final FakeReportRepository snapshots = new FakeReportRepository();
     private final AuthService auth = mock(AuthService.class);
+    private final AuditService audit = mock(AuditService.class);
     private SettingsService service;
 
     private static User saved(User user, int id) {
@@ -60,7 +61,7 @@ class SettingsServiceTest {
     @BeforeEach
     void setUp() {
         when(auth.currentUser()).thenReturn(ADMIN);
-        service = new SettingsService(settings, snapshots, settings.unitOfWork(), auth);
+        service = new SettingsService(settings, snapshots, settings.unitOfWork(), auth, audit);
         settings.save(new SystemSetting(TOLERANCE, "0.5", ADMIN));
         settings.save(new SystemSetting(BURN, "1.5", ADMIN));
         settings.save(new SystemSetting(RESERVE, "100", ADMIN));
