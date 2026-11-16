@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 15 (rows 6 to 13 are PRs #8 to #15; rows 14 and 15 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 15 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17 and row 15 is PR #18; rows 14 and 15 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
@@ -565,7 +565,7 @@ None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` alrea
 
 ---
 
-## Row 15: audit hooks (`feature/audit-log`)
+## Row 15: audit hooks (`feature/audit-log`, PR #18)
 
 ### Tables and columns (migration M003)
 
@@ -597,7 +597,7 @@ NFR-13 says: "Overrides, alert actions, incident status changes and account chan
 
 | Service and action | Audited | Entity type and action |
 |---|---|---|
-| `VoyageService` overrides (override route, divert with an override reason, fuel override) | yes (row 10) | `VOYAGE`, `OVERRIDE` |
+| `VoyageService` overrides (`overrideRoute`, and a `divert` to a port the fuel cannot reach, which needs a reason) | yes (row 10) | `VOYAGE`, `OVERRIDE` |
 | `AlertService.acknowledge`, `resolve` | yes (row 11) | `ALERT`, `ACKNOWLEDGE`, `RESOLVE` |
 | `IncidentService` incident and help request status changes, including a response that acknowledges (FR-52) | yes (row 12) | `INCIDENT` / `ASSISTANCE_REQUEST`, `STATUS` with old and new status |
 | `UserService` create, update, change role, deactivate, activate | **yes (this row)** | `USER`, `CREATE`, `UPDATE`, `ROLE_CHANGE`, `DEACTIVATE`, `ACTIVATE` |
