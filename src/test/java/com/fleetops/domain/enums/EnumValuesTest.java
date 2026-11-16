@@ -21,7 +21,8 @@ class EnumValuesTest {
     void userAndAreaEnums() {
         assertEquals(List.of("ADMINISTRATOR", "DISPATCHER", "VESSEL_OPERATOR"), names(Role.values()));
         assertEquals(List.of("LOW", "MEDIUM", "HIGH"), names(RiskLevel.values()));
-        assertEquals(List.of("USER", "ALERT", "INCIDENT", "ASSISTANCE_REQUEST", "VOYAGE", "RESTRICTED_AREA"),
+        assertEquals(List.of("USER", "ALERT", "INCIDENT", "ASSISTANCE_REQUEST", "VOYAGE", "RESTRICTED_AREA",
+                "SETTINGS_SNAPSHOT"),
                 names(AuditEntityType.values()));
     }
 
