@@ -4,6 +4,21 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 6 (fleet import), not yet drawn in the class diagram:** `Vessel.code` and `Port.code` (the IDs from the fleet file, FR-07 and FR-86) and `findByCode` on both repositories were added; `Vessel.fuelCapacityT` and `Vessel.fuelBurnPerNm` became `Double` because they may be unknown (a null burn rate means the system default is used, FR-33).
 
+> **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
+
+## AdminBootstrap
+
+Creates the first Administrator when the system has no account at all (FR-03): nobody could log in otherwise, because only an Administrator creates accounts. The person starting FleetOps chooses the user name and password in `FirstAdministratorDialog`; there is no default password. It uses the same input rules as `UserService` (`AccountRules`), stores only the salted hash (NFR-10), and saves the account with its audit entry in one transaction. It is not a login and checks no role, but does nothing once an account exists.
+
+- `+FULL_NAME: String = "Administrator"`
+- `-users: UserRepository`
+- `-hasher: PasswordHasher`
+- `-audit: AuditService`
+- `-work: UnitOfWork`
+- `+AdminBootstrap(users: UserRepository, hasher: PasswordHasher, audit: AuditService, work: UnitOfWork)`
+- `+isNeeded(): boolean`
+- `+createFirstAdministrator(username: String, password: String, confirmation: String): Optional<User>` (empty if an account already exists)
+
 ## AdminPanel
 
 - `-userTable: JTable`
@@ -89,6 +104,20 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 - `HELP_REQUEST`
 - `APPROACHING_RESTRICTED_AREA`
 - `HELP_REQUEST_REMINDER`
+
+## AppContext
+
+The composition root, in package `com.fleetops` next to `Main`. It builds every repository and service once and wires them as described in `docs/DESIGN_CHANGES.md` (row 16). Screens never see it: `Main` passes them the services they need through their constructors. `VoyageService` and `ConflictDetectionService` are subscribed to the `FleetEventPublisher`. The simulated clock stays paused (FR-87); only the reminder heartbeat is started.
+
+- `-sessionFactory: SessionFactory`
+- `-events: FleetEventPublisher`
+- `+create(): AppContext` (static; reads `config.properties`)
+- `+AppContext(db: DatabaseManager, sessionFactory: SessionFactory, clock: Clock)`
+- `+AppContext(db: DatabaseManager, sessionFactory: SessionFactory, clock: Clock, events: FleetEventPublisher)`
+- `+start(): void` (starts the heartbeat)
+- `+logout(): void` (pauses a Dispatcher's running clock, then logs out)
+- `+close(): void` (idempotent: pauses the clock if allowed, stops the heartbeat, closes the session factory it created)
+- `+events()`, `+auth()`, `+bootstrap()`, `+users()`, `+vessels()`, `+ports()`, `+areas()`, `+imports()`, `+routing()`, `+fuel()`, `+voyages()`, `+conflicts()`, `+simulation()`, `+alerts()`, `+incidents()`, `+chat()`, `+reports()`, `+settings()`, `+audit()`: one getter for each service
 
 ## AssistanceRequest
 
@@ -247,6 +276,20 @@ A port a voyage can be diverted to (FR-28); a record in `service.voyage`.
 - `+ExitRouteStrategy(builder: RouteGraphBuilder, next: RouteStrategy)`
 - `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
 - `-nearestSafePoint(geometry: RouteGeometry, point: GeoPoint): GeoPoint`
+
+## FirstAdministratorDialog
+
+Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only collects the user name, the password and its confirmation; the checks and the saving are in `AdminBootstrap`, and the call runs in a `SwingWorker` (NFR-03). Cancelling or closing it creates nothing and the program ends.
+
+- `+MINIMUM_SIZE: Dimension`
+- `-bootstrap: AdminBootstrap`
+- `-usernameField: JTextField`
+- `-passwordField: JPasswordField`
+- `-confirmationField: JPasswordField`
+- `+FirstAdministratorDialog(bootstrap: AdminBootstrap)`
+- `+showDialog(bootstrap: AdminBootstrap): boolean` (static; true if the account was created)
+- `+onCreate(): void`
+- `+wasCreated(): boolean`
 
 ## FleetEvent
 
@@ -466,13 +509,24 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 
 ## LoginFrame
 
+The login window (FR-01). The login runs in a `SwingWorker` because hashing the password takes a moment (NFR-03). Every message is the plain text of the exception (NFR-06): a wrong user name or password, a blocked account with "Please try again in N minutes." (NFR-27), a deactivated account. An unexpected error is logged and shown as the standard plain message (NFR-28).
+
+- `+MINIMUM_SIZE: Dimension`
+- `-auth: AuthService`
+- `-onLoggedIn: Consumer<User>`
 - `-usernameField: JTextField`
 - `-passwordField: JPasswordField`
+- `+LoginFrame(auth: AuthService, onLoggedIn: Consumer<User>)`
 - `+onLogin(): void`
 
 ## MainFrame
 
+The window after login (FR-02, FR-06): a header with "Signed in as X (Role)" and a Log out button, and the screen of the user's role below it. Which screen a role gets comes from `RoleViews`; what logging out does comes from the `onLogout` callback (`Main` ends the session and opens a new `LoginFrame`).
+
+- `+MINIMUM_SIZE: Dimension`
 - `-currentUser: User`
+- `-views: RoleViews`
+- `+MainFrame(user: User, views: RoleViews, onLogout: Runnable)`
 - `+showRoleView(role: Role): void`
 - `+onLogout(): void`
 
@@ -642,6 +696,13 @@ Only the Dispatcher and the Administrator may use reports (FR-61, NFR-11); a Ves
 - `ADMINISTRATOR`
 - `DISPATCHER`
 - `VESSEL_OPERATOR`
+
+## «interface» RoleViews
+
+Decides which screen a role sees in `MainFrame` (FR-02, NFR-05). `placeholders()` gives every role a welcome page (`RoleHomePanel`); the administrator, dispatcher and operator screens replace it as rows 18 to 20 build them.
+
+- `+create(role: Role, user: User): JComponent`
+- `+placeholders(): RoleViews` (static)
 
 ## RouteGeometry
 
@@ -1178,7 +1239,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - VoyageService -> ConcurrentUpdateException «throws»
 - AuthService -> PasswordHasher «use»
 - UserService -> PasswordHasher «use»
-- MainFrame -> LoginFrame
+- MainFrame -> LoginFrame «via the onLogout callback in Main»
 - FleetEvent -> FleetEventType
 - HibernateAssistanceRequestRepository -> AssistanceRequestRepository
 - HibernateAuditLogRepository -> AuditLogRepository
@@ -1217,3 +1278,17 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - AuditLog -> User
 - SettingsRepository -> SystemSetting
 - SettingsRepository -> AlertRule
+- MainFrame -> RoleViews
+- RoleViews -> AdminPanel «from row 18»
+- RoleViews -> DispatcherDashboard «from row 19»
+- RoleViews -> OperatorConsole «from row 20»
+- FirstAdministratorDialog -> AdminBootstrap
+- AdminBootstrap -> UserRepository
+- AdminBootstrap -> PasswordHasher «use»
+- AdminBootstrap -> AuditService
+- AdminBootstrap -> UnitOfWork
+- AppContext -> FleetEventPublisher
+- AppContext -> every service, repository and UnitOfWork «create»
+- AppContext -> VoyageService «subscribes»
+- AppContext -> ConflictDetectionService «subscribes»
+- AppContext -> SimulationService «starts the heartbeat, stops it on close»
