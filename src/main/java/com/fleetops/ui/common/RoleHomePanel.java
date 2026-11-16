@@ -50,14 +50,14 @@ public class RoleHomePanel extends JPanel {
         card.add(welcome);
         card.add(javax.swing.Box.createVerticalStrut(10));
 
-        JLabel what = new JLabel(Html.wrap(RoleLabels.description(user.getRole()), TEXT_WIDTH));
+        WrappedLabel what = new WrappedLabel(RoleLabels.description(user.getRole()), TEXT_WIDTH);
         what.setForeground(Theme.TEXT);
         what.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(what);
         card.add(javax.swing.Box.createVerticalStrut(14));
 
-        JLabel note = new JLabel(Html.wrap("These screens are being added; this page is shown until they are ready.",
-                TEXT_WIDTH));
+        WrappedLabel note = new WrappedLabel("These screens are being added; this page is shown until they are ready.",
+                TEXT_WIDTH);
         note.setForeground(Theme.TEXT_MUTED);
         note.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(note);

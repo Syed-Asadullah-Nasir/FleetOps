@@ -17,7 +17,7 @@ public final class ErrorDialogs {
 
     private static final Logger LOGGER = Logger.getLogger(ErrorDialogs.class.getName());
     private static final String TITLE = "FleetOps";
-    private static final int DIALOG_TEXT_WIDTH = 340;
+    private static final int DIALOG_TEXT_WIDTH = 380;
 
     private ErrorDialogs() {
     }
@@ -69,7 +69,7 @@ public final class ErrorDialogs {
     }
 
     private static void showOnEdt(Component parent, String message, int type) {
-        Runnable show = () -> JOptionPane.showMessageDialog(parent, Html.wrap(message, DIALOG_TEXT_WIDTH), TITLE, type);
+        Runnable show = () -> JOptionPane.showMessageDialog(parent, new WrappedLabel(message, DIALOG_TEXT_WIDTH), TITLE, type);
         if (SwingUtilities.isEventDispatchThread()) {
             show.run();
         } else {

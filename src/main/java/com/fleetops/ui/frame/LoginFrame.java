@@ -5,7 +5,8 @@ import com.fleetops.service.auth.AuthService;
 import com.fleetops.ui.common.Background;
 import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.ErrorMessages;
-import com.fleetops.ui.common.Html;
+import com.fleetops.ui.common.FixedWidthPanel;
+import com.fleetops.ui.common.WrappedLabel;
 import com.fleetops.ui.common.LogoBadge;
 import com.fleetops.ui.common.Theme;
 import java.awt.Component;
@@ -48,7 +49,8 @@ public class LoginFrame extends JFrame {
     private final transient Consumer<User> onLoggedIn;
     private final JTextField usernameField = new JTextField();
     private final JPasswordField passwordField = new JPasswordField();
-    private final JLabel errorLabel = new JLabel();
+    private final WrappedLabel errorLabel = new WrappedLabel(TEXT_WIDTH);
+    private final JComponent errorRow = new FixedWidthPanel(errorLabel, TEXT_WIDTH);
     private final JButton signInButton = new JButton("Sign In");
 
     /**
@@ -92,33 +94,28 @@ public class LoginFrame extends JFrame {
         card.add(centered(subtitle));
         card.add(Box.createVerticalStrut(28));
 
-        card.add(fieldLabel("USERNAME"));
-        card.add(field(usernameField));
+        card.add(row(fieldLabel("USERNAME")));
+        card.add(row(field(usernameField)));
         card.add(Box.createVerticalStrut(14));
-        card.add(fieldLabel("PASSWORD"));
-        card.add(field(passwordField));
+        card.add(row(fieldLabel("PASSWORD")));
+        card.add(row(field(passwordField)));
         card.add(Box.createVerticalStrut(14));
 
         errorLabel.setOpaque(true);
         errorLabel.setBackground(Theme.ERROR_BACKGROUND);
         errorLabel.setForeground(Theme.ERROR);
         errorLabel.setBorder(new CompoundBorder(new LineBorder(Theme.ERROR), new EmptyBorder(8, 12, 8, 12)));
-        errorLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        errorLabel.setVisible(false);
-        card.add(errorLabel);
+        errorRow.setVisible(false);
+        card.add(errorRow);
         card.add(Box.createVerticalStrut(14));
 
-        signInButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        signInButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
         signInButton.setPreferredSize(new Dimension(TEXT_WIDTH, 42));
-        signInButton.setBackground(Theme.PRIMARY);
-        signInButton.setForeground(java.awt.Color.WHITE);
         signInButton.setFont(Theme.font(Font.BOLD, 14));
-        card.add(signInButton);
+        card.add(row(signInButton));
         card.add(Box.createVerticalStrut(14));
 
-        JLabel hint = new JLabel(Html.wrap("After 5 failed attempts the account is locked for 5 minutes.", TEXT_WIDTH),
-                SwingConstants.CENTER);
+        WrappedLabel hint = new WrappedLabel("After 5 failed attempts the account is locked for 5 minutes.", TEXT_WIDTH);
+        hint.setHorizontalAlignment(SwingConstants.CENTER);
         hint.setForeground(Theme.TEXT_MUTED);
         hint.setFont(Theme.font(Font.PLAIN, 12));
         card.add(centered(hint));
@@ -130,17 +127,18 @@ public class LoginFrame extends JFrame {
         return component;
     }
 
+    private static JComponent row(JComponent component) {
+        return new FixedWidthPanel(component, TEXT_WIDTH);
+    }
+
     private static JLabel fieldLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.PLAIN, 11));
         label.setForeground(Theme.TEXT_MUTED);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
         return label;
     }
 
     private static JComponent field(JTextField field) {
-        field.setAlignmentX(Component.LEFT_ALIGNMENT);
-        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         field.setPreferredSize(new Dimension(TEXT_WIDTH, 38));
         return field;
     }
@@ -177,14 +175,14 @@ public class LoginFrame extends JFrame {
     }
 
     private void showError(String message) {
-        errorLabel.setText(Html.wrap(message, TEXT_WIDTH - 30));
-        errorLabel.setVisible(true);
+        errorLabel.setPlainText(message);
+        errorRow.setVisible(true);
         revalidate();
         repaint();
     }
 
     private void hideError() {
-        errorLabel.setVisible(false);
+        errorRow.setVisible(false);
     }
 
     /**
@@ -193,7 +191,7 @@ public class LoginFrame extends JFrame {
      * @return the text of the error banner, or an empty string if no error is shown
      */
     String shownError() {
-        return errorLabel.isVisible() ? errorLabel.getText() : "";
+        return errorRow.isVisible() ? errorLabel.getText() : "";
     }
 
     /**

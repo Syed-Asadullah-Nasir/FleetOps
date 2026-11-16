@@ -9,13 +9,13 @@ import org.junit.jupiter.api.Test;
 class HtmlTest {
 
     @Test
-    void wrapsTextAtTheGivenWidth() {
-        assertEquals("<html><body style='width: 300px'>Hello</body></html>", Html.wrap("Hello", 300));
+    void wrapsPlainTextAsHtmlWithoutAWidth() {
+        assertEquals("<html>Hello</html>", Html.body("Hello"));
     }
 
     @Test
     void escapesMarkupSoItIsShownAsText() {
-        String html = Html.wrap("a < b & c > d <b>x</b>", 100);
+        String html = Html.body("a < b & c > d <b>x</b>");
 
         assertTrue(html.contains("a &lt; b &amp; c &gt; d &lt;b&gt;x&lt;/b&gt;"));
         assertFalse(html.contains("<b>"));
@@ -23,6 +23,6 @@ class HtmlTest {
 
     @Test
     void turnsLineFeedsIntoLineBreaks() {
-        assertTrue(Html.wrap("one\ntwo", 100).contains("one<br>two"));
+        assertTrue(Html.body("one\ntwo").contains("one<br>two"));
     }
 }

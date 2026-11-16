@@ -4,7 +4,8 @@ import com.fleetops.service.auth.AdminBootstrap;
 import com.fleetops.ui.common.Background;
 import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.ErrorMessages;
-import com.fleetops.ui.common.Html;
+import com.fleetops.ui.common.FixedWidthPanel;
+import com.fleetops.ui.common.WrappedLabel;
 import com.fleetops.ui.common.LogoBadge;
 import com.fleetops.ui.common.Theme;
 import java.awt.Component;
@@ -44,7 +45,8 @@ public class FirstAdministratorDialog extends JDialog {
     private final JTextField usernameField = new JTextField();
     private final JPasswordField passwordField = new JPasswordField();
     private final JPasswordField confirmationField = new JPasswordField();
-    private final JLabel errorLabel = new JLabel();
+    private final WrappedLabel errorLabel = new WrappedLabel(TEXT_WIDTH);
+    private final JComponent errorRow = new FixedWidthPanel(errorLabel, TEXT_WIDTH);
     private final JButton createButton = new JButton("Create Administrator");
     private final JButton cancelButton = new JButton("Cancel");
     private boolean created;
@@ -109,63 +111,57 @@ public class FirstAdministratorDialog extends JDialog {
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(title);
         card.add(Box.createVerticalStrut(6));
-        JLabel intro = new JLabel(Html.wrap(
+        WrappedLabel intro = new WrappedLabel(
                 "FleetOps has no accounts yet. Choose the user name and password of the first Administrator. "
-                        + "You can create the other accounts after you sign in.", TEXT_WIDTH),
-                SwingConstants.CENTER);
+                        + "You can create the other accounts after you sign in.", TEXT_WIDTH);
+        intro.setHorizontalAlignment(SwingConstants.CENTER);
         intro.setForeground(Theme.TEXT_MUTED);
         intro.setAlignmentX(Component.CENTER_ALIGNMENT);
         card.add(intro);
         card.add(Box.createVerticalStrut(18));
 
-        card.add(fieldLabel("USERNAME"));
-        card.add(field(usernameField));
+        card.add(row(fieldLabel("USERNAME")));
+        card.add(row(field(usernameField)));
         card.add(Box.createVerticalStrut(12));
-        card.add(fieldLabel("PASSWORD"));
-        card.add(field(passwordField));
+        card.add(row(fieldLabel("PASSWORD")));
+        card.add(row(field(passwordField)));
         card.add(Box.createVerticalStrut(12));
-        card.add(fieldLabel("CONFIRM PASSWORD"));
-        card.add(field(confirmationField));
+        card.add(row(fieldLabel("CONFIRM PASSWORD")));
+        card.add(row(field(confirmationField)));
         card.add(Box.createVerticalStrut(12));
 
         errorLabel.setOpaque(true);
         errorLabel.setBackground(Theme.ERROR_BACKGROUND);
         errorLabel.setForeground(Theme.ERROR);
         errorLabel.setBorder(new CompoundBorder(new LineBorder(Theme.ERROR), new EmptyBorder(8, 12, 8, 12)));
-        errorLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        errorLabel.setVisible(false);
-        card.add(errorLabel);
+        errorRow.setVisible(false);
+        card.add(errorRow);
         card.add(Box.createVerticalStrut(12));
 
-        createButton.setBackground(Theme.PRIMARY);
-        createButton.setForeground(java.awt.Color.WHITE);
         createButton.setFont(Theme.font(Font.BOLD, 14));
         createButton.setPreferredSize(new Dimension(TEXT_WIDTH, 40));
-        createButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        createButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(createButton);
+        card.add(row(createButton));
         card.add(Box.createVerticalStrut(8));
         cancelButton.setPreferredSize(new Dimension(TEXT_WIDTH, 36));
-        cancelButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        cancelButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(cancelButton);
+        card.add(row(cancelButton));
 
         page.add(card);
         return page;
+    }
+
+    private static JComponent row(JComponent component) {
+        return new FixedWidthPanel(component, TEXT_WIDTH);
     }
 
     private static JLabel fieldLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.PLAIN, 11));
         label.setForeground(Theme.TEXT_MUTED);
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
         return label;
     }
 
     private static JComponent field(JTextField field) {
-        field.setAlignmentX(Component.LEFT_ALIGNMENT);
         field.setPreferredSize(new Dimension(TEXT_WIDTH, 36));
-        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         return field;
     }
 
@@ -177,7 +173,7 @@ public class FirstAdministratorDialog extends JDialog {
         String username = usernameField.getText();
         String password = new String(passwordField.getPassword());
         String confirmation = new String(confirmationField.getPassword());
-        errorLabel.setVisible(false);
+        errorRow.setVisible(false);
         setBusy(true);
         Background.run(() -> bootstrap.createFirstAdministrator(username, password, confirmation), result -> {
             setBusy(false);
@@ -207,8 +203,8 @@ public class FirstAdministratorDialog extends JDialog {
     }
 
     private void showError(String message) {
-        errorLabel.setText(Html.wrap(message, TEXT_WIDTH - 30));
-        errorLabel.setVisible(true);
+        errorLabel.setPlainText(message);
+        errorRow.setVisible(true);
         revalidate();
         repaint();
     }
@@ -219,7 +215,7 @@ public class FirstAdministratorDialog extends JDialog {
      * @return the text of the error banner, or an empty string if none is shown
      */
     String shownError() {
-        return errorLabel.isVisible() ? errorLabel.getText() : "";
+        return errorRow.isVisible() ? errorLabel.getText() : "";
     }
 
     /**
