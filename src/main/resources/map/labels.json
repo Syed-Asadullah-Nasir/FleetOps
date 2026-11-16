@@ -10,6 +10,6 @@
     { "text": "OMAN",             "type": "COUNTRY", "position": [22.90, 57.40] },
     { "text": "Persian Gulf",     "type": "SEA",     "position": [27.60, 50.90] },
     { "text": "Gulf of Oman",     "type": "SEA",     "position": [24.55, 58.90] },
-    { "text": "Strait of Hormuz", "type": "STRAIT",  "position": [26.90, 56.80] }
+    { "text": "Strait of Hormuz", "type": "STRAIT",  "position": [26.75, 55.75] }
   ]
 }
