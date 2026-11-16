@@ -16,5 +16,7 @@ public enum AuditEntityType {
     /** A voyage. */
     VOYAGE,
     /** A restricted area. */
-    RESTRICTED_AREA;
+    RESTRICTED_AREA,
+    /** A settings snapshot; entries for a restore from a file use the id 0. */
+    SETTINGS_SNAPSHOT;
 }

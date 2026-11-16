@@ -10,6 +10,7 @@ Every change to the tables after the Phase 1 schema, as the `ALTER TABLE` statem
 |---|---|---|---|---|
 | M001 | 6 (`feature/fleet-data-import`, PR #8) | Vessel and port codes; unknown fuel values and country allowed | `ebd63dc` | Applied (confirmed by the user on 2026-11-15) |
 | M002 | 13 (`feature/simulation-clock`, PR #15) | Time of the last position change | `def4fdd` | Applied (confirmed by the user on 2026-11-15 with `DESCRIBE vessels`) |
+| M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | `41f8060` | Applied (confirmed by the user on 2026-11-16 with `SHOW COLUMNS FROM audit_log`) |
 
 ## M001: vessel and port codes, nullable unknown values (row 6)
 
@@ -39,3 +40,16 @@ ALTER TABLE vessels ADD COLUMN position_updated_at DATETIME NULL AFTER heading_d
 ```
 
 **Status:** applied on the local database. The user ran the statement and confirmed the column with `DESCRIBE vessels` on 2026-11-15.
+
+## M003: audit entity type for settings snapshots (row 15)
+
+A snapshot restore is written to the audit log (NFR-13 and the row 14 follow-up). The restore needs its own kind of record, so `SETTINGS_SNAPSHOT` is added to the `audit_log.entity_type` ENUM. `entity_id` is the snapshot id; a restore from an exported file has no stored snapshot and uses 0. The statement lists every existing value in the same order and adds the new one at the end, so existing rows stay valid.
+
+```sql
+ALTER TABLE audit_log MODIFY COLUMN entity_type
+    ENUM('USER', 'ALERT', 'INCIDENT', 'ASSISTANCE_REQUEST', 'VOYAGE', 'RESTRICTED_AREA', 'SETTINGS_SNAPSHOT') NOT NULL;
+```
+
+Check it with `SHOW COLUMNS FROM audit_log LIKE 'entity_type';`: the type must list all seven values.
+
+**Status:** applied on the local database. The user ran the statement in Workbench and confirmed on 2026-11-16 that `SHOW COLUMNS FROM audit_log LIKE 'entity_type';` lists all seven values. Claude Code did not run it.

@@ -27,6 +27,7 @@ import com.fleetops.repository.hibernate.HibernateAlertRepository;
 import com.fleetops.repository.hibernate.HibernateIncidentRepository;
 import com.fleetops.repository.hibernate.HibernateVoyageRepository;
 import com.fleetops.repository.jdbc.DatabaseManager;
+import com.fleetops.repository.jdbc.JdbcAuditLogRepository;
 import com.fleetops.repository.jdbc.JdbcReportRepository;
 import com.fleetops.repository.jdbc.JdbcSettingsRepository;
 import com.fleetops.repository.jdbc.JdbcUnitOfWork;
@@ -94,7 +95,8 @@ class ReportsSnapshotsIntegrationTest {
         reportService = new ReportService(reports, new HibernateVoyageRepository(db.sessionFactory()),
                 new HibernateAlertRepository(db.sessionFactory()), new HibernateIncidentRepository(db.sessionFactory()),
                 auth);
-        settingsService = new SettingsService(settings, reports, new JdbcUnitOfWork(manager), auth);
+        settingsService = new SettingsService(settings, reports, new JdbcUnitOfWork(manager), auth,
+                new AuditService(new JdbcAuditLogRepository(manager), auth));
     }
 
     @Test

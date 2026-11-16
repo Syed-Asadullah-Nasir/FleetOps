@@ -248,7 +248,7 @@ CREATE TABLE system_settings (
 CREATE TABLE audit_log (
     audit_id    INT AUTO_INCREMENT,
     user_id     INT         NOT NULL,
-    entity_type ENUM('USER', 'ALERT', 'INCIDENT', 'ASSISTANCE_REQUEST', 'VOYAGE', 'RESTRICTED_AREA') NOT NULL,
+    entity_type ENUM('USER', 'ALERT', 'INCIDENT', 'ASSISTANCE_REQUEST', 'VOYAGE', 'RESTRICTED_AREA', 'SETTINGS_SNAPSHOT') NOT NULL,
     entity_id   INT         NOT NULL,
     action      VARCHAR(40) NOT NULL,
     old_value   VARCHAR(60) NULL,
