@@ -93,9 +93,7 @@ public class UserService {
         if (user.getRole() == null) {
             throw new ValidationException("role", "Please choose a role.");
         }
-        if (password == null || password.isBlank()) {
-            throw new ValidationException("password", "Please enter a password.");
-        }
+        AccountRules.requirePassword(password);
         requireFreeUsername(username, 0);
         String passwordHash = hasher.hash(password);
         return work.inTransaction(() -> {
@@ -257,14 +255,7 @@ public class UserService {
     }
 
     private static String requireText(String value, String field, String label, int maxLength) {
-        if (value == null || value.isBlank()) {
-            throw new ValidationException(field, label + " is required.");
-        }
-        String trimmed = value.trim();
-        if (trimmed.length() > maxLength) {
-            throw new ValidationException(field, label + " can have at most " + maxLength + " characters.");
-        }
-        return trimmed;
+        return AccountRules.requireText(value, field, label, maxLength);
     }
 
     private static boolean isActiveAdministrator(User user) {
