@@ -506,19 +506,19 @@ The `user` parameters were dropped: the services take the logged-in user from `A
 
 ---
 
-## Row 14: reports and settings snapshots (`feature/reports-snapshots`)
+## Row 14: reports and settings snapshots (`feature/reports-snapshots`, PR #17)
 
 ### Tables and columns
 None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` already had everything this row needs. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
 
-### Changed signatures (catalog not updated yet)
+### Changed signatures (catalog updated in `ba710a1`)
 
 | Class | Phase 1 | Now |
 |---|---|---|
 | `SettingsService` | `+restoreSnapshot(snapshotId: int): void` | `+restoreSnapshot(snapshotId: int, confirmed: boolean): void`. FR-64 asks for a confirmation; the service refuses with a `ValidationException` (field `confirmed`) until it is called with `true`, and only after the snapshot passed every check. |
 | `ReportService` | `+generate(type: String, parameters: Map): Report` | The map is `Map<String, String>`: `voyageId`, or `from` and `to` as `yyyy-MM-dd`. The other two Phase 1 methods are unchanged. |
 
-### New members (catalog not updated yet)
+### New members (catalog updated in `ba710a1`)
 - **`ReportService`:**
   - Constants `TYPE_VOYAGE = "VOYAGE"`, `TYPE_PERIOD = "PERIOD"`, `PARAM_VOYAGE_ID`, `PARAM_FROM`, `PARAM_TO`.
   - `+listReports(): List<Report>` (newest first), `+open(report: Report): ReportData`, `+exportReport(report: Report, file: Path): void`, `+importReport(file: Path): ReportData`.
@@ -527,7 +527,7 @@ None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` alrea
   - `+listSnapshots(): List<SettingsSnapshot>` (newest first), `+exportSnapshot(snapshotId: int, file: Path): void`, `+restoreFromFile(file: Path, confirmed: boolean): void`.
 - **`AlertService`:** `+checkThreshold(type: AlertType, threshold: Double): Double` was private and is now `public static`, so a restored snapshot uses the same ranges as a new rule.
 
-### New classes (not in the catalog)
+### New classes (catalog updated in `ba710a1`, except the test support classes)
 
 | Class | Package | Purpose |
 |---|---|---|
@@ -537,7 +537,7 @@ None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` alrea
 | `JdbcUnitOfWork` | `repository.jdbc` | `UnitOfWork` for the JDBC repositories, built on `DatabaseManager.begin/commit/rollback`. |
 | Test support only | `src/test` | `ListRepository`, `FakeReportRepository`, `FakeVoyageRepository`, `FakeAlertRepository`, `FakeIncidentRepository`, `FakeSettingsRepository`. |
 
-### Relationship arrows (catalog not updated yet)
+### Relationship arrows (catalog updated in `ba710a1`)
 - Kept: `ReportService -> ReportRepository`, `SettingsService -> SettingsRepository`, `Report -> Serializable`, `SettingsSnapshot -> Serializable`. The two entities are still serializable with a fixed UID, but the bytes in `payload` are a `ReportData` or `SettingsData`, not the entity.
 - Added: `ReportService -> VoyageRepository`, `-> AlertRepository`, `-> IncidentRepository`, `-> AuthService`, `-> SerialCodec`.
 - Added: `SettingsService -> ReportRepository` (snapshots are stored there, as in Phase 1 `JdbcReportRepository.saveSnapshot`), `-> UnitOfWork`, `-> AuthService`, `-> SerialCodec`, and `-> AlertService`, `PositionCheck`, `FuelService`, `VesselService` for the ranges.
