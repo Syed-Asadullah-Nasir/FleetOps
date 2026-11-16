@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 16 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17 and row 15 is PR #18; rows 14 to 16 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 16 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18 and row 16 is PR #19; rows 14 to 16 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
@@ -619,7 +619,7 @@ NFR-13 says: "Overrides, alert actions, incident status changes and account chan
 
 ---
 
-## Row 16: UI shell and login (`feature/ui-shell-login`)
+## Row 16: UI shell and login (`feature/ui-shell-login`, PR #19)
 
 ### Tables and columns
 None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
