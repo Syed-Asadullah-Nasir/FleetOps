@@ -1,11 +1,14 @@
 package com.fleetops.service.auth;
 
+import com.fleetops.domain.enums.AuditEntityType;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
 import com.fleetops.exception.ValidationException;
+import com.fleetops.repository.UnitOfWork;
 import com.fleetops.repository.UserRepository;
 import com.fleetops.security.AccessControl;
 import com.fleetops.security.PasswordHasher;
+import com.fleetops.service.admin.AuditService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -15,8 +18,10 @@ import java.util.Objects;
  * method checks the role itself, so the rule holds even if a screen shows a button it should not
  * (NFR-11).
  *
- * <p>Passwords are hashed before they are stored (NFR-10). Changes to accounts are not written to
- * the audit log yet; the audit hooks come with the audit service.
+ * <p>Passwords are hashed before they are stored (NFR-10). Every change to an account (create, update,
+ * role change, deactivate, activate) is written to the audit log with the Administrator and the time
+ * (NFR-13), in the same transaction as the change (NFR-07). A password, plain or hashed, is never
+ * written to the audit log.
  */
 public class UserService {
 
@@ -26,9 +31,29 @@ public class UserService {
     /** Longest allowed full name; the same as the database column. */
     public static final int MAX_FULL_NAME_LENGTH = 100;
 
+    /** Audit action for a new account. */
+    static final String ACTION_CREATE = "CREATE";
+
+    /** Audit action for a changed user name or full name. */
+    static final String ACTION_UPDATE = "UPDATE";
+
+    /** Audit action for a changed role. */
+    static final String ACTION_ROLE_CHANGE = "ROLE_CHANGE";
+
+    /** Audit action for a deactivated account. */
+    static final String ACTION_DEACTIVATE = "DEACTIVATE";
+
+    /** Audit action for an activated account. */
+    static final String ACTION_ACTIVATE = "ACTIVATE";
+
+    private static final String STATE_ACTIVE = "ACTIVE";
+    private static final String STATE_INACTIVE = "INACTIVE";
+
     private final UserRepository users;
     private final PasswordHasher hasher;
     private final AuthService auth;
+    private final AuditService audit;
+    private final UnitOfWork work;
 
     /**
      * Creates the service.
@@ -36,11 +61,16 @@ public class UserService {
      * @param users where accounts are stored
      * @param hasher hashes new passwords
      * @param auth tells who is logged in
+     * @param audit records the account changes (NFR-13)
+     * @param work saves an account change and its audit entry in one transaction (NFR-07)
      */
-    public UserService(UserRepository users, PasswordHasher hasher, AuthService auth) {
+    public UserService(UserRepository users, PasswordHasher hasher, AuthService auth, AuditService audit,
+            UnitOfWork work) {
         this.users = Objects.requireNonNull(users, "users");
         this.hasher = Objects.requireNonNull(hasher, "hasher");
         this.auth = Objects.requireNonNull(auth, "auth");
+        this.audit = Objects.requireNonNull(audit, "audit");
+        this.work = Objects.requireNonNull(work, "work");
     }
 
     /**
@@ -56,7 +86,7 @@ public class UserService {
      * @throws ValidationException if a field is missing or too long, or the user name is taken
      */
     public User createUser(User user, String password) {
-        requireAdministrator();
+        User actor = requireAdministrator();
         Objects.requireNonNull(user, "user");
         String username = requireText(user.getUsername(), "username", "A user name", MAX_USERNAME_LENGTH);
         String fullName = requireText(user.getFullName(), "fullName", "A full name", MAX_FULL_NAME_LENGTH);
@@ -67,7 +97,12 @@ public class UserService {
             throw new ValidationException("password", "Please enter a password.");
         }
         requireFreeUsername(username, 0);
-        return users.save(new User(username, hasher.hash(password), fullName, user.getRole()));
+        String passwordHash = hasher.hash(password);
+        return work.inTransaction(() -> {
+            User saved = users.save(new User(username, passwordHash, fullName, user.getRole()));
+            audit.record(actor, AuditEntityType.USER, saved.getUserId(), ACTION_CREATE, null, saved.getRole().name());
+            return saved;
+        });
     }
 
     /**
@@ -83,14 +118,22 @@ public class UserService {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
      */
     public User updateUser(int userId, String username, String fullName) {
-        requireAdministrator();
+        User actor = requireAdministrator();
         String newUsername = requireText(username, "username", "A user name", MAX_USERNAME_LENGTH);
         String newFullName = requireText(fullName, "fullName", "A full name", MAX_FULL_NAME_LENGTH);
         User target = load(userId);
         requireFreeUsername(newUsername, userId);
+        String before = describe(target);
         target.setUsername(newUsername);
         target.setFullName(newFullName);
-        return users.save(target);
+        String after = describe(target);
+        return work.inTransaction(() -> {
+            User saved = users.save(target);
+            if (!before.equals(after)) {
+                audit.record(actor, AuditEntityType.USER, userId, ACTION_UPDATE, before, after);
+            }
+            return saved;
+        });
     }
 
     /**
@@ -118,8 +161,13 @@ public class UserService {
         if (isActiveAdministrator(target) && activeAdministrators() <= 1) {
             throw new ValidationException("role", "At least one active Administrator must remain.");
         }
+        Role before = target.getRole();
         target.setRole(role);
-        users.save(target);
+        work.inTransaction(() -> {
+            users.save(target);
+            audit.record(actor, AuditEntityType.USER, userId, ACTION_ROLE_CHANGE, before.name(), role.name());
+            return null;
+        });
     }
 
     /**
@@ -145,7 +193,11 @@ public class UserService {
             throw new ValidationException("active", "At least one active Administrator must remain.");
         }
         target.setActive(false);
-        users.save(target);
+        work.inTransaction(() -> {
+            users.save(target);
+            audit.record(actor, AuditEntityType.USER, userId, ACTION_DEACTIVATE, STATE_ACTIVE, STATE_INACTIVE);
+            return null;
+        });
     }
 
     /**
@@ -158,13 +210,17 @@ public class UserService {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
      */
     public void activate(int userId) {
-        requireAdministrator();
+        User actor = requireAdministrator();
         User target = load(userId);
         if (target.isActive()) {
             return;
         }
         target.setActive(true);
-        users.save(target);
+        work.inTransaction(() -> {
+            users.save(target);
+            audit.record(actor, AuditEntityType.USER, userId, ACTION_ACTIVATE, STATE_INACTIVE, STATE_ACTIVE);
+            return null;
+        });
     }
 
     /**
@@ -179,6 +235,10 @@ public class UserService {
         return users.findAll().stream()
                 .sorted(Comparator.comparing(User::getUsername, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    private static String describe(User user) {
+        return user.getUsername() + " (" + user.getFullName() + ")";
     }
 
     private User requireAdministrator() {

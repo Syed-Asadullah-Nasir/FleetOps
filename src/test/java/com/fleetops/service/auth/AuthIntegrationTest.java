@@ -12,8 +12,11 @@ import com.fleetops.exception.AuthenticationException;
 import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.repository.TestDatabase;
+import com.fleetops.repository.hibernate.HibernateAuditLogRepository;
+import com.fleetops.repository.hibernate.HibernateUnitOfWork;
 import com.fleetops.repository.hibernate.HibernateUserRepository;
 import com.fleetops.security.PasswordHasher;
+import com.fleetops.service.admin.AuditService;
 import java.sql.SQLException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,11 @@ class AuthIntegrationTest {
         users.save(new User("ada", hasher.hash("ada-pw"), "Ada Admin", Role.ADMINISTRATOR));
     }
 
+    private UserService newUserService(AuthService auth) {
+        AuditService audit = new AuditService(new HibernateAuditLogRepository(db.sessionFactory()), auth);
+        return new UserService(users, hasher, auth, audit, new HibernateUnitOfWork(db.sessionFactory()));
+    }
+
     private AuthService newAuthService() {
         return new AuthService(users, hasher);
     }
@@ -39,7 +47,7 @@ class AuthIntegrationTest {
     @Test
     void anAdministratorCreatesAnAccountThatCanThenLogInAfterARestart() {
         AuthService auth = newAuthService();
-        UserService service = new UserService(users, hasher, auth);
+        UserService service = newUserService(auth);
         auth.login("ada", "ada-pw");
 
         service.createUser(new User("dina", "x", "Dina Dispatcher", Role.DISPATCHER), "dina-pw");
@@ -83,7 +91,7 @@ class AuthIntegrationTest {
     @Test
     void aDeactivatedAccountCannotLogInAndCanAfterItIsActivatedAgain() {
         AuthService auth = newAuthService();
-        UserService service = new UserService(users, hasher, auth);
+        UserService service = newUserService(auth);
         auth.login("ada", "ada-pw");
         User dina = service.createUser(new User("dina", "x", "Dina", Role.DISPATCHER), "dina-pw");
         service.deactivate(dina.getUserId());
@@ -98,7 +106,7 @@ class AuthIntegrationTest {
     @Test
     void theLastActiveAdministratorStaysEvenWithTheRealRepository() {
         AuthService auth = newAuthService();
-        UserService service = new UserService(users, hasher, auth);
+        UserService service = newUserService(auth);
         auth.login("ada", "ada-pw");
         User ben = service.createUser(new User("ben", "x", "Ben Admin", Role.ADMINISTRATOR), "ben-pw");
 
@@ -111,7 +119,7 @@ class AuthIntegrationTest {
     @Test
     void twoAdministratorsEditingTheSameAccountAtOnceGetAConflictForTheSecondSave() {
         AuthService auth = newAuthService();
-        UserService service = new UserService(users, hasher, auth);
+        UserService service = newUserService(auth);
         auth.login("ada", "ada-pw");
         User dina = service.createUser(new User("dina", "x", "Dina", Role.DISPATCHER), "dina-pw");
         User staleCopy = users.findById(dina.getUserId()).orElseThrow();
@@ -126,7 +134,7 @@ class AuthIntegrationTest {
     @Test
     void anOperatorFromTheRealDatabaseIsRefusedTheUserList() {
         AuthService auth = newAuthService();
-        UserService service = new UserService(users, hasher, auth);
+        UserService service = newUserService(auth);
         auth.login("ada", "ada-pw");
         service.createUser(new User("omar", "x", "Omar", Role.VESSEL_OPERATOR), "omar-pw");
         auth.logout();

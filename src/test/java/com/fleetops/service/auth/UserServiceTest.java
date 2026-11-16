@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
@@ -13,9 +16,12 @@ import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.AuthenticationException;
 import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
+import com.fleetops.repository.UnitOfWork;
 import com.fleetops.security.PasswordHasher;
+import com.fleetops.service.admin.AuditService;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +31,8 @@ class UserServiceTest {
     private FakeUserRepository users;
     private AuthService auth;
     private UserService service;
+    private AuditService audit;
+    private UnitOfWork work;
     private User ada;
     private User dina;
     private User omar;
@@ -33,7 +41,10 @@ class UserServiceTest {
     void setUp() {
         users = new FakeUserRepository();
         auth = new AuthService(users, hasher);
-        service = new UserService(users, hasher, auth);
+        audit = mock(AuditService.class);
+        work = mock(UnitOfWork.class);
+        when(work.inTransaction(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        service = new UserService(users, hasher, auth, audit, work);
         ada = users.add(new User("ada", hasher.hash("ada-pw"), "Ada Admin", Role.ADMINISTRATOR));
         dina = users.add(new User("dina", hasher.hash("dina-pw"), "Dina Dispatcher", Role.DISPATCHER));
         omar = users.add(new User("omar", hasher.hash("omar-pw"), "Omar Operator", Role.VESSEL_OPERATOR));
@@ -341,9 +352,11 @@ class UserServiceTest {
 
     @Test
     void constructorArgumentsAreRequired() {
-        assertThrows(NullPointerException.class, () -> new UserService(null, hasher, auth));
-        assertThrows(NullPointerException.class, () -> new UserService(users, null, auth));
-        assertThrows(NullPointerException.class, () -> new UserService(users, hasher, null));
+        assertThrows(NullPointerException.class, () -> new UserService(null, hasher, auth, audit, work));
+        assertThrows(NullPointerException.class, () -> new UserService(users, null, auth, audit, work));
+        assertThrows(NullPointerException.class, () -> new UserService(users, hasher, null, audit, work));
+        assertThrows(NullPointerException.class, () -> new UserService(users, hasher, auth, null, work));
+        assertThrows(NullPointerException.class, () -> new UserService(users, hasher, auth, audit, null));
     }
 
     private static void assertField(String field, org.junit.jupiter.api.function.Executable action) {
