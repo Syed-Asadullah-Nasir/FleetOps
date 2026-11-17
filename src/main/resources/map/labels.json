@@ -1,0 +1,15 @@
+{
+  "description": "Place names drawn on the live map. Shipped with FleetOps, so the map needs no internet (NFR-26). Positions are [lat, lng] in decimal degrees, like the fleet file (NFR-25).",
+  "labels": [
+    { "text": "IRAN",             "type": "COUNTRY", "position": [28.90, 53.20] },
+    { "text": "SAUDI ARABIA",     "type": "COUNTRY", "position": [25.30, 49.20] },
+    { "text": "KUWAIT",           "type": "COUNTRY", "position": [29.25, 47.80] },
+    { "text": "QATAR",            "type": "COUNTRY", "position": [24.95, 51.20] },
+    { "text": "BAHRAIN",          "type": "COUNTRY", "position": [25.95, 50.55] },
+    { "text": "U.A.E.",           "type": "COUNTRY", "position": [23.90, 54.30] },
+    { "text": "OMAN",             "type": "COUNTRY", "position": [22.90, 57.40] },
+    { "text": "Persian Gulf",     "type": "SEA",     "position": [27.60, 50.90] },
+    { "text": "Gulf of Oman",     "type": "SEA",     "position": [24.55, 58.90] },
+    { "text": "Strait of Hormuz", "type": "STRAIT",  "position": [26.75, 55.75] }
+  ]
+}

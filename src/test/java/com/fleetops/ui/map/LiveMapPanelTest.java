@@ -1,0 +1,445 @@
+package com.fleetops.ui.map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fleetops.domain.enums.AlertSeverity;
+import com.fleetops.domain.enums.AlertType;
+import com.fleetops.domain.enums.RiskLevel;
+import com.fleetops.domain.enums.VesselStatus;
+import com.fleetops.domain.enums.VoyageStatus;
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.exception.FleetOpsException;
+import com.fleetops.observer.FleetEvent;
+import com.fleetops.observer.FleetEventListener;
+import com.fleetops.observer.FleetEventPublisher;
+import com.fleetops.observer.FleetEventType;
+import com.fleetops.service.fleet.MapSnapshot;
+import com.fleetops.service.fleet.MapSnapshot.AlertMark;
+import com.fleetops.service.fleet.MapSnapshot.PortMark;
+import com.fleetops.service.fleet.MapSnapshot.RouteLine;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import com.fleetops.service.fleet.MapSnapshot.VesselState;
+import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The live map panel: modes (FR-17, FR-23, FR-55), drawing (FR-22, FR-53, FR-54), live updates
+ * (NFR-02, NFR-03) and its subscription. Runs without a window; painting goes into an image.
+ */
+class LiveMapPanelTest {
+
+    private static final int WIDTH = 1280;
+    private static final int HEIGHT = 800;
+    private static final List<GeoPoint> WATER = List.of(new GeoPoint(29.8, 48.6), new GeoPoint(26.3, 55.0),
+            new GeoPoint(26.5, 56.4), new GeoPoint(25.0, 60.0), new GeoPoint(22.5, 60.0), new GeoPoint(24.5, 57.2),
+            new GeoPoint(24.8, 53.0), new GeoPoint(29.5, 48.3));
+    private static final ZoneShape ZONE = new ZoneShape(1, "Red Zone", "Strait closed", RiskLevel.HIGH,
+            List.of(new GeoPoint(26.0, 56.0), new GeoPoint(26.0, 56.8), new GeoPoint(26.8, 56.8), new GeoPoint(26.8, 56.0)));
+    private static final PortMark MUSCAT = new PortMark(7, "MCT-1", "Muscat", new GeoPoint(23.6, 58.6));
+
+    private final AtomicReference<MapSnapshot> data = new AtomicReference<>(MapSnapshot.empty());
+    private final AtomicInteger loads = new AtomicInteger();
+    private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
+    private final List<Object> events = Collections.synchronizedList(new ArrayList<>());
+    private LiveMapPanel panel;
+
+    private final MapDataSource source = () -> {
+        loads.incrementAndGet();
+        RuntimeException e = failure.get();
+        if (e != null) {
+            throw e;
+        }
+        return data.get();
+    };
+
+    private final MapListener recorder = new MapListener() {
+        @Override
+        public void vesselSelected(VesselMark vessel) {
+            events.add(vessel == null ? "deselected" : "selected " + vessel.vesselId());
+        }
+
+        @Override
+        public void pointPicked(GeoPoint point) {
+            events.add(point);
+        }
+
+        @Override
+        public void polygonChanged(List<GeoPoint> corners) {
+            events.add("changed " + corners.size());
+        }
+
+        @Override
+        public void polygonClosed(List<GeoPoint> corners) {
+            events.add("closed " + corners.size());
+        }
+    };
+
+    static VesselMark vessel(int id, double lat, double lng, VesselState state, AlertMark... alerts) {
+        return new VesselMark(id, "MV-" + id, "Vessel " + id, new GeoPoint(lat, lng), 12, 90, 5000,
+                VesselStatus.ON_VOYAGE, state, 7, "Muscat", VoyageStatus.IN_TRANSIT, List.of(alerts));
+    }
+
+    static MapSnapshot snapshot(List<VesselMark> vessels) {
+        List<RouteLine> routes = vessels.isEmpty() ? List.of()
+                : List.of(new RouteLine(10, vessels.get(0).vesselId(),
+                        List.of(vessels.get(0).position(), new GeoPoint(25.5, 57.0), MUSCAT.location()), 2, 210));
+        return new MapSnapshot(WATER, List.of(MUSCAT), vessels, routes, List.of(ZONE));
+    }
+
+    /** Fifteen vessels spread over the water, like the TA's data. */
+    static List<VesselMark> fleet() {
+        List<VesselMark> list = new ArrayList<>();
+        VesselState[] states = VesselState.values();
+        for (int i = 0; i < 15; i++) {
+            double t = i / 14.0;
+            list.add(vessel(i + 1, 28.8 - t * 4.2, 49.5 + t * 9.0, states[i % states.length],
+                    i % 4 == 0 ? new AlertMark[] {new AlertMark(AlertType.LOW_FUEL, AlertSeverity.WARNING, "Low fuel")}
+                            : new AlertMark[0]));
+        }
+        return list;
+    }
+
+    @BeforeEach
+    void setUp() throws Exception {
+        onEdt(() -> {
+            panel = new LiveMapPanel(source, null);
+            panel.setSize(WIDTH, HEIGHT);
+            panel.doLayout();
+            panel.addMapListener(recorder);
+        });
+    }
+
+    private static void onEdt(Runnable work) throws Exception {
+        if (SwingUtilities.isEventDispatchThread()) {
+            work.run();
+        } else {
+            SwingUtilities.invokeAndWait(work);
+        }
+    }
+
+    private void show(MapSnapshot snapshot) throws Exception {
+        onEdt(() -> panel.apply(snapshot, List.of()));
+    }
+
+    private BufferedImage paint() throws Exception {
+        BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+        onEdt(() -> {
+            Graphics2D g = image.createGraphics();
+            try {
+                panel.paint(g);
+            } finally {
+                g.dispose();
+            }
+        });
+        return image;
+    }
+
+    private Point screen(GeoPoint p) {
+        MapViewport vp = panel.viewport();
+        return new Point((int) Math.round(vp.screenX(p.lng())), (int) Math.round(vp.screenY(p.lat())));
+    }
+
+    private CountDownLatch awaitLoad() {
+        CountDownLatch latch = new CountDownLatch(1);
+        panel.setAfterApply(latch::countDown);
+        return latch;
+    }
+
+    // --- modes ---------------------------------------------------------------------------------------
+
+    @Test
+    void viewModeClickSelectsTheVesselAndShowsItsDetails() throws Exception {
+        show(snapshot(List.of(vessel(1, 25.5, 54.0, VesselState.NORMAL), vessel(2, 26.0, 52.0, VesselState.NORMAL))));
+        Point p = screen(new GeoPoint(25.5, 54.0));
+
+        onEdt(() -> panel.clickAt(p.x + 5, p.y - 4, 1));
+
+        assertEquals(1, panel.getSelectedVessel().vesselId());
+        assertEquals(List.of("selected 1"), events);
+        BufferedImage image = paint();
+        assertNotNull(image, "the details card paints without error (FR-55)");
+
+        onEdt(() -> panel.clickAt(5, HEIGHT / 2.0, 1));
+        assertNull(panel.getSelectedVessel());
+        onEdt(() -> panel.clickAt(p.x, p.y, 1));
+        onEdt(() -> panel.pressKey(KeyEvent.VK_ESCAPE));
+        assertEquals(List.of("selected 1", "deselected", "selected 1", "deselected"), events);
+    }
+
+    @Test
+    void pickPointModeReportsTheClickedPosition() throws Exception {
+        show(snapshot(List.of()));
+        onEdt(() -> panel.setMode(MapMode.PICK_POINT));
+
+        onEdt(() -> panel.clickAt(640, 400, 1));
+
+        GeoPoint expected = panel.viewport().toGeo(640, 400);
+        assertEquals(List.of(expected), events);
+        assertEquals(expected, panel.getPickedPoint());
+        assertEquals(expected, panel.toGeoPoint(new Point(640, 400)));
+        onEdt(() -> panel.pressKey(KeyEvent.VK_ESCAPE));
+        assertNull(panel.getPickedPoint());
+    }
+
+    @Test
+    void drawPolygonAddsCornersClosesOnDoubleClickAndBackspaceRemoves() throws Exception {
+        show(snapshot(List.of()));
+        onEdt(() -> panel.setMode(MapMode.DRAW_POLYGON));
+
+        onEdt(() -> {
+            panel.clickAt(500, 300, 1);
+            panel.clickAt(600, 300, 1);
+            panel.clickAt(2, 2, 2);
+        });
+        assertFalse(panel.isDraftClosed(), "two corners cannot be closed");
+        onEdt(() -> {
+            panel.clickAt(600, 400, 1);
+            panel.clickAt(600, 400, 2);
+        });
+
+        assertTrue(panel.isDraftClosed());
+        assertEquals(3, panel.getDraftPolygon().size());
+        assertEquals(List.of("changed 1", "changed 2", "changed 3", "closed 3"), events);
+        paint();
+
+        onEdt(() -> panel.clickAt(700, 500, 1));
+        assertEquals(3, panel.getDraftPolygon().size(), "a closed polygon takes no more corners");
+        onEdt(() -> panel.pressKey(KeyEvent.VK_BACK_SPACE));
+        assertFalse(panel.isDraftClosed());
+        assertEquals(2, panel.getDraftPolygon().size());
+        onEdt(() -> panel.pressKey(KeyEvent.VK_ESCAPE));
+        assertTrue(panel.getDraftPolygon().isEmpty());
+    }
+
+    @Test
+    void switchingModeClearsTheDrawing() throws Exception {
+        show(snapshot(List.of()));
+        onEdt(() -> {
+            panel.setMode(MapMode.DRAW_POLYGON);
+            panel.clickAt(500, 300, 1);
+            panel.setMode(MapMode.VIEW);
+        });
+        assertTrue(panel.getDraftPolygon().isEmpty());
+        assertEquals(MapMode.VIEW, panel.getMode());
+        assertEquals("changed 0", events.get(events.size() - 1));
+    }
+
+    @Test
+    void editingStartsFromAnExistingPolygon() throws Exception {
+        onEdt(() -> panel.setDraftPolygon(ZONE.corners(), true));
+        assertEquals(ZONE.corners(), panel.getDraftPolygon());
+        assertTrue(panel.isDraftClosed());
+    }
+
+    // --- drawing ---------------------------------------------------------------------------------------
+
+    @Test
+    void waterAndVesselsAreDrawnInTheirColours() throws Exception {
+        show(snapshot(List.of(vessel(1, 25.5, 54.0, VesselState.ROUTE_BLOCKED), vessel(2, 26.6, 53.0,
+                VesselState.HELP_REQUESTED))));
+
+        BufferedImage image = paint();
+
+        Point water = screen(new GeoPoint(25.2, 55.8));
+        assertEquals(MapStyle.WATER.getRGB(), image.getRGB(water.x, water.y));
+        Point blocked = screen(new GeoPoint(25.5, 54.0));
+        assertEquals(MapStyle.VESSEL_BLOCKED.getRGB(), image.getRGB(blocked.x, blocked.y));
+        Point help = screen(new GeoPoint(26.6, 53.0));
+        assertEquals(MapStyle.VESSEL_HELP.getRGB(), image.getRGB(help.x, help.y));
+        Point land = screen(new GeoPoint(29.0, 55.0));
+        assertTrue(close(MapStyle.LAND.getRGB(), image.getRGB(land.x, land.y)), "land, possibly under a grid line");
+    }
+
+    /** Whether two colours differ by at most 30 in each channel (anti-aliased grid lines blend in). */
+    private static boolean close(int expected, int actual) {
+        for (int shift = 0; shift <= 16; shift += 8) {
+            if (Math.abs(((expected >> shift) & 0xFF) - ((actual >> shift) & 0xFF)) > 30) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Test
+    void tooltipNamesTheAreaAndItsRiskLevel() throws Exception {
+        show(snapshot(List.of()));
+        Point inside = screen(new GeoPoint(26.4, 56.4));
+        MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
+
+        assertEquals("Red Zone · High risk: Strait closed", panel.getToolTipText(hover));
+    }
+
+    @Test
+    void emptySystemShowsAPlainMessage() throws Exception {
+        show(MapSnapshot.empty());
+        assertEquals(LiveMapPanel.NO_DATA_MESSAGE, panel.message());
+        paint();
+    }
+
+    // --- NFR-02 --------------------------------------------------------------------------------------
+
+    @Test
+    void paintingFifteenVesselsOnTheCachedBackgroundIsFast() throws Exception {
+        show(snapshot(fleet()));
+        paint();
+        int builds = panel.backgroundBuilds();
+
+        long start = System.nanoTime();
+        for (int i = 0; i < 20; i++) {
+            paint();
+        }
+        long averageMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) / 20;
+
+        assertEquals(builds, panel.backgroundBuilds(), "the background is drawn once and reused");
+        assertTrue(averageMs < 100, "one frame took " + averageMs + " ms on average; NFR-02 allows 1 s per change");
+    }
+
+    @Test
+    void refreshAfterAnEventRepaintsOnlyTheChangedVessels() throws Exception {
+        List<Rectangle> repaints = Collections.synchronizedList(new ArrayList<>());
+        onEdt(() -> {
+            panel = new LiveMapPanel(source, null) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public void repaint(long tm, int x, int y, int width, int height) {
+                    repaints.add(new Rectangle(x, y, width, height));
+                }
+            };
+            panel.setSize(WIDTH, HEIGHT);
+            panel.doLayout();
+        });
+        List<VesselMark> before = fleet();
+        onEdt(() -> panel.apply(snapshot(before), MapLabels.bundled()));
+        paint();
+        List<VesselMark> after = new ArrayList<>(before);
+        VesselMark moved = before.get(7);
+        after.set(7, vessel(moved.vesselId(), moved.position().lat() + 0.05, moved.position().lng() + 0.05,
+                moved.state()));
+        data.set(snapshot(after));
+        repaints.clear();
+        CountDownLatch loaded = awaitLoad();
+
+        Thread clock = new Thread(() -> panel.onEvent(new FleetEvent(FleetEventType.VESSEL_MOVED, "MV-8")));
+        clock.start();
+        assertTrue(loaded.await(5, TimeUnit.SECONDS), "the event led to a reload");
+
+        assertFalse(repaints.isEmpty());
+        Rectangle area = new Rectangle(screen(moved.position()));
+        area.add(screen(after.get(7).position()));
+        area.grow(40, 40);
+        for (Rectangle r : repaints) {
+            assertTrue(area.contains(r), r + " lies outside the moved vessel's area " + area);
+        }
+        Point untouched = screen(before.get(0).position());
+        assertTrue(repaints.stream().noneMatch(r -> r.contains(untouched)), "other vessels are not repainted");
+    }
+
+    // --- events and loading -----------------------------------------------------------------------------
+
+    @Test
+    void panelSubscribesWhenShownAndUnsubscribesWhenRemoved() throws Exception {
+        RecordingPublisher publisher = new RecordingPublisher();
+        onEdt(() -> {
+            panel = new LiveMapPanel(source, publisher);
+            panel.setSize(WIDTH, HEIGHT);
+        });
+        CountDownLatch first = awaitLoad();
+
+        onEdt(panel::addNotify);
+        assertTrue(publisher.listeners.contains(panel));
+        assertTrue(first.await(5, TimeUnit.SECONDS), "shown map loads its data");
+
+        onEdt(panel::removeNotify);
+        assertFalse(publisher.listeners.contains(panel));
+        int loadsBefore = loads.get();
+        publisher.publish(new FleetEvent(FleetEventType.VESSEL_MOVED, "MV-1"));
+        Thread.sleep(LiveMapPanel.REFRESH_DELAY_MS * 3L);
+        onEdt(() -> { });
+        assertEquals(loadsBefore, loads.get(), "a removed map no longer reloads");
+    }
+
+    @Test
+    void chatMessagesDoNotReloadTheMap() throws Exception {
+        panel.onEvent(new FleetEvent(FleetEventType.CHAT_MESSAGE, "hello"));
+        Thread.sleep(LiveMapPanel.REFRESH_DELAY_MS * 3L);
+        onEdt(() -> { });
+        assertEquals(0, loads.get());
+    }
+
+    @Test
+    void burstOfEventsLeadsToFewLoads() throws Exception {
+        data.set(snapshot(fleet()));
+        CountDownLatch loaded = awaitLoad();
+        for (int i = 0; i < 15; i++) {
+            panel.onEvent(new FleetEvent(FleetEventType.VESSEL_MOVED, "MV-" + i));
+        }
+        assertTrue(loaded.await(5, TimeUnit.SECONDS));
+        Thread.sleep(LiveMapPanel.REFRESH_DELAY_MS * 2L);
+        onEdt(() -> { });
+        assertTrue(loads.get() <= 2, "15 events gave " + loads.get() + " loads");
+        assertEquals(15, panel.getSnapshot().vessels().size());
+    }
+
+    @Test
+    void loadErrorKeepsThePictureAndShowsAPlainMessage() throws Exception {
+        show(snapshot(fleet()));
+        failure.set(new FleetOpsException("The database is not reachable."));
+        CountDownLatch loaded = awaitLoad();
+
+        onEdt(panel::refresh);
+
+        assertTrue(loaded.await(5, TimeUnit.SECONDS));
+        assertEquals(15, panel.getSnapshot().vessels().size());
+        assertTrue(panel.message().startsWith("The map could not be loaded."), panel.message());
+        paint();
+    }
+
+    @Test
+    void removedSelectedVesselClearsTheSelection() throws Exception {
+        show(snapshot(List.of(vessel(1, 25.5, 54.0, VesselState.NORMAL))));
+        Point p = screen(new GeoPoint(25.5, 54.0));
+        onEdt(() -> panel.clickAt(p.x, p.y, 1));
+
+        show(snapshot(List.of()));
+
+        assertNull(panel.getSelectedVessel());
+        assertEquals(List.of("selected 1", "deselected"), events);
+    }
+
+    /** Remembers who is subscribed. */
+    private static final class RecordingPublisher extends FleetEventPublisher {
+        final List<FleetEventListener> listeners = Collections.synchronizedList(new ArrayList<>());
+
+        @Override
+        public void subscribe(FleetEventListener listener) {
+            listeners.add(listener);
+            super.subscribe(listener);
+        }
+
+        @Override
+        public void unsubscribe(FleetEventListener listener) {
+            listeners.remove(listener);
+            super.unsubscribe(listener);
+        }
+    }
+}

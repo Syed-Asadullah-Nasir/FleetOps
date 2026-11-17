@@ -4,6 +4,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 6 (fleet import), not yet drawn in the class diagram:** `Vessel.code` and `Port.code` (the IDs from the fleet file, FR-07 and FR-86) and `findByCode` on both repositories were added; `Vessel.fuelCapacityT` and `Vessel.fuelBurnPerNm` became `Double` because they may be unknown (a null burn rate means the system default is used, FR-33).
 
+> **Change in row 17 (live map):** `LiveMapPanel` draws an immutable `MapSnapshot` from the new read-only `MapService` instead of holding entity lists, and has modes, a listener and a data source so rows 18 to 20 can embed it. `MapViewport`, `MapHitTester`, `LabelLayout`, `MapSnapshotDiff`, `MapLabel`, `MapLabels`, `MapMode`, `MapListener` and `MapDataSource` were added. The painter, colours and text helpers (`MapPainter`, `MapStyle`, `MapFormat`) are listed in `docs/DESIGN_CHANGES.md`, not here.
+
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
 ## AdminBootstrap
@@ -117,7 +119,7 @@ The composition root, in package `com.fleetops` next to `Main`. It builds every 
 - `+start(): void` (starts the heartbeat)
 - `+logout(): void` (pauses a Dispatcher's running clock, then logs out)
 - `+close(): void` (idempotent: pauses the clock if allowed, stops the heartbeat, closes the session factory it created)
-- `+events()`, `+auth()`, `+bootstrap()`, `+users()`, `+vessels()`, `+ports()`, `+areas()`, `+imports()`, `+routing()`, `+fuel()`, `+voyages()`, `+conflicts()`, `+simulation()`, `+alerts()`, `+incidents()`, `+chat()`, `+reports()`, `+settings()`, `+audit()`: one getter for each service
+- `+events()`, `+auth()`, `+bootstrap()`, `+users()`, `+vessels()`, `+ports()`, `+areas()`, `+imports()`, `+map()`, `+routing()`, `+fuel()`, `+voyages()`, `+conflicts()`, `+simulation()`, `+alerts()`, `+incidents()`, `+chat()`, `+reports()`, `+settings()`, `+audit()`: one getter for each service
 
 ## AssistanceRequest
 
@@ -498,14 +500,36 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 - `+inTransaction(work: Supplier<T>): T` (commits when the work returns, rolls back and rethrows if it throws)
 - `+afterCommit(action: Runnable): void`
 
+## LabelLayout
+
+Decides which names the map shows at the current zoom (no Swing, unit-tested). Each kind of name has a smallest zoom and a priority; a name that would overlap a placed name or an obstacle (vessel marker, legend, header) is left out; a forced name (the selected vessel) is always drawn.
+
+- `+PADDING: double`
+- `+minScale(kind: MapLabel.Kind): double` (static)
+- `+priority(kind: MapLabel.Kind): int` (static)
+- `+choose(candidates: List<Candidate<K>>, obstacles: List<Box>, scale: double, screen: Box): List<Candidate<K>>` (static)
+- nested records `Box(x, y, width, height)` and `Candidate<K>(key, kind, box, forced)`
+
 ## LiveMapPanel
 
-- `-vessels: List<Vessel>`
-- `-zones: List<RestrictedArea>`
-- `-routes: List<Voyage>`
+The live map (FR-22, FR-53 to FR-55), drawn with Java2D from stored data and the bundled label file only (NFR-26). It implements `FleetEventListener`: while it is on screen it is subscribed to the publisher (in `addNotify`, removed in `removeNotify`), moves each event to the Swing thread, merges a burst with a short timer and reloads the snapshot in a `SwingWorker` (NFR-02, NFR-03). The background is cached; when only vessels changed, only their old and new places are repainted. No business logic, no repository: it draws what its `MapDataSource` returns.
+
+- `+REFRESH_DELAY_MS: int`
+- `-snapshot: MapSnapshot`
+- `-viewport: MapViewport`
+- `-mode: MapMode`
+- `-listeners: List<MapListener>`
+- `+LiveMapPanel(source: MapDataSource, publisher: FleetEventPublisher)`
 - `+paintComponent(g: Graphics): void`
 - `+toGeoPoint(point: Point): GeoPoint`
 - `+onEvent(fleetEvent: FleetEvent): void`
+- `+setMode(mode: MapMode): void`, `+getMode(): MapMode`
+- `+addMapListener(listener: MapListener): void`, `+removeMapListener(listener: MapListener): void`
+- `+refresh(): void`, `+fitToWater(): void`, `+setTitle(title: String): void`
+- `+getSnapshot(): MapSnapshot`, `+getSelectedVessel(): VesselMark`
+- `+getDraftPolygon(): List<GeoPoint>`, `+isDraftClosed(): boolean`, `+setDraftPolygon(corners: List<GeoPoint>, closed: boolean): void`, `+clearDraft(): void`
+- `+getPickedPoint(): GeoPoint`, `+clearPickedPoint(): void`
+- `+getToolTipText(e: MouseEvent): String` (vessel, port, or area name with risk level and description)
 
 ## LoginFrame
 
@@ -529,6 +553,95 @@ The window after login (FR-02, FR-06): a header with "Signed in as X (Role)" and
 - `+MainFrame(user: User, views: RoleViews, onLogout: Runnable)`
 - `+showRoleView(role: Role): void`
 - `+onLogout(): void`
+
+## «interface» MapDataSource
+
+Where `LiveMapPanel` gets what it draws; in the application `context.map()::snapshot`. Called off the Swing thread.
+
+- `+load(): MapSnapshot`
+
+## MapHitTester
+
+What is under the mouse (no Swing, unit-tested).
+
+- `+contains(polygon: List<GeoPoint>, point: GeoPoint): boolean` (static; ray casting)
+- `+nearest(items: List<T>, position: Function<T, GeoPoint>, viewport: MapViewport, x: double, y: double, tolerancePx: double): T` (static)
+- `+topmostContaining(items: List<T>, corners: Function<T, List<GeoPoint>>, point: GeoPoint): T` (static)
+
+## MapLabel
+
+A place name from the bundled label file (record).
+
+- `-text: String`
+- `-kind: MapLabel.Kind` (`COUNTRY`, `SEA`, `STRAIT`; `PORT` and `VESSEL` for names from the data)
+- `-position: GeoPoint`
+
+## MapLabels
+
+Reads `src/main/resources/map/labels.json` from the class path once (NFR-26); invalid entries are skipped and logged.
+
+- `+RESOURCE: String`
+- `+bundled(): List<MapLabel>` (static)
+- `+read(in: InputStream): List<MapLabel>` (static)
+
+## «interface» MapListener
+
+What the user does on the map; the embedding screen implements what it needs. Called on the Swing thread.
+
+- `+vesselSelected(vessel: VesselMark): void` (null when cleared)
+- `+pointPicked(point: GeoPoint): void`
+- `+polygonChanged(corners: List<GeoPoint>): void`
+- `+polygonClosed(corners: List<GeoPoint>): void`
+
+## «enumeration» MapMode
+
+- `VIEW`
+- `PICK_POINT`
+- `DRAW_POLYGON`
+
+## MapService
+
+Read-only service behind the live map (FR-53). Administrators and Dispatchers see every vessel that is not retired; a Vessel Operator only the assigned vessel and its voyage (FR-60, NFR-11). Decides each vessel's colour state (FR-54, FR-67) with the order help requested > route blocked > low fuel > normal (the SRS fixes no order).
+
+- `+MapService(vessels: VesselRepository, ports: PortRepository, areas: RestrictedAreaRepository, voyages: VoyageRepository, alerts: AlertRepository, requests: AssistanceRequestRepository, auth: AuthService)`
+- `+snapshot(): MapSnapshot`
+
+## MapSnapshot
+
+What the map shows at one moment (record, immutable lists, equal when the content is equal).
+
+- `-water: List<GeoPoint>`
+- `-ports: List<PortMark>`
+- `-vessels: List<VesselMark>`
+- `-routes: List<RouteLine>`
+- `-zones: List<ZoneShape>` (active areas only)
+- `+empty(): MapSnapshot` (static)
+- `+vessel(vesselId: int): VesselMark`
+- `+routeOf(vesselId: int): RouteLine`
+- nested: `VesselState` (`NORMAL`, `LOW_FUEL`, `ROUTE_BLOCKED`, `HELP_REQUESTED`); records `PortMark(portId, code, name, location)`, `VesselMark(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId, destination, voyageStatus, alerts)`, `AlertMark(type, severity, message)`, `RouteLine(voyageId, vesselId, points, exitLegPoints, distanceNm)`, `ZoneShape(areaId, name, description, riskLevel, corners)`
+
+## MapSnapshotDiff
+
+What changed between two snapshots (record, no Swing, unit-tested), so the map repaints only that (NFR-02).
+
+- `-backgroundChanged: boolean`
+- `-changedVessels: Set<Integer>`
+- `+between(before: MapSnapshot, after: MapSnapshot): MapSnapshotDiff` (static)
+- `+isEmpty(): boolean`
+
+## MapViewport
+
+Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular with the cosine of a reference latitude, north up; coordinates as [lat, lng] (NFR-25).
+
+- `+MIN_SCALE: double`, `+MAX_SCALE: double`, `+NM_PER_DEGREE: double`
+- `+setSize(width: int, height: int): void`
+- `+screenX(lng: double): double`, `+screenY(lat: double): double`, `+toGeo(x: double, y: double): GeoPoint`
+- `+pan(dx: double, dy: double): void`
+- `+zoomAt(factor: double, x: double, y: double): void`, `+zoom(factor: double): void`
+- `+fitTo(bounds: Bounds, marginPx: int): void`
+- `+visibleBounds(): Bounds`, `+version(): long`
+- `+nmPerPixel(): double`, `+scaleBarNm(maxPx: double): double`, `+gridStepDegrees(minPx: double): double`
+- nested record `Bounds(minLat, minLng, maxLat, maxLng)` with `of(points)`, `center()`, `contains(point)`
 
 ## NavigableArea
 
@@ -1087,6 +1200,25 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - ChatPanel -> ChatService
 - DispatcherDashboard -> ReportService
 - LiveMapPanel -> FleetEventListener
+- LiveMapPanel -> MapDataSource
+- LiveMapPanel -> FleetEventPublisher «subscribes while shown»
+- LiveMapPanel -> MapViewport
+- LiveMapPanel -> MapListener «notifies»
+- LiveMapPanel -> MapHitTester «use»
+- LiveMapPanel -> LabelLayout «use»
+- LiveMapPanel -> MapSnapshotDiff «use»
+- LiveMapPanel -> MapLabels «use»
+- LiveMapPanel -> MapSnapshot «draws»
+- MapService -> VesselRepository
+- MapService -> PortRepository
+- MapService -> RestrictedAreaRepository
+- MapService -> VoyageRepository
+- MapService -> AlertRepository
+- MapService -> AssistanceRequestRepository
+- MapService -> AuthService
+- MapService -> MapSnapshot «create»
+- MapLabels -> MapLabel «create»
+- AdminPanel -> LiveMapPanel «from row 18»
 - AlertPanel -> FleetEventListener
 - ChatPanel -> FleetEventListener
 - FleetEventPublisher -> FleetEventListener
@@ -1288,6 +1420,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - AdminBootstrap -> AuditService
 - AdminBootstrap -> UnitOfWork
 - AppContext -> FleetEventPublisher
+- AppContext -> MapService «create»
 - AppContext -> every service, repository and UnitOfWork «create»
 - AppContext -> VoyageService «subscribes»
 - AppContext -> ConflictDetectionService «subscribes»

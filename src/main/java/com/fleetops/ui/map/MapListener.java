@@ -1,0 +1,52 @@
+package com.fleetops.ui.map;
+
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import java.util.List;
+
+/**
+ * Receives what the user does on a {@link LiveMapPanel}. The screens that embed the map (the
+ * Administrator, Dispatcher and Vessel Operator screens) implement only the methods they need and
+ * pass the values on to their services. All methods are called on the Swing thread.
+ */
+public interface MapListener {
+
+    /**
+     * A vessel was selected, or the selection was cleared (FR-55).
+     *
+     * @param vessel the selected vessel, or {@code null} when nothing is selected
+     */
+    default void vesselSelected(VesselMark vessel) {
+        // optional
+    }
+
+    /**
+     * A position was picked in {@link MapMode#PICK_POINT} (FR-23). The map does not check it; the
+     * service that receives it does (for example that it lies in the navigable water).
+     *
+     * @param point the position
+     */
+    default void pointPicked(GeoPoint point) {
+        // optional
+    }
+
+    /**
+     * The polygon being drawn in {@link MapMode#DRAW_POLYGON} changed: a corner was added or removed,
+     * or the drawing was cleared.
+     *
+     * @param corners the corners so far, possibly empty
+     */
+    default void polygonChanged(List<GeoPoint> corners) {
+        // optional
+    }
+
+    /**
+     * The polygon being drawn was closed with a double click (FR-17). The map only requires three
+     * corners; the service checks the rest (FR-72).
+     *
+     * @param corners the corners, at least three
+     */
+    default void polygonClosed(List<GeoPoint> corners) {
+        // optional
+    }
+}

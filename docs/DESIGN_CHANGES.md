@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 16 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18 and row 16 is PR #19; rows 14 to 16 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 17 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19 and row 17 is PR #20; rows 14 to 17 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
 
 ---
 
@@ -703,3 +703,82 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - The simulation clock display goes with row 19.
 - There are no screens to test the other roles' permissions in the UI yet. Dispatcher and operator accounts have to be created by hand until the user screen of row 18 exists (see the PR description).
 - UI tests of the windows are skipped on a machine without a display (headless).
+
+---
+
+## Row 17: live map (`feature/ui-live-map`, PR #20)
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog updated in this row)
+
+| Class | Phase 1 | Now |
+|---|---|---|
+| `LiveMapPanel` | `-vessels: List<Vessel>`, `-zones: List<RestrictedArea>`, `-routes: List<Voyage>` | `-snapshot: MapSnapshot`, `-viewport: MapViewport`, `-mode: MapMode`, `-listeners: List<MapListener>`; constructor `LiveMapPanel(source: MapDataSource, publisher: FleetEventPublisher)`; methods for modes, listeners, refresh, fit to water, the drawn polygon and the picked point. `paintComponent`, `toGeoPoint` and `onEvent` are kept as drawn. |
+| `AppContext` | (row 16) | adds `+map(): MapService` |
+
+### New classes
+
+| Class | Package | In the catalog | Purpose |
+|---|---|---|---|
+| `MapService` | `service.fleet` | yes | Read-only: collects the map data for the current user, filters it by role (FR-60) and decides each vessel's colour state (FR-54, FR-67). |
+| `MapSnapshot` (record with nested records and `VesselState`) | `service.fleet` | yes | Immutable values the map draws, so the UI never sees an entity, a repository or Hibernate. |
+| `MapViewport` | `ui.map` | yes | Projection, pan, zoom, fit, scale bar length and grid spacing (no Swing, unit-tested). |
+| `MapHitTester` | `ui.map` | yes | Point in polygon, nearest vessel or port to a click, area under the mouse (no Swing, unit-tested). |
+| `LabelLayout` | `ui.map` | yes | Which names are shown at the current zoom without overlapping (no Swing, unit-tested). |
+| `MapSnapshotDiff` | `ui.map` | yes | What changed between two snapshots, for partial repaints (no Swing, unit-tested). |
+| `MapLabel`, `MapLabels` | `ui.map` | yes | A bundled place name; reading `map/labels.json` from the class path. |
+| `MapMode`, `MapListener`, `MapDataSource` | `ui.map` | yes | The small interfaces rows 18 to 20 use to embed the map. |
+| `MapPainter` (package-private) | `ui.map` | no | The Java2D drawing of every layer; holds no state. |
+| `MapStyle` | `ui.map` | no | Colours, strokes and the legend entries. |
+| `MapFormat` | `ui.map` | no | Texts on the map: positions, distances, speed, heading, fuel, status words (unit-tested). |
+
+New resource: `src/main/resources/map/labels.json` (7 countries, 2 seas, 1 strait, as `[lat, lng]`).
+
+### Relationship arrows (catalog updated in this row)
+- Added: `LiveMapPanel -> MapDataSource`, `-> FleetEventPublisher` «subscribes while shown», `-> MapViewport`, `-> MapListener` «notifies», `-> MapHitTester`, `-> LabelLayout`, `-> MapSnapshotDiff`, `-> MapLabels` «use», `-> MapSnapshot` «draws»; `MapService -> VesselRepository`, `-> PortRepository`, `-> RestrictedAreaRepository`, `-> VoyageRepository`, `-> AlertRepository`, `-> AssistanceRequestRepository`, `-> AuthService`, `-> MapSnapshot` «create»; `MapLabels -> MapLabel` «create»; `AppContext -> MapService` «create»; `AdminPanel -> LiveMapPanel` «from row 18».
+- Kept: `DispatcherDashboard -> LiveMapPanel` and `OperatorConsole -> LiveMapPanel` (rows 19 and 20 embed the panel).
+
+### Behaviour decisions
+- **Why a new service.** No existing service could feed the map for every role: no service lists voyages, and alerts and help requests can only be listed by a Dispatcher. FR-60 must also be enforced in the service layer (NFR-11), not by the map. `MapService.snapshot()` needs a login; Administrators and Dispatchers get every vessel that is not retired, a Vessel Operator only the assigned vessel, its active voyage and its alerts. An operator without a vessel, or with a retired one, gets no vessel (the FR-85 message comes with row 20). Everybody gets the water, the active ports and the active areas.
+- **Colour states (FR-54).** Help requested: a help request that is not resolved, or an open help-request or reminder alert. Route blocked: inside an active area (checked with the geometry, so FR-67 holds even if that alert type is switched off), a voyage without a route, or an open no-route, area-conflict or inside-area alert. Low fuel: an open low-fuel alert, a failed fuel check on the voyage, or no fuel on board. When several apply the order is **help requested > route blocked > low fuel > normal**. The SRS fixes no order; this was approved by the user and is written in the JavaDoc of `MapSnapshot.VesselState`.
+- **What is drawn.** Retired vessels are not drawn; Position Invalid vessels are drawn with their status in the details. Each active voyage (planned, in transit, held, diverted) draws its whole stored route; a voyage without waypoints draws no line. The first `exitLegPoints` points of a route form the exit leg (FR-68), drawn dashed in its own colour. Active alerts are a badge on the vessel, coloured by the worst severity (FR-43, FR-53).
+- **Live updates (NFR-02, NFR-03).** The panel subscribes in `addNotify` and unsubscribes in `removeNotify`, so a screen that is closed (for example after logout) does not leak or keep loading. Vessel moved, voyage changed, alert raised, area changed and incident or help request events lead to a reload; chat messages do not. The listener moves the event to the Swing thread; a 150 ms timer that is not restarted merges a burst (one clock step moves every vessel) into one load, so a change shows well within 1 second. The snapshot is loaded in a `SwingWorker`; a reload asked for during a load runs once after it. Resolving an alert or a help request publishes no event, so the screens of rows 19 and 20 call `refresh()` after such actions.
+- **Partial repaints.** Land, grid, water, areas, routes, ports and place names are drawn once into a cached image (at the screen's scale factor, so it stays sharp on high-DPI screens). It is redrawn only when the view or those layers change. When only vessels changed, `MapSnapshotDiff` names them and only their old and new screen areas (and names that appeared or disappeared) are repainted. Tests check that a refresh after an event repaints only the moved vessel, and that 15 vessels paint on the cached background well under the limit.
+- **Errors (NFR-06, NFR-28).** A failed load keeps the last picture and shows "The map could not be loaded." with the plain message; unexpected errors are logged. With nothing imported yet the map says "No navigable water has been imported yet. An Administrator can import the fleet file."
+- **Modes.** View: a click within 12 px selects the nearest vessel, Escape clears. Pick point: a click gives the position; the map does not check it, the receiving service does. Draw polygon: click adds a corner, double-click closes (at least 3 corners; the service checks FR-72), Backspace removes the last corner, Escape clears; a closed polygon takes no more corners. Dragging (more than 4 px) always pans; the wheel zooms around the cursor; the first load fits the water. Switching mode clears the picked point and the drawing.
+- **Jackson for the label file.** `docs/ARCHITECTURE.md` allows Jackson "only for reading the fleet JSON file in the import". `MapLabels` now also uses it, to read the bundled `map/labels.json` from the class path. No network is involved; the alternative was a hand-written parser.
+- **NFR-26.** The map needs no internet: everything is drawn with Java2D from the stored water, ports, areas, vessels and routes, plus the label file shipped inside the application. NFR-26 names the stored data as the source; the label file is additional shipped data, not a network source.
+
+### Differences from the mockups and extra details (the SRS wins)
+
+| Mockup | Code | Why |
+|---|---|---|
+| Vessel colours green, red, amber, blue | Same colours | The SRS names the four states (FR-54) but no colours, so the mockup colours were kept. |
+| Active area red with hatching, label "RED ZONE - Strait of Hormuz" | Red hatched fill, label "name · risk level" above the area; tooltip with name, risk level and description | FR-22 asks for name **and** risk level. |
+| Exit leg not shown | Dashed magenta | FR-68 asks for a different colour; dashed so it also differs without colour. |
+| Legend: four vessel states and the active area | Also planned route, exit leg, port and active alert | FR-53 puts routes, ports and alerts on the map; the legend explains every symbol. |
+| Inactive areas in grey hatching (Administrator mockup) | Not drawn | FR-22 draws active areas. **Row 18 decides how the Administrator sees inactive areas.** |
+| "Route blocked here" cross and "Suggested diversion" line (planner mockup) | Not in the panel | They belong to the planner of row 19. |
+| Status bar (clock, active areas, database) | Not part of the map | Clock display is row 19; the others are not in the SRS (see row 16). |
+| Sea names along the gulf, rotated | Horizontal | Simpler to keep apart from other names; same text and style. |
+| Vessel names always shown | Shown when zoomed in far enough and when they do not overlap | Requested for this row: no clutter when zoomed out. |
+
+**Extra details added in this row (requested by the user; not asked by the SRS):**
+1. Country, sea and strait names from the bundled `map/labels.json` (Iran, Saudi Arabia, Kuwait, Qatar, U.A.E., Oman, Bahrain; Persian Gulf, Gulf of Oman, Strait of Hormuz): countries in muted spaced capitals, seas in blue italics. `LabelLayout` decides which are shown at each zoom.
+2. Scale bar in nautical miles.
+3. North arrow.
+4. Degree grid with labels.
+5. Cursor position (latitude, longitude) while hovering.
+6. Route length on the selected vessel's route.
+7. The selected vessel's destination port marked with a ring.
+8. Port and vessel names shown only when zoomed in enough, hidden when crowded.
+
+Also part of the panel, as the way FR-53 to FR-55 are delivered: the details card of the selected vessel (FR-55), the header with the vessel and port counts (as in the mockup), the "Fit to water", "+" and "-" buttons, tooltips, and a ring around the selected vessel.
+
+### Not in this row
+- The panel is not yet placed in a screen: the Administrator, Dispatcher and Vessel Operator screens of rows 18 to 20 embed it. Until then it can be tried with a throwaway launcher (see the PR description).
+- **Inactive areas are not drawn by the panel yet**; row 18 decides how the Administrator sees them while editing.
+- FR-56 (fleet table) and the clock controls of FR-57 are the Dispatcher screen (row 19); the progress form of FR-58 is the operator screen (row 20). The map already shows their effects through events.
+- Selecting a vessel from a table (row 19) would need a small `selectVessel` method; it is not added before it is needed.
