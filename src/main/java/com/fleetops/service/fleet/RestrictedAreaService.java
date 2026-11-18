@@ -2,18 +2,24 @@ package com.fleetops.service.fleet;
 
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.RiskLevel;
+import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.GeoPolygon;
 import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.domain.model.User;
+import com.fleetops.domain.model.Vessel;
 import com.fleetops.exception.ValidationException;
+import com.fleetops.exception.VesselsInsideAreaException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.repository.RestrictedAreaRepository;
+import com.fleetops.repository.VesselRepository;
 import com.fleetops.security.AccessControl;
 import com.fleetops.service.auth.AuthService;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -26,6 +32,13 @@ import java.util.Objects;
  * <p>Whenever an area is created, changed, activated, deactivated or deleted, the service publishes a
  * {@link FleetEventType#ZONE_CHANGED} event with the area as payload. The conflict detection listens to
  * it and re-checks the planned and in-transit voyages (FR-21).
+ *
+ * <p>FR-66: "When an Administrator creates, edits or activates a restricted area that already contains
+ * one or more vessels, the system shall list the affected vessels and ask for confirmation before
+ * applying the change." Creating, editing (whether the area is active or not) and activating therefore
+ * take a {@code confirmed} flag. Without it, and with a vessel that is not retired inside the shape that
+ * would be saved, nothing is saved and a {@link VesselsInsideAreaException} lists those vessels.
+ * Deactivating and deleting never ask.
  */
 public class RestrictedAreaService {
 
@@ -36,6 +49,7 @@ public class RestrictedAreaService {
     public static final int MAX_DESCRIPTION_LENGTH = 255;
 
     private final RestrictedAreaRepository areas;
+    private final VesselRepository vessels;
     private final AuthService auth;
     private final FleetEventPublisher events;
 
@@ -43,11 +57,14 @@ public class RestrictedAreaService {
      * Creates the service.
      *
      * @param areas where restricted areas are stored
+     * @param vessels used to find the vessels inside an area before it is applied (FR-66)
      * @param auth tells who is logged in
      * @param events told when an area changes, so that voyages can be re-checked
      */
-    public RestrictedAreaService(RestrictedAreaRepository areas, AuthService auth, FleetEventPublisher events) {
+    public RestrictedAreaService(RestrictedAreaRepository areas, VesselRepository vessels, AuthService auth,
+            FleetEventPublisher events) {
         this.areas = Objects.requireNonNull(areas, "areas");
+        this.vessels = Objects.requireNonNull(vessels, "vessels");
         this.auth = Objects.requireNonNull(auth, "auth");
         this.events = Objects.requireNonNull(events, "events");
     }
@@ -59,16 +76,20 @@ public class RestrictedAreaService {
      * @param description what the area is for; may be empty
      * @param riskLevel the risk level
      * @param vertices the corners of the polygon, at least 3 points, edges must not cross (FR-72)
+     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66)
      * @return the saved area
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
      * @throws ValidationException if a field is missing or too long, the name is taken or the polygon is not valid
+     * @throws VesselsInsideAreaException if vessels are inside the area and {@code confirmed} is {@code false}
      */
-    public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices) {
+    public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices,
+            boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         String checkedName = checkName(name, 0);
         String checkedDescription = Inputs.optionalText(description, "description", "The description", MAX_DESCRIPTION_LENGTH);
         RiskLevel checkedRisk = checkRisk(riskLevel);
         List<GeoPoint> checkedVertices = checkVertices(vertices);
+        requireConfirmation(checkedName, checkedVertices, confirmed);
         RestrictedArea saved = areas.save(new RestrictedArea(checkedName, checkedDescription, checkedRisk, admin, checkedVertices));
         publishChange(saved);
         return saved;
@@ -76,45 +97,60 @@ public class RestrictedAreaService {
 
     /**
      * Changes the shape and details of a restricted area (FR-18): name, description, risk level and
-     * corners. Whether the area is active is not changed here; use {@link #setActive(int, boolean)}.
+     * corners. Whether the area is active is not changed here; use {@link #setActive(int, boolean, boolean)}.
+     * FR-66 applies to every edit, of an active or an inactive area, and looks at the new shape.
      *
      * <p>{@code area} should be the object the user loaded and edited. Its version is used to detect
      * that someone else saved the area in the meantime (FR-83).
      *
      * @param area the edited area; its id says which area is changed
+     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66)
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
      * @throws ValidationException as for {@link #createArea}, or if the area no longer exists
+     * @throws VesselsInsideAreaException if vessels are inside the new shape and {@code confirmed} is {@code false}
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
      */
-    public void update(RestrictedArea area) {
+    public void update(RestrictedArea area, boolean confirmed) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(area, "area");
         RestrictedArea stored = load(area.getAreaId());
-        stored.setName(checkName(area.getName(), stored.getAreaId()));
-        stored.setDescription(Inputs.optionalText(area.getDescription(), "description", "The description", MAX_DESCRIPTION_LENGTH));
-        stored.setRiskLevel(checkRisk(area.getRiskLevel()));
-        stored.setVertices(checkVertices(area.getVertices()));
+        String checkedName = checkName(area.getName(), stored.getAreaId());
+        String checkedDescription = Inputs.optionalText(area.getDescription(), "description", "The description",
+                MAX_DESCRIPTION_LENGTH);
+        RiskLevel checkedRisk = checkRisk(area.getRiskLevel());
+        List<GeoPoint> checkedVertices = checkVertices(area.getVertices());
+        requireConfirmation(checkedName, checkedVertices, confirmed);
+        stored.setName(checkedName);
+        stored.setDescription(checkedDescription);
+        stored.setRiskLevel(checkedRisk);
+        stored.setVertices(checkedVertices);
         stored.setVersion(area.getVersion());
         publishChange(areas.save(stored));
     }
 
     /**
      * Activates or deactivates a restricted area (FR-19). Only active areas are used in route calculation
-     * and conflict checks. Nothing happens if the area already has the wanted state.
+     * and conflict checks. Nothing happens if the area already has the wanted state. Activating an area
+     * with vessels inside needs the confirmation of FR-66; deactivating never does.
      *
      * @param areaId the id of the area
      * @param active {@code true} to activate, {@code false} to deactivate
+     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66);
+     *        ignored when deactivating
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
      * @throws ValidationException if the area does not exist
+     * @throws VesselsInsideAreaException if vessels are inside the area, it is being activated and
+     *         {@code confirmed} is {@code false}
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
      */
-    public void setActive(int areaId, boolean active) {
+    public void setActive(int areaId, boolean active, boolean confirmed) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         RestrictedArea area = load(areaId);
         if (area.isActive() == active) {
             return;
         }
         if (active) {
+            requireConfirmation(area.getName(), area.getVertices(), confirmed);
             area.activate();
         } else {
             area.deactivate();
@@ -179,6 +215,37 @@ public class RestrictedAreaService {
     private RestrictedArea load(int areaId) {
         return areas.findById(areaId)
                 .orElseThrow(() -> new ValidationException("areaId", "The restricted area no longer exists. Please reload the list."));
+    }
+
+    /**
+     * FR-66: throws if the change is not confirmed and a vessel that is not retired lies inside the shape.
+     */
+    private void requireConfirmation(String name, List<GeoPoint> vertices, boolean confirmed) {
+        if (confirmed) {
+            return;
+        }
+        GeoPolygon shape = new GeoPolygon(vertices);
+        List<String> inside = vessels.findAll().stream()
+                .filter(v -> v.getStatus() != VesselStatus.RETIRED && v.getPosition() != null)
+                .filter(v -> shape.contains(v.getPosition()))
+                .sorted(Comparator.comparing(Vessel::getCode, String.CASE_INSENSITIVE_ORDER))
+                .map(RestrictedAreaService::describe)
+                .toList();
+        if (!inside.isEmpty()) {
+            throw new VesselsInsideAreaException(name, inside);
+        }
+    }
+
+    private static String describe(Vessel vessel) {
+        GeoPoint p = vessel.getPosition();
+        return String.format(Locale.ROOT, "%s %s (%s) at %.2f %s, %.2f %s", vessel.getCode(), vessel.getName(),
+                statusText(vessel.getStatus()), Math.abs(p.getLat()), p.getLat() < 0 ? "S" : "N",
+                Math.abs(p.getLng()), p.getLng() < 0 ? "W" : "E");
+    }
+
+    private static String statusText(VesselStatus status) {
+        String words = status.name().replace('_', ' ').toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
     private String checkName(String name, int ownId) {

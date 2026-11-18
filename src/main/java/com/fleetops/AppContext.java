@@ -179,7 +179,7 @@ public final class AppContext implements AutoCloseable {
         this.vessels = new VesselService(vesselRepository, voyageRepository, userRepository, portRepository,
                 positions, auth);
         this.ports = new PortService(portRepository, auth);
-        this.areas = new RestrictedAreaService(areaRepository, auth, events);
+        this.areas = new RestrictedAreaService(areaRepository, vesselRepository, auth, events);
         this.imports = new ImportService(hibernateWork, vesselRepository, portRepository, positions, auth);
         this.map = new MapService(vesselRepository, portRepository, areaRepository, voyageRepository, alertRepository,
                 requestRepository, auth);
