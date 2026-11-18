@@ -2,8 +2,10 @@ package com.fleetops.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ExceptionsTest {
@@ -66,5 +68,23 @@ class ExceptionsTest {
         assertSame(cause, e.getCause());
         assertEquals("Alert", e.getEntityName());
         assertTrue(e.getMessage().contains("Alert"));
+    }
+
+    @Test
+    void vesselsInsideAreaListsEveryVesselAndAsksToConfirm() {
+        VesselsInsideAreaException e = new VesselsInsideAreaException("Red Zone", List.of("MV-3 Cygnus", "MV-11 Kestrel"));
+
+        assertEquals(List.of("MV-3 Cygnus", "MV-11 Kestrel"), e.getVessels());
+        assertTrue(e.getMessage().startsWith("2 vessels are inside the restricted area Red Zone"), e.getMessage());
+        assertTrue(e.getMessage().contains("- MV-11 Kestrel"));
+        assertTrue(e.getMessage().contains("confirm"));
+        assertTrue(e instanceof FleetOpsException);
+    }
+
+    @Test
+    void vesselsInsideAreaUsesTheSingularForOneVessel() {
+        assertTrue(new VesselsInsideAreaException(null, List.of("MV-3 Cygnus")).getMessage()
+                .startsWith("1 vessel is inside this restricted area"));
+        assertThrows(IllegalArgumentException.class, () -> new VesselsInsideAreaException("A", List.of()));
     }
 }
