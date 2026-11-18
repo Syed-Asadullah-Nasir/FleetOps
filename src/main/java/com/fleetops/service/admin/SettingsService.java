@@ -19,6 +19,7 @@ import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.fleet.VesselService;
 import com.fleetops.service.voyage.FuelService;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -117,6 +118,26 @@ public class SettingsService {
         Objects.requireNonNull(key, "key");
         SystemSetting setting = settings.get(key);
         return setting == null ? null : setting.getValue();
+    }
+
+    /**
+     * Sets the tolerance within which a port or vessel position may lie outside the navigable water
+     * (FR-14). The allowed range is the one a restored snapshot is checked against (FR-89).
+     *
+     * @param nauticalMiles the tolerance, from 0 to {@value PositionCheck#MAX_TOLERANCE_NM} NM
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException if the value is outside the allowed range; nothing is changed then
+     */
+    public void setPositionToleranceNm(double nauticalMiles) {
+        User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        String text = Double.isFinite(nauticalMiles)
+                ? BigDecimal.valueOf(nauticalMiles).stripTrailingZeros().toPlainString() : String.valueOf(nauticalMiles);
+        String problem = checkSetting(PositionCheck.TOLERANCE_KEY, text);
+        if (problem != null) {
+            throw new ValidationException(PositionCheck.TOLERANCE_KEY, "The position tolerance must be a number from 0 up to "
+                    + PositionCheck.MAX_TOLERANCE_NM + " NM.");
+        }
+        writeSetting(PositionCheck.TOLERANCE_KEY, text, admin);
     }
 
     /**
