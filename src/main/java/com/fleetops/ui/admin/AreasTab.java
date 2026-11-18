@@ -402,7 +402,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private void showWarning(VesselsInsideAreaException inside, String confirmText, Change change) {
         pending = change;
         int n = inside.getVessels().size();
-        warningTitle.setText("⚠ " + (n == 1 ? "1 vessel is" : n + " vessels are") + " inside this area");
+        warningTitle.setText((n == 1 ? "1 vessel is" : n + " vessels are") + " inside this area");
         StringBuilder text = new StringBuilder();
         for (String line : inside.getVessels()) {
             text.append(line).append('\n');
