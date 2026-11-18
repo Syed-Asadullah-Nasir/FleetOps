@@ -114,7 +114,7 @@ class AlertsIntegrationTest {
                 audit, positions, work, publisher, auth);
         ConflictDetectionService conflicts = new ConflictDetectionService(alerts, areas, voyageRepository, vesselRepository, routing,
                 new DiversionAdvisor(routing, portRepository, new FuelService(settings, auth)));
-        zones = new RestrictedAreaService(areas, auth, publisher);
+        zones = new RestrictedAreaService(areas, vesselRepository, auth, publisher);
         publisher.subscribe(voyages);
         publisher.subscribe(conflicts);
     }
@@ -125,7 +125,7 @@ class AlertsIntegrationTest {
 
     private RestrictedArea createHormuzZoneAsAdmin() {
         when(auth.currentUser()).thenReturn(admin);
-        RestrictedArea zone = zones.createArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH, hormuz());
+        RestrictedArea zone = zones.createArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH, hormuz(), true);
         when(auth.currentUser()).thenReturn(dispatcher);
         return zone;
     }
@@ -156,7 +156,7 @@ class AlertsIntegrationTest {
         assertEquals(1, stored(AlertType.NO_ROUTE).size());
 
         when(auth.currentUser()).thenReturn(admin);
-        zones.setActive(zone.getAreaId(), false);
+        zones.setActive(zone.getAreaId(), false, true);
 
         Alert alert = stored(AlertType.NO_ROUTE).get(0);
         assertEquals(AlertStatus.RESOLVED, alert.getStatus());
@@ -170,9 +170,9 @@ class AlertsIntegrationTest {
         RestrictedArea zone = createHormuzZoneAsAdmin();
         voyages.planVoyage(vessel.getVesselId(), ports.get("DOH-1").getPortId(), ports.get("MCT-1").getPortId(), DEPARTURE);
         when(auth.currentUser()).thenReturn(admin);
-        zones.setActive(zone.getAreaId(), false);
+        zones.setActive(zone.getAreaId(), false, true);
 
-        zones.setActive(zone.getAreaId(), true);
+        zones.setActive(zone.getAreaId(), true, true);
 
         List<Alert> history = stored(AlertType.NO_ROUTE);
         assertEquals(2, history.size());

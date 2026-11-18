@@ -18,10 +18,12 @@ import java.util.Objects;
  * @param ports the active ports
  * @param vessels the vessels the current user may see (FR-60), with their colour state (FR-54)
  * @param routes the routes of the active voyages of those vessels
- * @param zones the active restricted areas (FR-22); inactive areas are not part of the snapshot
+ * @param zones the active restricted areas (FR-22)
+ * @param inactiveZones the inactive restricted areas; only an Administrator gets them, so they can be
+ *        edited and reactivated on the map. Empty for every other role. They are never used for routing.
  */
 public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<VesselMark> vessels,
-        List<RouteLine> routes, List<ZoneShape> zones) {
+        List<RouteLine> routes, List<ZoneShape> zones, List<ZoneShape> inactiveZones) {
 
     /**
      * Copies every list, so the snapshot cannot change afterwards.
@@ -34,6 +36,21 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
         vessels = List.copyOf(vessels);
         routes = List.copyOf(routes);
         zones = List.copyOf(zones);
+        inactiveZones = List.copyOf(inactiveZones);
+    }
+
+    /**
+     * Creates a snapshot without inactive areas, as every role except the Administrator gets it.
+     *
+     * @param water the corners of the navigable water
+     * @param ports the active ports
+     * @param vessels the visible vessels
+     * @param routes the routes of their active voyages
+     * @param zones the active restricted areas
+     */
+    public MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<VesselMark> vessels, List<RouteLine> routes,
+            List<ZoneShape> zones) {
+        this(water, ports, vessels, routes, zones, List.of());
     }
 
     /**
@@ -170,7 +187,7 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
     }
 
     /**
-     * An active restricted area (FR-22).
+     * A restricted area on the map: active (FR-22), or inactive in the Administrator's snapshot.
      *
      * @param areaId the database id
      * @param name the area name

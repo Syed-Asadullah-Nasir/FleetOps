@@ -169,4 +169,16 @@ class AppContextTest {
             super.subscribe(listener);
         }
     }
+
+    @Test
+    void theAdministratorScreenGetsTheServicesOfTheContext() {
+        com.fleetops.ui.admin.AdminServices services = Main.adminServices(context);
+
+        assertSame(context.users(), services.users());
+        assertSame(context.areas(), services.areas());
+        assertSame(context.settings(), services.settings());
+        assertSame(context.reports(), services.reports());
+        assertSame(context.map(), services.map());
+        assertSame(context.events(), services.events());
+    }
 }

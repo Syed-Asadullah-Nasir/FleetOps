@@ -157,6 +157,20 @@ public class VoyageService implements FleetEventListener {
     }
 
     /**
+     * Lists every voyage, newest first, so that a voyage can be chosen for a voyage report (FR-61).
+     *
+     * @return all voyages ordered by id, highest first, possibly empty
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is neither Administrator
+     *         nor Dispatcher
+     */
+    public List<Voyage> listVoyages() {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR, Role.DISPATCHER);
+        return voyages.findAll().stream()
+                .sorted(Comparator.comparingInt(Voyage::getVoyageId).reversed())
+                .toList();
+    }
+
+    /**
      * Plans a voyage and calculates its route (FR-23 to FR-25). If no route exists the voyage is still
      * saved, with the route status No route and the reason in {@link Voyage#getRouteMessage()} (FR-26).
      *

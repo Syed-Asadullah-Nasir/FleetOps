@@ -27,6 +27,7 @@ import com.fleetops.repository.TestData;
 import com.fleetops.repository.TestDatabase;
 import com.fleetops.repository.hibernate.HibernateAlertRepository;
 import com.fleetops.repository.hibernate.HibernateRestrictedAreaRepository;
+import com.fleetops.repository.hibernate.HibernateVesselRepository;
 import com.fleetops.service.auth.AuthService;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -57,14 +58,14 @@ class RestrictedAreaIntegrationTest {
         when(auth.currentUser()).thenReturn(admin);
         FleetEventPublisher publisher = new FleetEventPublisher();
         publisher.subscribe(events::add);
-        service = new RestrictedAreaService(areas, auth, publisher);
+        service = new RestrictedAreaService(areas, new HibernateVesselRepository(db.sessionFactory()), auth, publisher);
     }
 
     @Test
     void anAreaIsStoredWithItsCornersInOrderAndOnlyActiveOnesAreListedAsActive() {
-        RestrictedArea reef = service.createArea("Reef", "Shallow reef", RiskLevel.HIGH, SQUARE);
-        RestrictedArea bank = service.createArea("Bank", null, RiskLevel.LOW, SQUARE);
-        service.setActive(bank.getAreaId(), false);
+        RestrictedArea reef = service.createArea("Reef", "Shallow reef", RiskLevel.HIGH, SQUARE, false);
+        RestrictedArea bank = service.createArea("Bank", null, RiskLevel.LOW, SQUARE, false);
+        service.setActive(bank.getAreaId(), false, false);
 
         RestrictedArea loaded = service.getArea(reef.getAreaId());
         assertEquals(SQUARE, loaded.getVertices());
@@ -77,14 +78,14 @@ class RestrictedAreaIntegrationTest {
 
     @Test
     void anEditedAreaKeepsItsNewShapeAndDetails() {
-        RestrictedArea reef = service.createArea("Reef", "old", RiskLevel.HIGH, SQUARE);
+        RestrictedArea reef = service.createArea("Reef", "old", RiskLevel.HIGH, SQUARE, false);
         RestrictedArea edit = service.getArea(reef.getAreaId());
         edit.setName("Big reef");
         edit.setDescription(null);
         edit.setRiskLevel(RiskLevel.MEDIUM);
         edit.setVertices(List.of(new GeoPoint(24, 54), new GeoPoint(24, 55), new GeoPoint(25, 54.5)));
 
-        service.update(edit);
+        service.update(edit, false);
 
         RestrictedArea loaded = service.getArea(reef.getAreaId());
         assertEquals("Big reef", loaded.getName());
@@ -96,29 +97,29 @@ class RestrictedAreaIntegrationTest {
 
     @Test
     void aDuplicateNameIsRejectedBeforeTheDatabaseIsTouched() {
-        service.createArea("Reef", null, RiskLevel.LOW, SQUARE);
+        service.createArea("Reef", null, RiskLevel.LOW, SQUARE, false);
 
-        assertThrows(ValidationException.class, () -> service.createArea("REEF", null, RiskLevel.LOW, SQUARE));
+        assertThrows(ValidationException.class, () -> service.createArea("REEF", null, RiskLevel.LOW, SQUARE, false));
         assertEquals(1, db.countUnchecked("restricted_areas"));
     }
 
     @Test
     void theSecondOfTwoEditsOfTheSameVersionIsRejected() {
-        int id = service.createArea("Reef", null, RiskLevel.LOW, SQUARE).getAreaId();
+        int id = service.createArea("Reef", null, RiskLevel.LOW, SQUARE, false).getAreaId();
         RestrictedArea first = service.getArea(id);
         RestrictedArea second = service.getArea(id);
         first.setDescription("first");
         second.setDescription("second");
 
-        service.update(first);
+        service.update(first, false);
 
-        assertThrows(ConcurrentUpdateException.class, () -> service.update(second));
+        assertThrows(ConcurrentUpdateException.class, () -> service.update(second, false));
         assertEquals("first", service.getArea(id).getDescription());
     }
 
     @Test
     void deletingAnAreaKeepsItsAlertsInTheHistory() {
-        RestrictedArea reef = service.createArea("Reef", null, RiskLevel.HIGH, SQUARE);
+        RestrictedArea reef = service.createArea("Reef", null, RiskLevel.HIGH, SQUARE, false);
         Vessel vessel = TestData.saveVessel(db.sessionFactory(), "Aurora");
         Alert alert = new Alert(AlertType.LOW_FUEL, AlertSeverity.CRITICAL, "Inside Reef", vessel);
         alert.setRestrictedArea(reef);
@@ -136,12 +137,12 @@ class RestrictedAreaIntegrationTest {
 
     @Test
     void everyChangeIsAnnouncedAsZoneChanged() {
-        int id = service.createArea("Reef", null, RiskLevel.LOW, SQUARE).getAreaId();
-        service.setActive(id, false);
-        service.setActive(id, true);
+        int id = service.createArea("Reef", null, RiskLevel.LOW, SQUARE, false).getAreaId();
+        service.setActive(id, false, false);
+        service.setActive(id, true, false);
         RestrictedArea edit = service.getArea(id);
         edit.setRiskLevel(RiskLevel.HIGH);
-        service.update(edit);
+        service.update(edit, false);
         service.delete(id);
 
         assertEquals(5, events.size());

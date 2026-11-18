@@ -63,4 +63,12 @@ class MapSnapshotDiffTest {
         assertTrue(diff.backgroundChanged());
         assertTrue(diff.changedVessels().isEmpty());
     }
+
+    @Test
+    void aChangedInactiveAreaChangesTheBackground() {
+        ZoneShape zone = new ZoneShape(2, "Patrol", null, RiskLevel.LOW, WATER);
+        MapSnapshot after = new MapSnapshot(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(zone));
+
+        assertTrue(MapSnapshotDiff.between(MapSnapshot.empty(), after).backgroundChanged());
+    }
 }

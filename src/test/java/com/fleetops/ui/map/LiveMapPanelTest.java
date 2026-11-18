@@ -289,6 +289,28 @@ class LiveMapPanelTest {
     }
 
     @Test
+    void inactiveAreasAreOutlinedWithoutFillAndNamedInTheTooltip() throws Exception {
+        ZoneShape patrol = new ZoneShape(2, "Patrol", null, RiskLevel.MEDIUM, List.of(new GeoPoint(24.9, 55.5),
+                new GeoPoint(24.9, 56.1), new GeoPoint(25.5, 56.1), new GeoPoint(25.5, 55.5)));
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(ZONE), List.of(patrol)));
+
+        BufferedImage image = paint();
+
+        Point inside = screen(new GeoPoint(25.2, 55.8));
+        assertEquals(MapStyle.WATER.getRGB(), image.getRGB(inside.x, inside.y), "no fill: it does not block routes");
+        MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
+        assertEquals("Patrol · inactive (Medium risk)", panel.getToolTipText(hover));
+    }
+
+    @Test
+    void theLegendExplainsInactiveAreasOnlyWhenThereAreSome() {
+        assertEquals(MapStyle.LEGEND, MapStyle.legend(false));
+        List<MapStyle.LegendItem> withInactive = MapStyle.legend(true);
+        assertEquals(MapStyle.LEGEND.size() + 1, withInactive.size());
+        assertTrue(withInactive.contains(MapStyle.INACTIVE_LEGEND_ITEM));
+    }
+
+    @Test
     void emptySystemShowsAPlainMessage() throws Exception {
         show(MapSnapshot.empty());
         assertEquals(LiveMapPanel.NO_DATA_MESSAGE, panel.message());

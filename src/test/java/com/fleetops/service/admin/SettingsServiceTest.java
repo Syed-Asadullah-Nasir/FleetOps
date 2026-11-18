@@ -426,4 +426,36 @@ class SettingsServiceTest {
         assertSettingsUnchanged();
         assertFalse(Files.exists(folder.resolve("y.fleetops")));
     }
+
+    // FR-14: the position tolerance is configurable
+
+    @Test
+    void theAdministratorSetsThePositionTolerance() {
+        service.setPositionToleranceNm(2.50);
+
+        assertEquals("2.5", service.getSetting(TOLERANCE));
+        service.setPositionToleranceNm(0);
+        assertEquals("0", service.getSetting(TOLERANCE));
+        service.setPositionToleranceNm(10);
+        assertEquals("10", service.getSetting(TOLERANCE));
+    }
+
+    @Test
+    void aToleranceOutsideTheAllowedRangeChangesNothing() {
+        for (double bad : new double[] {-0.1, 10.01, Double.NaN, Double.POSITIVE_INFINITY}) {
+            ValidationException e = assertThrows(ValidationException.class, () -> service.setPositionToleranceNm(bad));
+            assertTrue(e.getMessage().contains("from 0 up to 10.0 NM"), e.getMessage());
+        }
+        assertEquals("0.5", service.getSetting(TOLERANCE));
+        assertEquals(0, settings.writes);
+    }
+
+    @Test
+    void onlyTheAdministratorSetsThePositionTolerance() {
+        for (User other : List.of(DISPATCHER, OPERATOR)) {
+            when(auth.currentUser()).thenReturn(other);
+            assertThrows(AccessDeniedException.class, () -> service.setPositionToleranceNm(1));
+        }
+        assertEquals("0.5", settings.get(TOLERANCE).getValue());
+    }
 }
