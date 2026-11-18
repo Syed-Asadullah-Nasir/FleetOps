@@ -785,6 +785,21 @@ Also part of the panel, as the way FR-53 to FR-55 are delivered: the details car
 
 ---
 
+## Extensions beyond the SRS (approved by the team)
+
+The team decided to add these two features, which the SRS does not ask for. `docs/SRS.md` is **not changed**; the proposed wording is kept here until the user adds it. Everything else still follows the SRS only.
+
+| Extension | Status | Branch | Proposed SRS row |
+|---|---|---|---|
+| Diversion options for voyages without a route | Implemented, PR #21 (see the next section) | `feature/diversion-recommendation` | **FR-90**, below |
+| Refuelling ship | Planned, only after rows 18 to 21 | `feature/refuel-ship` | Not written yet; to be proposed and approved before the branch starts |
+
+**Proposed FR-90** (System), in the "unusual situations" group; the traceability line "FR-66 to FR-89" would become "FR-66 to FR-90":
+
+> When a voyage has no route, the system shall give the Dispatcher a list of options, each marked as recommended (at most one), available, needs override or hold, and each showing its route, total distance, distance inside active restricted areas, and fuel needed against fuel on board and reserve. The system shall not change the voyage until the Dispatcher confirms an option. For a vessel outside every active restricted area, the options are the ports reachable without entering an active restricted area, the nearest one recommended, and holding position. For a vessel inside an active restricted area whose destination cannot be reached after an exit route, the options are the original destination, the other ports and exiting to the nearest safe point to hold there, ranked by the distance inside restricted areas and then the total distance; staying inside the area is listed as a dangerous hold. If no safe water exists, the ports are ranked the same way and the reason says so. The recommended option is the first ranked option within the fuel range. A port inside an active restricted area, a route that enters one, or a port beyond the fuel range shall be selectable only through the override option. If the vessel has fuel on board but no option is within its fuel range, holding position is recommended, the fuel range in nautical miles is shown, and the Operator is asked to request assistance. If nothing can be reached or there is no fuel on board, only holding position is offered, with the cause. The "No route available" alert shall name the recommended option and the fuel range.
+
+---
+
 ## Diversion recommendation (`feature/diversion-recommendation`, not a plan row)
 
 A voyage without a route must never leave the Dispatcher with nothing to do. The service works out **categorised options with a fuel estimate on each**, and the Dispatcher confirms one; nothing moves by itself (FR-27 to FR-30). The rules were approved by the user before coding. The SRS has no row for this yet; the proposed **FR-90** is at the end of this section and is **not applied** to `docs/SRS.md`.
@@ -844,6 +859,4 @@ The start is the planned origin port before the voyage starts, otherwise the ves
 ### Not on this branch
 - `divertOptions` (FR-28) is unchanged; for a vessel inside a zone it is still empty. The planner of row 19 should show `recommendDiversion` instead.
 - The planner UI for the options (row 19).
-- `docs/SRS.md` is not changed. Proposed new row **FR-90** (System), in the "unusual situations" group; the traceability line "FR-66 to FR-89" would become "FR-66 to FR-90":
-
-> When a voyage has no route, the system shall give the Dispatcher a list of options, each marked as recommended (at most one), available, needs override or hold, and each showing its route, total distance, distance inside active restricted areas, and fuel needed against fuel on board and reserve. The system shall not change the voyage until the Dispatcher confirms an option. For a vessel outside every active restricted area, the options are the ports reachable without entering an active restricted area, the nearest one recommended, and holding position. For a vessel inside an active restricted area whose destination cannot be reached after an exit route, the options are the original destination, the other ports and exiting to the nearest safe point to hold there, ranked by the distance inside restricted areas and then the total distance; staying inside the area is listed as a dangerous hold. If no safe water exists, the ports are ranked the same way and the reason says so. The recommended option is the first ranked option within the fuel range. A port inside an active restricted area, a route that enters one, or a port beyond the fuel range shall be selectable only through the override option. If the vessel has fuel on board but no option is within its fuel range, holding position is recommended, the fuel range in nautical miles is shown, and the Operator is asked to request assistance. If nothing can be reached or there is no fuel on board, only holding position is offered, with the cause. The "No route available" alert shall name the recommended option and the fuel range.
+- `docs/SRS.md` is not changed. The proposed **FR-90** wording is in "Extensions beyond the SRS" above.

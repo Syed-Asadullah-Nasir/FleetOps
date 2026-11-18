@@ -77,3 +77,10 @@ Database setup: see README. Schema script: `src/main/resources/db/schema.sql`. S
 - Do only the feature that was asked for. Do not add features that are not in the SRS.
 - After finishing: run tests, summarise what was done in 3-5 lines, list the commits, and say which FR/NFR IDs are now covered. Update the checkbox for that feature in `docs/IMPLEMENTATION_PLAN.md` in the final commit.
 - When unsure about a requirement, ask the user instead of guessing.
+
+### Approved extensions beyond the SRS
+The team decided to add these:
+- **FR-90** diversion options for voyages without a route (branch `feature/diversion-recommendation`).
+- The **refuelling ship** (planned, branch `feature/refuel-ship`, only after rows 18-21).
+
+Everything else still follows the SRS only. Both are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS").
