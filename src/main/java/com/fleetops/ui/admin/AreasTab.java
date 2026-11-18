@@ -1,0 +1,478 @@
+package com.fleetops.ui.admin;
+
+import com.fleetops.domain.enums.RiskLevel;
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.RestrictedArea;
+import com.fleetops.exception.VesselsInsideAreaException;
+import com.fleetops.service.fleet.PolygonValidator;
+import com.fleetops.service.fleet.RestrictedAreaService;
+import com.fleetops.ui.common.Background;
+import com.fleetops.ui.common.ErrorDialogs;
+import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.WrappedLabel;
+import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapListener;
+import com.fleetops.ui.map.MapMode;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
+
+/**
+ * The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), laid out as in the Administrator mockup: the
+ * list and the details on the left, the map on the right. A new area is drawn on the map in
+ * {@link MapMode#DRAW_POLYGON} mode; editing an area loads its corners into the drawing, where Backspace
+ * removes corners from the end and clicks add new ones. Name, risk level and description are entered in
+ * the form. Active areas are drawn in red; inactive ones as a grey dashed outline, which only the
+ * Administrator's map gets (decided in the map service).
+ *
+ * <p>FR-66: creating, editing and activating are first sent without confirmation. If vessels lie inside
+ * the area, {@link RestrictedAreaService} saves nothing and lists them; this tab shows the list in a
+ * warning box and sends the same change again as confirmed only when the Administrator clicks the
+ * confirm button. Deactivating never asks. The shape rules (at least 3 corners, no crossing edges) are the
+ * service's.
+ */
+public class AreasTab extends JPanel implements AdminTab, MapListener {
+
+    private static final long serialVersionUID = 1L;
+    private static final int LEFT_WIDTH = 470;
+    private static final String MAP_TITLE = "Restricted areas";
+    private static final Color WARNING_BACKGROUND = new Color(0xFF, 0xF8, 0xE1);
+    private static final Color WARNING_BORDER = new Color(0xE0, 0xB4, 0x4C);
+    private static final Color WARNING_TEXT = new Color(0x7A, 0x4F, 0x01);
+
+    /** A change that is sent to the service, first unconfirmed and then, after FR-66, confirmed. */
+    @FunctionalInterface
+    private interface Change {
+        void send(boolean confirmed);
+    }
+
+    private final transient RestrictedAreaService areas;
+    private final transient MapHost host;
+    private final JPanel mapSlot = new JPanel(new BorderLayout());
+    private final RowTableModel<RestrictedArea> model;
+    private final JTable areaTable;
+
+    private final JButton drawButton = AdminKit.primary("Draw New Area");
+    private final JButton editButton = AdminKit.secondary("Edit");
+    private final JButton activeButton = AdminKit.secondary("Deactivate");
+    private final JButton deleteButton = AdminKit.danger("Delete");
+
+    private final JLabel detailsTitle = AdminKit.subheading("Area details");
+    private final JTextField nameField = new JTextField();
+    private final JComboBox<RiskLevel> riskBox = new JComboBox<>(RiskLevel.values());
+    private final JTextField descriptionField = new JTextField();
+    private final JLabel cornersLabel = new JLabel("0");
+    private final JButton saveButton = AdminKit.primary("Save Area");
+    private final JButton cancelButton = AdminKit.secondary("Cancel");
+
+    private final JPanel warning = new JPanel();
+    private final JLabel warningTitle = new JLabel();
+    private final WrappedLabel warningText = new WrappedLabel(" ", LEFT_WIDTH - 70);
+    private final JButton confirmButton = new JButton("Confirm and save");
+    private final JButton warningCancel = AdminKit.secondary("Cancel");
+
+    /** The area being edited, or {@code null} while a new one is drawn or nothing is edited. */
+    private transient RestrictedArea editing;
+    private boolean drawing;
+    private transient Change pending;
+
+    /**
+     * Creates the tab.
+     *
+     * @param areas the restricted-area service
+     * @param host the shared map
+     */
+    public AreasTab(RestrictedAreaService areas, MapHost host) {
+        super(new BorderLayout(12, 0));
+        this.areas = Objects.requireNonNull(areas, "areas");
+        this.host = Objects.requireNonNull(host, "host");
+        setBackground(Theme.BACKGROUND);
+        setBorder(new EmptyBorder(12, 12, 12, 12));
+        model = new RowTableModel<>(List.of(
+                new RowTableModel.Column<>("Name", RestrictedArea::getName),
+                new RowTableModel.Column<>("Risk level", a -> MapFormat.words(a.getRiskLevel())),
+                new RowTableModel.Column<>("Status", a -> a.isActive() ? "Active" : "Inactive"),
+                new RowTableModel.Column<>("Description", RestrictedArea::getDescription)));
+        areaTable = new JTable(model);
+        riskBox.setRenderer(new DefaultListCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean selected, boolean focus) {
+                Object text = value instanceof RiskLevel r ? MapFormat.words(r) : value;
+                return super.getListCellRendererComponent(list, text, index, selected, focus);
+            }
+        });
+        JScrollPane left = new JScrollPane(leftColumn(), ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        left.setBorder(null);
+        left.setPreferredSize(new Dimension(LEFT_WIDTH + 20, 10));
+        left.getVerticalScrollBar().setUnitIncrement(16);
+        add(left, BorderLayout.WEST);
+        add(mapSlot, BorderLayout.CENTER);
+
+        areaTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                showSelected();
+            }
+        });
+        drawButton.addActionListener(e -> drawRestrictedArea());
+        editButton.addActionListener(e -> editSelected());
+        activeButton.addActionListener(e -> toggleActive());
+        deleteButton.addActionListener(e -> deleteSelected());
+        saveButton.addActionListener(e -> saveArea());
+        cancelButton.addActionListener(e -> stopDrawing());
+        confirmButton.addActionListener(e -> confirmPending());
+        warningCancel.addActionListener(e -> hideWarning());
+        stopDrawing();
+    }
+
+    private JComponent leftColumn() {
+        JPanel card = AdminKit.card();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.setOpaque(false);
+        for (JButton b : new JButton[] {drawButton, editButton, activeButton, deleteButton}) {
+            buttons.add(b);
+            buttons.add(Box.createHorizontalStrut(8));
+        }
+        JScrollPane tableScroll = AdminKit.scroll(areaTable);
+        tableScroll.setPreferredSize(new Dimension(LEFT_WIDTH, 170));
+        tableScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
+
+        AdminKit.Form form = new AdminKit.Form()
+                .add("Name", nameField)
+                .add("Risk level", riskBox)
+                .add("Description", descriptionField)
+                .add("Corners", cornersLabel);
+        form.wide(AdminKit.hint("Click the map to add a corner. Double-click to close the shape. Backspace removes "
+                + "the last corner, Escape clears the drawing. Parts outside the navigable water are ignored and "
+                + "overlapping areas are allowed.", LEFT_WIDTH - 40));
+
+        JPanel save = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        save.setOpaque(false);
+        save.add(saveButton);
+        save.add(Box.createHorizontalStrut(8));
+        save.add(cancelButton);
+
+        JComponent[] rows = {AdminKit.heading("Restricted Areas"), buttons, tableScroll, detailsTitle, form,
+            warningBox(), save, AdminKit.hint("Every change is checked against all planned and in-transit voyages "
+                    + "(FR-21).", LEFT_WIDTH - 40)};
+        for (JComponent c : rows) {
+            c.setAlignmentX(LEFT_ALIGNMENT);
+            card.add(c);
+            card.add(Box.createVerticalStrut(10));
+        }
+        return card;
+    }
+
+    private JComponent warningBox() {
+        warning.setLayout(new BoxLayout(warning, BoxLayout.Y_AXIS));
+        warning.setBackground(WARNING_BACKGROUND);
+        warning.setBorder(new CompoundBorder(new LineBorder(WARNING_BORDER), new EmptyBorder(10, 12, 10, 12)));
+        warningTitle.setFont(Theme.font(Font.BOLD, 14));
+        warningTitle.setForeground(WARNING_TEXT);
+        warningText.setForeground(Theme.TEXT);
+        confirmButton.setBackground(Theme.ERROR);
+        confirmButton.setForeground(Color.WHITE);
+        confirmButton.setFont(Theme.font(Font.BOLD, Theme.FONT_SIZE));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actions.setOpaque(false);
+        actions.add(warningCancel);
+        actions.add(Box.createHorizontalStrut(8));
+        actions.add(confirmButton);
+        for (JComponent c : new JComponent[] {warningTitle, warningText, actions}) {
+            c.setAlignmentX(LEFT_ALIGNMENT);
+            warning.add(c);
+            warning.add(Box.createVerticalStrut(6));
+        }
+        warning.setVisible(false);
+        return warning;
+    }
+
+    @Override
+    public void shown() {
+        host.showIn(mapSlot, this);
+        stopDrawing();
+        reload();
+    }
+
+    /** Loads all areas, active or not, in the background. */
+    public void reload() {
+        int keep = editing == null ? 0 : editing.getAreaId();
+        AdminKit.run(this, areas::listAreas, list -> {
+            model.setRows(list);
+            for (int i = 0; i < model.getRowCount(); i++) {
+                if (model.rowAt(i).getAreaId() == keep) {
+                    int view = areaTable.convertRowIndexToView(i);
+                    areaTable.setRowSelectionInterval(view, view);
+                    return;
+                }
+            }
+            areaTable.clearSelection();
+            updateButtons();
+        });
+    }
+
+    private RestrictedArea selectedArea() {
+        return AdminKit.selected(areaTable, model);
+    }
+
+    private void showSelected() {
+        if (drawing) {
+            return;
+        }
+        RestrictedArea area = selectedArea();
+        editing = area;
+        hideWarning();
+        if (area == null) {
+            fillForm(null);
+        } else {
+            fillForm(area);
+            cornersLabel.setText(String.valueOf(area.getVertices().size()));
+        }
+        updateButtons();
+    }
+
+    private void fillForm(RestrictedArea area) {
+        nameField.setText(area == null ? "" : area.getName());
+        riskBox.setSelectedItem(area == null ? RiskLevel.MEDIUM : area.getRiskLevel());
+        descriptionField.setText(area == null || area.getDescription() == null ? "" : area.getDescription());
+        cornersLabel.setText("0");
+    }
+
+    private void updateButtons() {
+        RestrictedArea area = selectedArea();
+        boolean selected = area != null && !drawing;
+        drawButton.setEnabled(!drawing);
+        editButton.setEnabled(selected);
+        deleteButton.setEnabled(selected);
+        activeButton.setEnabled(selected);
+        activeButton.setText(area != null && !area.isActive() ? "Activate" : "Deactivate");
+        for (JComponent c : new JComponent[] {nameField, riskBox, descriptionField, saveButton, cancelButton}) {
+            c.setEnabled(drawing);
+        }
+        saveButton.setText(editing == null ? "Save Area" : "Save Changes");
+    }
+
+    /** Starts drawing a new area on the map (FR-17). */
+    public void drawRestrictedArea() {
+        areaTable.clearSelection();
+        editing = null;
+        fillForm(null);
+        startDrawing(List.of(), "Drawing a new area: click to add corners, double-click to close");
+        detailsTitle.setText("New area (not saved)");
+        nameField.requestFocusInWindow();
+    }
+
+    private void editSelected() {
+        RestrictedArea area = selectedArea();
+        if (area == null) {
+            return;
+        }
+        editing = area;
+        fillForm(area);
+        startDrawing(area.getVertices(), "Editing " + area.getName()
+                + ": Backspace removes the last corner, clicks add corners, double-click closes");
+        detailsTitle.setText("Edit " + area.getName());
+    }
+
+    private void startDrawing(List<GeoPoint> corners, String title) {
+        hideWarning();
+        drawing = true;
+        host.map().setMode(MapMode.DRAW_POLYGON);
+        if (!corners.isEmpty()) {
+            host.map().setDraftPolygon(corners, true);
+        }
+        cornersLabel.setText(String.valueOf(corners.size()) + (corners.isEmpty() ? "" : " (drawn on the map)"));
+        host.map().setTitle(title);
+        host.map().requestFocusInWindow();
+        updateButtons();
+    }
+
+    private void stopDrawing() {
+        drawing = false;
+        hideWarning();
+        host.map().setMode(MapMode.VIEW);
+        host.map().setTitle(MAP_TITLE);
+        detailsTitle.setText("Area details");
+        showSelected();
+        updateButtons();
+    }
+
+    @Override
+    public void polygonChanged(List<GeoPoint> corners) {
+        if (drawing) {
+            cornersLabel.setText(corners.size() + (corners.isEmpty() ? "" : " (drawn on the map)"));
+        }
+    }
+
+    @Override
+    public void polygonClosed(List<GeoPoint> corners) {
+        if (drawing) {
+            cornersLabel.setText(corners.size() + " (closed)");
+        }
+    }
+
+    /** Saves the drawn area as a new area or as the changes of the edited area (FR-17, FR-18, FR-66). */
+    public void saveArea() {
+        if (!drawing) {
+            return;
+        }
+        String name = nameField.getText();
+        String description = descriptionField.getText();
+        RiskLevel risk = (RiskLevel) riskBox.getSelectedItem();
+        List<GeoPoint> corners = host.map().getDraftPolygon();
+        RestrictedArea before = editing;
+        if (before == null) {
+            send("Confirm and save", confirmed -> areas.createArea(name, description, risk, corners, confirmed));
+        } else {
+            send("Confirm and save", confirmed -> {
+                PolygonValidator.validate(corners, false, "vertices");
+                RestrictedArea edit = new RestrictedArea(name, description, risk, before.getCreatedBy(), corners);
+                edit.setAreaId(before.getAreaId());
+                edit.setVersion(before.getVersion());
+                areas.update(edit, confirmed);
+            });
+        }
+    }
+
+    private void toggleActive() {
+        RestrictedArea area = selectedArea();
+        if (area == null) {
+            return;
+        }
+        int id = area.getAreaId();
+        editing = area;
+        if (area.isActive()) {
+            send(null, confirmed -> areas.setActive(id, false, false));
+        } else {
+            send("Confirm and activate", confirmed -> areas.setActive(id, true, confirmed));
+        }
+    }
+
+    private void deleteSelected() {
+        RestrictedArea area = selectedArea();
+        if (area == null || !AdminKit.confirm(this, "Delete the restricted area " + area.getName()
+                + "? Alerts that refer to it are kept in the history.", "Delete")) {
+            return;
+        }
+        int id = area.getAreaId();
+        editing = null;
+        AdminKit.call(this, () -> areas.delete(id), this::afterChange);
+    }
+
+    /**
+     * Sends a change without confirmation. If the service lists vessels inside the area (FR-66), the
+     * warning box shows them and the confirm button sends the same change again as confirmed.
+     */
+    private void send(String confirmText, Change change) {
+        Supplier<Boolean> unconfirmed = () -> {
+            change.send(false);
+            return Boolean.TRUE;
+        };
+        saveButton.setEnabled(false);
+        Background.run(unconfirmed, done -> afterChange(), error -> {
+            updateButtons();
+            if (error instanceof VesselsInsideAreaException inside && confirmText != null) {
+                showWarning(inside, confirmText, change);
+            } else {
+                ErrorDialogs.show(this, error);
+            }
+        });
+    }
+
+    private void showWarning(VesselsInsideAreaException inside, String confirmText, Change change) {
+        pending = change;
+        int n = inside.getVessels().size();
+        warningTitle.setText("⚠ " + (n == 1 ? "1 vessel is" : n + " vessels are") + " inside this area");
+        StringBuilder text = new StringBuilder();
+        for (String line : inside.getVessels()) {
+            text.append(line).append('\n');
+        }
+        text.append("While the area is active, each of them gets a critical \"vessel inside restricted area\" alert "
+                + "and needs an exit route. Do you want to continue?");
+        warningText.setPlainText(text.toString());
+        confirmButton.setText(confirmText);
+        warning.setVisible(true);
+        warning.revalidate();
+        warning.repaint();
+    }
+
+    private void hideWarning() {
+        pending = null;
+        warning.setVisible(false);
+    }
+
+    private void confirmPending() {
+        Change change = pending;
+        if (change == null) {
+            return;
+        }
+        hideWarning();
+        AdminKit.call(this, () -> change.send(true), this::afterChange);
+    }
+
+    private void afterChange() {
+        drawing = false;
+        hideWarning();
+        host.map().setMode(MapMode.VIEW);
+        host.map().setTitle(MAP_TITLE);
+        detailsTitle.setText("Area details");
+        host.map().refresh();
+        reload();
+    }
+
+    /** @return the table of areas, for tests */
+    JTable table() {
+        return areaTable;
+    }
+
+    /** @return whether the FR-66 warning is shown, for tests */
+    boolean isWarningShown() {
+        return warning.isVisible();
+    }
+
+    /** @return the warning text, for tests */
+    String warningText() {
+        return warningText.getText();
+    }
+
+    /** Clicks the Activate or Deactivate button, for tests. */
+    void toggleActiveForTest() {
+        activeButton.doClick();
+    }
+
+    /** Clicks the confirm button of the warning, for tests. */
+    void confirmWarning() {
+        confirmButton.doClick();
+    }
+
+    /** Fills the name of the area, for tests. */
+    void setAreaName(String name) {
+        nameField.setText(name);
+    }
+}
