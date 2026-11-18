@@ -46,6 +46,12 @@ public class RoutingService {
     /** Cause of "No route available" when the water itself has no connection (FR-75). */
     public static final String CAUSE_NO_CONNECTION = "No connection inside the navigable water, even without restricted areas";
 
+    /**
+     * Distance inside active areas after the exit leg, in nautical miles, below which a route does not count
+     * as entering an area: rounding of the geometry, not a real entry.
+     */
+    public static final double ENTRY_TOLERANCE_NM = 0.01;
+
     private static final GeometryFactory FACTORY = new GeometryFactory();
 
     /** How far a snapped point is moved into the water, in degrees (about 0.1 m, 1 m and 10 m). */
@@ -229,6 +235,18 @@ public class RoutingService {
      */
     public double insideZonesNm(RouteResult route) {
         return ZoneExposure.insideNm(route, areas.findActive());
+    }
+
+    /**
+     * Tells whether a route enters an active restricted area after its exit leg, so that choosing it needs
+     * an override with a written reason (FR-29, FR-68, FR-69). The exit leg out of an area is allowed.
+     *
+     * @param route the route
+     * @return {@code true} if the route sails more than {@value #ENTRY_TOLERANCE_NM} NM inside active areas
+     *         after its exit leg
+     */
+    public boolean entersActiveZone(RouteResult route) {
+        return ZoneExposure.insideNmAfterExitLeg(route, areas.findActive()) > ENTRY_TOLERANCE_NM;
     }
 
     /**

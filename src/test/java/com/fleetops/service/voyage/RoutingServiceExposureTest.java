@@ -121,6 +121,19 @@ class RoutingServiceExposureTest {
     }
 
     @Test
+    void theExitLegDoesNotCountAsEnteringAZoneButAnEntryLegDoes() {
+        active.add(strait());
+        active.add(zone("Harbour zone", 1, 0.5, 3, 1.5));
+        Port inZone = port("WEST", "West Harbour", p(2, 1));
+
+        RouteResult exitToEast = service.calculateLeastExposure(p(2, 5.3), EAST);
+        RouteResult intoTheHarbourZone = service.calculateLeastExposure(p(2, 3), inZone);
+
+        assertFalse(service.entersActiveZone(exitToEast));
+        assertTrue(service.entersActiveZone(intoTheHarbourZone));
+    }
+
+    @Test
     void nobodyLoggedInIsNotAuthenticated() {
         when(auth.currentUser()).thenReturn(null);
 
