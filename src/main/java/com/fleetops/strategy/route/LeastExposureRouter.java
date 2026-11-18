@@ -5,7 +5,6 @@ import com.fleetops.domain.model.NavigableArea;
 import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.exception.NoRouteAvailableException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,9 +16,11 @@ import java.util.Optional;
  *
  * <p>Two routes are compared and the better one is returned:
  * <ol>
- *   <li>Composed: an exit leg from the start to the nearest safe point (FR-68), the normal route that
- *       touches no area, and an entry leg from the safe point nearest the destination into it. A start or
- *       destination outside every area needs no such leg. The exit leg is marked on the waypoints.</li>
+ *   <li>Composed: an exit leg from the start to a safe point just outside the area (FR-68), the normal
+ *       route that touches no area, and an entry leg from a safe point into the destination's area. Every
+ *       side of the area is tried (for a zone across a strait, both ends), so the route can leave towards
+ *       the side its destination lies on. A start or destination outside every area needs no such leg. The
+ *       exit leg is marked on the waypoints.</li>
  *   <li>Water only: the shortest route inside the navigable water that ignores the areas. It wins for
  *       example when the destination lies close by in the same area, or when no safe water exists.</li>
  * </ol>
@@ -34,26 +35,34 @@ public class LeastExposureRouter {
     /** Two distances closer than this, in nautical miles, count as equal. */
     private static final double TIE_NM = 0.01;
 
+    private final RouteGraphBuilder builder;
     private final RouteStrategy normal;
-    private final RouteStrategy exit;
 
     /**
-     * Creates the router with the visibility-graph strategy and the exit-route strategy.
+     * Creates the router with the default graph builder and the visibility-graph strategy.
      */
     public LeastExposureRouter() {
-        this(new VisibilityGraphRouteStrategy(), new ExitRouteStrategy());
+        this(new RouteGraphBuilder(), new VisibilityGraphRouteStrategy());
     }
 
     /**
-     * Creates the router with given strategies.
+     * Creates the router with a given strategy and the default graph builder.
      *
      * @param normal calculates routes that touch no active area
-     * @param exit calculates exit legs; it must accept a {@code null} destination and then return only the
-     *        exit leg, or just the start if it lies outside every area, like {@link ExitRouteStrategy}
      */
-    public LeastExposureRouter(RouteStrategy normal, RouteStrategy exit) {
+    public LeastExposureRouter(RouteStrategy normal) {
+        this(new RouteGraphBuilder(), normal);
+    }
+
+    /**
+     * Creates the router.
+     *
+     * @param builder builds the geometry the exit and entry legs are checked against
+     * @param normal calculates routes that touch no active area
+     */
+    public LeastExposureRouter(RouteGraphBuilder builder, RouteStrategy normal) {
+        this.builder = Objects.requireNonNull(builder, "builder");
         this.normal = Objects.requireNonNull(normal, "normal");
-        this.exit = Objects.requireNonNull(exit, "exit");
     }
 
     /**
@@ -76,7 +85,7 @@ public class LeastExposureRouter {
         Optional<RouteResult> composed = composed(from, to, area, zones);
         Optional<RouteResult> waterOnly = waterOnly(from, to, area);
         if (composed.isPresent() && waterOnly.isPresent()) {
-            return better(waterOnly.get(), composed.get(), zones) ? waterOnly.get() : composed.get();
+            return clearlyBetter(waterOnly.get(), composed.get(), zones) ? waterOnly.get() : composed.get();
         }
         return composed.or(() -> waterOnly).orElseThrow(() -> new NoRouteAvailableException(from.toString(), to.toString(),
                 "there is no path through the navigable water, not even through restricted areas."));
@@ -92,30 +101,51 @@ public class LeastExposureRouter {
     }
 
     /**
-     * Tells whether the water-only route is clearly better than the composed one. On a tie the composed
-     * route is kept, because its exit leg is marked for the map and the conflict check (FR-68).
+     * Tells whether a candidate is clearly better than the current choice: fewer NM inside the areas, or as
+     * many and a shorter total. On a tie the current choice is kept; the composed route is the current choice
+     * against the water-only one, because its exit leg is marked for the map and the conflict check (FR-68).
      */
-    private static boolean better(RouteResult waterOnly, RouteResult composed, List<RestrictedArea> zones) {
-        double insideDifference = ZoneExposure.insideNm(composed, zones) - ZoneExposure.insideNm(waterOnly, zones);
+    private static boolean clearlyBetter(RouteResult candidate, RouteResult current, List<RestrictedArea> zones) {
+        double insideDifference = ZoneExposure.insideNm(current, zones) - ZoneExposure.insideNm(candidate, zones);
         if (Math.abs(insideDifference) > TIE_NM) {
             return insideDifference > 0;
         }
-        return composed.getDistanceNm() - waterOnly.getDistanceNm() > TIE_NM;
+        return current.getDistanceNm() - candidate.getDistanceNm() > TIE_NM;
     }
 
-    /** Exit leg, normal route and entry leg, or empty if one of them does not exist. */
+    /**
+     * The best composed route: an exit leg to one of the ways out of the blocked region (one per side, see
+     * {@link RouteGeometry#exitPoints}), the normal route, and an entry leg from one of the ways into the
+     * destination's area. Empty if no combination connects.
+     */
     private Optional<RouteResult> composed(GeoPoint from, GeoPoint to, NavigableArea area, List<RestrictedArea> zones) {
-        try {
-            List<GeoPoint> out = exit.findRoute(from, null, area, zones).getPoints();
-            List<GeoPoint> in = new ArrayList<>(exit.findRoute(to, null, area, zones).getPoints());
-            Collections.reverse(in);
-            List<GeoPoint> middle = normal.findRoute(out.get(out.size() - 1), in.get(0), area, zones).getPoints();
-            List<GeoPoint> points = new ArrayList<>(out);
-            points.addAll(middle.subList(1, middle.size()));
-            points.addAll(in.subList(1, in.size()));
-            return Optional.of(RouteResult.of(points, out.size() > 1 ? out.size() : 0));
-        } catch (NoRouteAvailableException none) {
+        RouteGeometry geometry = builder.geometry(area, zones);
+        if (!geometry.inWater(from) || !geometry.inWater(to)) {
             return Optional.empty();
         }
+        List<GeoPoint> ways = geometry.isBlocked(from) ? geometry.exitPoints(from) : List.of(from);
+        List<GeoPoint> entries = geometry.isBlocked(to) ? geometry.exitPoints(to) : List.of(to);
+        RouteResult best = null;
+        for (GeoPoint out : ways) {
+            for (GeoPoint in : entries) {
+                try {
+                    List<GeoPoint> points = new ArrayList<>();
+                    if (!out.equals(from)) {
+                        points.add(from);
+                    }
+                    points.addAll(normal.findRoute(out, in, area, zones).getPoints());
+                    if (!in.equals(to)) {
+                        points.add(to);
+                    }
+                    RouteResult route = RouteResult.of(points, out.equals(from) ? 0 : 2);
+                    if (best == null || clearlyBetter(route, best, zones)) {
+                        best = route;
+                    }
+                } catch (NoRouteAvailableException none) {
+                    // this way out or in leads nowhere; try the next
+                }
+            }
+        }
+        return Optional.ofNullable(best);
     }
 }

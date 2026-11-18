@@ -42,6 +42,20 @@ class LeastExposureRouterTest {
     }
 
     @Test
+    void aStartInAZoneAcrossTheStraitLeavesTowardsTheSideOfTheDestination() {
+        RestrictedArea strait = zone("Strait", 1.5, 4.5, 2.5, 5.5);
+        GeoPoint from = p(2, 5.3);
+        GeoPoint to = p(2, 1);
+
+        RouteResult route = router.findRoute(from, to, WATER, List.of(strait));
+
+        ends(route, from, to);
+        assertTrue(route.getWaypoints().get(1).isExitLeg(), "the way out to the west is the marked exit leg");
+        assertTrue(route.getPoints().get(1).getLng() < 4.5, "it leaves by the west end, not the nearer east end");
+        assertEquals(0.0, ZoneExposure.insideNmAfterExitLeg(route, List.of(strait)), 1e-6);
+    }
+
+    @Test
     void onATieTheRouteWithTheMarkedExitLegIsKept() {
         GeoPoint from = p(2, 2.6);
         GeoPoint to = p(2, 3.5);
@@ -125,7 +139,7 @@ class LeastExposureRouterTest {
 
     @Test
     void missingArgumentsAreRejected() {
-        assertThrows(NullPointerException.class, () -> new LeastExposureRouter(null, new ExitRouteStrategy()));
+        assertThrows(NullPointerException.class, () -> new LeastExposureRouter((RouteStrategy) null));
         assertThrows(NullPointerException.class, () -> router.findRoute(null, p(1, 1), WATER, List.of()));
     }
 

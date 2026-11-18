@@ -175,6 +175,29 @@ final class RouteGeometry {
         return sorted;
     }
 
+    /**
+     * Returns one way out of the blocked region for each piece of its edge inside the water: the nearest
+     * point of that piece, if the ship can sail to it in a straight line. A zone across a strait has a piece
+     * on each side, so a route can leave towards either side, not only the nearest one.
+     *
+     * @param point a point inside the blocked region
+     * @return the points, nearest first; empty if there is no safe water to sail to
+     */
+    List<GeoPoint> exitPoints(GeoPoint point) {
+        Geometry rim = margin.getBoundary().intersection(water);
+        Geometry origin = FACTORY.createPoint(coordinate(point));
+        Set<GeoPoint> nearest = new LinkedHashSet<>();
+        for (int i = 0; i < rim.getNumGeometries(); i++) {
+            Geometry piece = rim.getGeometryN(i);
+            if (!piece.isEmpty()) {
+                addUsable(new Coordinate[] {DistanceOp.nearestPoints(piece, origin)[0]}, nearest);
+            }
+        }
+        List<GeoPoint> reachable = new ArrayList<>(nearest.stream().filter(p -> staysInWater(point, p)).toList());
+        reachable.sort(Comparator.comparingDouble(point::distanceNmTo));
+        return reachable;
+    }
+
     private void addUsable(Coordinate[] coordinates, Set<GeoPoint> target) {
         for (Coordinate c : coordinates) {
             if (c.y < -90 || c.y > 90 || c.x < -180 || c.x > 180) {

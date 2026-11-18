@@ -220,7 +220,7 @@ public class RoutingService {
         GeoPoint start = onWater(area, from);
         GeoPoint end = onWater(area, destination.getLocation());
         try {
-            RouteResult route = new LeastExposureRouter(strategy, exitStrategy).findRoute(start, end, area, areas.findActive());
+            RouteResult route = new LeastExposureRouter(strategy).findRoute(start, end, area, areas.findActive());
             return join(from, route, destination.getLocation(), end);
         } catch (NoRouteAvailableException e) {
             throw new NoRouteAvailableException(from.toString(), destination.getName(), CAUSE_NO_CONNECTION + ": " + e.getReason());
