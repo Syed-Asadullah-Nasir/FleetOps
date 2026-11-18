@@ -1,6 +1,9 @@
 package com.fleetops;
 
+import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
+import com.fleetops.ui.admin.AdminPanel;
+import com.fleetops.ui.admin.AdminServices;
 import com.fleetops.ui.common.Background;
 import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.Theme;
@@ -108,10 +111,26 @@ public final class Main {
         AppLogging.setCurrentUser(user.getUsername());
         LOGGER.info("Logged in as " + user.getRole());
         MainFrame[] holder = new MainFrame[1];
-        holder[0] = new MainFrame(user, RoleViews.placeholders(), () -> logout(holder[0]));
+        holder[0] = new MainFrame(user, roleViews(context), () -> logout(holder[0]));
         endProgramWhenClosed(holder[0]);
         holder[0].setVisible(true);
         closeOtherFrames(holder[0]);
+    }
+
+    /**
+     * The screens of the roles: the Administrator screen for Administrators, the welcome page for the roles
+     * whose screens come later (rows 19 and 20). The screens get services, never the context itself.
+     */
+    static RoleViews roleViews(AppContext app) {
+        RoleViews placeholders = RoleViews.placeholders();
+        return (role, user) -> role == Role.ADMINISTRATOR ? new AdminPanel(adminServices(app))
+                : placeholders.create(role, user);
+    }
+
+    /** Hands the Administrator screen the services it uses. */
+    static AdminServices adminServices(AppContext app) {
+        return new AdminServices(app.users(), app.vessels(), app.ports(), app.imports(), app.areas(), app.alerts(),
+                app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events());
     }
 
     private static void logout(MainFrame main) {
