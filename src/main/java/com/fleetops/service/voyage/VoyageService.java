@@ -79,6 +79,7 @@ public class VoyageService implements FleetEventListener {
     private final FleetEventPublisher events;
     private final AuthService auth;
     private final Clock clock;
+    private final DiversionAdvisor advisor;
 
     /**
      * Creates the service.
@@ -118,6 +119,30 @@ public class VoyageService implements FleetEventListener {
     public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
             FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
             AuthService auth, Clock clock) {
+        this(voyages, vessels, ports, routing, fuel, audit, positions, work, events, auth, clock,
+                new DiversionAdvisor(routing, ports, fuel));
+    }
+
+    /**
+     * Creates the service with a given clock and diversion advisor.
+     *
+     * @param voyages where voyages are stored
+     * @param vessels where vessels are stored
+     * @param ports where ports are stored
+     * @param routing calculates routes
+     * @param fuel checks the fuel
+     * @param audit records overrides (NFR-13)
+     * @param positions gives the position tolerance
+     * @param work runs several saves in one transaction
+     * @param events told when a voyage or vessel changed
+     * @param auth tells who is logged in
+     * @param clock gives the current time
+     * @param advisor works out the options for a voyage without a route (FR-27, FR-28)
+     */
+    public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
+            FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
+            AuthService auth, Clock clock, DiversionAdvisor advisor) {
+        this.advisor = Objects.requireNonNull(advisor, "advisor");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
@@ -344,6 +369,25 @@ public class VoyageService implements FleetEventListener {
         }
         options.sort(Comparator.comparingDouble(option -> option.route().getDistanceNm()));
         return options;
+    }
+
+    /**
+     * Works out the options for a voyage without a route, in categories and with a fuel check on each (FR-27,
+     * FR-28, FR-68, FR-69, FR-79): see {@link DiversionAdvisor}. Nothing is saved or published; the
+     * Dispatcher confirms an option with {@link #divert} or {@link #hold}, so the audit and the events stay
+     * those of these actions (FR-27 to FR-30).
+     *
+     * @param voyageId the voyage
+     * @return the situation, the ranked options with the recommended one first, the fuel range and a message
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
+     * @throws ValidationException if the voyage does not exist or is finished, or no navigable water has been
+     *         imported yet
+     */
+    public DiversionRecommendation recommendDiversion(int voyageId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage voyage = loadVoyage(voyageId);
+        requireUnfinished(voyage);
+        return advisor.advise(voyage);
     }
 
     /**
