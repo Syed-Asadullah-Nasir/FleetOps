@@ -30,6 +30,8 @@ public final class MapStyle {
     public static final Color ZONE_HATCH = new Color(0xC6, 0x28, 0x28, 130);
     /** The edge and label text of an active restricted area. */
     public static final Color ZONE_EDGE = new Color(0xB7, 0x1C, 0x1C);
+    /** Outline and label of an inactive restricted area, shown to the Administrator only. */
+    public static final Color INACTIVE_ZONE = new Color(0x75, 0x75, 0x75);
     /** A planned route. */
     public static final Color ROUTE = new Color(0x1F, 0x3A, 0x93);
     /** The exit leg out of a restricted area (FR-68). */
@@ -74,6 +76,10 @@ public final class MapStyle {
     public static final Stroke DRAFT_STROKE = new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND,
             10f, new float[] {6f, 4f}, 0f);
 
+    /** Dashed outline of an inactive restricted area. */
+    public static final Stroke INACTIVE_ZONE_STROKE = new BasicStroke(1.8f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND,
+            10f, new float[] {7f, 5f}, 0f);
+
     /** How a legend swatch is drawn. */
     public enum Swatch {
         /** A vessel triangle. */
@@ -86,6 +92,8 @@ public final class MapStyle {
         PORT,
         /** A hatched area. */
         ZONE,
+        /** A dashed grey outline. */
+        INACTIVE_ZONE,
         /** An alert badge. */
         BADGE
     }
@@ -112,7 +120,24 @@ public final class MapStyle {
             new LegendItem("Active restricted area", Swatch.ZONE, ZONE_EDGE),
             new LegendItem("Active alert", Swatch.BADGE, severity(AlertSeverity.CRITICAL)));
 
+    /** The extra legend row when the map shows inactive areas (Administrator only). */
+    public static final LegendItem INACTIVE_LEGEND_ITEM =
+            new LegendItem("Inactive area (Administrator)", Swatch.INACTIVE_ZONE, INACTIVE_ZONE);
+
     private MapStyle() {
+    }
+
+    /**
+     * @param withInactiveAreas whether the map shows inactive areas
+     * @return the legend rows for the map
+     */
+    public static List<LegendItem> legend(boolean withInactiveAreas) {
+        if (!withInactiveAreas) {
+            return LEGEND;
+        }
+        List<LegendItem> items = new java.util.ArrayList<>(LEGEND);
+        items.add(items.size() - 1, INACTIVE_LEGEND_ITEM);
+        return List.copyOf(items);
     }
 
     /**

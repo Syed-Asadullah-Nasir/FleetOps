@@ -531,7 +531,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (picked != null) {
             MapPainter.paintPicked(g, viewport, picked);
         }
-        MapPainter.paintLegend(g, legendBox());
+        MapPainter.paintLegend(g, legendBox(), legendItems());
         MapPainter.paintScaleBar(g, viewport, getWidth() - MapPainter.MARGIN - 8.0, getHeight() - 22.0, SCALE_BAR_PX);
         MapPainter.paintCompass(g, getWidth() - 36.0, getHeight() - 92.0);
         if (cursor != null) {
@@ -562,6 +562,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             MapPainter.paintLand(g, getWidth(), getHeight());
             MapPainter.paintGrid(g, viewport);
             MapPainter.paintWater(g, viewport, snapshot.water());
+            MapPainter.paintInactiveZones(g, viewport, snapshot.inactiveZones());
             MapPainter.paintZones(g, viewport, snapshot.zones());
             MapPainter.paintRoutes(g, viewport, snapshot.routes());
             MapPainter.paintPorts(g, viewport, snapshot.ports());
@@ -638,7 +639,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         // The labels are drawn by the painter; measure them the same way so names avoid them.
         FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
         List<Box> boxes = new ArrayList<>();
-        for (ZoneShape zone : snapshot.zones()) {
+        List<ZoneShape> all = new ArrayList<>(snapshot.zones());
+        all.addAll(snapshot.inactiveZones());
+        for (ZoneShape zone : all) {
             if (zone.corners().size() < 3) {
                 continue;
             }
@@ -650,7 +653,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 maxX = Math.max(maxX, viewport.screenX(p.lng()));
                 minY = Math.min(minY, viewport.screenY(p.lat()));
             }
-            double w = fm.stringWidth(MapPainter.zoneLabel(zone)) + 12;
+            String label = snapshot.zones().contains(zone) ? MapPainter.zoneLabel(zone) : MapPainter.inactiveZoneLabel(zone);
+            double w = fm.stringWidth(label) + 12;
             double h = fm.getHeight() + 4;
             boxes.add(new Box((minX + maxX) / 2 - w / 2, minY - h - 6, w, h));
         }
@@ -672,8 +676,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return new Box(0, 0, getWidth(), getHeight());
     }
 
+    private List<MapStyle.LegendItem> legendItems() {
+        return MapStyle.legend(!snapshot.inactiveZones().isEmpty());
+    }
+
     private Rectangle2D legendBox() {
-        Rectangle2D size = MapPainter.legendSize(getFontMetrics(MapPainter.BOX_FONT));
+        Rectangle2D size = MapPainter.legendSize(getFontMetrics(MapPainter.BOX_FONT), legendItems());
         return new Rectangle2D.Double(MapPainter.MARGIN, getHeight() - MapPainter.MARGIN - size.getHeight() - 14,
                 size.getWidth(), size.getHeight());
     }
@@ -957,6 +965,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             String description = zone.description() == null || zone.description().isBlank() ? ""
                     : ": " + zone.description();
             return MapPainter.zoneLabel(zone) + description;
+        }
+        ZoneShape inactive = MapHitTester.topmostContaining(snapshot.inactiveZones(), ZoneShape::corners,
+                viewport.toGeo(e.getX(), e.getY()));
+        if (inactive != null) {
+            return MapPainter.inactiveZoneLabel(inactive) + " (" + MapFormat.words(inactive.riskLevel()) + " risk)";
         }
         return null;
     }

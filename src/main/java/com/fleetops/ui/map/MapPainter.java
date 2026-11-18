@@ -153,8 +153,32 @@ final class MapPainter {
         return labels;
     }
 
+    /**
+     * Draws the inactive restricted areas the Administrator gets (never another role): a dashed grey
+     * outline without fill and a "name · inactive" label. They do not block routes.
+     *
+     * @return the boxes of the labels, which names must not cover
+     */
+    static List<Box> paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
+        List<Box> labels = new ArrayList<>();
+        for (ZoneShape zone : zones) {
+            if (zone.corners().size() < 3) {
+                continue;
+            }
+            Path2D shape = polygon(vp, zone.corners());
+            g.setColor(MapStyle.INACTIVE_ZONE);
+            g.setStroke(MapStyle.INACTIVE_ZONE_STROKE);
+            g.draw(shape);
+            labels.add(paintZoneLabel(g, inactiveZoneLabel(zone), shape.getBounds2D(), MapStyle.INACTIVE_ZONE));
+        }
+        return labels;
+    }
+
     private static Box paintZoneLabel(Graphics2D g, ZoneShape zone, Rectangle2D shapeBounds) {
-        String text = zoneLabel(zone);
+        return paintZoneLabel(g, zoneLabel(zone), shapeBounds, MapStyle.ZONE_EDGE);
+    }
+
+    private static Box paintZoneLabel(Graphics2D g, String text, Rectangle2D shapeBounds, Color color) {
         g.setFont(BOX_BOLD_FONT);
         FontMetrics fm = g.getFontMetrics();
         double w = fm.stringWidth(text) + 12;
@@ -163,7 +187,7 @@ final class MapPainter {
         double y = shapeBounds.getY() - h - 6;
         g.setColor(Color.WHITE);
         g.fill(new Rectangle2D.Double(x, y, w, h));
-        g.setColor(MapStyle.ZONE_EDGE);
+        g.setColor(color);
         g.setStroke(new BasicStroke(1.2f));
         g.draw(new Rectangle2D.Double(x, y, w, h));
         g.drawString(text, (float) (x + 6), (float) (y + 2 + fm.getAscent()));
@@ -176,6 +200,14 @@ final class MapPainter {
      */
     static String zoneLabel(ZoneShape zone) {
         return zone.name() + " · " + MapFormat.words(zone.riskLevel()) + " risk";
+    }
+
+    /**
+     * @param zone an inactive restricted area
+     * @return its label, for example {@code Northern Patrol · inactive}
+     */
+    static String inactiveZoneLabel(ZoneShape zone) {
+        return zone.name() + " · inactive";
     }
 
     /** Routes of the active voyages; exit legs dashed in their own colour (FR-53, FR-68). */
@@ -389,16 +421,16 @@ final class MapPainter {
     }
 
     /** @return the size of the legend box */
-    static Rectangle2D legendSize(FontMetrics fm) {
+    static Rectangle2D legendSize(FontMetrics fm, List<MapStyle.LegendItem> items) {
         int w = 0;
-        for (MapStyle.LegendItem item : MapStyle.LEGEND) {
+        for (MapStyle.LegendItem item : items) {
             w = Math.max(w, fm.stringWidth(item.text()));
         }
-        return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26, (MapStyle.LEGEND.size() + 1) * LEGEND_ROW + 12);
+        return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26, (items.size() + 1) * LEGEND_ROW + 12);
     }
 
     /** The legend of colours and symbols (FR-54). */
-    static void paintLegend(Graphics2D g, Rectangle2D box) {
+    static void paintLegend(Graphics2D g, Rectangle2D box, List<MapStyle.LegendItem> items) {
         panel(g, box);
         g.setFont(BOX_BOLD_FONT);
         g.setColor(Theme.TEXT);
@@ -406,7 +438,7 @@ final class MapPainter {
         double y = box.getY() + 6 + LEGEND_ROW - 4;
         g.drawString("Legend", (float) x, (float) y);
         g.setFont(BOX_FONT);
-        for (MapStyle.LegendItem item : MapStyle.LEGEND) {
+        for (MapStyle.LegendItem item : items) {
             y += LEGEND_ROW;
             double cy = y - 4;
             double sx = x + LEGEND_SWATCH / 2.0;
@@ -444,6 +476,11 @@ final class MapPainter {
                     g.setColor(item.color());
                     g.setStroke(new BasicStroke(1.5f));
                     g.draw(r);
+                }
+                case INACTIVE_ZONE -> {
+                    g.setColor(item.color());
+                    g.setStroke(MapStyle.INACTIVE_ZONE_STROKE);
+                    g.draw(new Rectangle2D.Double(x + 2, cy - 6, LEGEND_SWATCH - 8, 12));
                 }
                 case BADGE -> paintBadge(g, sx, cy, item.color());
                 default -> {

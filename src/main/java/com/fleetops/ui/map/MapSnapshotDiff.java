@@ -34,7 +34,8 @@ public record MapSnapshotDiff(boolean backgroundChanged, Set<Integer> changedVes
         Objects.requireNonNull(before, "before");
         Objects.requireNonNull(after, "after");
         boolean background = !before.water().equals(after.water()) || !before.ports().equals(after.ports())
-                || !before.routes().equals(after.routes()) || !before.zones().equals(after.zones());
+                || !before.routes().equals(after.routes()) || !before.zones().equals(after.zones())
+                || !before.inactiveZones().equals(after.inactiveZones());
         Map<Integer, VesselMark> old = new HashMap<>();
         before.vessels().forEach(v -> old.put(v.vesselId(), v));
         Set<Integer> changed = new TreeSet<>();
