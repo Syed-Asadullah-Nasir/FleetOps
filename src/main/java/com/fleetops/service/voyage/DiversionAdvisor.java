@@ -29,7 +29,8 @@ import java.util.Optional;
  *       recommended, and always holding position.</li>
  *   <li>Start inside an area and the exit route reaches the destination: nothing to choose.</li>
  *   <li>Start inside, destination inside an area or unreachable: the original destination, the other ports
- *       and exiting to hold at the nearest safe point, ranked by distance inside areas and then total
+ *       and, once the voyage has started, exiting to hold at the nearest safe point (see
+ *       {@link VoyageService#exitAndHold}), ranked by distance inside areas and then total
  *       distance; the first is recommended even if it needs an override for an area. Holding inside the
  *       area comes last and is marked dangerous.</li>
  *   <li>Start inside and no safe water: the ports ranked the same way, the first recommended.</li>
@@ -159,7 +160,7 @@ public class DiversionAdvisor {
         for (Port port : candidates(c.voyage, true)) {
             portInside(c, port, safeWater).ifPresent(ranked::add);
         }
-        if (safeWater) {
+        if (safeWater && started(c.voyage)) {
             double insideNm = routing.insideZonesNm(exitLeg);
             FuelCheck check = fuel.check(exitLeg, c.vessel);
             ranked.add(new DiversionOption(DiversionCategory.HOLD, Kind.EXIT_AND_HOLD, null, exitLeg, insideNm, check,

@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.fleetops.domain.enums.VoyageEventType;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Port;
 import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
+import com.fleetops.domain.model.VoyageEvent;
 import com.fleetops.repository.PortRepository;
 import com.fleetops.repository.RestrictedAreaRepository;
 import com.fleetops.repository.SettingsRepository;
@@ -76,11 +78,12 @@ abstract class DiversionAdvisorFixture {
         return port;
     }
 
-    /** A voyage under way: it starts at the vessel's position. */
+    /** A voyage that has started: it starts at the vessel's position. */
     Voyage underway(GeoPoint at, Port destination) {
         vessel.setPosition(at);
         Voyage voyage = new Voyage(vessel, null, destination, RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
         voyage.setVoyageId(1);
+        voyage.getHistory().add(new VoyageEvent(voyage, RoutingServiceTest.DISPATCHER, VoyageEventType.STARTED, null));
         return voyage;
     }
 

@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.model.Port;
+import com.fleetops.domain.model.Voyage;
 import com.fleetops.service.voyage.DiversionOption.Kind;
 import com.fleetops.service.voyage.DiversionRecommendation.Situation;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -120,6 +122,20 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
         assertEquals(Kind.HOLD_HERE, last.kind());
         assertEquals(DiversionCategory.HOLD, last.category());
         assertTrue(last.reason().contains("dangerous"), last.reason());
+    }
+
+    @Test
+    void rule4BeforeTheStartExitAndHoldIsNotOffered() {
+        zones.add(WEST_ZONE);
+        Port origin = port(1, "Zone Origin", TEN_NM_FROM_EDGE);
+        Port destination = port(2, "Zone Harbour", p(2, 2.55));
+        port(3, "Outside Harbour", p(2, 3.5));
+        Voyage planned = new Voyage(vessel, origin, destination, RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
+
+        DiversionRecommendation result = advisor.advise(planned);
+
+        assertEquals(List.of("Outside Harbour", "Zone Harbour", "HOLD_HERE"), labels(result),
+                "the vessel is not at sea yet, so there is no exit leg to sail and hold after");
     }
 
     @Test
