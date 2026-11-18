@@ -396,15 +396,23 @@ public class VoyageService implements FleetEventListener {
      * reason (FR-79); the voyage is then also marked Overridden and the override is audited (NFR-13). A
      * held voyage continues.
      *
+     * <p>If the route starts inside an active restricted area, it is the route with the least distance
+     * inside the areas (see {@link RoutingService#calculateLeastExposure}), beginning with the exit leg
+     * (FR-68), and the current destination may be chosen too, because it can be the best option. A route
+     * that enters an area after its exit leg, for example to a port inside an area, needs an override reason
+     * in the same way (FR-29, FR-69).
+     *
      * @param voyageId the voyage
      * @param portId the new destination
-     * @param overrideReason why the Dispatcher chooses a port the fuel cannot reach; {@code null} or blank
-     *        otherwise, and ignored when the fuel is sufficient
+     * @param overrideReason why the Dispatcher chooses a port the fuel cannot reach or whose route enters an
+     *        active area; {@code null} or blank otherwise, and ignored when neither applies
      * @return the saved voyage
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
      * @throws ValidationException if the voyage or port does not exist or cannot be used, the port is the
-     *         current destination, or the fuel is not sufficient and no reason was given
-     * @throws NoRouteAvailableException if the port cannot be reached without crossing an active area
+     *         current destination of a voyage outside every area, or an override is needed and no reason
+     *         was given
+     * @throws NoRouteAvailableException if the port cannot be reached without crossing an active area, or,
+     *         from inside an area, not even through the navigable water
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage divert(int voyageId, int portId, String overrideReason) {
@@ -414,10 +422,19 @@ public class VoyageService implements FleetEventListener {
             Voyage voyage = loadVoyage(voyageId);
             requireUnfinished(voyage);
             Port port = loadPort(portId, "portId");
-            if (port.getPortId() == voyage.getDestination().getPortId()) {
+            GeoPoint start = startOf(voyage);
+            boolean inside = routing.isInsideActiveZone(start);
+            if (!inside && port.getPortId() == voyage.getDestination().getPortId()) {
                 throw new ValidationException("portId", "The voyage already goes to " + port.getName() + ".");
             }
-            RouteResult route = routeFromCurrent(voyage, port);
+            RouteResult route = inside ? routing.calculateLeastExposure(start, port) : routeFromCurrent(voyage, port);
+            boolean entersZone = inside && routing.entersActiveZone(route);
+            if (entersZone && reason == null) {
+                throw new ValidationException("portId", String.format(Locale.ROOT,
+                        "The route to %s runs %.1f NM inside active restricted areas after the exit leg. "
+                                + "This port can only be chosen through an override with a written reason.",
+                        port.getName(), routing.insideZonesNm(route)));
+            }
             FuelCheck check = fuel.check(route, voyage.getVessel());
             if (!check.isSufficient() && reason == null) {
                 throw new ValidationException("portId", String.format(Locale.ROOT,
@@ -431,7 +448,7 @@ public class VoyageService implements FleetEventListener {
             voyage.divert(new ArrayList<>(voyage.getRoute()));
             voyage.setOverrideReason(null);
             addEvent(voyage, dispatcher, VoyageEventType.DIVERTED, "Diverted to " + port.getName());
-            if (!check.isSufficient()) {
+            if (!check.isSufficient() || entersZone) {
                 markOverridden(voyage, dispatcher, reason);
             }
             Vessel vessel = voyage.getVessel();
@@ -761,6 +778,11 @@ public class VoyageService implements FleetEventListener {
             return routing.calculate(voyage.getVessel(), destination);
         }
         return routing.calculate(voyage.getOrigin(), destination);
+    }
+
+    /** Where the route of a voyage starts: the planned origin before the start, otherwise the vessel. */
+    private static GeoPoint startOf(Voyage voyage) {
+        return started(voyage) || voyage.getOrigin() == null ? voyage.getVessel().getPosition() : voyage.getOrigin().getLocation();
     }
 
     private static boolean isPlannedOrigin(Voyage voyage, Port port) {
