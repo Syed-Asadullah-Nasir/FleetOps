@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 17 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19 and row 17 is PR #20; rows 14 to 17 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section.
+**Covered so far:** rows 6 to 17 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19 and row 17 is PR #20; rows 14 to 17 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section. Work outside the plan rows, such as the diversion recommendation, gets its own section at the end too.
 
 ---
 
@@ -782,3 +782,68 @@ Also part of the panel, as the way FR-53 to FR-55 are delivered: the details car
 - **Inactive areas are not drawn by the panel yet**; row 18 decides how the Administrator sees them while editing.
 - FR-56 (fleet table) and the clock controls of FR-57 are the Dispatcher screen (row 19); the progress form of FR-58 is the operator screen (row 20). The map already shows their effects through events.
 - Selecting a vessel from a table (row 19) would need a small `selectVessel` method; it is not added before it is needed.
+
+---
+
+## Diversion recommendation (`feature/diversion-recommendation`, not a plan row)
+
+A voyage without a route must never leave the Dispatcher with nothing to do. The service works out **categorised options with a fuel estimate on each**, and the Dispatcher confirms one; nothing moves by itself (FR-27 to FR-30). The rules were approved by the user before coding. The SRS has no row for this yet; the proposed **FR-90** is at the end of this section and is **not applied** to `docs/SRS.md`.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged. Audit entries use the existing `audit_log` columns (new action text `EXIT_AND_HOLD`).
+
+### Changed signatures (catalog updated on this branch)
+
+| Class | Before | Now |
+|---|---|---|
+| `ConflictDetectionService` | constructor `(alerts, areas, voyages, vessels, routing)` | adds `advisor: DiversionAdvisor`; the no-route alert ends with the recommended option and the fuel range |
+| `VoyageService` | constructors up to `(..., auth, clock)` | adds `(..., auth, clock, advisor: DiversionAdvisor)`; the shorter ones build the advisor from `routing`, `ports` and `fuel` |
+| `VoyageService.divert` | always routes with the normal strategy; the current destination is rejected | from inside an active zone it uses the least-exposure route, accepts the current destination, and needs a written reason when the route enters a zone after its exit leg (audited override, FR-29, FR-69). Outside starts are unchanged. |
+| `SimulationService` | the end of a route is an arrival; a voyage with route status No route never moves | an exit-leg-only route with route status No route moves, and its end holds the voyage instead of completing it |
+
+### New classes and methods
+
+| Class / method | Package | In the catalog | Purpose |
+|---|---|---|---|
+| `DiversionAdvisor` | `service.voyage` | yes | Rules 1 to 7 below; checks no role, writes nothing. |
+| `DiversionCategory` | `service.voyage` | yes | `RECOMMENDED` (at most one), `AVAILABLE`, `NEEDS_OVERRIDE`, `HOLD`. |
+| `DiversionOption` (record, nested `Kind`) | `service.voyage` | yes | Category, kind (`PORT`, `EXIT_AND_HOLD`, `HOLD_HERE`), port, route, total NM, NM inside zones, `FuelCheck`, override flag, reason text. |
+| `DiversionRecommendation` (record, nested `Situation`) | `service.voyage` | yes | Situation, ranked options (recommended first), fuel range in NM, message. |
+| `LeastExposureRouter` | `strategy.route` | yes | Route with the fewest NM inside zones, then the shortest. Not a `RouteStrategy`, because it may cross a zone. |
+| `ZoneExposure` | `strategy.route` | yes | NM inside active zones, in total and after the exit leg. |
+| `RouteGeometry.exitPoints` | `strategy.route` | yes | The nearest safe point on each piece of the zone edge (both ends of a zone across a strait). |
+| `RoutingService.calculateExitFrom`, `calculateLeastExposure`, `insideZonesNm`, `entersActiveZone`, `isInsideActiveZone` | `service.voyage` | yes | Routing calls for the options. `calculateExitFrom` is a new name, not an overload of `calculateExit`, because `calculateExit(null, ...)` would be ambiguous. |
+| `FuelService.rangeNm` | `service.voyage` | yes | NM the fuel above the reserve lasts. |
+| `VoyageService.recommendDiversion`, `exitAndHold`, `holdAtSafePoint` | `service.voyage` | yes | Dispatcher entry point (no save, no event); confirming exit and hold; the clock's hold at the safe point. |
+
+### Relationship arrows (catalog updated on this branch)
+Added: `VoyageService -> DiversionAdvisor`; `DiversionAdvisor -> RoutingService`, `-> PortRepository`, `-> FuelService`, `-> DiversionRecommendation` «create»; `DiversionRecommendation -> DiversionOption`; `DiversionOption -> DiversionCategory`, `-> FuelCheck`, `-> RouteResult`; `ConflictDetectionService -> DiversionAdvisor`; `RoutingService -> LeastExposureRouter` «create», `-> ZoneExposure` «use»; `LeastExposureRouter -> RouteStrategy`, `-> RouteGraphBuilder`, `-> ZoneExposure` «use»; `SimulationService -> VoyageService` «holdAtSafePoint»; `AppContext -> DiversionAdvisor` «create».
+
+### The rules (approved)
+The start is the planned origin port before the voyage starts, otherwise the vessel's position. Candidates are the active ports other than the planned origin.
+
+| # | Situation | Options |
+|---|---|---|
+| 1 | Start outside every active zone, a route exists | none (`ROUTE_EXISTS`): recalculate (FR-30) |
+| 2 | Start outside, no route | Ports reachable without entering a zone (never the current destination), nearest by route `RECOMMENDED`, others `AVAILABLE`; the port nearest the original destination says so in its reason; ports beyond the fuel range `NEEDS_OVERRIDE`; **always** a Hold: "Hold position: no fuel is used, the voyage resumes when a zone changes (FR-73)." |
+| 3 | Start inside a zone, the exit route reaches the destination | none (`EXIT_ROUTE_EXISTS`): request an exit route (FR-68) |
+| 4 | Start inside, destination inside a zone or unreachable | The **original destination**, all other ports and, once started, exit and hold at the nearest safe point; ranked by NM inside zones, then total NM; a port whose route enters a zone after the exit leg (for example a port inside a zone) or that is beyond the fuel range is `NEEDS_OVERRIDE`; hold here is last, `HOLD`, and its reason says it is dangerous. |
+| 5 | Start inside, no safe water | All ports through the water, ranked the same way, first recommended with an override; reason "no safe water". |
+| 6 | Nothing reachable, or no fuel on board | only Hold, with the cause |
+| 7 | Fuel on board but no option within the fuel range | Hold recommended; all other options stay listed as `NEEDS_OVERRIDE`; the message gives the fuel range and asks the Operator to request assistance (refuelling). |
+
+### Behaviour decisions
+- **D1, ties.** Distances inside zones are ranked in steps of 0.1 NM; on the same step a port ranks before exit and hold. So in the "10 NM to leave, 17 NM to the destination in the same zone" case, the port outside wins over both the destination and exit and hold.
+- **D2 and rule 7, refined while coding.** The recommended option is the **first ranked option within the fuel range**; it may still need an override for a zone (rule 4: "the first is recommended even if it needs an override"). If no option is within range, Hold is recommended. Without this, rule 4 could recommend a port the fuel cannot reach while exit and hold is possible. For rule 2 this is the same as D2, because fuel grows with distance. **Flagged to the user in the PR.**
+- **D3, confirming.** A port: `divert(voyageId, portId, reason)`. Hold: `hold`. Exit and hold: the new `exitAndHold(voyageId, reason)`, only for a started voyage (before the start the vessel is not at sea, so the advisor does not offer it then). The route becomes the exit leg alone, route status stays No route, the voyage event is `EXIT_ROUTE` and the audit action `EXIT_AND_HOLD`; a held voyage continues for the leg. If the fuel cannot cover the leg a reason is needed and kept as an `OVERRIDDEN` event with the reason.
+- **One rule for "enters a zone".** Both the advisor and `divert` use `RoutingService.entersActiveZone`: the route sails more than 0.01 NM inside an active zone after its marked exit leg. This also covers a port outside every zone that can only be reached through one.
+- **Leaving on any side.** A zone across a strait has a safe edge at each end. The least-exposure route tries the nearest safe point on each side (`RouteGeometry.exitPoints`), so a vessel nearer the far end can still leave towards its destination. `ExitRouteStrategy` (FR-68, `requestExitRoute`) is unchanged and still uses the single nearest safe point; when that way leads nowhere, rule 4 offers the destination through the other side instead.
+- **Alert text (D4).** The no-route alert ends with, for example, "Recommended: Doha (57.3 NM, 57.3 t). Fuel range 7100.0 NM.", "Recommended: hold position.", or "Recommended: hold position; no option is within the fuel range of 30.0 NM. Request assistance (refuelling)." The cause is shortened with "..." so the whole text fits 255 characters and the recommendation is never cut off. Duplicate detection (type, vessel, voyage, area) is unchanged, so a changed recommendation does not raise a second alert; the open alert keeps its first text.
+- **Performance.** The options for MV-3 on the TA data (10 ports, red zone over Hormuz) are worked out well within the 3 seconds of NFR-01 (tested). The alert path runs the advisor only for voyages without a route, on voyage-changed and zone-changed events, never on clock ticks.
+
+### Not on this branch
+- `divertOptions` (FR-28) is unchanged; for a vessel inside a zone it is still empty. The planner of row 19 should show `recommendDiversion` instead.
+- The planner UI for the options (row 19).
+- `docs/SRS.md` is not changed. Proposed new row **FR-90** (System), in the "unusual situations" group; the traceability line "FR-66 to FR-89" would become "FR-66 to FR-90":
+
+> When a voyage has no route, the system shall give the Dispatcher a list of options, each marked as recommended (at most one), available, needs override or hold, and each showing its route, total distance, distance inside active restricted areas, and fuel needed against fuel on board and reserve. The system shall not change the voyage until the Dispatcher confirms an option. For a vessel outside every active restricted area, the options are the ports reachable without entering an active restricted area, the nearest one recommended, and holding position. For a vessel inside an active restricted area whose destination cannot be reached after an exit route, the options are the original destination, the other ports and exiting to the nearest safe point to hold there, ranked by the distance inside restricted areas and then the total distance; staying inside the area is listed as a dangerous hold. If no safe water exists, the ports are ranked the same way and the reason says so. The recommended option is the first ranked option within the fuel range. A port inside an active restricted area, a route that enters one, or a port beyond the fuel range shall be selectable only through the override option. If the vessel has fuel on board but no option is within its fuel range, holding position is recommended, the fuel range in nautical miles is shown, and the Operator is asked to request assistance. If nothing can be reached or there is no fuel on board, only holding position is offered, with the cause. The "No route available" alert shall name the recommended option and the fuel range.
