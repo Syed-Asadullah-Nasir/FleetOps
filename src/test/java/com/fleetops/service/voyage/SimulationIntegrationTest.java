@@ -126,7 +126,8 @@ class SimulationIntegrationTest {
                 audit, work, publisher, auth);
         voyages = new VoyageService(voyageRepository, vesselRepository, portRepository, routing, fuel, audit, positions, work,
                 publisher, auth, clock);
-        ConflictDetectionService conflicts = new ConflictDetectionService(alerts, areas, voyageRepository, vesselRepository, routing);
+        ConflictDetectionService conflicts = new ConflictDetectionService(alerts, areas, voyageRepository, vesselRepository, routing,
+                new DiversionAdvisor(routing, portRepository, fuel));
         publisher.subscribe(voyages);
         publisher.subscribe(conflicts);
         simulation = new SimulationService(voyageRepository, vesselRepository, voyages, fuel, alerts, work, publisher, auth, clock);

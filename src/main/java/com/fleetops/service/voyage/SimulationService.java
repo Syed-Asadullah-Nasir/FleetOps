@@ -42,7 +42,9 @@ import java.util.logging.Logger;
  * Transit or Diverted, has a route, and the vessel itself is On Voyage with a speed above zero. A held
  * voyage never moves, whatever the vessel's status says (FR-70); neither does a planned voyage, a voyage
  * without a route, or a vessel that is retired, has an invalid position or is under assistance. A vessel
- * that reaches its destination port completes its voyage and becomes Idle (FR-59).
+ * that reaches its destination port completes its voyage and becomes Idle (FR-59). The one voyage that
+ * moves without a route to its destination is an exit-and-hold leg out of a restricted area (FR-68): its
+ * vessel sails the exit leg and, at its end, the voyage is held instead of completed (FR-73).
  *
  * <p>Each step burns fuel as the fuel strategy says for the path sailed, by default distance times the
  * vessel's burn rate (FR-57). If the fuel runs out on the way, the vessel stops where it ran out, its voyage
@@ -103,7 +105,8 @@ public class SimulationService {
      *
      * @param voyages where voyages are stored
      * @param vessels where vessels are stored
-     * @param voyageService completes arrived voyages and holds voyages whose vessel ran out of fuel
+     * @param voyageService completes arrived voyages, holds voyages whose vessel ran out of fuel or reached
+     *        the safe point of an exit-and-hold leg
      * @param fuel estimates the fuel burned on each step
      * @param alerts raises the fuel alerts
      * @param work runs the step of one vessel in one transaction
@@ -121,7 +124,8 @@ public class SimulationService {
      *
      * @param voyages where voyages are stored
      * @param vessels where vessels are stored
-     * @param voyageService completes arrived voyages and holds voyages whose vessel ran out of fuel
+     * @param voyageService completes arrived voyages, holds voyages whose vessel ran out of fuel or reached
+     *        the safe point of an exit-and-hold leg
      * @param fuel estimates the fuel burned on each step
      * @param alerts raises the fuel alerts and checks the help-request reminders
      * @param work runs the step of one vessel in one transaction
@@ -350,7 +354,9 @@ public class SimulationService {
         vessel.setHeading(move.heading());
         Vessel saved = vessels.save(vessel);
         work.afterCommit(() -> events.publish(new FleetEvent(FleetEventType.VESSEL_MOVED, saved)));
-        if (move.arrived()) {
+        if (move.arrived() && endsAtSafePoint(voyage)) {
+            voyageService.holdAtSafePoint(voyageId);
+        } else if (move.arrived()) {
             voyageService.completeArrival(voyageId);
         } else if (outOfFuel) {
             voyageService.holdOutOfFuel(voyageId);
@@ -404,9 +410,19 @@ public class SimulationService {
         boolean voyageMoving = voyage.getStatus() == VoyageStatus.IN_TRANSIT || voyage.getStatus() == VoyageStatus.DIVERTED;
         Vessel vessel = voyage.getVessel();
         return voyageMoving
-                && voyage.getRouteStatus() != RouteStatus.NO_ROUTE
+                && (voyage.getRouteStatus() != RouteStatus.NO_ROUTE || endsAtSafePoint(voyage))
                 && voyage.getRoute().size() >= 2
                 && vessel.getStatus() == VesselStatus.ON_VOYAGE
                 && vessel.getSpeedKnots() > 0;
+    }
+
+    /**
+     * Tells whether the voyage only sails an exit leg to a safe point and then holds there (exit and hold,
+     * FR-68, FR-73): its route status is No route and every waypoint belongs to the exit leg. Such a voyage
+     * moves although it has no route to its destination, and reaching the end of the leg is not an arrival.
+     */
+    private static boolean endsAtSafePoint(Voyage voyage) {
+        return voyage.getRouteStatus() == RouteStatus.NO_ROUTE && !voyage.getRoute().isEmpty()
+                && voyage.getRoute().stream().allMatch(Waypoint::isExitLeg);
     }
 }

@@ -79,6 +79,7 @@ public class VoyageService implements FleetEventListener {
     private final FleetEventPublisher events;
     private final AuthService auth;
     private final Clock clock;
+    private final DiversionAdvisor advisor;
 
     /**
      * Creates the service.
@@ -118,6 +119,30 @@ public class VoyageService implements FleetEventListener {
     public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
             FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
             AuthService auth, Clock clock) {
+        this(voyages, vessels, ports, routing, fuel, audit, positions, work, events, auth, clock,
+                new DiversionAdvisor(routing, ports, fuel));
+    }
+
+    /**
+     * Creates the service with a given clock and diversion advisor.
+     *
+     * @param voyages where voyages are stored
+     * @param vessels where vessels are stored
+     * @param ports where ports are stored
+     * @param routing calculates routes
+     * @param fuel checks the fuel
+     * @param audit records overrides (NFR-13)
+     * @param positions gives the position tolerance
+     * @param work runs several saves in one transaction
+     * @param events told when a voyage or vessel changed
+     * @param auth tells who is logged in
+     * @param clock gives the current time
+     * @param advisor works out the options for a voyage without a route (FR-27, FR-28)
+     */
+    public VoyageService(VoyageRepository voyages, VesselRepository vessels, PortRepository ports, RoutingService routing,
+            FuelService fuel, AuditService audit, PositionCheck positions, UnitOfWork work, FleetEventPublisher events,
+            AuthService auth, Clock clock, DiversionAdvisor advisor) {
+        this.advisor = Objects.requireNonNull(advisor, "advisor");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
@@ -347,20 +372,47 @@ public class VoyageService implements FleetEventListener {
     }
 
     /**
+     * Works out the options for a voyage without a route, in categories and with a fuel check on each (FR-27,
+     * FR-28, FR-68, FR-69, FR-79): see {@link DiversionAdvisor}. Nothing is saved or published; the
+     * Dispatcher confirms an option with {@link #divert}, {@link #hold} or {@link #exitAndHold}, so the audit
+     * and the events stay those of these actions (FR-27 to FR-30).
+     *
+     * @param voyageId the voyage
+     * @return the situation, the ranked options with the recommended one first, the fuel range and a message
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
+     * @throws ValidationException if the voyage does not exist or is finished, or no navigable water has been
+     *         imported yet
+     */
+    public DiversionRecommendation recommendDiversion(int voyageId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        Voyage voyage = loadVoyage(voyageId);
+        requireUnfinished(voyage);
+        return advisor.advise(voyage);
+    }
+
+    /**
      * Diverts a voyage to another port (FR-27, FR-28): the voyage gets the route to that port and the
      * status Diverted. A port that the fuel on board plus the reserve cannot reach needs an override
      * reason (FR-79); the voyage is then also marked Overridden and the override is audited (NFR-13). A
      * held voyage continues.
      *
+     * <p>If the route starts inside an active restricted area, it is the route with the least distance
+     * inside the areas (see {@link RoutingService#calculateLeastExposure}), beginning with the exit leg
+     * (FR-68), and the current destination may be chosen too, because it can be the best option. A route
+     * that enters an area after its exit leg, for example to a port inside an area, needs an override reason
+     * in the same way (FR-29, FR-69).
+     *
      * @param voyageId the voyage
      * @param portId the new destination
-     * @param overrideReason why the Dispatcher chooses a port the fuel cannot reach; {@code null} or blank
-     *        otherwise, and ignored when the fuel is sufficient
+     * @param overrideReason why the Dispatcher chooses a port the fuel cannot reach or whose route enters an
+     *        active area; {@code null} or blank otherwise, and ignored when neither applies
      * @return the saved voyage
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
      * @throws ValidationException if the voyage or port does not exist or cannot be used, the port is the
-     *         current destination, or the fuel is not sufficient and no reason was given
-     * @throws NoRouteAvailableException if the port cannot be reached without crossing an active area
+     *         current destination of a voyage outside every area, or an override is needed and no reason
+     *         was given
+     * @throws NoRouteAvailableException if the port cannot be reached without crossing an active area, or,
+     *         from inside an area, not even through the navigable water
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage divert(int voyageId, int portId, String overrideReason) {
@@ -370,10 +422,19 @@ public class VoyageService implements FleetEventListener {
             Voyage voyage = loadVoyage(voyageId);
             requireUnfinished(voyage);
             Port port = loadPort(portId, "portId");
-            if (port.getPortId() == voyage.getDestination().getPortId()) {
+            GeoPoint start = currentStart(voyage);
+            boolean inside = routing.isInsideActiveZone(start);
+            if (!inside && port.getPortId() == voyage.getDestination().getPortId()) {
                 throw new ValidationException("portId", "The voyage already goes to " + port.getName() + ".");
             }
-            RouteResult route = routeFromCurrent(voyage, port);
+            RouteResult route = inside ? routing.calculateLeastExposure(start, port) : routeFromCurrent(voyage, port);
+            boolean entersZone = inside && routing.entersActiveZone(route);
+            if (entersZone && reason == null) {
+                throw new ValidationException("portId", String.format(Locale.ROOT,
+                        "The route to %s runs %.1f NM inside active restricted areas after the exit leg. "
+                                + "This port can only be chosen through an override with a written reason.",
+                        port.getName(), routing.insideZonesNm(route)));
+            }
             FuelCheck check = fuel.check(route, voyage.getVessel());
             if (!check.isSufficient() && reason == null) {
                 throw new ValidationException("portId", String.format(Locale.ROOT,
@@ -387,7 +448,7 @@ public class VoyageService implements FleetEventListener {
             voyage.divert(new ArrayList<>(voyage.getRoute()));
             voyage.setOverrideReason(null);
             addEvent(voyage, dispatcher, VoyageEventType.DIVERTED, "Diverted to " + port.getName());
-            if (!check.isSufficient()) {
+            if (!check.isSufficient() || entersZone) {
                 markOverridden(voyage, dispatcher, reason);
             }
             Vessel vessel = voyage.getVessel();
@@ -458,6 +519,99 @@ public class VoyageService implements FleetEventListener {
             return keepMessage(voyage, voyages.save(voyage));
         });
         return published(saved);
+    }
+
+    /**
+     * Lets a vessel inside an active restricted area sail the exit leg to the nearest safe point and hold
+     * there (FR-27, FR-68, FR-73): the "exit and hold" option of {@link #recommendDiversion(int)}. The route
+     * becomes the exit leg alone and the route status stays No route, because the destination still cannot
+     * be reached; the clock holds the voyage when the vessel reaches the safe point. A held voyage continues
+     * for the exit leg. If the fuel on board plus the reserve does not cover the exit leg, a written reason is
+     * needed (FR-79), which is kept in the history with the Dispatcher and the time.
+     *
+     * @param voyageId the voyage
+     * @param overrideReason why the Dispatcher accepts an exit leg the fuel cannot cover; {@code null} or
+     *        blank otherwise, and ignored when the fuel is sufficient
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the voyage does not exist, is finished or has not started, the vessel
+     *         is not inside an active restricted area, or the fuel is not sufficient and no reason was given
+     * @throws NoRouteAvailableException if there is no safe water to exit to
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
+     */
+    public Voyage exitAndHold(int voyageId, String overrideReason) {
+        User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        String reason = overrideReason == null || overrideReason.isBlank() ? null : requireReason(overrideReason);
+        Voyage saved = work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            Vessel vessel = voyage.getVessel();
+            if (!started(voyage)) {
+                throw new ValidationException("status",
+                        "This voyage has not started, so the vessel is not at sea. Please hold or divert it instead.");
+            }
+            RouteResult leg = routing.calculateExit(vessel, null);
+            if (leg.getPoints().size() < 2) {
+                throw new ValidationException("vesselId", "The vessel " + vessel.getName()
+                        + " is not inside an active restricted area. Please hold it instead.");
+            }
+            FuelCheck check = fuel.check(leg, vessel);
+            if (!check.isSufficient() && reason == null) {
+                throw new ValidationException("reason", String.format(Locale.ROOT,
+                        "The fuel on board plus the reserve does not cover the exit leg (%.1f t short). "
+                                + "It can only be chosen through an override with a written reason.", check.shortfallT()));
+            }
+            applyRoute(voyage, leg);
+            voyage.setRouteStatus(RouteStatus.NO_ROUTE);
+            voyage.setOverrideReason(check.isSufficient() ? null : reason);
+            voyage.setRouteMessage(String.format(Locale.ROOT,
+                    "Exit leg of %.1f NM to the nearest safe point; the vessel holds there until a restricted area changes.",
+                    leg.getDistanceNm()));
+            resumeIfHeld(voyage);
+            addEvent(voyage, dispatcher, VoyageEventType.EXIT_ROUTE, "Exit and hold at the nearest safe point");
+            if (!check.isSufficient()) {
+                addEvent(voyage, dispatcher, VoyageEventType.OVERRIDDEN, reason);
+            }
+            audit.record(dispatcher, AuditEntityType.VOYAGE, voyage.getVoyageId(), "EXIT_AND_HOLD");
+            return keepMessage(voyage, voyages.save(voyage));
+        });
+        return published(saved);
+    }
+
+    /**
+     * Holds a voyage whose vessel has reached the safe point at the end of an exit-and-hold leg (FR-73). The
+     * voyage and the vessel become Held; the voyage keeps the route status No route until the Dispatcher
+     * recalculates, diverts or overrides. Nothing changes if the voyage is already held.
+     *
+     * <p>The clock acts as the system, so only a login is needed; the logged-in user is recorded on the
+     * voyage event. Inside the clock's transaction for the vessel, the change is published only after that
+     * transaction commits.
+     *
+     * @param voyageId the voyage
+     * @return the saved voyage
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws ValidationException if the voyage does not exist or is finished
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
+     */
+    public Voyage holdAtSafePoint(int voyageId) {
+        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        return work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            requireUnfinished(voyage);
+            if (voyage.getStatus() == VoyageStatus.HELD) {
+                return voyage;
+            }
+            voyage.hold();
+            Vessel vessel = voyage.getVessel();
+            if (vessel.getStatus() != VesselStatus.UNDER_ASSISTANCE) {
+                vessel.setStatus(VesselStatus.HELD);
+            }
+            vessels.save(vessel);
+            addEvent(voyage, user, VoyageEventType.HELD, "Reached the safe point after the exit leg");
+            Voyage saved = voyages.save(voyage);
+            work.afterCommit(() -> published(saved));
+            return saved;
+        });
     }
 
     /**

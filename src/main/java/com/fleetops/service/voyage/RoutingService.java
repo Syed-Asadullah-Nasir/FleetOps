@@ -13,9 +13,11 @@ import com.fleetops.security.AccessControl;
 import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.strategy.route.ExitRouteStrategy;
+import com.fleetops.strategy.route.LeastExposureRouter;
 import com.fleetops.strategy.route.RouteResult;
 import com.fleetops.strategy.route.RouteStrategy;
 import com.fleetops.strategy.route.VisibilityGraphRouteStrategy;
+import com.fleetops.strategy.route.ZoneExposure;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -43,6 +45,12 @@ public class RoutingService {
 
     /** Cause of "No route available" when the water itself has no connection (FR-75). */
     public static final String CAUSE_NO_CONNECTION = "No connection inside the navigable water, even without restricted areas";
+
+    /**
+     * Distance inside active areas after the exit leg, in nautical miles, below which a route does not count
+     * as entering an area: rounding of the geometry, not a real entry.
+     */
+    public static final double ENTRY_TOLERANCE_NM = 0.01;
 
     private static final GeometryFactory FACTORY = new GeometryFactory();
 
@@ -171,18 +179,98 @@ public class RoutingService {
      * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
      */
     public RouteResult calculateExit(Vessel vessel, Port destination) {
-        AccessControl.requireLoggedIn(auth.currentUser());
         Objects.requireNonNull(vessel, "vessel");
+        return exit(vessel.getPosition(), vessel.getName(), destination);
+    }
+
+    /**
+     * Calculates an exit route from a position, for example a planned origin port that lies inside an
+     * active restricted area (FR-68, FR-69). Works like {@link #calculateExit(Vessel, Port)}.
+     *
+     * @param from the start position
+     * @param destination the destination port, or {@code null} for the exit leg only
+     * @return the route; its first waypoints are marked as exit leg if the start was inside an area
+     * @throws NoRouteAvailableException if there is no exit path or no route after it (FR-26, FR-27)
+     * @throws ValidationException if no navigable water has been imported yet
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     */
+    public RouteResult calculateExitFrom(GeoPoint from, Port destination) {
+        Objects.requireNonNull(from, "from");
+        return exit(from, from.toString(), destination);
+    }
+
+    /**
+     * Calculates the route that sails the least distance inside active restricted areas, then the
+     * shortest, for diversion options when the start or the destination lies inside an area. Unlike the
+     * other calculations, the route may cross an active area; {@link #insideZonesNm(RouteResult)} tells how
+     * far.
+     *
+     * @param from the start position; it may lie inside an active area
+     * @param destination the destination port; it may lie inside an active area
+     * @return the route; an exit leg at its start is marked
+     * @throws NoRouteAvailableException if not even the navigable water alone connects the two points
+     * @throws ValidationException if no navigable water has been imported yet
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     */
+    public RouteResult calculateLeastExposure(GeoPoint from, Port destination) {
+        AccessControl.requireLoggedIn(auth.currentUser());
+        Objects.requireNonNull(from, "from");
+        Objects.requireNonNull(destination, "destination");
+        NavigableArea area = navigableArea();
+        GeoPoint start = onWater(area, from);
+        GeoPoint end = onWater(area, destination.getLocation());
+        try {
+            RouteResult route = new LeastExposureRouter(strategy).findRoute(start, end, area, areas.findActive());
+            return join(from, route, destination.getLocation(), end);
+        } catch (NoRouteAvailableException e) {
+            throw new NoRouteAvailableException(from.toString(), destination.getName(), CAUSE_NO_CONNECTION + ": " + e.getReason());
+        }
+    }
+
+    /**
+     * Returns how far a route sails inside the active restricted areas.
+     *
+     * @param route the route
+     * @return the distance in nautical miles, 0 for a route that touches no active area
+     */
+    public double insideZonesNm(RouteResult route) {
+        return ZoneExposure.insideNm(route, areas.findActive());
+    }
+
+    /**
+     * Tells whether a route enters an active restricted area after its exit leg, so that choosing it needs
+     * an override with a written reason (FR-29, FR-68, FR-69). The exit leg out of an area is allowed.
+     *
+     * @param route the route
+     * @return {@code true} if the route sails more than {@value #ENTRY_TOLERANCE_NM} NM inside active areas
+     *         after its exit leg
+     */
+    public boolean entersActiveZone(RouteResult route) {
+        return ZoneExposure.insideNmAfterExitLeg(route, areas.findActive()) > ENTRY_TOLERANCE_NM;
+    }
+
+    /**
+     * Tells whether a position lies inside an active restricted area or on its edge.
+     *
+     * @param point the position
+     * @return {@code true} if it lies inside at least one active area
+     */
+    public boolean isInsideActiveZone(GeoPoint point) {
+        Objects.requireNonNull(point, "point");
+        return areas.findActive().stream().anyMatch(zone -> zone.contains(point));
+    }
+
+    private RouteResult exit(GeoPoint from, String fromLabel, Port destination) {
+        AccessControl.requireLoggedIn(auth.currentUser());
         NavigableArea area = navigableArea();
         List<RestrictedArea> zones = areas.findActive();
-        GeoPoint from = vessel.getPosition();
         GeoPoint start = onWater(area, from);
         GeoPoint end = destination == null ? null : onWater(area, destination.getLocation());
         try {
             RouteResult route = exitStrategy.findRoute(start, end, area, zones);
             return join(from, route, destination == null ? null : destination.getLocation(), end);
         } catch (NoRouteAvailableException e) {
-            throw new NoRouteAvailableException(vessel.getName(), destination == null ? "a safe position" : destination.getName(),
+            throw new NoRouteAvailableException(fromLabel, destination == null ? "a safe position" : destination.getName(),
                     e.getReason());
         }
     }

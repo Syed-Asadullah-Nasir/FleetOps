@@ -301,4 +301,33 @@ class FuelServiceTest {
         assertEquals(FuelService.RESERVE_KEY, saved.getValue().getKey());
         assertEquals("12", saved.getValue().getValue());
     }
+
+    // --- fuel range (FR-34, FR-79) -------------------------------------------------------------------
+
+    @Test
+    void theRangeIsTheFuelAboveTheReserveDividedByTheBurnRate() {
+        assertEquals((600 - 100) / 0.5, service.rangeNm(vessel(0.5, 14, 600)), 1e-6);
+    }
+
+    @Test
+    void fuelAtOrBelowTheReserveGivesNoRange() {
+        assertEquals(0.0, service.rangeNm(vessel(0.5, 14, 100)));
+        assertEquals(0.0, service.rangeNm(vessel(0.5, 14, 40)));
+    }
+
+    @Test
+    void theRangeFollowsTheSpeedAdjustedStrategyToo() {
+        service.setStrategy(new SpeedAdjustedFuelStrategy(service::defaultBurnPerNm));
+        Vessel fast = vessel(null, 28, 900);
+        double perNm = service.estimate(route(), fast) / route().getDistanceNm();
+
+        assertEquals((900 - 100) / perNm, service.rangeNm(fast), 1e-6);
+    }
+
+    @Test
+    void theRangeNeedsALoggedInUser() {
+        when(auth.currentUser()).thenReturn(null);
+
+        assertThrows(AuthenticationException.class, () -> service.rangeNm(vessel(0.5, 14, 600)));
+    }
 }
