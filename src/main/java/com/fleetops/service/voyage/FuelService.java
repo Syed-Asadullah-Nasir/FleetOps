@@ -1,6 +1,7 @@
 package com.fleetops.service.voyage;
 
 import com.fleetops.domain.enums.Role;
+import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.SystemSetting;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
@@ -14,6 +15,7 @@ import com.fleetops.strategy.fuel.FuelStrategy;
 import com.fleetops.strategy.route.RouteResult;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -40,6 +42,9 @@ public class FuelService {
 
     /** Minimum reserve used when the setting does not exist, in tons. */
     public static final double DEFAULT_RESERVE_T = 100.0;
+
+    /** Length of the reference leg used to work out the fuel range, in nautical miles. */
+    public static final double RANGE_REFERENCE_NM = 100.0;
 
     private final SettingsRepository settings;
     private final AuthService auth;
@@ -159,6 +164,26 @@ public class FuelService {
     public FuelCheck check(RouteResult route, Vessel vessel) {
         double estimate = estimate(route, vessel);
         return new FuelCheck(estimate, minimumReserveT(), vessel.getFuelCurrentT());
+    }
+
+    /**
+     * Returns how far a vessel can sail with the fuel on board above the reserve (FR-34, FR-79). The fuel
+     * per nautical mile is taken from the strategy's estimate for a reference leg of
+     * {@value #RANGE_REFERENCE_NM} NM, so this assumes that the estimate grows in proportion to the
+     * distance, which holds for both strategies of this system.
+     *
+     * @param vessel the vessel
+     * @return the range in nautical miles, 0 if the fuel on board does not exceed the reserve, infinite if
+     *         the strategy needs no fuel
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws IllegalArgumentException if the burn rate is not usable
+     */
+    public double rangeNm(Vessel vessel) {
+        Objects.requireNonNull(vessel, "vessel");
+        RouteResult reference = RouteResult.of(List.of(new GeoPoint(0, 0), new GeoPoint(0, RANGE_REFERENCE_NM / 60.0)), 0);
+        double perNm = estimate(reference, vessel) / reference.getDistanceNm();
+        double usable = Math.max(0.0, vessel.getFuelCurrentT() - minimumReserveT());
+        return perNm > 0 ? usable / perNm : Double.POSITIVE_INFINITY;
     }
 
     /**
