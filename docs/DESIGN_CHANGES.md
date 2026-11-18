@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 17 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19 and row 17 is PR #20; rows 14 to 17 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section. Work outside the plan rows, such as the diversion recommendation, gets its own section at the end too.
+**Covered so far:** rows 6 to 18 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19 and row 17 is PR #20; rows 14 to 18 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section. Work outside the plan rows, such as the diversion recommendation, gets its own section at the end too.
 
 ---
 
@@ -782,6 +782,81 @@ Also part of the panel, as the way FR-53 to FR-55 are delivered: the details car
 - **Inactive areas are not drawn by the panel yet**; row 18 decides how the Administrator sees them while editing.
 - FR-56 (fleet table) and the clock controls of FR-57 are the Dispatcher screen (row 19); the progress form of FR-58 is the operator screen (row 20). The map already shows their effects through events.
 - Selecting a vessel from a table (row 19) would need a small `selectVessel` method; it is not added before it is needed.
+
+---
+
+## Row 18: Administrator screen (`feature/ui-admin`)
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog updated in this row)
+
+| Class | Before | Now |
+|---|---|---|
+| `RestrictedAreaService` | constructor `(areas, auth, events)` | `(areas, vessels: VesselRepository, auth, events)`, to find the vessels inside an area (FR-66) |
+| `RestrictedAreaService` | `createArea(name, description, riskLevel, vertices)` | adds `confirmed: boolean` (FR-66) |
+| `RestrictedAreaService` | `update(area)` | `update(area, confirmed: boolean)` (FR-66) |
+| `RestrictedAreaService` | `setActive(areaId, active)` | `setActive(areaId, active, confirmed: boolean)`; `confirmed` is ignored when deactivating |
+| `MapSnapshot` | `(water, ports, vessels, routes, zones)` | adds `inactiveZones`; the five-argument constructor stays and gives no inactive areas |
+| `AdminPanel` | fields `userTable`, `vesselTable`, `draftVertices` and four methods | a set of tabs built from `AdminServices`; the four Phase 1 methods are kept and select their tab first; the fields moved into the tabs (the drawn corners are the map's draft polygon) |
+| `Main` | `RoleViews.placeholders()` for every role | `roleViews(context)`: `AdminPanel` for Administrators, the welcome page for the other roles until rows 19 and 20 |
+
+### New members (catalog updated in this row)
+- `VoyageService.listVoyages(): List<Voyage>`: every voyage, newest first, for Administrators and Dispatchers. No service listed voyages yet; the voyage report needs a voyage to choose (FR-61). Row 19 can reuse it.
+- `SettingsService.setPositionToleranceNm(double)`: FR-14 says the tolerance is configurable, but until now only a snapshot restore could change it. Administrator only; the range is the one the restore checks (0 to 10 NM, FR-89).
+- `Main.roleViews(AppContext)` and `Main.adminServices(AppContext)` (package-private, not in the catalog's `Main`, which has no section).
+
+### New classes
+
+| Class | Package | In the catalog | Purpose |
+|---|---|---|---|
+| `VesselsInsideAreaException` | `exception` | yes | FR-66: the vessels inside an area that is created, edited or activated; nothing was saved. |
+| `AdminPanel` (rewritten), `AdminServices`, `AdminTab` | `ui.admin` | yes | The screen, the services it gets, and the "tab was selected" call. |
+| `UsersTab`, `FleetTab`, `PortsTab`, `AreasTab`, `ImportTab`, `SettingsTab`, `ReportsTab` | `ui.admin` | yes | One class per tab. |
+| `AlertRulesPanel`, `SystemLimitsPanel`, `SnapshotsPanel` | `ui.admin` | yes | The three parts of the Settings tab. |
+| `MapHost` | `ui.admin` | yes | One `LiveMapPanel` shared by the Fleet, Ports and Restricted Areas tabs. |
+| `ReportText` | `ui.admin` | yes | A report as plain text (no Swing, unit-tested). |
+| `AdminKit` (package-private) | `ui.admin` | no | Buttons, headings, form rows, tables, confirmation dialog, number fields, background calls through `Background` and `ErrorDialogs`. |
+| `RowTableModel` | `ui.admin` | no | A read-only table whose columns take their text from each row. |
+| `MapStyle.INACTIVE_ZONE`, `INACTIVE_ZONE_STROKE`, `INACTIVE_LEGEND_ITEM`, `legend(boolean)`; `MapPainter.paintInactiveZones`, `inactiveZoneLabel` | `ui.map` | no (helpers of row 17) | Drawing of inactive areas. |
+| Test support only | `src/test` | no | `Ui.waitFor` (waits for background loads in UI tests). |
+
+### Relationship arrows (catalog updated in this row)
+- Added: `AdminPanel -> AdminServices`, `-> MapHost` «create», `-> ` each tab «create»; each tab to the services it calls (`UsersTab -> UserService`, `-> VesselService`; `FleetTab -> VesselService`; `PortsTab -> PortService`; `AreasTab -> RestrictedAreaService`, `-> VesselsInsideAreaException` «handles»; `ImportTab -> ImportService`; `AlertRulesPanel -> AlertService`; `SystemLimitsPanel -> FuelService`, `-> SettingsService`; `SnapshotsPanel -> SettingsService`; `ReportsTab -> ReportService`, `-> VoyageService`, `-> ReportText`); the map tabs `-> MapHost` and `-> MapListener` «implements»; every tab `-> AdminTab` «implements»; `MapHost -> LiveMapPanel`; `RestrictedAreaService -> VesselRepository`, `-> VesselsInsideAreaException` «throws».
+- Replaced: the Phase 1 arrows `AdminPanel -> UserService`, `VesselService`, `PortService`, `RestrictedAreaService`, `SettingsService`, `ReportService`, `ImportService` now go through the tabs. `AdminPanel -> LiveMapPanel` and `RoleViews -> AdminPanel` are no longer "from row 18".
+
+### Behaviour decisions
+- **FR-66 wording and choice (approved).** The SRS says: "When an Administrator creates, edits or activates a restricted area that already contains one or more vessels, the system shall list the affected vessels and ask for confirmation before applying the change." "Edits" is not limited to active areas, so **every edit asks**, also of an inactive area and also when only the name or description changes. The vessels are those inside the shape that would be saved (the new shape for an edit), not retired. **Deactivating never asks**; deleting has its own FR-20 confirmation. The rule is enforced in `RestrictedAreaService` with a `confirmed` flag, the same pattern as `SettingsService.restoreSnapshot(…, confirmed)`, so the screen does not repeat it: it sends the change, shows the listed vessels in a warning box like the mockup's, and sends it again as confirmed.
+- **Inactive areas (approved).** `MapService` gives them to Administrators only (`inactiveZones`), so the rule is in the service layer (NFR-11). The painter draws whatever it is given: a grey dashed outline without fill (it blocks nothing), the label "name · inactive", a tooltip with the risk level, and a legend row only when such areas are shown. Routing never uses the snapshot.
+- **One shared map.** Three maps would each subscribe to events and reload on every clock step. `MapHost` moves one `LiveMapPanel` into the selected tab and gives its clicks to that tab only; moving it unsubscribes and resubscribes it and reloads the snapshot.
+- **Loading.** Every list is loaded in the background (NFR-03) each time its tab is selected, because another tab, another user or the clock may have changed the data. Errors go through `ErrorDialogs` (NFR-06, NFR-28); the services' messages are shown as they are.
+- **Numbers.** Typed numbers are read in the background call; a text that is not a number gives "X must be a number, for example 12.5." Ranges are the services'. Coordinates are never typed: vessel and port positions and area corners come from the map (FR-17, FR-23).
+- **Users (FR-03 to FR-05, FR-84).** The SRS has no password confirmation and `UserService.createUser` takes one password, so the form has one password field. Linking a vessel uses `VesselService.assignOperator`; moving an operator to another vessel means choosing "No vessel" first, as the service says.
+- **Ports (approved).** List and add only; the SRS has no editing or retiring of ports (FR-12, FR-16).
+- **Fleet (FR-71).** The tab counts the vessels with status Position Invalid and explains how to correct one: filter, select, "Correct position on map", click. `VesselService.updatePosition` checks the water and makes the vessel Idle.
+- **Editing an area's shape.** The map has no corner dragging: editing loads the corners as a closed drawing; Backspace removes corners from the end (and reopens the shape), clicks add corners, double-click closes. Before an edit is sent, the service's `PolygonValidator` is called so a drawing with fewer than 3 corners gives the FR-72 message instead of an unexpected error from the entity.
+- **Import (FR-86).** `data/fleet_adjusted.json` is preselected when it exists. The summary area shows the service's summary, or the problem list of a refused file (`fleet.json`), in red; nothing is imported then.
+- **Files.** Exported snapshots get the extension `.snapshot`, exported reports `.report`, when the chosen name has none.
+- **Saved messages.** The Settings panels show "Saved." or "N alert rules saved." next to their button instead of a dialog.
+
+### Differences from the mockups (the SRS wins; agreed by the user)
+
+| Mockup | Code | Why |
+|---|---|---|
+| Audit Log tab | Not built | NFR-13 only asks for audit entries to be recorded; no FR asks for a viewer. |
+| "Vessels inside" column in the area list | Not built | FR-66 asks for the list when creating, editing or activating, which the warning box shows. |
+| "Draft" row in the area list | The draft is on the map and titled "New area (not saved)" | A draft is not a stored area. |
+| "Save as Inactive" | Not built; new areas are active and can be deactivated afterwards | Row 7 decided new areas are active; the button would also skip the FR-66 confirmation. |
+| No Activate/Deactivate button | Added | FR-19. |
+| Status bar (clock, active areas, database) | Not built | As in row 16: the clock is row 19, the rest is not in the SRS. |
+| Inactive area grey hatched | Grey dashed outline, no fill | Approved decision; it does not look like a blocking area. |
+| Corners field "4 (drawn on the map)" | Same, read-only, updated while drawing | |
+
+### Not in this row
+- Dispatcher and operator screens (rows 19 and 20); they keep the welcome page.
+- No audit log viewer (see above).
+- Corner dragging on the map.
 
 ---
 
