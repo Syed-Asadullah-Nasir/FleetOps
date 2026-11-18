@@ -55,6 +55,7 @@ class MapServiceTest {
     private final List<Alert> open = new ArrayList<>();
     private final List<AssistanceRequest> help = new ArrayList<>();
     private final List<RestrictedArea> zones = new ArrayList<>();
+    private final List<RestrictedArea> allAreas = new ArrayList<>();
     private User dispatcher;
     private User operator;
     private AuthService auth;
@@ -84,6 +85,7 @@ class MapServiceTest {
         closed.setActive(false);
         when(ports.findAll()).thenReturn(List.of(closed, muscat));
         when(areas.findActive()).thenReturn(zones);
+        when(areas.findAll()).thenReturn(allAreas);
         when(voyages.findActive()).thenReturn(active);
         when(alerts.findOpen()).thenReturn(open);
         when(requests.findOpen()).thenReturn(help);
@@ -319,5 +321,26 @@ class MapServiceTest {
         vessel(1, 25, 52, 500);
         assertEquals(service.snapshot(), service.snapshot());
         assertEquals(MapSnapshot.empty(), new MapSnapshot(List.of(), List.of(), List.of(), List.of(), List.of()));
+    }
+
+    @Test
+    void onlyTheAdministratorGetsTheInactiveAreas() {
+        RestrictedArea active = zone();
+        RestrictedArea inactive = new RestrictedArea("Patrol", null, RiskLevel.MEDIUM, dispatcher, ZONE_CORNERS);
+        inactive.setAreaId(4);
+        inactive.deactivate();
+        allAreas.addAll(List.of(active, inactive));
+
+        when(auth.currentUser()).thenReturn(user(9, "ada", Role.ADMINISTRATOR));
+        MapSnapshot admin = service.snapshot();
+        assertEquals(List.of(3), admin.zones().stream().map(MapSnapshot.ZoneShape::areaId).toList());
+        assertEquals(List.of(4), admin.inactiveZones().stream().map(MapSnapshot.ZoneShape::areaId).toList());
+        assertEquals("Patrol", admin.inactiveZones().get(0).name());
+
+        for (User other : List.of(dispatcher, operator)) {
+            when(auth.currentUser()).thenReturn(other);
+            assertTrue(service.snapshot().inactiveZones().isEmpty());
+            assertEquals(1, service.snapshot().zones().size());
+        }
     }
 }

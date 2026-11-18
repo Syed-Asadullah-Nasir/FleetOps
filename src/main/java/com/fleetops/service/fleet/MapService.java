@@ -49,6 +49,8 @@ import java.util.Set;
  *   <li>A Vessel Operator sees only the assigned vessel, its voyage and its alerts (FR-05, FR-60). An
  *       operator without a vessel, or with a retired one, sees no vessel (FR-85).</li>
  *   <li>Everybody sees the navigable water, the active ports and the active restricted areas (FR-22).</li>
+ *   <li>Only an Administrator also gets the inactive restricted areas, so they can be edited and
+ *       reactivated on the map (FR-18, FR-19). Every other role gets none.</li>
  * </ul>
  *
  * <p>The colour state of each vessel (FR-54) is decided here, so that the map holds no business rule;
@@ -140,7 +142,11 @@ public class MapService {
                 routes.add(line);
             }
         }
-        return new MapSnapshot(waterCorners(), portMarks(), vesselMarks, routes, zones.stream().map(MapService::toShape).toList());
+        List<ZoneShape> inactive = user.hasRole(Role.ADMINISTRATOR)
+                ? areas.findAll().stream().filter(a -> !a.isActive()).map(MapService::toShape).toList()
+                : List.of();
+        return new MapSnapshot(waterCorners(), portMarks(), vesselMarks, routes,
+                zones.stream().map(MapService::toShape).toList(), inactive);
     }
 
     /**
