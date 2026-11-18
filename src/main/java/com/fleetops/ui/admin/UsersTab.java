@@ -36,7 +36,7 @@ import javax.swing.border.EmptyBorder;
  * (no own deactivation, no own role change, always one active Administrator) are enforced by
  * {@link UserService}; this tab shows the service's message and does not repeat them.
  */
-public class UsersTab extends JPanel {
+public class UsersTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
     private static final int FORM_WIDTH = 380;
@@ -314,6 +314,11 @@ public class UsersTab extends JPanel {
                 vessels.assignOperator(chosen.getVesselId(), userId);
             }
         }, this::reload);
+    }
+
+    @Override
+    public void shown() {
+        reload();
     }
 
     /** @return the table of accounts, for tests */
