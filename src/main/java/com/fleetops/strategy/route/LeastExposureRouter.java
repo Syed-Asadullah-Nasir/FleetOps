@@ -6,7 +6,6 @@ import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.exception.NoRouteAvailableException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,12 +23,16 @@ import java.util.Optional;
  *   <li>Water only: the shortest route inside the navigable water that ignores the areas. It wins for
  *       example when the destination lies close by in the same area, or when no safe water exists.</li>
  * </ol>
- * "Better" means fewer nautical miles inside active areas ({@link ZoneExposure}), then a shorter total.
+ * "Better" means fewer nautical miles inside active areas ({@link ZoneExposure}), then a shorter total;
+ * on a tie (within 0.01 NM) the composed route is kept, so its exit leg stays marked.
  *
  * <p>This class does not implement {@link RouteStrategy} on purpose: a strategy promises routes that never
  * touch an active area, and the routes found here may cross one.
  */
 public class LeastExposureRouter {
+
+    /** Two distances closer than this, in nautical miles, count as equal. */
+    private static final double TIE_NM = 0.01;
 
     private final RouteStrategy normal;
     private final RouteStrategy exit;
@@ -70,18 +73,34 @@ public class LeastExposureRouter {
         Objects.requireNonNull(to, "to");
         Objects.requireNonNull(area, "area");
         Objects.requireNonNull(zones, "zones");
-        List<RouteResult> candidates = new ArrayList<>();
-        composed(from, to, area, zones).ifPresent(candidates::add);
-        try {
-            candidates.add(normal.findRoute(from, to, area, List.of()));
-        } catch (NoRouteAvailableException noWater) {
-            // only the composed route, if there is one
+        Optional<RouteResult> composed = composed(from, to, area, zones);
+        Optional<RouteResult> waterOnly = waterOnly(from, to, area);
+        if (composed.isPresent() && waterOnly.isPresent()) {
+            return better(waterOnly.get(), composed.get(), zones) ? waterOnly.get() : composed.get();
         }
-        return candidates.stream()
-                .min(Comparator.comparingDouble((RouteResult r) -> ZoneExposure.insideNm(r, zones))
-                        .thenComparingDouble(RouteResult::getDistanceNm))
-                .orElseThrow(() -> new NoRouteAvailableException(from.toString(), to.toString(),
-                        "there is no path through the navigable water, not even through restricted areas."));
+        return composed.or(() -> waterOnly).orElseThrow(() -> new NoRouteAvailableException(from.toString(), to.toString(),
+                "there is no path through the navigable water, not even through restricted areas."));
+    }
+
+    /** The shortest route inside the navigable water that ignores the areas, or empty if there is none. */
+    private Optional<RouteResult> waterOnly(GeoPoint from, GeoPoint to, NavigableArea area) {
+        try {
+            return Optional.of(normal.findRoute(from, to, area, List.of()));
+        } catch (NoRouteAvailableException noWater) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Tells whether the water-only route is clearly better than the composed one. On a tie the composed
+     * route is kept, because its exit leg is marked for the map and the conflict check (FR-68).
+     */
+    private static boolean better(RouteResult waterOnly, RouteResult composed, List<RestrictedArea> zones) {
+        double insideDifference = ZoneExposure.insideNm(composed, zones) - ZoneExposure.insideNm(waterOnly, zones);
+        if (Math.abs(insideDifference) > TIE_NM) {
+            return insideDifference > 0;
+        }
+        return composed.getDistanceNm() - waterOnly.getDistanceNm() > TIE_NM;
     }
 
     /** Exit leg, normal route and entry leg, or empty if one of them does not exist. */

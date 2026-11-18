@@ -42,6 +42,17 @@ class LeastExposureRouterTest {
     }
 
     @Test
+    void onATieTheRouteWithTheMarkedExitLegIsKept() {
+        GeoPoint from = p(2, 2.6);
+        GeoPoint to = p(2, 3.5);
+
+        RouteResult route = router.findRoute(from, to, WATER, List.of(WEST_ZONE));
+
+        assertTrue(route.getWaypoints().get(0).isExitLeg(),
+                "the straight line east is as good as the exit leg, so the marked exit leg is kept");
+    }
+
+    @Test
     void aDestinationCloseByInTheSameZoneIsReachedDirectly() {
         GeoPoint from = p(2, 2);
         GeoPoint to = p(2.1, 2);
