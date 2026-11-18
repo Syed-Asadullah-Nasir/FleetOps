@@ -112,7 +112,8 @@ class AlertsIntegrationTest {
                 audit, work, publisher, auth);
         voyages = new VoyageService(voyageRepository, vesselRepository, portRepository, routing, new FuelService(settings, auth),
                 audit, positions, work, publisher, auth);
-        ConflictDetectionService conflicts = new ConflictDetectionService(alerts, areas, voyageRepository, vesselRepository, routing);
+        ConflictDetectionService conflicts = new ConflictDetectionService(alerts, areas, voyageRepository, vesselRepository, routing,
+                new DiversionAdvisor(routing, portRepository, new FuelService(settings, auth)));
         zones = new RestrictedAreaService(areas, auth, publisher);
         publisher.subscribe(voyages);
         publisher.subscribe(conflicts);

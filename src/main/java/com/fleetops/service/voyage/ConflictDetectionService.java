@@ -75,6 +75,7 @@ public class ConflictDetectionService implements FleetEventListener {
     private final VoyageRepository voyages;
     private final VesselRepository vessels;
     private final RoutingService routing;
+    private final DiversionAdvisor advisor;
 
     /**
      * Creates the service.
@@ -84,14 +85,16 @@ public class ConflictDetectionService implements FleetEventListener {
      * @param voyages where voyages are stored
      * @param vessels where vessels are stored
      * @param routing tells whether a route is possible again
+     * @param advisor names the recommended option in the no-route alert
      */
     public ConflictDetectionService(AlertService alerts, RestrictedAreaRepository areas, VoyageRepository voyages,
-            VesselRepository vessels, RoutingService routing) {
+            VesselRepository vessels, RoutingService routing, DiversionAdvisor advisor) {
         this.alerts = Objects.requireNonNull(alerts, "alerts");
         this.areas = Objects.requireNonNull(areas, "areas");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
         this.routing = Objects.requireNonNull(routing, "routing");
+        this.advisor = Objects.requireNonNull(advisor, "advisor");
     }
 
     /**
@@ -111,7 +114,7 @@ public class ConflictDetectionService implements FleetEventListener {
         }
         List<Alert> raised = new ArrayList<>();
         Optional<String> noRoute = voyage.getRouteStatus() == RouteStatus.NO_ROUTE ? stillNoRoute(voyage) : Optional.empty();
-        noRoute.ifPresent(reason -> raise(raised, AlertType.NO_ROUTE, reason, vessel, voyage, null));
+        noRoute.ifPresent(reason -> raise(raised, AlertType.NO_ROUTE, withRecommendation(voyage, reason), vessel, voyage, null));
         boolean shortOfFuel = Boolean.FALSE.equals(voyage.getFuelSufficient());
         if (shortOfFuel) {
             raise(raised, AlertType.LOW_FUEL, String.format(Locale.ROOT, "Not enough fuel for voyage #%d to %s: %.1f t short.",
@@ -247,6 +250,52 @@ public class ConflictDetectionService implements FleetEventListener {
         alert.setVoyage(voyage);
         alert.setRestrictedArea(zone);
         alerts.raise(alert).ifPresent(raised::add);
+    }
+
+    /**
+     * The no-route message with the recommended option and the fuel range at its end (FR-26, FR-27, FR-79).
+     * The cause is shortened if needed so that the whole message fits the alert's {@value
+     * AlertService#MAX_TEXT_LENGTH} characters and the recommendation is never cut off. If no recommendation
+     * can be worked out, the cause alone is used.
+     */
+    private String withRecommendation(Voyage voyage, String cause) {
+        String suffix;
+        try {
+            suffix = " " + recommendationText(advisor.advise(voyage));
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "No diversion recommendation for voyage " + voyage.getVoyageId(), e);
+            return cause;
+        }
+        int max = AlertService.MAX_TEXT_LENGTH;
+        if (suffix.length() >= max) {
+            return suffix.trim().substring(0, Math.min(max, suffix.trim().length()));
+        }
+        if (cause.length() + suffix.length() <= max) {
+            return cause + suffix;
+        }
+        return cause.substring(0, max - suffix.length() - 3) + "..." + suffix;
+    }
+
+    /** "Recommended: Doha (57.3 NM, 57.3 t). Fuel range 4900 NM." and the like, for the alert. */
+    static String recommendationText(DiversionRecommendation recommendation) {
+        String range = Double.isInfinite(recommendation.fuelRangeNm()) ? ""
+                : String.format(Locale.ROOT, " Fuel range %.1f NM.", recommendation.fuelRangeNm());
+        Optional<DiversionOption> recommended = recommendation.recommended();
+        if (recommended.isEmpty()) {
+            return (recommendation.situation() == DiversionRecommendation.Situation.EXIT_ROUTE_EXISTS
+                    ? "Request an exit route (FR-68)." : "Recalculate the route (FR-30).") + range;
+        }
+        DiversionOption option = recommended.get();
+        return switch (option.kind()) {
+            case PORT -> String.format(Locale.ROOT, "Recommended: %s (%.1f NM, %.1f t)%s.", option.port().getName(),
+                    option.totalNm(), option.fuel().estimateT(), option.overrideRequired() ? ", needs an override" : "") + range;
+            case EXIT_AND_HOLD -> String.format(Locale.ROOT, "Recommended: exit and hold at the nearest safe point (%.1f NM).",
+                    option.totalNm()) + range;
+            case HOLD_HERE -> recommendation.options().size() > 1
+                    ? String.format(Locale.ROOT, "Recommended: hold position; no option is within the fuel range of %.1f NM."
+                            + " Request assistance (refuelling).", recommendation.fuelRangeNm())
+                    : "Recommended: hold position." + range;
+        };
     }
 
     /** The reason there is still no route, or empty if a route is possible now (FR-73). */

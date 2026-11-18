@@ -48,6 +48,7 @@ import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.fleet.RestrictedAreaService;
 import com.fleetops.service.fleet.VesselService;
 import com.fleetops.service.voyage.ConflictDetectionService;
+import com.fleetops.service.voyage.DiversionAdvisor;
 import com.fleetops.service.voyage.FuelService;
 import com.fleetops.service.voyage.RoutingService;
 import com.fleetops.service.voyage.SimulationService;
@@ -187,10 +188,11 @@ public final class AppContext implements AutoCloseable {
         this.routing = new RoutingService(areaRepository, portRepository, positions, auth);
         this.alerts = new AlertService(alertRepository, settingsRepository, requestRepository, audit, hibernateWork,
                 events, auth);
+        DiversionAdvisor advisor = new DiversionAdvisor(routing, portRepository, fuel);
         this.voyages = new VoyageService(voyageRepository, vesselRepository, portRepository, routing, fuel, audit,
-                positions, hibernateWork, events, auth, clock);
+                positions, hibernateWork, events, auth, clock, advisor);
         this.conflicts = new ConflictDetectionService(alerts, areaRepository, voyageRepository, vesselRepository,
-                routing);
+                routing, advisor);
         this.simulation = new SimulationService(voyageRepository, vesselRepository, voyages, fuel, alerts,
                 hibernateWork, events, auth, clock);
 

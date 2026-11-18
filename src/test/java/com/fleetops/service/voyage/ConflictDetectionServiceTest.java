@@ -40,6 +40,7 @@ import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.alert.AlertService;
 import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.PositionCheck;
+import com.fleetops.strategy.route.RouteResult;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +66,7 @@ class ConflictDetectionServiceTest {
     private AuthService auth;
     private ConflictDetectionService service;
     private AlertService alertService;
+    private PortRepository ports;
 
     @BeforeEach
     void setUp() {
@@ -82,7 +84,7 @@ class ConflictDetectionServiceTest {
         AlertRepository alertRepository = mock(AlertRepository.class);
         SettingsRepository settings = mock(SettingsRepository.class);
         RestrictedAreaRepository areas = mock(RestrictedAreaRepository.class);
-        PortRepository ports = mock(PortRepository.class);
+        ports = mock(PortRepository.class);
         VoyageRepository voyages = mock(VoyageRepository.class);
         VesselRepository vessels = mock(VesselRepository.class);
         UnitOfWork work = mock(UnitOfWork.class);
@@ -116,7 +118,8 @@ class ConflictDetectionServiceTest {
         alertService = new AlertService(alertRepository, settings, mock(AssistanceRequestRepository.class),
                 mock(AuditService.class), work, new FleetEventPublisher(), auth);
         RoutingService routing = new RoutingService(areas, ports, new PositionCheck(settings), auth);
-        service = new ConflictDetectionService(alertService, areas, voyages, vessels, routing);
+        service = new ConflictDetectionService(alertService, areas, voyages, vessels, routing,
+                new DiversionAdvisor(routing, ports, new FuelService(settings, auth)));
     }
 
     /** A planned voyage West to East with the given route status and route. */
@@ -182,6 +185,62 @@ class ConflictDetectionServiceTest {
 
         assertAutoResolved(alert);
         assertEquals(RouteStatus.NO_ROUTE, voyage.getRouteStatus(), "the Dispatcher recalculates (FR-73)");
+    }
+
+    // --- the recommended option in the no-route alert (FR-26, FR-27, FR-79) ---------------------------
+
+    @Test
+    void theNoRouteAlertNamesTheRecommendedPortAndTheFuelRange() {
+        Port southWest = RoutingServiceTest.port("SW", "South West", p(0.5, 0.5));
+        southWest.setPortId(3);
+        when(ports.findAll()).thenReturn(List.of(west, east, southWest));
+        activeZones.add(strait);
+
+        Alert alert = service.checkVoyage(voyage(RouteStatus.NO_ROUTE)).get(0);
+
+        assertTrue(alert.getMessage().startsWith("No route available from West Harbour"), alert.getMessage());
+        assertTrue(alert.getMessage().contains(RoutingService.CAUSE_BLOCKED), alert.getMessage());
+        assertTrue(alert.getMessage().contains("Recommended: South West ("), alert.getMessage());
+        assertTrue(alert.getMessage().endsWith(" Fuel range 9800.0 NM."), alert.getMessage());
+    }
+
+    @Test
+    void withoutAReachablePortTheAlertRecommendsHolding() {
+        when(ports.findAll()).thenReturn(List.of(west, east));
+        activeZones.add(strait);
+
+        Alert alert = service.checkVoyage(voyage(RouteStatus.NO_ROUTE)).get(0);
+
+        assertTrue(alert.getMessage().contains("Recommended: hold position."), alert.getMessage());
+    }
+
+    @Test
+    void aLongCauseIsShortenedSoTheRecommendationStaysWhole() {
+        Port farAway = RoutingServiceTest.port("FAR", "Harbour " + "X".repeat(120), p(0.5, 0.5));
+        farAway.setPortId(3);
+        when(ports.findAll()).thenReturn(List.of(west, east, farAway));
+        activeZones.add(strait);
+
+        Alert alert = service.checkVoyage(voyage(RouteStatus.NO_ROUTE)).get(0);
+
+        assertTrue(alert.getMessage().length() <= AlertService.MAX_TEXT_LENGTH, alert.getMessage().length() + " characters");
+        assertTrue(alert.getMessage().contains("..."), alert.getMessage());
+        assertTrue(alert.getMessage().contains("Recommended: " + farAway.getName() + " ("), alert.getMessage());
+        assertTrue(alert.getMessage().endsWith(" NM."), alert.getMessage());
+    }
+
+    @Test
+    void withNoOptionInRangeTheTextAsksForAssistanceAndGivesTheRange() {
+        GeoPoint at = p(2, 2);
+        DiversionOption hold = new DiversionOption(DiversionCategory.RECOMMENDED, DiversionOption.Kind.HOLD_HERE, null,
+                RouteResult.of(List.of(at), 0), 0, new FuelCheck(0, 100, 130), false, "Hold position.");
+        DiversionOption far = new DiversionOption(DiversionCategory.NEEDS_OVERRIDE, DiversionOption.Kind.PORT, west,
+                RouteResult.of(List.of(at, west.getLocation()), 0), 0, new FuelCheck(60, 100, 130), true, "Too far.");
+        DiversionRecommendation recommendation = new DiversionRecommendation(DiversionRecommendation.Situation.OUTSIDE_BLOCKED,
+                List.of(hold, far), 30, "x");
+
+        assertEquals("Recommended: hold position; no option is within the fuel range of 30.0 NM. Request assistance (refuelling).",
+                ConflictDetectionService.recommendationText(recommendation));
     }
 
     @Test
