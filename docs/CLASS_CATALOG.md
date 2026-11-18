@@ -8,6 +8,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change on `feature/diversion-recommendation` (not a plan row):** categorised options for a voyage without a route. Added `DiversionAdvisor`, `DiversionCategory`, `DiversionOption`, `DiversionRecommendation` (service.voyage) and `LeastExposureRouter`, `ZoneExposure` (strategy.route); new methods on `VoyageService`, `RoutingService`, `FuelService` and `RouteGeometry`; `ConflictDetectionService` takes a `DiversionAdvisor`. Details and the rules are in `docs/DESIGN_CHANGES.md`.
 
+> **Change in row 18 (Administrator screen):** `AdminPanel` is a set of tabs (`UsersTab`, `FleetTab`, `PortsTab`, `AreasTab`, `ImportTab`, `SettingsTab` with `AlertRulesPanel`, `SystemLimitsPanel` and `SnapshotsPanel`, `ReportsTab`) built from `AdminServices`; `MapHost` shares one `LiveMapPanel` between the map tabs and `ReportText` formats reports. FR-66 moved into the service: `RestrictedAreaService.createArea`, `update` and `setActive` take a `confirmed` flag and throw the new `VesselsInsideAreaException`. Also new: `VoyageService.listVoyages`, `SettingsService.setPositionToleranceNm`, `MapSnapshot.inactiveZones` (Administrator only). Helpers (`AdminKit`, `RowTableModel`) are listed in `docs/DESIGN_CHANGES.md`, not here.
+
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
 ## AdminBootstrap
@@ -25,13 +27,27 @@ Creates the first Administrator when the system has no account at all (FR-03): n
 
 ## AdminPanel
 
-- `-userTable: JTable`
-- `-vesselTable: JTable`
-- `-draftVertices: List<GeoPoint>`
+The Administrator screen (FR-02, NFR-05): tabs Users, Fleet, Ports, Restricted Areas, Data Import, Settings and Reports. No Audit Log tab: the SRS records audit entries (NFR-13) but asks for no screen that shows them. It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost`; each tab is an `AdminTab` and is told when it is selected. The Phase 1 fields moved into the tabs (`userTable` to `UsersTab`, `vesselTable` to `FleetTab`, the drawn corners are the map's draft polygon); the four Phase 1 methods are kept and select the tab first.
+
+- `-tabs: JTabbedPane`
+- `+AdminPanel(services: AdminServices)`
+- `+showTab(title: String): void`
 - `+saveUser(): void`
 - `+drawRestrictedArea(): void`
 - `+saveSnapshot(): void`
 - `+importFleetData(): void`
+
+## AdminServices
+
+Record in `ui.admin`: the services the Administrator screen calls, so the screen never sees `AppContext`, a repository or Hibernate. `Main.adminServices(context)` fills it.
+
+- `+AdminServices(users: UserService, vessels: VesselService, ports: PortService, imports: ImportService, areas: RestrictedAreaService, alerts: AlertService, fuel: FuelService, settings: SettingsService, reports: ReportService, voyages: VoyageService, map: MapService, events: FleetEventPublisher)`
+
+## «interface» AdminTab
+
+Package-private. A tab of `AdminPanel`; it reloads its lists (and, for a map tab, takes the shared map) each time it is selected.
+
+- `+shown(): void`
 
 ## Alert
 
@@ -67,6 +83,15 @@ Creates the first Administrator when the system has no account at all (FR-03): n
 - `-enabled: boolean`
 - `-severity: AlertSeverity`
 - `-updatedBy: User`
+
+## AlertRulesPanel
+
+Package-private panel of `SettingsTab` (FR-40, FR-82): per alert type on/off and severity, and the thresholds of the approach and reminder rules. Only changed rules are sent to `AlertService.updateRule`, which checks the ranges.
+
+- `-alerts: AlertService`
+- `+AlertRulesPanel(alerts: AlertService)`
+- `~reload(): void`
+- `~unit(type: AlertType): String` (static; null for a type without threshold)
 
 ## AlertService
 
@@ -122,6 +147,18 @@ The composition root, in package `com.fleetops` next to `Main`. It builds every 
 - `+logout(): void` (pauses a Dispatcher's running clock, then logs out)
 - `+close(): void` (idempotent: pauses the clock if allowed, stops the heartbeat, closes the session factory it created)
 - `+events()`, `+auth()`, `+bootstrap()`, `+users()`, `+vessels()`, `+ports()`, `+areas()`, `+imports()`, `+map()`, `+routing()`, `+fuel()`, `+voyages()`, `+conflicts()`, `+simulation()`, `+alerts()`, `+incidents()`, `+chat()`, `+reports()`, `+settings()`, `+audit()`: one getter for each service
+
+## AreasTab
+
+The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list, details form and map. Drawing and editing use `MapMode.DRAW_POLYGON`; editing loads the corners into the draft. Create, edit and activate are sent with `confirmed = false`; a `VesselsInsideAreaException` is shown in a warning box whose confirm button sends the same change with `confirmed = true`. Deactivate never asks; delete asks the usual confirmation (FR-20).
+
+- `-areas: RestrictedAreaService`
+- `-host: MapHost`
+- `+AreasTab(areas: RestrictedAreaService, host: MapHost)`
+- `+shown(): void`, `+reload(): void`
+- `+drawRestrictedArea(): void`
+- `+saveArea(): void`
+- `+polygonChanged(corners: List<GeoPoint>): void`, `+polygonClosed(corners: List<GeoPoint>): void`
 
 ## AssistanceRequest
 
@@ -379,6 +416,18 @@ Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only
 - `-message: String`
 - `+getMessage(): String`
 
+## FleetTab
+
+The Fleet tab: search and filter (FR-10), add (FR-07), edit (FR-08), retire (FR-09, FR-76 message from the service); the position is picked on the map. Vessels with status Position Invalid are counted and corrected by a map click through `VesselService.updatePosition` (FR-71). A vessel selected on the map is selected in the list.
+
+- `-vessels: VesselService`
+- `-host: MapHost`
+- `-vesselTable: JTable`
+- `+FleetTab(vessels: VesselService, host: MapHost)`
+- `+shown(): void`, `+reload(): void`
+- `+saveVessel(): void`
+- `+pointPicked(point: GeoPoint): void`, `+vesselSelected(vessel: VesselMark): void`
+
 ## FuelCheck
 
 Result of a fuel check (FR-34, FR-35, FR-37); a record in `service.voyage`. Sufficient when the fuel on board covers the estimate plus the reserve.
@@ -466,6 +515,15 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `+importFleet(file: File, onDuplicate: String): String`
 - `+validatePolygon(area: NavigableArea): void`
 - `+checkPositions(): List<String>`
+
+## ImportTab
+
+The Data Import tab (FR-11 to FR-15, FR-86): choose the file (`data/fleet_adjusted.json` is preselected when present), choose skip or update for existing IDs, import in the background and show the service's summary, or the list of problems of a refused file such as `fleet.json`.
+
+- `-imports: ImportService`
+- `+ImportTab(imports: ImportService, afterImport: Runnable)`
+- `+importFleetData(): void`
+- `+shown(): void`
 
 ## Incident
 
@@ -634,6 +692,15 @@ What is under the mouse (no Swing, unit-tested).
 - `+nearest(items: List<T>, position: Function<T, GeoPoint>, viewport: MapViewport, x: double, y: double, tolerancePx: double): T` (static)
 - `+topmostContaining(items: List<T>, corners: Function<T, List<GeoPoint>>, point: GeoPoint): T` (static)
 
+## MapHost
+
+Package-private. Shares one `LiveMapPanel` between the Fleet, Ports and Restricted Areas tabs: only the selected tab holds it and gets its clicks, so one map subscribes to events (NFR-02).
+
+- `-map: LiveMapPanel`
+- `-listener: MapListener`
+- `+MapHost(map: LiveMapPanel)`
+- `+showIn(slot: JPanel, tabListener: MapListener): void` (view mode, swaps the listener, moves the panel)
+
 ## MapLabel
 
 A place name from the bundled label file (record).
@@ -667,7 +734,7 @@ What the user does on the map; the embedding screen implements what it needs. Ca
 
 ## MapService
 
-Read-only service behind the live map (FR-53). Administrators and Dispatchers see every vessel that is not retired; a Vessel Operator only the assigned vessel and its voyage (FR-60, NFR-11). Decides each vessel's colour state (FR-54, FR-67) with the order help requested > route blocked > low fuel > normal (the SRS fixes no order).
+Read-only service behind the live map (FR-53). Administrators and Dispatchers see every vessel that is not retired; a Vessel Operator only the assigned vessel and its voyage (FR-60, NFR-11). Only an Administrator also gets the inactive areas (`inactiveZones`); every other role gets none. Decides each vessel's colour state (FR-54, FR-67) with the order help requested > route blocked > low fuel > normal (the SRS fixes no order).
 
 - `+MapService(vessels: VesselRepository, ports: PortRepository, areas: RestrictedAreaRepository, voyages: VoyageRepository, alerts: AlertRepository, requests: AssistanceRequestRepository, auth: AuthService)`
 - `+snapshot(): MapSnapshot`
@@ -681,6 +748,8 @@ What the map shows at one moment (record, immutable lists, equal when the conten
 - `-vessels: List<VesselMark>`
 - `-routes: List<RouteLine>`
 - `-zones: List<ZoneShape>` (active areas only)
+- `-inactiveZones: List<ZoneShape>` (inactive areas; Administrator only, drawn as a grey dashed outline)
+- `+MapSnapshot(water, ports, vessels, routes, zones)` (without inactive areas)
 - `+empty(): MapSnapshot` (static)
 - `+vessel(vesselId: int): VesselMark`
 - `+routeOf(vesselId: int): RouteLine`
@@ -759,6 +828,15 @@ Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular wit
 - `+getNavigableArea(): NavigableArea`
 - `+updateNavigableArea(navigableArea: NavigableArea): void`
 
+## PortsTab
+
+The Ports tab: the list with names and coordinates (FR-16) and adding a port whose location is picked on the map (`PortService.addPort`). No edit or retire: not in the SRS.
+
+- `-ports: PortService`
+- `-host: MapHost`
+- `+PortsTab(ports: PortService, host: MapHost)`
+- `+shown(): void`, `+reload(): void`
+
 ## Report
 
 The stored row of a report. The bytes in `payload` are a serialized `ReportData`, not this entity.
@@ -827,6 +905,22 @@ Only the Dispatcher and the Administrator may use reports (FR-61, NFR-11); a Ves
 - `+exportReport(report: Report, file: Path): void`
 - `+importReport(file: Path): ReportData` (displays the file; nothing is stored)
 
+## ReportText
+
+Package-private, no Swing: turns a `ReportData` into text (vessel, route, distance, fuel, alerts, incidents), or the no-data message of an empty period (FR-61, FR-88).
+
+- `~format(report: ReportData): String` (static)
+- `~describe(type: String, parameters: String): String` (static)
+
+## ReportsTab
+
+The Reports tab (FR-61, FR-62, FR-65, FR-88): voyage report for a voyage from `VoyageService.listVoyages`, or period report with two dates; show, save, list, open, export and open an exported file. Generation and opening run in the background.
+
+- `-reports: ReportService`
+- `-voyages: VoyageService`
+- `+ReportsTab(reports: ReportService, voyages: VoyageService)`
+- `+shown(): void`, `+reload(): void`
+
 ## «interface» Repository
 
 - `+findById(id: ID): Optional<T>`
@@ -856,12 +950,15 @@ Only the Dispatcher and the Administrator may use reports (FR-61, NFR-11); a Ves
 
 ## RestrictedAreaService
 
-- `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>): RestrictedArea`
-- `+setActive(areaId: int, active: boolean): void`
+FR-66: creating, editing (an active or an inactive area, any change) and activating take `confirmed`. Without it, a non-retired vessel inside the shape to be saved makes the method throw `VesselsInsideAreaException` listing the vessels, and nothing is saved. Deactivating and deleting never ask.
+
+- `+RestrictedAreaService(areas: RestrictedAreaRepository, vessels: VesselRepository, auth: AuthService, events: FleetEventPublisher)`
+- `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, confirmed: boolean): RestrictedArea`
+- `+setActive(areaId: int, active: boolean, confirmed: boolean): void` (`confirmed` ignored when deactivating)
 - `+getActiveAreas(): List<RestrictedArea>`
 - `+listAreas(): List<RestrictedArea>`
 - `+getArea(areaId: int): RestrictedArea`
-- `+update(area: RestrictedArea): void`
+- `+update(area: RestrictedArea, confirmed: boolean): void`
 - `+delete(areaId: int): void`
 
 ## «enumeration» RiskLevel
@@ -878,7 +975,7 @@ Only the Dispatcher and the Administrator may use reports (FR-61, NFR-11); a Ves
 
 ## «interface» RoleViews
 
-Decides which screen a role sees in `MainFrame` (FR-02, NFR-05). `placeholders()` gives every role a welcome page (`RoleHomePanel`); the administrator, dispatcher and operator screens replace it as rows 18 to 20 build them.
+Decides which screen a role sees in `MainFrame` (FR-02, NFR-05). `placeholders()` gives every role a welcome page (`RoleHomePanel`). Since row 18, `Main.roleViews(context)` gives the Administrator the `AdminPanel`; the dispatcher and operator screens replace their placeholders in rows 19 and 20.
 
 - `+create(role: Role, user: User): JComponent`
 - `+placeholders(): RoleViews` (static)
@@ -1008,6 +1105,7 @@ Only the Administrator may save, list, export and restore snapshots (FR-63, FR-6
 - `+ACTION_RESTORE: String = "RESTORE"`, `+ACTION_RESTORE_FILE: String = "RESTORE_FILE"`, `+FILE_SNAPSHOT_ID: int = 0` (the audit action and entity id of a restore, NFR-13)
 - `+SettingsService(settings: SettingsRepository, snapshots: ReportRepository, work: UnitOfWork, auth: AuthService, audit: AuditService)` (`audit` must write through a repository that joins `work`: the JDBC audit repository for the JDBC unit of work)
 - `+getSetting(key: String): String` (null if it was never stored)
+- `+setPositionToleranceNm(nauticalMiles: double): void` (Administrator; 0 to 10 NM, the restore range; FR-14)
 - `+saveSnapshot(name: String): SettingsSnapshot`
 - `+listSnapshots(): List<SettingsSnapshot>` (newest first)
 - `+exportSnapshot(snapshotId: int, file: Path): void`
@@ -1023,6 +1121,22 @@ The stored row of a snapshot. The bytes in `payload` are a serialized `SettingsD
 - `-createdBy: User`
 - `-createdAt: LocalDateTime`
 - `-payload: byte[]`
+
+## SettingsTab
+
+The Settings tab: `AlertRulesPanel` on the left, `SystemLimitsPanel` and `SnapshotsPanel` on the right; after a restore the rules and limits are loaded again.
+
+- `+SettingsTab(alerts: AlertService, fuel: FuelService, settings: SettingsService)`
+- `+shown(): void`
+- `+saveSnapshot(): void`
+
+## SnapshotsPanel
+
+Package-private panel of `SettingsTab` (FR-63 to FR-65, FR-89): save a snapshot under a name, list, restore after confirmation, export to a `.snapshot` file, restore from a file after confirmation. A rejected snapshot or file shows the service's single message.
+
+- `-settings: SettingsService`
+- `+SnapshotsPanel(settings: SettingsService, onRestored: Runnable)`
+- `~reload(): void`, `~saveSnapshot(): void`, `~exportTo(snapshot: SettingsSnapshot, file: Path): void`, `~restoreFrom(file: Path): void`
 
 ## SimulationService
 
@@ -1065,6 +1179,13 @@ Burn rate multiplied by (vessel speed / reference speed) squared; the reference 
 - `+SpeedAdjustedFuelStrategy(defaultBurnPerNm: DoubleSupplier, referenceSpeedKnots: double)`
 - `+speedFactor(vessel: Vessel): double`
 - `+estimateFuel(route: RouteResult, vessel: Vessel): double`
+
+## SystemLimitsPanel
+
+Package-private panel of `SettingsTab`: default burn rate and minimum reserve (FR-33, `FuelService`) and position tolerance (FR-14, `SettingsService.setPositionToleranceNm`); only changed values are saved.
+
+- `+SystemLimitsPanel(fuel: FuelService, settings: SettingsService)`
+- `~reload(): void`
 
 ## SystemSetting
 
@@ -1112,6 +1233,17 @@ Administrator only (NFR-11). Every account change is written to the audit log wi
 - `+activate(userId: int): void`
 - `+listUsers(): List<User>` (ordered by user name)
 
+## UsersTab
+
+The Users tab (FR-03 to FR-05): list, create with one role and a password, edit user name and full name, change role, deactivate and activate, link a Vessel Operator to a vessel or remove the link. The FR-84 rules stay in `UserService`; the tab shows its messages.
+
+- `-users: UserService`
+- `-vessels: VesselService`
+- `-userTable: JTable`
+- `+UsersTab(users: UserService, vessels: VesselService)`
+- `+shown(): void`, `+reload(): void`
+- `+saveUser(): void`
+
 ## ValidationException
 
 - `-field: String`
@@ -1155,6 +1287,14 @@ Administrator only (NFR-11). Every account change is written to the audit log wi
 - `UNDER_ASSISTANCE`
 - `RETIRED`
 - `POSITION_INVALID`
+
+## VesselsInsideAreaException
+
+A restricted area that is created, edited or activated already contains vessels (FR-66); nothing was saved. Extends `FleetOpsException`.
+
+- `-vessels: List<String>` (one line per vessel: ID, name, status and position)
+- `+VesselsInsideAreaException(areaName: String, vessels: List<String>)`
+- `+getVessels(): List<String>`
 
 ## VisibilityGraphRouteStrategy
 
@@ -1222,6 +1362,7 @@ Administrator only (NFR-11). Every account change is written to the audit log wi
 
 Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-transit and diverted voyages (FR-30). `updateProgress` and FR-80 come with row 13 (simulated clock).
 
+- `+listVoyages(): List<Voyage>` (Administrator and Dispatcher, newest first; for the voyage report, FR-61)
 - `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage` (originPortId 0 = the vessel's current position)
 - `+editVoyage(voyageId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`
 - `+start(voyageId: int): void`
@@ -1272,12 +1413,31 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - DispatcherDashboard -> AlertPanel
 - OperatorConsole -> ChatPanel
 - LoginFrame -> AuthService
-- AdminPanel -> UserService
-- AdminPanel -> VesselService
-- AdminPanel -> PortService
-- AdminPanel -> RestrictedAreaService
-- AdminPanel -> SettingsService
-- AdminPanel -> ReportService
+- AdminPanel -> AdminServices
+- AdminPanel -> MapHost «create»
+- AdminPanel -> UsersTab, FleetTab, PortsTab, AreasTab, ImportTab, SettingsTab, ReportsTab «create»
+- UsersTab -> UserService
+- UsersTab -> VesselService «operator links»
+- FleetTab -> VesselService
+- PortsTab -> PortService
+- AreasTab -> RestrictedAreaService
+- AreasTab -> VesselsInsideAreaException «handles»
+- ImportTab -> ImportService
+- SettingsTab -> AlertRulesPanel, SystemLimitsPanel, SnapshotsPanel «create»
+- AlertRulesPanel -> AlertService
+- SystemLimitsPanel -> FuelService
+- SystemLimitsPanel -> SettingsService
+- SnapshotsPanel -> SettingsService
+- ReportsTab -> ReportService
+- ReportsTab -> VoyageService «listVoyages»
+- ReportsTab -> ReportText «use»
+- FleetTab, PortsTab, AreasTab -> MapHost
+- FleetTab, PortsTab, AreasTab -> MapListener «implements»
+- UsersTab, FleetTab, PortsTab, AreasTab, ImportTab, SettingsTab, ReportsTab -> AdminTab «implements»
+- MapHost -> LiveMapPanel
+- RestrictedAreaService -> VesselRepository «FR-66»
+- RestrictedAreaService -> VesselsInsideAreaException «throws»
+- VesselsInsideAreaException -> FleetOpsException
 - VoyagePlannerPanel -> VoyageService
 - OperatorConsole -> IncidentService
 - AlertPanel -> AlertService
@@ -1302,7 +1462,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MapService -> AuthService
 - MapService -> MapSnapshot «create»
 - MapLabels -> MapLabel «create»
-- AdminPanel -> LiveMapPanel «from row 18»
+- AdminPanel -> LiveMapPanel «create, one shared map»
 - AlertPanel -> FleetEventListener
 - ChatPanel -> FleetEventListener
 - FleetEventPublisher -> FleetEventListener
@@ -1480,7 +1640,6 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - HibernateAuditLogRepository -> HibernateRepository «bind»&lt;AuditLog, Integer&gt;
 - UserService -> AuditService
 - AuditService -> AuditLogRepository
-- AdminPanel -> ImportService
 - OperatorConsole -> LiveMapPanel
 - DispatcherDashboard -> ChatPanel
 - DispatcherDashboard -> IncidentService
@@ -1512,7 +1671,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - SettingsRepository -> SystemSetting
 - SettingsRepository -> AlertRule
 - MainFrame -> RoleViews
-- RoleViews -> AdminPanel «from row 18»
+- RoleViews -> AdminPanel «Main.roleViews»
 - RoleViews -> DispatcherDashboard «from row 19»
 - RoleViews -> OperatorConsole «from row 20»
 - FirstAdministratorDialog -> AdminBootstrap
