@@ -1,0 +1,420 @@
+package com.fleetops.ui.admin;
+
+import com.fleetops.domain.enums.VesselStatus;
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.Vessel;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import com.fleetops.service.fleet.VesselService;
+import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.WrappedLabel;
+import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapListener;
+import com.fleetops.ui.map.MapMode;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.util.List;
+import java.util.Objects;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.border.EmptyBorder;
+
+/**
+ * The Fleet tab: search and filter the vessels (FR-10), add a vessel (FR-07), edit one (FR-08) and retire
+ * one (FR-09). The position is always picked on the map, never typed (FR-17, FR-23). Vessels whose imported
+ * position is outside the navigable water have the status Position Invalid (FR-71); they are counted
+ * above the list and corrected by clicking the map. Every rule (ranges, the FR-76 refusal to retire a
+ * vessel with an unfinished voyage, positions in the water) is checked by {@link VesselService}.
+ */
+public class FleetTab extends JPanel implements AdminTab, MapListener {
+
+    private static final long serialVersionUID = 1L;
+    private static final int LEFT_WIDTH = 470;
+    private static final String ANY_STATUS = "Any status";
+    private static final String MAP_TITLE = "Fleet";
+
+    /** What the next click on the map is for. */
+    private enum Picking { NONE, FORM_POSITION, CORRECTION }
+
+    private final transient VesselService vessels;
+    private final transient MapHost host;
+    private final JPanel mapSlot = new JPanel(new BorderLayout());
+
+    private final RowTableModel<Vessel> model;
+    private final JTable vesselTable;
+    private final JTextField nameFilter = new JTextField(9);
+    private final JComboBox<Object> statusFilter = new JComboBox<>();
+    private final JTextField cargoFilter = new JTextField(7);
+    private final WrappedLabel invalidNote = new WrappedLabel(" ", LEFT_WIDTH - 40);
+    private final JButton correctButton = AdminKit.secondary("Correct position on map");
+
+    private final JLabel formTitle = AdminKit.subheading("New vessel");
+    private final JTextField codeField = new JTextField();
+    private final JTextField nameField = new JTextField();
+    private final JTextField cargoField = new JTextField();
+    private final JTextField speedField = new JTextField();
+    private final JTextField fuelField = new JTextField();
+    private final JTextField capacityField = new JTextField();
+    private final JTextField burnField = new JTextField();
+    private final JTextField headingField = new JTextField();
+    private final JComboBox<VesselStatus> newStatusBox = new JComboBox<>(new VesselStatus[] {VesselStatus.IDLE,
+        VesselStatus.RETIRED});
+    private final JLabel positionLabel = new JLabel("Not chosen yet");
+    private final JButton pickButton = AdminKit.secondary("Pick on map");
+    private final JButton saveButton = AdminKit.primary("Add vessel");
+    private final JButton newButton = AdminKit.secondary("New vessel");
+    private final JButton retireButton = AdminKit.danger("Retire");
+
+    private transient Vessel editing;
+    private transient GeoPoint position;
+    private transient Picking picking = Picking.NONE;
+
+    /**
+     * Creates the tab.
+     *
+     * @param vessels the vessel service
+     * @param host the shared map
+     */
+    public FleetTab(VesselService vessels, MapHost host) {
+        super(new BorderLayout(12, 0));
+        this.vessels = Objects.requireNonNull(vessels, "vessels");
+        this.host = Objects.requireNonNull(host, "host");
+        setBackground(Theme.BACKGROUND);
+        setBorder(new EmptyBorder(12, 12, 12, 12));
+        model = new RowTableModel<>(List.of(
+                new RowTableModel.Column<>("ID", Vessel::getCode),
+                new RowTableModel.Column<>("Name", Vessel::getName),
+                new RowTableModel.Column<>("Cargo", Vessel::getCargoType),
+                new RowTableModel.Column<>("Status", v -> MapFormat.words(v.getStatus())),
+                new RowTableModel.Column<>("Fuel (t)", v -> AdminKit.oneDecimal(v.getFuelCurrentT()))));
+        vesselTable = new JTable(model);
+        statusFilter.addItem(ANY_STATUS);
+        for (VesselStatus status : VesselStatus.values()) {
+            statusFilter.addItem(status);
+        }
+        statusFilter.setRenderer(statusRenderer());
+        newStatusBox.setRenderer(statusRenderer());
+        JScrollPane left = new JScrollPane(leftColumn(), ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        left.setBorder(null);
+        left.setPreferredSize(new Dimension(LEFT_WIDTH + 20, 10));
+        left.getVerticalScrollBar().setUnitIncrement(16);
+        add(left, BorderLayout.WEST);
+        add(mapSlot, BorderLayout.CENTER);
+
+        vesselTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                showSelected();
+            }
+        });
+        newButton.addActionListener(e -> startNew());
+        saveButton.addActionListener(e -> saveVessel());
+        retireButton.addActionListener(e -> retire());
+        pickButton.addActionListener(e -> startPicking(Picking.FORM_POSITION));
+        correctButton.addActionListener(e -> startPicking(Picking.CORRECTION));
+        startNew();
+    }
+
+    /** Shows a status as words, for example "Position invalid". */
+    private static DefaultListCellRenderer statusRenderer() {
+        return new DefaultListCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public java.awt.Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean selected, boolean focus) {
+                Object text = value instanceof VesselStatus s ? MapFormat.words(s) : value;
+                return super.getListCellRendererComponent(list, text, index, selected, focus);
+            }
+        };
+    }
+
+    private JComponent leftColumn() {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setOpaque(false);
+
+        JPanel list = AdminKit.card();
+        list.setLayout(new BorderLayout(0, 8));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(AdminKit.heading("Fleet"), BorderLayout.WEST);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(newButton);
+        buttons.add(retireButton);
+        top.add(buttons, BorderLayout.EAST);
+        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        filters.setOpaque(false);
+        filters.add(new JLabel("Name"));
+        filters.add(nameFilter);
+        filters.add(statusFilter);
+        filters.add(new JLabel("Cargo"));
+        filters.add(cargoFilter);
+        JButton search = AdminKit.secondary("Search");
+        search.addActionListener(e -> reload());
+        nameFilter.addActionListener(e -> reload());
+        cargoFilter.addActionListener(e -> reload());
+        filters.add(search);
+        JPanel north = new JPanel(new BorderLayout(0, 8));
+        north.setOpaque(false);
+        north.add(top, BorderLayout.NORTH);
+        north.add(filters, BorderLayout.CENTER);
+        list.add(north, BorderLayout.NORTH);
+        JScrollPane tableScroll = AdminKit.scroll(vesselTable);
+        tableScroll.setPreferredSize(new Dimension(LEFT_WIDTH, 230));
+        list.add(tableScroll, BorderLayout.CENTER);
+        JPanel invalid = new JPanel(new BorderLayout(0, 4));
+        invalid.setOpaque(false);
+        invalidNote.setForeground(Theme.ERROR);
+        invalid.add(invalidNote, BorderLayout.CENTER);
+        JPanel correct = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        correct.setOpaque(false);
+        correct.add(correctButton);
+        invalid.add(correct, BorderLayout.SOUTH);
+        list.add(invalid, BorderLayout.SOUTH);
+
+        JPanel form = AdminKit.card();
+        form.setLayout(new BorderLayout(0, 6));
+        form.add(formTitle, BorderLayout.NORTH);
+        JPanel positionRow = new JPanel(new BorderLayout(8, 0));
+        positionRow.setOpaque(false);
+        positionRow.add(positionLabel, BorderLayout.CENTER);
+        positionRow.add(pickButton, BorderLayout.EAST);
+        AdminKit.Form fields = new AdminKit.Form()
+                .add("Vessel ID", codeField)
+                .add("Name", nameField)
+                .add("Cargo type", cargoField)
+                .add("Speed (knots)", speedField)
+                .add("Fuel on board (t)", fuelField)
+                .add("Tank capacity (t)", capacityField)
+                .add("Own burn rate (t/NM)", burnField)
+                .add("Heading (degrees)", headingField)
+                .add("Status", newStatusBox)
+                .add("Position", positionRow);
+        JPanel save = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        save.setOpaque(false);
+        save.add(saveButton);
+        fields.wide(save);
+        fields.wide(AdminKit.hint("Tank capacity and own burn rate may be left empty; without its own burn rate "
+                + "the vessel uses the default burn rate from the settings. The destination comes from the "
+                + "vessel's voyage.", LEFT_WIDTH - 40));
+        form.add(fields, BorderLayout.CENTER);
+
+        list.setAlignmentX(LEFT_ALIGNMENT);
+        form.setAlignmentX(LEFT_ALIGNMENT);
+        column.add(list);
+        column.add(Box.createVerticalStrut(12));
+        column.add(form);
+        return column;
+    }
+
+    @Override
+    public void shown() {
+        host.showIn(mapSlot, this);
+        host.map().setTitle(MAP_TITLE);
+        picking = Picking.NONE;
+        reload();
+    }
+
+    /** Loads the vessels that match the filters in the background (FR-10). */
+    public void reload() {
+        String name = nameFilter.getText();
+        VesselStatus status = statusFilter.getSelectedItem() instanceof VesselStatus s ? s : null;
+        String cargo = cargoFilter.getText();
+        int keep = editing == null ? 0 : editing.getVesselId();
+        AdminKit.run(this, () -> new Loaded(vessels.searchVessels(name, status, cargo),
+                vessels.searchVessels(null, VesselStatus.POSITION_INVALID, null).size()), loaded -> {
+                    model.setRows(loaded.vessels());
+                    showInvalidCount(loaded.invalid());
+                    select(keep);
+                });
+    }
+
+    /** The vessels to list and how many have an invalid position. */
+    private record Loaded(List<Vessel> vessels, int invalid) {
+    }
+
+    private void showInvalidCount(int invalid) {
+        if (invalid == 0) {
+            invalidNote.setPlainText("No vessel has an invalid position.");
+            invalidNote.setForeground(Theme.TEXT_MUTED);
+        } else {
+            invalidNote.setPlainText((invalid == 1 ? "1 vessel has" : invalid + " vessels have")
+                    + " a position outside the navigable water (status Position Invalid) and cannot be planned. "
+                    + "Choose \"Position invalid\" in the status filter, select the vessel and click "
+                    + "\"Correct position on map\".");
+            invalidNote.setForeground(Theme.ERROR);
+        }
+    }
+
+    private void select(int vesselId) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (model.rowAt(i).getVesselId() == vesselId) {
+                int view = vesselTable.convertRowIndexToView(i);
+                vesselTable.setRowSelectionInterval(view, view);
+                return;
+            }
+        }
+        startNew();
+    }
+
+    private void showSelected() {
+        Vessel vessel = AdminKit.selected(vesselTable, model);
+        if (vessel == null) {
+            return;
+        }
+        editing = vessel;
+        formTitle.setText("Edit " + vessel.getCode() + " " + vessel.getName());
+        codeField.setText(vessel.getCode());
+        nameField.setText(vessel.getName());
+        cargoField.setText(vessel.getCargoType());
+        speedField.setText(AdminKit.plain(vessel.getSpeedKnots()));
+        fuelField.setText(AdminKit.plain(vessel.getFuelCurrentT()));
+        capacityField.setText(AdminKit.plain(vessel.getFuelCapacityT()));
+        burnField.setText(AdminKit.plain(vessel.getFuelBurnPerNm()));
+        headingField.setText(AdminKit.plain(vessel.getHeading()));
+        setPosition(vessel.getPosition());
+        updateButtons();
+    }
+
+    private void startNew() {
+        editing = null;
+        vesselTable.clearSelection();
+        formTitle.setText("New vessel");
+        for (JTextField field : new JTextField[] {codeField, nameField, cargoField, speedField, fuelField,
+                capacityField, burnField, headingField}) {
+            field.setText("");
+        }
+        headingField.setText("0");
+        newStatusBox.setSelectedItem(VesselStatus.IDLE);
+        setPosition(null);
+        updateButtons();
+    }
+
+    private void updateButtons() {
+        boolean creating = editing == null;
+        saveButton.setText(creating ? "Add vessel" : "Save changes");
+        newStatusBox.setEnabled(creating);
+        retireButton.setEnabled(!creating && editing.getStatus() != VesselStatus.RETIRED);
+        correctButton.setEnabled(!creating && editing.getStatus() == VesselStatus.POSITION_INVALID);
+    }
+
+    private void setPosition(GeoPoint point) {
+        position = point;
+        positionLabel.setText(point == null ? "Not chosen yet" : MapFormat.position(point));
+    }
+
+    private void startPicking(Picking what) {
+        picking = what;
+        host.map().setMode(MapMode.PICK_POINT);
+        host.map().requestFocusInWindow();
+        host.map().setTitle(what == Picking.CORRECTION ? "Click the corrected position of " + editing.getCode()
+                : "Click the position of the vessel");
+    }
+
+    private void stopPicking() {
+        picking = Picking.NONE;
+        host.map().setMode(MapMode.VIEW);
+        host.map().setTitle(MAP_TITLE);
+    }
+
+    @Override
+    public void pointPicked(GeoPoint point) {
+        Picking what = picking;
+        stopPicking();
+        if (what == Picking.FORM_POSITION) {
+            setPosition(point);
+        } else if (what == Picking.CORRECTION && editing != null) {
+            int id = editing.getVesselId();
+            AdminKit.call(this, () -> vessels.updatePosition(id, point), () -> {
+                reload();
+                host.map().refresh();
+            });
+        }
+    }
+
+    @Override
+    public void vesselSelected(VesselMark vessel) {
+        if (vessel != null) {
+            select(vessel.vesselId());
+        }
+    }
+
+    /** Adds the vessel in the form, or saves the changes of the selected vessel (FR-07, FR-08). */
+    public void saveVessel() {
+        String[] text = {codeField.getText(), nameField.getText(), cargoField.getText(), speedField.getText(),
+            fuelField.getText(), capacityField.getText(), burnField.getText(), headingField.getText()};
+        VesselStatus status = (VesselStatus) newStatusBox.getSelectedItem();
+        GeoPoint at = position;
+        Vessel before = editing;
+        AdminKit.run(this, () -> {
+            Vessel v = new Vessel();
+            v.setCode(text[0]);
+            v.setName(text[1]);
+            v.setCargoType(text[2]);
+            v.setSpeedKnots(AdminKit.number(text[3], "The speed"));
+            v.setFuelCurrentT(AdminKit.number(text[4], "The fuel on board"));
+            v.setFuelCapacityT(AdminKit.optionalNumber(text[5], "The tank capacity"));
+            v.setFuelBurnPerNm(AdminKit.optionalNumber(text[6], "The own burn rate"));
+            v.setHeading(AdminKit.number(text[7], "The heading"));
+            v.setPosition(at);
+            if (before == null) {
+                v.setStatus(status);
+                return vessels.addVessel(v);
+            }
+            return vessels.updateVessel(before.getVesselId(), v);
+        }, saved -> {
+            editing = saved;
+            reload();
+            host.map().refresh();
+        });
+    }
+
+    private void retire() {
+        if (editing == null || !AdminKit.confirm(this, "Retire " + editing.getCode() + " " + editing.getName()
+                + "? A retired vessel is kept for the history but cannot be assigned to new voyages.", "Retire")) {
+            return;
+        }
+        int id = editing.getVesselId();
+        AdminKit.call(this, () -> vessels.retire(id), () -> {
+            reload();
+            host.map().refresh();
+        });
+    }
+
+    /** Fills the form fields in the order they are shown, for tests. */
+    void fillForm(String... values) {
+        JTextField[] fields = {codeField, nameField, cargoField, speedField, fuelField, capacityField, burnField,
+            headingField};
+        for (int i = 0; i < fields.length && i < values.length; i++) {
+            fields[i].setText(values[i]);
+        }
+    }
+
+    /** Starts picking the form's position, as the "Pick on map" button does, for tests. */
+    void pickFormPosition() {
+        pickButton.doClick();
+    }
+
+    /** Starts correcting the selected vessel's position, as the button does, for tests. */
+    void correctSelectedPosition() {
+        correctButton.doClick();
+    }
+
+    /** @return the table of vessels, for tests */
+    JTable table() {
+        return vesselTable;
+    }
+}
