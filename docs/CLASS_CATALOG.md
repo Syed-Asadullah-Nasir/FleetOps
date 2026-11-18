@@ -6,6 +6,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 17 (live map):** `LiveMapPanel` draws an immutable `MapSnapshot` from the new read-only `MapService` instead of holding entity lists, and has modes, a listener and a data source so rows 18 to 20 can embed it. `MapViewport`, `MapHitTester`, `LabelLayout`, `MapSnapshotDiff`, `MapLabel`, `MapLabels`, `MapMode`, `MapListener` and `MapDataSource` were added. The painter, colours and text helpers (`MapPainter`, `MapStyle`, `MapFormat`) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
+> **Change on `feature/diversion-recommendation` (not a plan row):** categorised options for a voyage without a route. Added `DiversionAdvisor`, `DiversionCategory`, `DiversionOption`, `DiversionRecommendation` (service.voyage) and `LeastExposureRouter`, `ZoneExposure` (strategy.route); new methods on `VoyageService`, `RoutingService`, `FuelService` and `RouteGeometry`; `ConflictDetectionService` takes a `DiversionAdvisor`. Details and the rules are in `docs/DESIGN_CHANGES.md`.
+
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
 ## AdminBootstrap
@@ -232,13 +234,18 @@ A progress update moves the vessel farther than its speed allows in the elapsed 
 
 Implements `FleetEventListener`: checks a voyage and its vessel on `VOYAGE_CHANGED`, a vessel on `VESSEL_MOVED`, everything on `ZONE_CHANGED`. Each check raises the alerts that hold and auto-resolves the rest. An out-of-fuel alert (message starting with `OUT_OF_FUEL_PREFIX`) is only resolved once the vessel has fuel again.
 
+The no-route alert ends with the recommended option and the fuel range from `DiversionAdvisor` (for example "Recommended: Doha (57.3 NM, 57.3 t). Fuel range 7100.0 NM."); the cause is shortened so the whole message fits 255 characters.
+
 - `+OUT_OF_FUEL_PREFIX: String = "Out of fuel: "`
+- `-advisor: DiversionAdvisor`
+- `+ConflictDetectionService(alerts: AlertService, areas: RestrictedAreaRepository, voyages: VoyageRepository, vessels: VesselRepository, routing: RoutingService, advisor: DiversionAdvisor)`
 
 - `+checkVoyage(voyage: Voyage): List<Alert>`
 - `+checkVessel(vessel: Vessel): List<Alert>`
 - `+isInsideZone(point: GeoPoint): boolean`
 - `+checkAreaChange(area: RestrictedArea): List<Alert>`
 - `+onEvent(fleetEvent: FleetEvent): void`
+- `~recommendationText(recommendation: DiversionRecommendation): String` (static; the end of the no-route alert)
 
 ## DatabaseManager
 
@@ -247,6 +254,52 @@ Implements `FleetEventListener`: checks a voyage and its vessel on `VOYAGE_CHANG
 - `+begin(): void`
 - `+commit(): void`
 - `+rollback(): void`
+
+## DiversionAdvisor
+
+Works out the categorised options for a voyage without a route (FR-27, FR-28, FR-68, FR-69, FR-73, FR-79; proposed FR-90), in `service.voyage`. It checks no role, because the no-route alert uses it too; `VoyageService.recommendDiversion` is the Dispatcher's entry point (NFR-11). It never changes a voyage. The rules (1 to 7) are in `docs/DESIGN_CHANGES.md`.
+
+- `~INSIDE_STEP_NM: double = 0.1` (distances inside zones are ranked in steps of this size, so a port ranks before exit-and-hold on the same exit leg)
+- `-routing: RoutingService`
+- `-ports: PortRepository`
+- `-fuel: FuelService`
+- `+DiversionAdvisor(routing: RoutingService, ports: PortRepository, fuel: FuelService)`
+- `+advise(voyage: Voyage): DiversionRecommendation`
+
+## «enumeration» DiversionCategory
+
+How an option is offered, in `service.voyage`.
+
+- `RECOMMENDED` (at most one; may still need an override for a zone)
+- `AVAILABLE`
+- `NEEDS_OVERRIDE` (port inside an active zone, a route that enters one, or beyond the fuel range: FR-29, FR-79)
+- `HOLD`
+
+## DiversionOption
+
+One option for a voyage without a route; a record in `service.voyage`, with the nested enum `Kind` = `PORT`, `EXIT_AND_HOLD`, `HOLD_HERE`.
+
+- `-category: DiversionCategory`
+- `-kind: Kind`
+- `-port: Port` (null for the two hold kinds)
+- `-route: RouteResult`
+- `-insideZonesNm: double`
+- `-fuel: FuelCheck`
+- `-overrideRequired: boolean`
+- `-reason: String`
+- `+totalNm(): double`
+- `+withinFuelRange(): boolean`
+- `+with(newCategory: DiversionCategory, newReason: String): DiversionOption`
+
+## DiversionRecommendation
+
+The ranked options with the recommended one first; a record in `service.voyage`, with the nested enum `Situation` = `ROUTE_EXISTS`, `EXIT_ROUTE_EXISTS`, `OUTSIDE_BLOCKED`, `INSIDE_BLOCKED`, `NO_SAFE_WATER`, `NOTHING_REACHABLE`. At most one option is recommended.
+
+- `-situation: Situation`
+- `-options: List<DiversionOption>`
+- `-fuelRangeNm: double`
+- `-message: String`
+- `+recommended(): Optional<DiversionOption>`
 
 ## DivertOption
 
@@ -347,6 +400,8 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `+check(route: RouteResult, vessel: Vessel): FuelCheck`
 - `+isSufficient(route: RouteResult, vessel: Vessel): boolean`
 - `+requireFuelOnBoard(vessel: Vessel): void`
+- `+RANGE_REFERENCE_NM: double = 100`
+- `+rangeNm(vessel: Vessel): double` (NM the fuel above the reserve lasts; assumes fuel grows with distance)
 - `+defaultBurnPerNm(): double`
 - `+minimumReserveT(): double`
 - `+setDefaultBurnPerNm(tonsPerNm: double): void`
@@ -509,6 +564,17 @@ Decides which names the map shows at the current zoom (no Swing, unit-tested). E
 - `+priority(kind: MapLabel.Kind): int` (static)
 - `+choose(candidates: List<Candidate<K>>, obstacles: List<Box>, scale: double, screen: Box): List<Candidate<K>>` (static)
 - nested records `Box(x, y, width, height)` and `Candidate<K>(key, kind, box, forced)`
+
+## LeastExposureRouter
+
+In `strategy.route`. The route with the fewest NM inside active zones, then the shortest, for a start or destination inside a zone. It compares the composed route (exit leg to the nearest safe point on each side of the blocked region, normal route, entry leg into the destination's zone) with the route through the water only, and keeps the composed one on a tie so its exit leg stays marked. It does not implement `RouteStrategy`, because its routes may cross a zone.
+
+- `-builder: RouteGraphBuilder`
+- `-normal: RouteStrategy`
+- `+LeastExposureRouter()`
+- `+LeastExposureRouter(normal: RouteStrategy)`
+- `+LeastExposureRouter(builder: RouteGraphBuilder, normal: RouteStrategy)`
+- `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult`
 
 ## LiveMapPanel
 
@@ -831,6 +897,7 @@ Package-private helper in `strategy.route` that holds the JTS geometry.
 - `~staysInWater(from: GeoPoint, to: GeoPoint): boolean`
 - `~nodes(): List<GeoPoint>`
 - `~exitCandidates(point: GeoPoint): List<GeoPoint>`
+- `~exitPoints(point: GeoPoint): List<GeoPoint>` (the nearest safe point on each piece of the zone edge, for `LeastExposureRouter`)
 
 ## RouteGraph
 
@@ -886,6 +953,12 @@ A position just outside the navigable water but within the FR-14 tolerance is mo
 - `+calculateIgnoringZones(from: GeoPoint, destination: Port): RouteResult`
 - `+setStrategy(routeStrategy: RouteStrategy): void`
 - `+calculateExit(vessel: Vessel, destination: Port): RouteResult`
+- `+calculateExitFrom(from: GeoPoint, destination: Port): RouteResult` (destination null = exit leg only)
+- `+calculateLeastExposure(from: GeoPoint, destination: Port): RouteResult` (may cross a zone; see `LeastExposureRouter`)
+- `+insideZonesNm(route: RouteResult): double`
+- `+ENTRY_TOLERANCE_NM: double = 0.01`
+- `+entersActiveZone(route: RouteResult): boolean` (inside a zone after the exit leg: needs an override)
+- `+isInsideActiveZone(point: GeoPoint): boolean`
 
 ## SerialCodec
 
@@ -953,7 +1026,7 @@ The stored row of a snapshot. The bytes in `payload` are a serialized `SettingsD
 
 ## SimulationService
 
-Starts paused (FR-87). Each tick moves the vessels under way, one transaction per vessel (a conflict skips only that vessel); events are published after that vessel's commit. Does nothing while nobody is logged in. Runs on its own executor, never on the Swing thread. A separate heartbeat checks for unanswered help requests every 30 seconds (FR-82).
+Starts paused (FR-87). Each tick moves the vessels under way, one transaction per vessel (a conflict skips only that vessel); events are published after that vessel's commit. Does nothing while nobody is logged in. Runs on its own executor, never on the Swing thread. A separate heartbeat checks for unanswered help requests every 30 seconds (FR-82). A voyage whose route is an exit leg alone with route status No route (exit and hold) moves too, and is held at the end of the leg instead of completed (FR-68, FR-73).
 
 - `+TICK_SECONDS: int = 1`
 - `+DEFAULT_SPEED: double = 600`
@@ -1154,15 +1227,19 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+start(voyageId: int): void`
 - `+hold(voyageId: int): void`
 - `+divertOptions(voyageId: int): List<DivertOption>`
-- `+divert(voyageId: int, portId: int, overrideReason: String): Voyage`
+- `+recommendDiversion(voyageId: int): DiversionRecommendation` (Dispatcher only; saves and publishes nothing)
+- `+divert(voyageId: int, portId: int, overrideReason: String): Voyage` (from inside a zone: least-exposure route, the current destination allowed, a reason needed if the route enters a zone after the exit leg)
+- `+exitAndHold(voyageId: int, overrideReason: String): Voyage` (exit leg alone, route status stays No route; reason needed if the fuel cannot cover it)
 - `+overrideRoute(voyageId: int, reason: String): void`
 - `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel` (the operator's own vessel; status In Transit, Held or null)
 - `+completeArrival(voyageId: int): Voyage` (for the clock; needs only a login)
 - `+holdOutOfFuel(voyageId: int): Voyage` (for the clock; needs only a login)
+- `+holdAtSafePoint(voyageId: int): Voyage` (for the clock at the end of an exit-and-hold leg; needs only a login)
 - `+cancel(voyageId: int): void`
 - `+recalculate(voyageId: int): Voyage`
 - `+requestExitRoute(voyageId: int): Voyage`
 - `+onEvent(fleetEvent: FleetEvent): void`
+- `+VoyageService(voyages, vessels, ports, routing, fuel, audit, positions, work, events, auth, clock: Clock, advisor: DiversionAdvisor)` (the shorter constructors build the advisor themselves)
 
 ## «enumeration» VoyageStatus
 
@@ -1177,6 +1254,13 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 
 - `-seq: int`
 - `-exitLeg: boolean`
+
+## ZoneExposure
+
+Static helper in `strategy.route`: NM a route sails inside the active zones (overlaps count once, inactive zones ignored, no margin).
+
+- `+insideNm(route: RouteResult, zones: List<RestrictedArea>): double`
+- `+insideNmAfterExitLeg(route: RouteResult, zones: List<RestrictedArea>): double`
 
 ## Relationships (source -> target, label)
 
@@ -1263,6 +1347,23 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - VoyageService -> FleetEventPublisher
 - VoyageService -> FleetEventListener «implements»
 - VoyageService -> DivertOption «create»
+- VoyageService -> DiversionAdvisor
+- DiversionAdvisor -> RoutingService
+- DiversionAdvisor -> PortRepository
+- DiversionAdvisor -> FuelService
+- DiversionAdvisor -> DiversionRecommendation «create»
+- DiversionRecommendation -> DiversionOption
+- DiversionOption -> DiversionCategory
+- DiversionOption -> FuelCheck
+- DiversionOption -> RouteResult
+- ConflictDetectionService -> DiversionAdvisor
+- RoutingService -> LeastExposureRouter «create»
+- RoutingService -> ZoneExposure «use»
+- LeastExposureRouter -> RouteStrategy
+- LeastExposureRouter -> RouteGraphBuilder
+- LeastExposureRouter -> ZoneExposure «use»
+- SimulationService -> VoyageService «holdAtSafePoint»
+- AppContext -> DiversionAdvisor «create»
 - IncidentService -> IncidentRepository
 - ChatService -> ChatRepository
 - ReportService -> ReportRepository
