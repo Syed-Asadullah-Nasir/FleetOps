@@ -235,15 +235,18 @@ public class DiversionAdvisor {
         boolean original = port.equals(c.voyage.getDestination());
         StringBuilder reason = new StringBuilder(original ? "Original destination" : "Port");
         reason.append(portInZone ? ", inside a restricted area" : ", outside every restricted area");
+        boolean entersZone = routing.entersActiveZone(route);
         if (!safeWater) {
             reason.append("; no safe water, so the route crosses restricted areas");
+        } else if (entersZone && !portInZone) {
+            reason.append("; the route crosses a restricted area after the exit leg");
         }
         reason.append(": ").append(distances(route, insideNm)).append('.');
-        if (portInZone || !safeWater) {
+        if (entersZone) {
             reason.append(" Needs an override with a written reason (FR-29).");
         }
         reason.append(fuelNote(check));
-        boolean overrideRequired = portInZone || !safeWater || !check.isSufficient();
+        boolean overrideRequired = entersZone || !check.isSufficient();
         return Optional.of(new DiversionOption(DiversionCategory.AVAILABLE, Kind.PORT, port, route, insideNm, check,
                 overrideRequired, reason.toString()));
     }
