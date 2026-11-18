@@ -31,7 +31,7 @@ import javax.swing.border.EmptyBorder;
 public class PortsTab extends JPanel implements AdminTab, MapListener {
 
     private static final long serialVersionUID = 1L;
-    private static final int LEFT_WIDTH = 440;
+    private static final int LEFT_WIDTH = 520;
     private static final String MAP_TITLE = "Ports";
 
     private final transient PortService ports;
@@ -67,6 +67,10 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
                 new RowTableModel.Column<>("Position", p -> MapFormat.position(p.getLocation())),
                 new RowTableModel.Column<>("Active", p -> p.isActive() ? "Yes" : "No")));
         portTable = new JTable(model);
+        int[] widths = {60, 120, 70, 190, 50};
+        for (int i = 0; i < widths.length; i++) {
+            portTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
         add(leftColumn(), BorderLayout.WEST);
         add(mapSlot, BorderLayout.CENTER);
         pickButton.addActionListener(e -> {
