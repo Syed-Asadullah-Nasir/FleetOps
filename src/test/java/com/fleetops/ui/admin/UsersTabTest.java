@@ -42,7 +42,10 @@ class UsersTabTest {
         when(users.updateUser(anyInt(), anyString(), anyString())).thenReturn(omar);
 
         UsersTab[] tab = new UsersTab[1];
-        SwingUtilities.invokeAndWait(() -> tab[0] = new UsersTab(users, vessels));
+        SwingUtilities.invokeAndWait(() -> {
+            tab[0] = new UsersTab(users, vessels);
+            tab[0].shown();
+        });
         Ui.waitFor(() -> tab[0].table().getRowCount() == 2);
 
         SwingUtilities.invokeAndWait(() -> {

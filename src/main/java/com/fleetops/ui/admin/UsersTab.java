@@ -63,7 +63,7 @@ public class UsersTab extends JPanel implements AdminTab {
     private transient User editing;
 
     /**
-     * Creates the tab and loads the accounts in the background.
+     * Creates the tab. The accounts are loaded when the tab is shown.
      *
      * @param users the account service
      * @param vessels the vessel service, for the operator links
@@ -94,7 +94,6 @@ public class UsersTab extends JPanel implements AdminTab {
         activeButton.addActionListener(e -> toggleActive());
         linkButton.addActionListener(e -> saveLink());
         startNew();
-        reload();
     }
 
     private JComponent listCard() {
