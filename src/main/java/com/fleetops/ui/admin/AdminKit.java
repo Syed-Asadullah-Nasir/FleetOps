@@ -169,6 +169,65 @@ final class AdminKit {
         return view < 0 ? null : model.rowAt(table.convertRowIndexToModel(view));
     }
 
+    /**
+     * Puts a tab's left column in a vertical scroll pane whose content always has the width of the pane, so
+     * nothing is cut off at the right edge when the vertical scroll bar appears.
+     *
+     * @param content the column
+     * @param width the width of the column
+     * @return the scroll pane
+     */
+    static JScrollPane column(JComponent content, int width) {
+        JPanel track = new TrackingPanel();
+        track.add(content, java.awt.BorderLayout.CENTER);
+        JScrollPane scroll = new JScrollPane(track, javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        scroll.getViewport().setOpaque(false);
+        scroll.setOpaque(false);
+        scroll.setPreferredSize(new java.awt.Dimension(width + scroll.getVerticalScrollBar().getPreferredSize().width, 10));
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        return scroll;
+    }
+
+    /** A panel that follows the width of the viewport it is shown in. */
+    private static final class TrackingPanel extends JPanel implements javax.swing.Scrollable {
+
+        private static final long serialVersionUID = 1L;
+
+        TrackingPanel() {
+            super(new java.awt.BorderLayout());
+            setOpaque(false);
+        }
+
+        @Override
+        public java.awt.Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+            return visible.height;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        /** Fills the viewport when the column is shorter than it, so no empty area shows below the card. */
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof javax.swing.JViewport viewport
+                    && viewport.getHeight() > getPreferredSize().height;
+        }
+    }
+
     /** A form of label and field rows in two columns. */
     static final class Form extends JPanel {
 
@@ -178,6 +237,12 @@ final class AdminKit {
         Form() {
             super(new GridBagLayout());
             setOpaque(false);
+        }
+
+        /** Never taller than needed, so a box layout does not stretch the rows apart. */
+        @Override
+        public java.awt.Dimension getMaximumSize() {
+            return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
 
         /**

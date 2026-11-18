@@ -33,7 +33,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -125,12 +124,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
                 return super.getListCellRendererComponent(list, text, index, selected, focus);
             }
         });
-        JScrollPane left = new JScrollPane(leftColumn(), ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        left.setBorder(null);
-        left.setPreferredSize(new Dimension(LEFT_WIDTH + 20, 10));
-        left.getVerticalScrollBar().setUnitIncrement(16);
-        add(left, BorderLayout.WEST);
+        add(AdminKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
         add(mapSlot, BorderLayout.CENTER);
 
         areaTable.getSelectionModel().addListSelectionListener(e -> {

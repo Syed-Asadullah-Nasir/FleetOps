@@ -27,7 +27,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.border.EmptyBorder;
 
 /**
@@ -53,9 +52,9 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
 
     private final RowTableModel<Vessel> model;
     private final JTable vesselTable;
-    private final JTextField nameFilter = new JTextField(9);
+    private final JTextField nameFilter = new JTextField(10);
     private final JComboBox<Object> statusFilter = new JComboBox<>();
-    private final JTextField cargoFilter = new JTextField(7);
+    private final JTextField cargoFilter = new JTextField(10);
     private final WrappedLabel invalidNote = new WrappedLabel(" ", LEFT_WIDTH - 40);
     private final JButton correctButton = AdminKit.secondary("Correct position on map");
 
@@ -105,12 +104,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         }
         statusFilter.setRenderer(statusRenderer());
         newStatusBox.setRenderer(statusRenderer());
-        JScrollPane left = new JScrollPane(leftColumn(), ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        left.setBorder(null);
-        left.setPreferredSize(new Dimension(LEFT_WIDTH + 20, 10));
-        left.getVerticalScrollBar().setUnitIncrement(16);
-        add(left, BorderLayout.WEST);
+        add(AdminKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
         add(mapSlot, BorderLayout.CENTER);
 
         vesselTable.getSelectionModel().addListSelectionListener(e -> {
@@ -155,18 +149,25 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         buttons.add(newButton);
         buttons.add(retireButton);
         top.add(buttons, BorderLayout.EAST);
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel filters = new JPanel(new java.awt.GridLayout(2, 1, 0, 4));
         filters.setOpaque(false);
-        filters.add(new JLabel("Name"));
-        filters.add(nameFilter);
-        filters.add(statusFilter);
-        filters.add(new JLabel("Cargo"));
-        filters.add(cargoFilter);
+        JPanel firstRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        firstRow.setOpaque(false);
+        firstRow.add(new JLabel("Name"));
+        firstRow.add(nameFilter);
+        firstRow.add(new JLabel("Cargo"));
+        firstRow.add(cargoFilter);
+        JPanel secondRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        secondRow.setOpaque(false);
+        secondRow.add(new JLabel("Status"));
+        secondRow.add(statusFilter);
         JButton search = AdminKit.secondary("Search");
         search.addActionListener(e -> reload());
         nameFilter.addActionListener(e -> reload());
         cargoFilter.addActionListener(e -> reload());
-        filters.add(search);
+        secondRow.add(search);
+        filters.add(firstRow);
+        filters.add(secondRow);
         JPanel north = new JPanel(new BorderLayout(0, 8));
         north.setOpaque(false);
         north.add(top, BorderLayout.NORTH);
