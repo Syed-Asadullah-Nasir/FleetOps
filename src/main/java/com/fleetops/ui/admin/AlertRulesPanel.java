@@ -107,6 +107,9 @@ class AlertRulesPanel extends JPanel {
             rows.put(type, new RuleRow(enabled, severity, threshold));
             y++;
         }
+        GridBagConstraints filler = cell(4, 0);
+        filler.weightx = 1;
+        grid.add(new JLabel(), filler);
         return grid;
     }
 

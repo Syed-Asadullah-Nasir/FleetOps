@@ -66,6 +66,12 @@ class SystemLimitsPanel extends JPanel {
         saveButton.addActionListener(e -> save());
     }
 
+    /** Never taller than needed, so the snapshot panel below starts right after it. */
+    @Override
+    public java.awt.Dimension getMaximumSize() {
+        return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+    }
+
     /** Loads the current values in the background. */
     void reload() {
         AdminKit.run(this, () -> {
