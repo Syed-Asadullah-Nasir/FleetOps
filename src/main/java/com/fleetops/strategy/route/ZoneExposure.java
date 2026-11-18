@@ -62,6 +62,27 @@ public final class ZoneExposure {
         return Math.min(inside, route.getDistanceNm());
     }
 
+    /**
+     * Returns the distance a route sails inside the active restricted areas after its exit leg (FR-68). The
+     * exit leg out of an area is allowed; anything inside an area after it means the route enters an area,
+     * which only an override may allow (FR-29, FR-69).
+     *
+     * @param route the route; its exit leg is the run of waypoints marked at its start
+     * @param zones the restricted areas; only active ones are used
+     * @return the distance inside the areas after the exit leg in nautical miles; for a route without an
+     *         exit leg, the same as {@link #insideNm(RouteResult, List)}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public static double insideNmAfterExitLeg(RouteResult route, List<RestrictedArea> zones) {
+        Objects.requireNonNull(route, "route");
+        int exitLegPoints = (int) route.getWaypoints().stream().takeWhile(w -> w.isExitLeg()).count();
+        if (exitLegPoints == 0) {
+            return insideNm(route, zones);
+        }
+        List<GeoPoint> points = route.getPoints();
+        return insideNm(RouteResult.of(points.subList(exitLegPoints - 1, points.size()), 0), zones);
+    }
+
     /** The great-circle length of a leg times the share of it that lies inside the blocked region. */
     private static double legInsideNm(PreparedGeometry blocked, GeoPoint from, GeoPoint to) {
         if (from.equals(to)) {

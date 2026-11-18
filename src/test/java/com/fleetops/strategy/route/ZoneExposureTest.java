@@ -73,6 +73,20 @@ class ZoneExposureTest {
     }
 
     @Test
+    void afterTheExitLegOnlyALaterEntryCounts() {
+        RestrictedArea west = zone("West", 0.5, -1, 1.5, 1);
+        RestrictedArea east = zone("East", 0.5, 9, 1.5, 11);
+        GeoPoint start = p(1, 0);
+        GeoPoint safe = p(1, 1.1);
+        RouteResult exitOnly = RouteResult.of(List.of(start, safe, p(1, 5)), 2);
+        RouteResult intoTheEast = RouteResult.of(List.of(start, safe, EAST), 2);
+
+        assertEquals(0.0, ZoneExposure.insideNmAfterExitLeg(exitOnly, List.of(west, east)), 1e-9);
+        assertEquals(safe.distanceNmTo(EAST) / 8.9, ZoneExposure.insideNmAfterExitLeg(intoTheEast, List.of(west, east)), 1e-6);
+        assertEquals(ZoneExposure.insideNm(STRAIGHT, List.of(west)), ZoneExposure.insideNmAfterExitLeg(STRAIGHT, List.of(west)));
+    }
+
+    @Test
     void missingArgumentsAreRejected() {
         assertThrows(NullPointerException.class, () -> ZoneExposure.insideNm(null, List.of()));
         assertThrows(NullPointerException.class, () -> ZoneExposure.insideNm(STRAIGHT, null));
