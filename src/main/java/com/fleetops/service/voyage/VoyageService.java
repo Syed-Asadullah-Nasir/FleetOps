@@ -365,7 +365,7 @@ public class VoyageService implements FleetEventListener {
         Voyage saved = work.inTransaction(() -> {
             Voyage voyage = loadVoyage(voyageId);
             requireUnfinished(voyage);
-            applyRoute(voyage, routing.calculateIgnoringZones(currentStart(voyage), voyage.getDestination()));
+            applyRoute(voyage, routing.calculateMinExposure(currentStart(voyage), voyage.getDestination()));
             markOverridden(voyage, dispatcher, text);
             resumeIfHeld(voyage);
             return keepMessage(voyage, voyages.save(voyage));
