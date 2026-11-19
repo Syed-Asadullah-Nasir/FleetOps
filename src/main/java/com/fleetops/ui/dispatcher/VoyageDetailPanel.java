@@ -2,10 +2,13 @@ package com.fleetops.ui.dispatcher;
 
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.model.Voyage;
+import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.voyage.VoyageService;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
+import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapStyle;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.Objects;
@@ -38,7 +41,7 @@ public class VoyageDetailPanel extends JPanel {
     private final JLabel statusValue = new JLabel();
     private final JLabel routeValue = new JLabel();
     private final JLabel locationValue = new JLabel();
-    private final transient IntFunction<String> locationOf;
+    private final transient IntFunction<MapSnapshot.VesselMark> markOf;
     private final JLabel departureValue = new JLabel();
     private final JLabel distanceValue = new JLabel();
     private final JLabel etaValue = new JLabel();
@@ -64,7 +67,7 @@ public class VoyageDetailPanel extends JPanel {
      * @param onEdit receives the voyage the Dispatcher wants to edit in the form
      */
     public VoyageDetailPanel(VoyageService voyages, Consumer<Voyage> onChanged, Consumer<Voyage> onEdit) {
-        this(voyages, onChanged, onEdit, vesselId -> "-");
+        this(voyages, onChanged, onEdit, vesselId -> null);
     }
 
     /**
@@ -73,12 +76,13 @@ public class VoyageDetailPanel extends JPanel {
      * @param voyages the voyage service
      * @param onChanged receives the voyage after an action changed it
      * @param onEdit receives the voyage the Dispatcher wants to edit in the form
-     * @param locationOf says where a vessel is, by vessel id, for example "At port Bandar Abbas" (from the map)
+     * @param markOf the vessel on the map by vessel id, or {@code null} if the map does not show it; gives its
+     *        location and whether it is already at its destination or waiting at a port
      */
     public VoyageDetailPanel(VoyageService voyages, Consumer<Voyage> onChanged, Consumer<Voyage> onEdit,
-            IntFunction<String> locationOf) {
+            IntFunction<MapSnapshot.VesselMark> markOf) {
         super(new BorderLayout(0, 8));
-        this.locationOf = Objects.requireNonNull(locationOf, "locationOf");
+        this.markOf = Objects.requireNonNull(markOf, "markOf");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.onChanged = Objects.requireNonNull(onChanged, "onChanged");
         this.onEdit = Objects.requireNonNull(onEdit, "onEdit");
@@ -150,11 +154,9 @@ public class VoyageDetailPanel extends JPanel {
             return;
         }
         title.setText(DispatcherText.title(shown));
-        statusValue.setText(DispatcherText.status(shown));
-        statusValue.setForeground(shown.getRouteStatus() == RouteStatus.NO_ROUTE ? Theme.ERROR : Theme.TEXT);
+        showVesselTexts(shown);
         routeValue.setText(DispatcherText.origin(shown) + " → "
                 + (shown.getDestination() == null ? "-" : shown.getDestination().getName()));
-        locationValue.setText(locationOf.apply(shown.getVessel().getVesselId()));
         departureValue.setText(DispatcherText.dateTime(shown.getDepartureTime()));
         distanceValue.setText(DispatcherText.distance(shown));
         etaValue.setText(DispatcherText.eta(shown));
@@ -174,6 +176,27 @@ public class VoyageDetailPanel extends JPanel {
         }
         revalidate();
         repaint();
+    }
+
+    /** The status and location, which follow the map: at destination, waiting at a port, inside a zone. */
+    private void showVesselTexts(Voyage shown) {
+        MapSnapshot.VesselMark mark = markOf.apply(shown.getVessel().getVesselId());
+        statusValue.setText(DispatcherText.status(shown, mark));
+        statusValue.setForeground(DispatcherText.statusIsProblem(shown, mark) ? Theme.ERROR : Theme.TEXT);
+        locationValue.setText(MapFormat.location(mark));
+        locationValue.setForeground(MapFormat.locationWarns(mark) ? MapStyle.WARNING_TEXT : Theme.TEXT);
+    }
+
+    /** Shows the vessel's status and location again, for example when the map shows a new snapshot. */
+    public void refreshVesselTexts() {
+        if (voyage != null) {
+            showVesselTexts(voyage);
+        }
+    }
+
+    /** @return the status shown, for tests */
+    String statusText() {
+        return statusValue.getText();
     }
 
     private void setButtons(VoyageActions actions) {

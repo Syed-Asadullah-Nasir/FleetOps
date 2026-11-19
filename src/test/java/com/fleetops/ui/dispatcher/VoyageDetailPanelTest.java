@@ -82,13 +82,22 @@ class VoyageDetailPanelTest {
     @Test
     void theDetailsSayWhereTheVesselIs() throws Exception {
         VoyageDetailPanel[] panel = new VoyageDetailPanel[1];
+        com.fleetops.service.fleet.MapSnapshot.PortMark doha = new com.fleetops.service.fleet.MapSnapshot.PortMark(1, "P-1",
+                "Doha", DispatcherFixtures.DOHA.getLocation());
+        com.fleetops.service.fleet.MapSnapshot.VesselMark atDoha = new com.fleetops.service.fleet.MapSnapshot.VesselMark(3,
+                "MV-3", "Vessel 3", doha.location(), 0, 0, 100, com.fleetops.domain.enums.VesselStatus.IDLE,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.SHELTERING, 2, "Muscat", VoyageStatus.PLANNED,
+                List.of(), doha, false, null);
         SwingUtilities.invokeAndWait(() -> panel[0] = new VoyageDetailPanel(voyages, changed::set, edited::set,
-                vesselId -> vesselId == 3 ? "At port Bandar Abbas" : "At sea"));
-        Voyage voyage = voyage(12, vessel(3), VoyageStatus.PLANNED, RouteStatus.ROUTED);
+                vesselId -> vesselId == 3 ? atDoha : null));
+        Voyage voyage = voyage(12, vessel(3), VoyageStatus.PLANNED, RouteStatus.NO_ROUTE);
 
         SwingUtilities.invokeAndWait(() -> panel[0].show(voyage, null));
 
-        SwingUtilities.invokeAndWait(() -> assertEquals("At port Bandar Abbas", panel[0].locationText()));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("At port Doha - waiting for a route to Muscat", panel[0].locationText());
+            assertEquals("At port · waiting for a route", panel[0].statusText());
+        });
     }
 
     @Test

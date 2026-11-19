@@ -3,6 +3,7 @@ package com.fleetops.ui.dispatcher;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.observer.FleetEventType;
+import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.voyage.VoyageService;
 import com.fleetops.ui.common.EventReload;
 import com.fleetops.ui.common.RowTableModel;
@@ -14,6 +15,7 @@ import java.awt.Dimension;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -37,6 +39,7 @@ public class VoyageListPanel extends JPanel {
 
     private final transient VoyageService voyages;
     private final transient Consumer<Voyage> onSelect;
+    private final transient IntFunction<MapSnapshot.VesselMark> markOf;
     private final JComboBox<String> filter = new JComboBox<>(new String[] {ACTIVE, RECHECK, ALL});
     private final RowTableModel<Voyage> model;
     private final JTable table;
@@ -54,7 +57,22 @@ public class VoyageListPanel extends JPanel {
      * @param onSelect receives the selected voyage, or {@code null} when nothing is selected
      */
     public VoyageListPanel(VoyageService voyages, FleetEventPublisher events, Consumer<Voyage> onSelect) {
+        this(voyages, events, onSelect, vesselId -> null);
+    }
+
+    /**
+     * Creates the list with what the map knows about each vessel, so a vessel at its destination or waiting
+     * at a port is described as such. Called on the Swing thread.
+     *
+     * @param voyages the voyage service
+     * @param events where the services announce changes; {@code null} for tests
+     * @param onSelect receives the selected voyage, or {@code null} when nothing is selected
+     * @param markOf the vessel on the map by vessel id, or {@code null} if the map does not show it
+     */
+    public VoyageListPanel(VoyageService voyages, FleetEventPublisher events, Consumer<Voyage> onSelect,
+            IntFunction<MapSnapshot.VesselMark> markOf) {
         super(new BorderLayout(0, 8));
+        this.markOf = Objects.requireNonNull(markOf, "markOf");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.onSelect = Objects.requireNonNull(onSelect, "onSelect");
         setOpaque(false);
@@ -63,7 +81,7 @@ public class VoyageListPanel extends JPanel {
                 new RowTableModel.Column<>("Vessel", v -> DispatcherText.vessel(v.getVessel())),
                 new RowTableModel.Column<>("From", DispatcherText::origin),
                 new RowTableModel.Column<>("To", v -> v.getDestination() == null ? "-" : v.getDestination().getName()),
-                new RowTableModel.Column<>("Status", DispatcherText::status),
+                new RowTableModel.Column<>("Status", v -> DispatcherText.status(v, mark(v))),
                 new RowTableModel.Column<>("Distance", DispatcherText::distance),
                 new RowTableModel.Column<>("ETA", DispatcherText::eta),
                 new RowTableModel.Column<>("Fuel check", DispatcherText::fuelCheck)));
@@ -209,6 +227,15 @@ public class VoyageListPanel extends JPanel {
         return true;
     }
 
+    private MapSnapshot.VesselMark mark(Voyage voyage) {
+        return markOf.apply(voyage.getVessel().getVesselId());
+    }
+
+    /** Draws the rows again, for example when the map shows a new snapshot; nothing is loaded. */
+    public void repaintRows() {
+        table.repaint();
+    }
+
     /** @return the selected voyage, or {@code null} */
     public Voyage selected() {
         return UiKit.selected(table, model);
@@ -235,8 +262,7 @@ public class VoyageListPanel extends JPanel {
             Component c = super.getTableCellRendererComponent(t, value, isSelected, focus, row, column);
             if (!isSelected) {
                 Voyage voyage = model.rowAt(t.convertRowIndexToModel(row));
-                boolean warn = voyage.getRouteStatus() == com.fleetops.domain.enums.RouteStatus.NO_ROUTE
-                        || DispatcherText.fuelShort(voyage);
+                boolean warn = DispatcherText.statusIsProblem(voyage, mark(voyage)) || DispatcherText.fuelShort(voyage);
                 c.setForeground(warn ? Theme.ERROR : Theme.TEXT);
             }
             return c;

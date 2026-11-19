@@ -110,6 +110,7 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
                 new RowTableModel.Column<>("Condition", VesselMark::state)));
         fleetTable = new JTable(fleetModel);
         fleetTable.getColumnModel().getColumn(5).setCellRenderer(new StateRenderer());
+        fleetTable.getColumnModel().getColumn(1).setCellRenderer(new LocationRenderer());
         int[] widths = {120, 140, 90, 70, 80, 110};
         for (int i = 0; i < widths.length; i++) {
             fleetTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
@@ -275,6 +276,24 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
                     default -> Theme.PRIMARY;
                 });
             }
+            return c;
+        }
+    }
+
+    /** Shows a port inside an active restricted area in amber, as on the map's info card. */
+    private final class LocationRenderer extends DefaultTableCellRenderer {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus,
+                int row, int column) {
+            Component c = super.getTableCellRendererComponent(table, value, selected, focus, row, column);
+            if (!selected) {
+                VesselMark vessel = fleetModel.rowAt(table.convertRowIndexToModel(row));
+                c.setForeground(MapFormat.locationWarns(vessel) ? MapStyle.WARNING_TEXT : Theme.TEXT);
+            }
+            setToolTipText(String.valueOf(value));
             return c;
         }
     }

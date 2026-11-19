@@ -9,6 +9,7 @@ import com.fleetops.domain.model.Port;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.exception.ValidationException;
+import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.service.voyage.DiversionCategory;
 import com.fleetops.service.voyage.DiversionOption;
@@ -158,6 +159,44 @@ public final class DispatcherText {
             return status + " · overridden";
         }
         return status;
+    }
+
+    /**
+     * Describes the status of a voyage with what the map knows about its vessel. Display only; the service
+     * statuses stay as they are. A vessel already at its destination port shows "At destination - <port>"
+     * until the next clock step completes the voyage (FR-59); a vessel waiting at another port outside every
+     * zone shows "At port · waiting for a route" instead of "no route".
+     *
+     * @param voyage the voyage
+     * @param vessel the vessel on the map, or {@code null} if the map does not show it
+     * @return the status text
+     */
+    public static String status(Voyage voyage, MapSnapshot.VesselMark vessel) {
+        if (!finished(voyage) && atDestination(voyage, vessel)) {
+            return "At destination - " + voyage.getDestination().getName();
+        }
+        if (!finished(voyage) && vessel != null && vessel.state() == VesselState.SHELTERING) {
+            return "At port · waiting for a route";
+        }
+        return status(voyage);
+    }
+
+    /**
+     * Tells whether the status of a voyage is shown as a problem (red): no route, unless the vessel is already
+     * at its destination or waiting safely at a port.
+     *
+     * @param voyage the voyage
+     * @param vessel the vessel on the map, or {@code null}
+     * @return {@code true} for red
+     */
+    public static boolean statusIsProblem(Voyage voyage, MapSnapshot.VesselMark vessel) {
+        return voyage.getRouteStatus() == RouteStatus.NO_ROUTE && !finished(voyage) && !atDestination(voyage, vessel)
+                && (vessel == null || vessel.state() != VesselState.SHELTERING);
+    }
+
+    private static boolean atDestination(Voyage voyage, MapSnapshot.VesselMark vessel) {
+        return vessel != null && vessel.atPort() != null && voyage.getDestination() != null
+                && vessel.atPort().portId() == voyage.getDestination().getPortId();
     }
 
     /**

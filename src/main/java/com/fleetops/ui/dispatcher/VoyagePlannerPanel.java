@@ -111,9 +111,9 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         this.ports = Objects.requireNonNull(ports, "ports");
         this.host = Objects.requireNonNull(host, "host");
         setBackground(Theme.BACKGROUND);
-        list = new VoyageListPanel(voyages, events, this::voyageSelected);
+        list = new VoyageListPanel(voyages, events, this::voyageSelected, vesselId -> host.map().getSnapshot().vessel(vesselId));
         detail = new VoyageDetailPanel(voyages, this::voyageChanged, this::startEditing,
-                vesselId -> MapFormat.location(host.map().getSnapshot().vessel(vesselId)));
+                vesselId -> host.map().getSnapshot().vessel(vesselId));
 
         vesselCombo.setRenderer(new Renderer());
         originCombo.setRenderer(new Renderer());
@@ -289,6 +289,13 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
                 list.showVoyageOfVessel(vessel.vesselId());
             }
         }
+    }
+
+    /** The map shows a new snapshot: the status and location texts follow it (nothing is loaded). */
+    @Override
+    public void snapshotLoaded(com.fleetops.service.fleet.MapSnapshot snapshot) {
+        list.repaintRows();
+        detail.refreshVesselTexts();
     }
 
     private static boolean vesselHasActiveVoyage(VesselMark vessel) {

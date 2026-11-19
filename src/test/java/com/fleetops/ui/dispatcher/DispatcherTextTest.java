@@ -221,4 +221,38 @@ class DispatcherTextTest {
         assertEquals("V-12 MV-3: still no route, stays held. Blocked by an active restricted area: Red Zone.",
                 DispatcherText.recalculated(held));
     }
+
+    private static com.fleetops.service.fleet.MapSnapshot.VesselMark markAt(Port port, VesselState state) {
+        com.fleetops.service.fleet.MapSnapshot.PortMark mark = new com.fleetops.service.fleet.MapSnapshot.PortMark(
+                port.getPortId(), port.getCode(), port.getName(), port.getLocation());
+        return new com.fleetops.service.fleet.MapSnapshot.VesselMark(3, "MV-3", "Cygnus", port.getLocation(), 0, 0, 100,
+                com.fleetops.domain.enums.VesselStatus.ON_VOYAGE, state, 2, "Muscat", VoyageStatus.DIVERTED, List.of(),
+                mark, false, null);
+    }
+
+    @Test
+    void aVesselAtItsDestinationShowsAtDestinationInsteadOfARedNoRoute() {
+        Voyage voyage = voyage(RouteStatus.NO_ROUTE);
+        voyage.setStatus(VoyageStatus.DIVERTED);
+
+        assertEquals("At destination - Muscat", DispatcherText.status(voyage, markAt(MUSCAT, VesselState.NORMAL)));
+        assertFalse(DispatcherText.statusIsProblem(voyage, markAt(MUSCAT, VesselState.NORMAL)));
+    }
+
+    @Test
+    void aVesselWaitingAtAPortShowsWaitingForARoute() {
+        Voyage voyage = voyage(RouteStatus.NO_ROUTE);
+
+        assertEquals("At port · waiting for a route", DispatcherText.status(voyage, markAt(DOHA, VesselState.SHELTERING)));
+        assertFalse(DispatcherText.statusIsProblem(voyage, markAt(DOHA, VesselState.SHELTERING)));
+    }
+
+    @Test
+    void elsewhereAVoyageWithoutARouteStaysAProblem() {
+        Voyage voyage = voyage(RouteStatus.NO_ROUTE);
+
+        assertEquals("Planned · no route", DispatcherText.status(voyage, null));
+        assertTrue(DispatcherText.statusIsProblem(voyage, null));
+        assertTrue(DispatcherText.statusIsProblem(voyage, markAt(DOHA, VesselState.ROUTE_BLOCKED)));
+    }
 }
