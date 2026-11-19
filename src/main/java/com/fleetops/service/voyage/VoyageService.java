@@ -171,6 +171,24 @@ public class VoyageService implements FleetEventListener {
     }
 
     /**
+     * Lists the voyages the Dispatcher should be offered a recalculation for once a restricted area has been
+     * deactivated or deleted (FR-73): every unfinished voyage that is Held or has the route status No route.
+     * The list is read from the database, so it also covers areas an Administrator changed while no
+     * Dispatcher was logged in. Nothing is changed; the Dispatcher recalculates with {@link #recalculate}.
+     *
+     * @return the voyages, oldest first, possibly empty
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
+     */
+    public List<Voyage> voyagesToRecheck() {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        return voyages.findActive().stream()
+                .filter(v -> v.getStatus() != VoyageStatus.COMPLETED && v.getStatus() != VoyageStatus.CANCELLED)
+                .filter(v -> v.getStatus() == VoyageStatus.HELD || v.getRouteStatus() == RouteStatus.NO_ROUTE)
+                .sorted(Comparator.comparingInt(Voyage::getVoyageId))
+                .toList();
+    }
+
+    /**
      * Plans a voyage and calculates its route (FR-23 to FR-25). If no route exists the voyage is still
      * saved, with the route status No route and the reason in {@link Voyage#getRouteMessage()} (FR-26).
      *
