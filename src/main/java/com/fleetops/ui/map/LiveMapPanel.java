@@ -812,6 +812,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         List<Candidate<String>> candidates = new ArrayList<>();
         Map<Candidate<String>, Integer> idOf = new IdentityHashMap<>();
         Set<Integer> unnamed = new HashSet<>();
+        Set<Integer> noName = new HashSet<>();
         for (PortClusters.PortCluster cluster : placement.clusters()) {
             for (PortClusterLayout.Slot slot : cluster.layout().slots()) {
                 if (!slot.named()) {
@@ -819,7 +820,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 }
             }
             if (cluster.layout().collapsed()) {
-                cluster.vessels().forEach(v -> unnamed.add(v.vesselId()));
+                cluster.vessels().forEach(v -> {
+                    unnamed.add(v.vesselId());
+                    noName.add(v.vesselId());
+                });
             }
         }
         for (VesselMark vessel : snapshot.vessels()) {
@@ -832,7 +836,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             double half = MapPainter.VESSEL_OBSTACLE_HALF;
             obstacles.add(Box.centred(x, y, 2 * half, 2 * half));
             boolean selected = Objects.equals(selectedVesselId, vessel.vesselId());
-            if (unnamed.contains(vessel.vesselId()) && !selected) {
+            if (noName.contains(vessel.vesselId()) || (unnamed.contains(vessel.vesselId()) && !selected)) {
                 continue;
             }
             String text = vessel.code() == null || vessel.code().isBlank() ? vessel.name() : vessel.code();
@@ -1690,6 +1694,31 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             }
         }
         return null;
+    }
+
+    /**
+     * Opens the list of the vessels at a port, as clicking its chip does. Nothing happens if fewer than two
+     * vessels are at the port.
+     *
+     * @param portId the port
+     * @return {@code true} if the list is open now
+     */
+    public boolean openPortList(int portId) {
+        viewport.setSize(getWidth(), getHeight());
+        ensureLayout();
+        PortClusters.PortCluster cluster = placement.cluster(portId);
+        if (cluster == null) {
+            return false;
+        }
+        openListPortId = portId;
+        refreshList();
+        repaint();
+        return true;
+    }
+
+    /** Closes the list of vessels at a port, if one is open. */
+    public void closePortList() {
+        closeList();
     }
 
     /** Opens the list of the port, or closes it when it is open already. */

@@ -27,7 +27,7 @@ import java.util.List;
 public final class PortClusterLayout {
 
     /** Distance of the vessel markers from the port, in pixels; the same at every zoom. */
-    public static final double RADIUS_PX = 32;
+    public static final double RADIUS_PX = 38;
 
     /** The most vessels drawn on the ring; the rest go into the "+N" chip. */
     public static final int MAX_ON_RING = 6;
@@ -36,7 +36,7 @@ public final class PortClusterLayout {
     public static final int NAMED = 3;
 
     /** Side of the box a marker with its badges occupies, in pixels. */
-    public static final double FOOTPRINT_PX = 27;
+    public static final double FOOTPRINT_PX = 30;
 
     /** How far outside the ring the "+N" chip sits, in pixels, so it does not cover the markers next to it. */
     public static final double OVERFLOW_OFFSET_PX = 22;
@@ -101,7 +101,7 @@ public final class PortClusterLayout {
         double reach = RADIUS_PX + FOOTPRINT_PX / 2;
         for (double[] other : otherPorts) {
             if (Math.hypot(other[0] - cx, other[1] - cy) < reach + PORT_CLEARANCE_PX) {
-                Box chip = new Box(cx + PORT_CLEARANCE_PX - 4, cy - portChipSize[1] / 2, portChipSize[0], portChipSize[1]);
+                Box chip = new Box(cx + PORT_CLEARANCE_PX + 6, cy - portChipSize[1] / 2, portChipSize[0], portChipSize[1]);
                 return new Cluster(List.of(), null, n, true, chip, false);
             }
         }
