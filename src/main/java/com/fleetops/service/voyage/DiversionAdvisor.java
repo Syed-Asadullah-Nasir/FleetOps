@@ -28,7 +28,9 @@ import java.util.Optional;
  *   <li>Start outside every active area and a route exists: nothing to choose.</li>
  *   <li>Start outside, no route: the ports reachable without entering an area, nearest by route
  *       recommended, and always holding position.</li>
- *   <li>Start inside an area and the exit route reaches the destination: nothing to choose.</li>
+ *   <li>Start inside an area and the exit route reaches the destination: request the exit route; when the
+ *       start is the vessel's own position, exiting to hold at the nearest safe point and holding here (dangerous)
+ *       are listed too, none recommended.</li>
  *   <li>Start inside, destination inside an area or unreachable: the original destination, the other ports
  *       and, when the start is the vessel's own position (a started voyage, or one planned from the current
  *       position, whether Planned, Held or In transit), exiting to hold at the nearest safe point (see
@@ -101,7 +103,7 @@ public class DiversionAdvisor {
         }
         try {
             routing.calculateExitFrom(c.start, voyage.getDestination());
-            return new DiversionRecommendation(Situation.EXIT_ROUTE_EXISTS, List.of(), c.rangeNm,
+            return new DiversionRecommendation(Situation.EXIT_ROUTE_EXISTS, exitRouteAlternatives(c), c.rangeNm,
                     c.vessel.getName() + " is inside a restricted area and can reach " + voyage.getDestination().getName()
                             + " after the exit leg. Request an exit route (FR-68).");
         } catch (NoRouteAvailableException blocked) {
@@ -169,12 +171,7 @@ public class DiversionAdvisor {
             portInside(c, port, safeWater).ifPresent(ranked::add);
         }
         if (safeWater && startsAtTheVessel(c.voyage)) {
-            double insideNm = routing.insideZonesNm(exitLeg);
-            FuelCheck check = fuel.check(exitLeg, c.vessel);
-            ranked.add(new DiversionOption(DiversionCategory.HOLD, Kind.EXIT_AND_HOLD, null, exitLeg, insideNm, check,
-                    !check.isSufficient(), "Exit the restricted area and hold at the nearest safe point outside it: "
-                            + distances(exitLeg, insideNm) + ". The vessel stops there; nothing else changes until you confirm."
-                            + fuelNote(check)));
+            ranked.add(exitAndHold(c, exitLeg));
         }
         if (ranked.isEmpty()) {
             return onlyHold(c, holdHere, "No port can be reached through the navigable water. Hold position and request assistance.");
@@ -189,6 +186,35 @@ public class DiversionAdvisor {
                 : c.vessel.getName() + " is inside a restricted area with no safe water: every way out leads through restricted areas. ";
         List<DiversionOption> options = categorise(ranked, holdHere);
         return new DiversionRecommendation(situation, options, c.rangeNm, opening + recommendation(c, options));
+    }
+
+    /**
+     * Rule 3: the exit route reaches the destination, so the Dispatcher's main action is to request it. When
+     * the options start at the vessel's own position, exiting to hold outside the zone and holding here
+     * (dangerous) are listed as well, so the Dispatcher can also stop the vessel outside the zone. None of them
+     * is recommended.
+     */
+    private List<DiversionOption> exitRouteAlternatives(Context c) {
+        if (!startsAtTheVessel(c.voyage) || !hasFuel(c.vessel)) {
+            return List.of();
+        }
+        RouteResult exitLeg = exitLeg(c.start);
+        if (exitLeg == null) {
+            return List.of();
+        }
+        DiversionOption exit = exitAndHold(c, exitLeg);
+        DiversionOption holdHere = hold(c, "Hold here: dangerous, the vessel stays inside the restricted area.");
+        return List.of(exit.with(exit.overrideRequired() ? DiversionCategory.NEEDS_OVERRIDE : DiversionCategory.HOLD,
+                exit.reason()), holdHere);
+    }
+
+    private DiversionOption exitAndHold(Context c, RouteResult exitLeg) {
+        double insideNm = routing.insideZonesNm(exitLeg);
+        FuelCheck check = fuel.check(exitLeg, c.vessel);
+        return new DiversionOption(DiversionCategory.HOLD, Kind.EXIT_AND_HOLD, null, exitLeg, insideNm, check,
+                !check.isSufficient(), "Exit the restricted area and hold at the nearest safe point outside it: "
+                        + distances(exitLeg, insideNm) + ". The vessel stops there; nothing else changes until you confirm."
+                        + fuelNote(check));
     }
 
     /**

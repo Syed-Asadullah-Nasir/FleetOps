@@ -23,8 +23,25 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
         DiversionRecommendation result = advisor.advise(underway(p(2, 4.6), west));
 
         assertEquals(Situation.EXIT_ROUTE_EXISTS, result.situation());
-        assertTrue(result.options().isEmpty());
+        assertEquals(List.of("EXIT_AND_HOLD", "HOLD_HERE"), labels(result),
+                "the exit route is the main action; exiting to hold outside and holding here are listed too");
+        assertTrue(result.recommended().isEmpty(), "none is recommended: the button requests the exit route");
         assertTrue(result.message().contains("Request an exit route"), result.message());
+    }
+
+    @Test
+    void rule3APlannedVoyageFromTheCurrentPositionAlsoGetsTheExitRow() {
+        zones.add(RoutingServiceTest.strait());
+        Port west = port(1, "West Harbour", p(2, 1));
+        vessel.setPosition(p(2, 4.6));
+        Voyage planned = new Voyage(vessel, null, west, RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
+
+        DiversionRecommendation result = advisor.advise(planned);
+
+        assertEquals(Situation.EXIT_ROUTE_EXISTS, result.situation());
+        DiversionOption exit = result.options().get(0);
+        assertEquals(Kind.EXIT_AND_HOLD, exit.kind());
+        assertTrue(exit.totalNm() > 0 && exit.insideZonesNm() > 0);
     }
 
     @Test
