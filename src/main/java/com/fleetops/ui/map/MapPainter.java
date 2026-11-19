@@ -857,7 +857,8 @@ final class MapPainter {
     /** @return the height of the details card of a vessel */
     static int cardHeight(VesselMark vessel) {
         int alerts = Math.min(vessel.alerts().size(), CARD_MAX_ALERTS) + (vessel.alerts().size() > CARD_MAX_ALERTS ? 1 : 0);
-        return 46 + CARD_LABELS.length * CARD_ROW + (alerts == 0 ? 0 : 10 + (alerts + 1) * CARD_ROW) + 8;
+        int docked = MapFormat.docked(vessel) == null ? 0 : 6 + 2 * CARD_ROW;
+        return 46 + CARD_LABELS.length * CARD_ROW + docked + (alerts == 0 ? 0 : 10 + (alerts + 1) * CARD_ROW) + 8;
     }
 
     /** The details of the selected vessel (FR-55). */
@@ -886,6 +887,15 @@ final class MapPainter {
             g.drawString(CARD_LABELS[i], (float) x, (float) y);
             g.setColor(i == 1 && MapFormat.locationWarns(vessel) ? MapStyle.WARNING_TEXT : Theme.TEXT);
             g.drawString(fit(g.getFontMetrics(), values[i], box.getMaxX() - x - 96 - 8), (float) (x + 96), (float) y);
+        }
+        String docked = MapFormat.docked(vessel);
+        if (docked != null) {
+            y += 6;
+            g.setColor(Theme.PRIMARY);
+            for (String line : wrap(g.getFontMetrics(), docked, box.getWidth() - 24, 2)) {
+                y += CARD_ROW;
+                g.drawString(line, (float) x, (float) y);
+            }
         }
         if (!vessel.alerts().isEmpty()) {
             y += CARD_ROW + 10;
@@ -948,6 +958,32 @@ final class MapPainter {
         g.setColor(MapStyle.PANEL_BORDER);
         g.setStroke(new BasicStroke(1f));
         g.draw(shape);
+    }
+
+    /** Breaks a text into at most {@code maxLines} lines that fit the width; the last line ends with "..." if cut. */
+    static List<String> wrap(FontMetrics fm, String text, double maxWidth, int maxLines) {
+        List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        String[] words = text.split(" ");
+        for (int i = 0; i < words.length; i++) {
+            String next = line.length() == 0 ? words[i] : line + " " + words[i];
+            if (fm.stringWidth(next) <= maxWidth || line.length() == 0) {
+                line = new StringBuilder(next);
+                continue;
+            }
+            if (lines.size() == maxLines - 1) {
+                StringBuilder rest = new StringBuilder(line);
+                for (int k = i; k < words.length; k++) {
+                    rest.append(' ').append(words[k]);
+                }
+                lines.add(fit(fm, rest.toString(), maxWidth));
+                return lines;
+            }
+            lines.add(line.toString());
+            line = new StringBuilder(words[i]);
+        }
+        lines.add(fit(fm, line.toString(), maxWidth));
+        return lines;
     }
 
     private static String fit(FontMetrics fm, String text, double maxWidth) {

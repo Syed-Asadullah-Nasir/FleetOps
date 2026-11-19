@@ -97,6 +97,8 @@ class VoyageDetailPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             assertEquals("At port Doha - waiting for a route to Muscat", panel[0].locationText());
             assertEquals("At port · waiting for a route", panel[0].statusText());
+            assertEquals("Vessel 3 is docked at Doha for shelter, waiting for a route to Muscat.", panel[0].dockedText(),
+                    "the blue info box says why it is docked");
         });
     }
 
