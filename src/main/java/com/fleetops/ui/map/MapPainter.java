@@ -230,6 +230,79 @@ final class MapPainter {
         g.fill(p);
     }
 
+    /** Colour of the measure line and its labels. */
+    static final Color MEASURE_COLOR = new Color(0x6A, 0x1B, 0x9A);
+    /** Size of the measure overlay. */
+    static final int MEASURE_WIDTH = 300;
+    static final int MEASURE_HEIGHT = 74;
+
+    /**
+     * Draws the measure line through the clicked points with a small "12.3 NM" label on each leg.
+     *
+     * @param g the graphics
+     * @param vp the projection
+     * @param model the points and distances
+     */
+    static void paintMeasureLine(Graphics2D g, MapViewport vp, MeasureModel model) {
+        List<GeoPoint> points = model.points();
+        List<Double> legs = model.legsNm();
+        g.setColor(MEASURE_COLOR);
+        g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, new float[] {6f, 4f}, 0f));
+        for (int i = 1; i < points.size(); i++) {
+            g.draw(segment(vp, points.get(i - 1), points.get(i)));
+        }
+        for (GeoPoint p : points) {
+            double x = vp.screenX(p.lng());
+            double y = vp.screenY(p.lat());
+            g.setColor(Color.WHITE);
+            g.fill(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
+            g.setColor(MEASURE_COLOR);
+            g.setStroke(new BasicStroke(2f));
+            g.draw(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
+        }
+        for (int i = 1; i < points.size(); i++) {
+            double x = (vp.screenX(points.get(i - 1).lng()) + vp.screenX(points.get(i).lng())) / 2;
+            double y = (vp.screenY(points.get(i - 1).lat()) + vp.screenY(points.get(i).lat())) / 2;
+            paintTextBox(g, MeasureModel.format(legs.get(i - 1)), x, y - 12, MEASURE_COLOR, true);
+        }
+    }
+
+    /**
+     * Draws the measure overlay: its header with the arrow, the total, the note that it is not a route, and
+     * a "Clear" link.
+     *
+     * @param g the graphics
+     * @param box where it goes
+     * @param model the points and distances
+     * @return where the "Clear" link is, for clicks
+     */
+    static Rectangle2D paintMeasurePanel(Graphics2D g, Rectangle2D box, MeasureModel model) {
+        panel(g, box);
+        double x = box.getX() + 10;
+        double y = box.getY() + 17;
+        g.setFont(BOX_BOLD_FONT);
+        g.setColor(MEASURE_COLOR);
+        g.drawString("Measure", (float) x, (float) y);
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, y - 4, true, Theme.TEXT_MUTED);
+        int legs = model.legsNm().size();
+        y += 19;
+        g.setColor(Theme.TEXT);
+        g.drawString("Total " + MeasureModel.format(model.totalNm()) + (legs == 1 ? " (1 leg)" : " (" + legs + " legs)"),
+                (float) x, (float) y);
+        g.setFont(BOX_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        String clear = "Clear";
+        double clearX = box.getMaxX() - 10 - fm.stringWidth(clear);
+        g.setColor(Theme.PRIMARY);
+        g.drawString(clear, (float) clearX, (float) y);
+        Rectangle2D clearBox = new Rectangle2D.Double(clearX - 4, y - fm.getAscent() - 2, fm.stringWidth(clear) + 8,
+                fm.getHeight() + 4);
+        y += 18;
+        g.setColor(Theme.TEXT_MUTED);
+        g.drawString(fit(fm, MeasureModel.NOTE, box.getWidth() - 20), (float) x, (float) y);
+        return clearBox;
+    }
+
     /**
      * Returns the size of the chip a collapsed overlay leaves.
      *

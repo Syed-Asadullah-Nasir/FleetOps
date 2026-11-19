@@ -13,5 +13,10 @@ public enum MapMode {
      * Clicks add the corners of a polygon, for example a restricted area (FR-17). A double click closes
      * it (at least three corners), Backspace removes the last corner and Escape starts again.
      */
-    DRAW_POLYGON
+    DRAW_POLYGON,
+    /**
+     * Clicks add points of a straight-line measurement (approved extension, UI only); right-click or
+     * Backspace removes the last point and Escape clears them. Vessels are not selected meanwhile.
+     */
+    MEASURE
 }

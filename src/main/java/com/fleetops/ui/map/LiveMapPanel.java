@@ -110,6 +110,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private final Timer refreshTimer;
     private final JLabel titleLabel = new JLabel();
     private final transient OverlayState overlays = new OverlayState();
+    private final transient MeasureModel measure = new MeasureModel();
+    private final javax.swing.JToggleButton measureButton = new javax.swing.JToggleButton("Measure");
     private boolean pressOnOverlay;
 
     private transient MapSnapshot snapshot = MapSnapshot.empty();
@@ -178,7 +180,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (newMode == mode) {
             return;
         }
+        if (mode == MapMode.MEASURE) {
+            measure.clear();
+        }
         mode = newMode;
+        measureButton.setSelected(mode == MapMode.MEASURE);
         picked = null;
         boolean hadDraft = !draft.isEmpty();
         draft.clear();
@@ -188,6 +194,24 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         setCursor(mode == MapMode.VIEW ? Cursor.getDefaultCursor() : Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
         repaint();
+    }
+
+    /**
+     * Offers the Measure toggle in the toolbar (approved extension, UI only). The Dispatcher and
+     * Administrator screens turn it on; the Vessel Operator screen does not. Turning it off ends a measurement.
+     *
+     * @param enabled whether the toolbar has the Measure toggle
+     */
+    public void setMeasureEnabled(boolean enabled) {
+        measureButton.setVisible(enabled);
+        if (!enabled && mode == MapMode.MEASURE) {
+            setMode(MapMode.VIEW);
+        }
+    }
+
+    /** @return the points and distances being measured, for the screens and tests */
+    public MeasureModel getMeasure() {
+        return measure;
     }
 
     /** @return what a click does now */
@@ -562,6 +586,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         MapPainter.paintNames(g, new ArrayList<>(vesselNames.values()));
         MapPainter.paintDraft(g, viewport, draft, draftClosed);
+        if (mode == MapMode.MEASURE) {
+            MapPainter.paintMeasureLine(g, viewport, measure);
+        }
         if (picked != null) {
             MapPainter.paintPicked(g, viewport, picked);
         }
@@ -584,6 +611,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         if (zonesChipShown()) {
             MapPainter.paintChip(g, zonesChipBox(), Overlay.ZONE_LABELS.label());
+        }
+        if (mode == MapMode.MEASURE && overlays.isOpen(Overlay.MEASURE)) {
+            MapPainter.paintMeasurePanel(g, measureBox(), measure);
+        } else if (mode == MapMode.MEASURE && overlays.isCollapsed(Overlay.MEASURE)) {
+            MapPainter.paintChip(g, measureBox(), Overlay.MEASURE.label());
         }
         if (message != null) {
             MapPainter.paintMessage(g, getWidth(), getHeight(), message);
@@ -887,12 +919,31 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (zonesChipShown()) {
             stack.add(zonesChipBox());
         }
+        if (mode == MapMode.MEASURE && !overlays.isHidden()) {
+            stack.add(measureBox());
+        }
         return stack;
     }
 
     private boolean zonesChipShown() {
         return overlays.isCollapsed(Overlay.ZONE_LABELS)
                 && !(snapshot.zones().isEmpty() && snapshot.inactiveZones().isEmpty());
+    }
+
+    /** The measure overlay, or its chip, in the top-left stack below the zones chip. */
+    private Rectangle2D measureBox() {
+        double y = HEADER_HEIGHT + 4.0 + (zonesChipShown() ? zonesChipBox().getHeight() + 6 : 0);
+        Rectangle2D size = overlays.isCollapsed(Overlay.MEASURE)
+                ? MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), Overlay.MEASURE.label())
+                : new Rectangle2D.Double(0, 0, Math.min(MapPainter.MEASURE_WIDTH, getWidth() - 2.0 * MapPainter.MARGIN),
+                        MapPainter.MEASURE_HEIGHT);
+        return new Rectangle2D.Double(MapPainter.MARGIN, y, size.getWidth(), size.getHeight());
+    }
+
+    /** Where the "Clear" link of the measure overlay is: on the total line, at the right. */
+    private Rectangle2D measureClearBox() {
+        Rectangle2D box = measureBox();
+        return new Rectangle2D.Double(box.getMaxX() - 50, box.getY() + 22, 50, 20);
     }
 
     private Rectangle2D zonesChipBox() {
@@ -927,6 +978,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (selected != null) {
             Rectangle2D card = cardBox(selected);
             hits.add(new OverlayHit(Overlay.VESSEL_CARD, card, cardShownOpen(selected) ? header(card, 28) : card));
+        }
+        if (mode == MapMode.MEASURE) {
+            Rectangle2D box = measureBox();
+            hits.add(new OverlayHit(Overlay.MEASURE, box, overlays.isOpen(Overlay.MEASURE) ? header(box, 24) : box));
         }
         Rectangle2D legend = legendBox();
         hits.add(new OverlayHit(Overlay.LEGEND, legend, overlays.isOpen(Overlay.LEGEND) ? header(legend, 24) : legend));
@@ -965,6 +1020,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         if (hit.header().contains(x, y)) {
             toggleOverlay(hit.overlay());
+        } else if (hit.overlay() == Overlay.MEASURE && measureClearBox().contains(x, y)) {
+            clearMeasure();
         }
         return true;
     }
@@ -977,6 +1034,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     public void toggleOverlay(Overlay overlay) {
         overlays.toggle(overlay);
         overlaysChanged();
+    }
+
+    /** Clears the measured points; the measure tool stays on. */
+    public void clearMeasure() {
+        measure.clear();
+        repaint();
     }
 
     /** Hides every overlay, chips included; the scale bar and north arrow stay. */
@@ -1050,6 +1113,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         bar.add(left, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.setOpaque(false);
+        measureButton.setToolTipText("Measure straight-line distances (ignores restricted areas); click again to stop");
+        measureButton.setFocusable(false);
+        measureButton.setVisible(false);
+        measureButton.addActionListener(e -> setMode(measureButton.isSelected() ? MapMode.MEASURE : MapMode.VIEW));
+        buttons.add(measureButton);
         JButton layers = button("Layers", "Hide or show all overlays", null);
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
         javax.swing.JMenuItem hide = new javax.swing.JMenuItem("Hide all overlays");
@@ -1181,6 +1249,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                     }
                     return;
                 }
+                if (pressPoint != null && !dragging && mode == MapMode.MEASURE && SwingUtilities.isRightMouseButton(e)) {
+                    pressKey(KeyEvent.VK_BACK_SPACE);
+                }
                 if (pressPoint != null && !dragging && SwingUtilities.isLeftMouseButton(e)) {
                     clickAt(e.getX(), e.getY(), e.getClickCount());
                 }
@@ -1268,6 +1339,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 }
             }
             case DRAW_POLYGON -> drawClick(x, y, clickCount);
+            case MEASURE -> {
+                if (clickCount == 1) {
+                    measure.add(viewport.toGeo(x, y));
+                    repaint();
+                }
+            }
             default -> throw new IllegalStateException("Unknown mode " + mode);
         }
     }
@@ -1298,7 +1375,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
      * @param keyCode {@link KeyEvent#VK_BACK_SPACE} or {@link KeyEvent#VK_ESCAPE}
      */
     void pressKey(int keyCode) {
-        if (keyCode == KeyEvent.VK_BACK_SPACE && mode == MapMode.DRAW_POLYGON && !draft.isEmpty()) {
+        if (keyCode == KeyEvent.VK_BACK_SPACE && mode == MapMode.MEASURE) {
+            measure.removeLast();
+            repaint();
+        } else if (keyCode == KeyEvent.VK_BACK_SPACE && mode == MapMode.DRAW_POLYGON && !draft.isEmpty()) {
             draft.remove(draft.size() - 1);
             draftClosed = false;
             List<GeoPoint> corners = List.copyOf(draft);
@@ -1309,6 +1389,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 case DRAW_POLYGON -> clearDraft();
                 case PICK_POINT -> clearPickedPoint();
                 case VIEW -> select(null);
+                case MEASURE -> clearMeasure();
                 default -> throw new IllegalStateException("Unknown mode " + mode);
             }
         }
