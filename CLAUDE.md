@@ -82,5 +82,6 @@ Database setup: see README. Schema script: `src/main/resources/db/schema.sql`. S
 The team decided to add these:
 - **FR-90** diversion options for voyages without a route (branch `feature/diversion-recommendation`).
 - The **refuelling ship** (planned, branch `feature/refuel-ship`, only after rows 18-21).
+- The **Measure tool** on the map: straight-line distance between clicked points, UI only, on the Dispatcher and Administrator screens, not the Vessel Operator screen (added on PR #23, branch `feature/ui-dispatcher-voyages`).
 
-Everything else still follows the SRS only. Both are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS").
+Everything else still follows the SRS only. All are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS").

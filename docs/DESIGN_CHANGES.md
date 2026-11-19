@@ -959,9 +959,16 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - A "Layers" button next to Fit to water: "Hide all overlays" (chips too; scale bar and north arrow stay) and "Show all overlays" (all open). Clicks anywhere on an overlay never pan the map or select a vessel underneath. The state lives in the new pure `OverlayState` for the session.
 - *Splitters:* on the Voyages tab, plan form | map and map | voyage list are one-touch expandable `JSplitPane`s that keep their divider while the screen is open. The Dashboard and the Administrator's Fleet, Ports and Restricted Areas tabs also use the shared map; no splitter was added there (asked first, as agreed).
 
+**5. Measure tool (approved extension, UI only).**
+- A "Measure" toggle in the map toolbar (`MapMode.MEASURE`), offered only where a screen calls `setMeasureEnabled(true)`: the Dispatcher and Administrator screens; the Vessel Operator screen will not.
+- While on, clicks add points; a dashed line runs through them with a "12.3 NM" label per leg, and a collapsible "Measure" overlay in the top-left stack shows the total, "Straight-line distance - ignores restricted areas" and a Clear link. Right-click or Backspace removes the last point; Escape or Clear clears; Measure again turns it off.
+- Clicks never select vessels, pick ports or draw zones meanwhile. "Pick on map" and zone drawing switch the map's mode, which turns Measure off (and clears it), and turning Measure on ends a pick or a drawing.
+- Distances come from the pure `MeasureModel` with `GeoPoint.distanceNmTo`, the same great-circle distance `RouteResult` uses for route lengths. It is not a route. Memory only: no database, no audit.
+- Recorded in `CLAUDE.md` under "Approved extensions beyond the SRS" and in "Extensions beyond the SRS" below. That section and the `CLAUDE.md` list came from commit `ce82eed`, which was pushed after PR #21 had merged and so never reached `main`; it was cherry-picked onto this branch.
+
 ### Not in this row
 - Row 19b: the Alerts tab (filters, acknowledge and resolve with a comment, "please reload" on a stale copy; FR-41, FR-42, FR-81, FR-83), the Incidents tab (filters, respond, status, "Assign to me" with the assignee shown; FR-49, FR-50, FR-52), the FR-82 highlight of open help requests at login (with its known simplification), the chat (FR-48) and `DispatcherDashboard.respondToIncident`.
-- The map cannot select a vessel or highlight a route from code (row 17 left out `selectVessel`); selecting a voyage in the list does not move the map.
+- (Done on PR #23: the map now selects and centres a vessel when its voyage is selected.)
 
 ---
 

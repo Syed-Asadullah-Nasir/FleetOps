@@ -10,7 +10,7 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 18 (Administrator screen):** `AdminPanel` is a set of tabs (`UsersTab`, `FleetTab`, `PortsTab`, `AreasTab`, `ImportTab`, `SettingsTab` with `AlertRulesPanel`, `SystemLimitsPanel` and `SnapshotsPanel`, `ReportsTab`) built from `AdminServices`; `MapHost` shares one `LiveMapPanel` between the map tabs and `ReportText` formats reports. FR-66 moved into the service: `RestrictedAreaService.createArea`, `update` and `setActive` take a `confirmed` flag and throw the new `VesselsInsideAreaException`. Also new: `VoyageService.listVoyages`, `SettingsService.setPositionToleranceNm`, `MapSnapshot.inactiveZones` (Administrator only). Helpers (`AdminKit`, `RowTableModel`) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
-> **Change in row 19a (Dispatcher screen: dashboard, clock, voyage planner):** `DispatcherDashboard` is a set of tabs (`DashboardTab` with `ClockPanel`, `VoyagePlannerPanel` with `VoyageListPanel`, `VoyageDetailPanel` and `NoRoutePanel`, and the Administrator's `ReportsTab`) built from `DispatcherServices`, with a `RecheckBanner` above them (FR-73). `DispatcherText` and `VoyageActions` format texts and enable buttons without Swing. `MapHost` moved to `ui.map` and is public, `MapListener` got `snapshotLoaded`, and `VoyageService.voyagesToRecheck` was added. Helpers (`UiKit`, `RowTableModel`, `EventReload`, `ReasonDialog`) are listed in `docs/DESIGN_CHANGES.md`, not here. Alerts, incidents and chat follow in row 19b.
+> **Change in row 19a (Dispatcher screen: dashboard, clock, voyage planner):** `DispatcherDashboard` is a set of tabs (`DashboardTab` with `ClockPanel`, `VoyagePlannerPanel` with `VoyageListPanel`, `VoyageDetailPanel` and `NoRoutePanel`, and the Administrator's `ReportsTab`) built from `DispatcherServices`, with a `RecheckBanner` above them (FR-73). `DispatcherText` and `VoyageActions` format texts and enable buttons without Swing. `MapHost` moved to `ui.map` and is public, `MapListener` got `snapshotLoaded`, the map got collapsible overlays (`OverlayState`), a selection from the screen and the Measure tool (`MeasureModel`, approved extension) on PR #23, and `VoyageService.voyagesToRecheck` was added. Helpers (`UiKit`, `RowTableModel`, `EventReload`, `ReasonDialog`) are listed in `docs/DESIGN_CHANGES.md`, not here. Alerts, incidents and chat follow in row 19b.
 
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
@@ -705,6 +705,7 @@ The live map (FR-22, FR-53 to FR-55), drawn with Java2D from stored data and the
 - `+addMapListener(listener: MapListener): void`, `+removeMapListener(listener: MapListener): void`
 - `+refresh(): void`, `+fitToWater(): void`, `+setTitle(title: String): void`
 - `+getSnapshot(): MapSnapshot`, `+getSelectedVessel(): VesselMark`
+- `+setMeasureEnabled(enabled: boolean): void`, `+getMeasure(): MeasureModel`, `+clearMeasure(): void` (PR #23: the Measure toggle; turned on by the Dispatcher and Administrator screens only)
 - `+toggleOverlay(overlay: Overlay): void`, `+hideAllOverlays(): void`, `+showAllOverlays(): void`, `+overlays(): OverlayState` (PR #23: collapsible overlays; "Layers" button in the toolbar)
 - `+selectVessel(vesselId: int, centre: boolean): boolean` (PR #23: selection from the screen; ring, info card, optional centring at the same zoom; listeners are not called; false if the map does not show the vessel)
 - `+getDraftPolygon(): List<GeoPoint>`, `+isDraftClosed(): boolean`, `+setDraftPolygon(corners: List<GeoPoint>, closed: boolean): void`, `+clearDraft(): void`
@@ -789,6 +790,7 @@ What the user does on the map; the embedding screen implements what it needs. Ca
 - `VIEW`
 - `PICK_POINT`
 - `DRAW_POLYGON`
+- `MEASURE` (PR #23: the measure tool; clicks add points)
 
 ## MapService
 
@@ -837,6 +839,15 @@ Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular wit
 - `+visibleBounds(): Bounds`, `+version(): long`
 - `+nmPerPixel(): double`, `+scaleBarNm(maxPx: double): double`, `+gridStepDegrees(minPx: double): double`
 - nested record `Bounds(minLat, minLng, maxLat, maxLng)` with `of(points)`, `center()`, `contains(point)`
+
+## MeasureModel
+
+`ui.map`, since PR #23 (approved extension, UI only). The points of the measure tool and the straight-line distances with `GeoPoint.distanceNmTo`, the same great-circle distance as route lengths. Memory only. Pure, unit-tested.
+
+- `+NOTE: String = "Straight-line distance - ignores restricted areas"`
+- `+add(point: GeoPoint): void`, `+removeLast(): void`, `+clear(): void`
+- `+points(): List<GeoPoint>`, `+legsNm(): List<Double>`, `+totalNm(): double`
+- `+format(nm: double): String` (static; one decimal)
 
 ## NavigableArea
 
@@ -1594,6 +1605,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - LiveMapPanel -> MapViewport
 - LiveMapPanel -> MapListener «notifies»
 - LiveMapPanel -> OverlayState «create»
+- LiveMapPanel -> MeasureModel «create»
 - LiveMapPanel -> MapHitTester «use»
 - LiveMapPanel -> LabelLayout «use»
 - LiveMapPanel -> MapSnapshotDiff «use»
