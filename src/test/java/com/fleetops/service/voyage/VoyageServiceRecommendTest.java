@@ -2,6 +2,7 @@ package com.fleetops.service.voyage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
@@ -53,7 +54,10 @@ class VoyageServiceRecommendTest extends VoyageServiceFixture {
 
         DiversionRecommendation result = service.recommendDiversion(voyage.getVoyageId());
 
-        assertEquals(0, result.options().stream().filter(o -> o.port() != null && o.port().equals(southWest)).count());
+        assertEquals(0, result.options().stream().filter(o -> o.kind() == DiversionOption.Kind.PORT
+                && o.port().equals(southWest)).count());
+        assertTrue(result.options().stream().anyMatch(o -> o.kind() == DiversionOption.Kind.STAY_AT_PORT
+                && o.port().equals(southWest)), "a vessel at a port stays there instead of holding position");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.fleetops.service.voyage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +42,10 @@ class DiversionAdvisorOutsideTest extends DiversionAdvisorFixture {
 
         assertTrue(option(result, "North West") == null, labels(result).toString());
         assertTrue(result.options().stream().noneMatch(o -> o.kind() == Kind.PORT && o.totalNm() == 0.0));
+        assertTrue(kinds(result).contains(Kind.STAY_AT_PORT), "a vessel at a port stays there: " + kinds(result));
+        assertFalse(kinds(result).contains(Kind.HOLD_HERE), "Stay at port replaces Hold position");
+        DiversionOption stay = result.options().stream().filter(o -> o.kind() == Kind.STAY_AT_PORT).findFirst().orElseThrow();
+        assertEquals("North West", stay.port().getName());
     }
 
     @Test
@@ -68,13 +73,18 @@ class DiversionAdvisorOutsideTest extends DiversionAdvisorFixture {
         DiversionRecommendation result = advisor.advise(underway(p(2, 2), east));
 
         assertEquals(Situation.OUTSIDE_BLOCKED, result.situation());
-        assertEquals(List.of("West Harbour", "North West", "South West", "HOLD_HERE"), labels(result));
+        assertEquals(List.of("West Harbour", "North West", "South West", "PROCEED_THROUGH", "HOLD_HERE"), labels(result));
+        DiversionOption through = result.options().get(3);
+        assertEquals(DiversionCategory.NEEDS_OVERRIDE, through.category(), "Dangerous, never recommended");
+        assertTrue(through.overrideRequired());
+        assertTrue(through.insideZonesNm() > 0);
+        assertEquals(east, through.port());
         DiversionOption first = result.options().get(0);
         assertEquals(DiversionCategory.RECOMMENDED, first.category());
         assertTrue(first.reason().startsWith("Nearest reachable port"), first.reason());
         assertEquals(DiversionCategory.AVAILABLE, option(result, "North West").category());
         assertEquals(DiversionCategory.AVAILABLE, option(result, "South West").category());
-        DiversionOption hold = result.options().get(3);
+        DiversionOption hold = result.options().get(4);
         assertEquals(DiversionCategory.HOLD, hold.category());
         assertTrue(hold.reason().contains("no fuel is used") && hold.reason().contains("FR-73"), hold.reason());
         assertEquals(0.0, hold.fuel().estimateT());
@@ -148,7 +158,7 @@ class DiversionAdvisorOutsideTest extends DiversionAdvisorFixture {
         DiversionRecommendation result = advisor.advise(underway(p(2, 2), east));
 
         assertEquals(Situation.NOTHING_REACHABLE, result.situation());
-        assertEquals(List.of(Kind.HOLD_HERE), kinds(result));
+        assertEquals(List.of(Kind.HOLD_HERE, Kind.PROCEED_THROUGH), kinds(result));
         assertEquals(DiversionCategory.RECOMMENDED, result.options().get(0).category());
         assertTrue(result.message().startsWith("No port can be reached"), result.message());
         assertTrue(result.message().contains(RoutingService.CAUSE_BLOCKED), result.message());
@@ -162,7 +172,7 @@ class DiversionAdvisorOutsideTest extends DiversionAdvisorFixture {
         DiversionRecommendation result = advisor.advise(underway(p(2, 2), east));
 
         assertEquals(Situation.NOTHING_REACHABLE, result.situation());
-        assertEquals(List.of(Kind.HOLD_HERE), kinds(result));
+        assertEquals(List.of(Kind.HOLD_HERE, Kind.PROCEED_THROUGH), kinds(result));
         assertTrue(result.message().contains("no fuel on board"), result.message());
         assertNotNull(result.recommended().orElse(null));
     }

@@ -76,7 +76,44 @@ class DiversionAdvisorFleetDataTest {
         assertNull(DiversionAdvisorFixture.option(result, "Sohar"), "Sohar lies behind the blocked strait");
         assertNull(DiversionAdvisorFixture.option(result, "Muscat"), "the current destination is not offered");
         assertTrue(result.options().stream().anyMatch(o -> o.reason().contains("nearest to Muscat")));
-        result.options().forEach(o -> assertEquals(0.0, o.insideZonesNm(), o.reason()));
+        result.options().stream().filter(o -> o.kind() != DiversionOption.Kind.PROCEED_THROUGH)
+                .forEach(o -> assertEquals(0.0, o.insideZonesNm(), o.reason()));
+        DiversionOption through = result.options().stream().filter(o -> o.kind() == DiversionOption.Kind.PROCEED_THROUGH)
+                .findFirst().orElseThrow();
+        assertEquals(DiversionCategory.NEEDS_OVERRIDE, through.category(), "the only way to Muscat crosses the zone");
+        assertTrue(millis < LIMIT_MILLIS, "the options took " + millis + " ms (NFR-01 allows " + LIMIT_MILLIS + ")");
+    }
+
+    /** The Hormuz Red Zone as drawn on the local system, with MV-4 Dragon inside it at 26.4 N, 56.0 E. */
+    private static final RestrictedArea REAL_HORMUZ = new RestrictedArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH,
+            RoutingServiceTest.DISPATCHER, List.of(new GeoPoint(26.506223, 55.231253), new GeoPoint(25.783451, 55.875404),
+                    new GeoPoint(26.268741, 57.048679), new GeoPoint(26.991513, 56.174475)));
+
+    @Test
+    void dragonInsideTheHormuzZoneIsSentToShelterAtBandarAbbas() {
+        DiversionAdvisor advisor = advisor(List.of(REAL_HORMUZ));
+        Vessel vessel = new Vessel("MV-4", "Dragon", "bulk grain", 9000, 5800, 0.5, 13, new GeoPoint(26.4, 56.0));
+        vessel.setFuelBurnPerNm(null);
+        Voyage voyage = new Voyage(vessel, null, port("AUH-1"), RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
+
+        advisor.advise(voyage); // the route planner has already warmed the routing code when this screen opens
+        long start = System.nanoTime();
+        DiversionRecommendation result = advisor.advise(voyage);
+        long millis = (System.nanoTime() - start) / 1_000_000;
+
+        DiversionOption recommended = result.recommended().orElseThrow();
+        assertEquals(DiversionOption.Kind.PORT, recommended.kind(), result.message());
+        assertEquals("Bandar Abbas", recommended.port().getName());
+        assertEquals(14.4, recommended.totalNm(), 0.2, "Bandar Abbas is 14.4 NM away");
+        assertEquals(DiversionCategory.RECOMMENDED, recommended.category());
+        assertTrue(recommended.overrideRequired(), "the port lies inside the zone: a written reason");
+        assertTrue(result.options().stream().noneMatch(o -> o.kind() == DiversionOption.Kind.HOLD_HERE),
+                "no Hold position inside a zone at sea");
+        DiversionOption exit = result.options().stream().filter(o -> o.kind() == DiversionOption.Kind.EXIT_AND_HOLD)
+                .findFirst().orElseThrow();
+        assertEquals(28.6, exit.totalNm(), 0.5, "the hold point lies just outside the zone, not 30 NM beyond it");
+        assertEquals(28.4, exit.insideZonesNm(), 0.5);
+        assertTrue(result.options().stream().anyMatch(o -> o.kind() == DiversionOption.Kind.PROCEED_THROUGH));
         assertTrue(millis < LIMIT_MILLIS, "the options took " + millis + " ms (NFR-01 allows " + LIMIT_MILLIS + ")");
     }
 
