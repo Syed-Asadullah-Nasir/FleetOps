@@ -392,7 +392,7 @@ One option for a voyage without a route; a record in `service.voyage`, with the 
 
 ## DiversionRecommendation
 
-The ranked options with the recommended one first; a record in `service.voyage`, with the nested enum `Situation` = `ROUTE_EXISTS`, `EXIT_ROUTE_EXISTS`, `OUTSIDE_BLOCKED`, `INSIDE_BLOCKED`, `NO_SAFE_WATER`, `NOTHING_REACHABLE`. At most one option is recommended.
+The ranked options with the recommended one first; a record in `service.voyage`, with the nested enum `Situation` = `ROUTE_EXISTS`, `EXIT_ROUTE_EXISTS`, `OUTSIDE_BLOCKED`, `INSIDE_BLOCKED`, `NO_SAFE_WATER`, `NOTHING_REACHABLE`, `AT_DESTINATION` (PR #23: the vessel is already at its destination; no options). At most one option is recommended.
 
 - `-situation: Situation`
 - `-options: List<DiversionOption>`
@@ -793,6 +793,7 @@ What the user does on the map; the embedding screen implements what it needs. Ca
 Read-only service behind the live map (FR-53). Administrators and Dispatchers see every vessel that is not retired; a Vessel Operator only the assigned vessel and its voyage (FR-60, NFR-11). Only an Administrator also gets the inactive areas (`inactiveZones`); every other role gets none. Decides each vessel's colour state (FR-54, FR-67) with the order help requested > route blocked > low fuel > normal (the SRS fixes no order).
 
 - `+MapService(vessels: VesselRepository, ports: PortRepository, areas: RestrictedAreaRepository, voyages: VoyageRepository, alerts: AlertRepository, requests: AssistanceRequestRepository, auth: AuthService)`
+- `+MapService(..., auth: AuthService, positions: PositionCheck)` (PR #23: the tolerance that decides `VesselMark.atPort`; the shorter one uses the default 0.5 NM)
 - `+snapshot(): MapSnapshot`
 
 ## MapSnapshot
@@ -809,7 +810,7 @@ What the map shows at one moment (record, immutable lists, equal when the conten
 - `+empty(): MapSnapshot` (static)
 - `+vessel(vesselId: int): VesselMark`
 - `+routeOf(vesselId: int): RouteLine`
-- nested: `VesselState` (`NORMAL`, `LOW_FUEL`, `ROUTE_BLOCKED`, `HELP_REQUESTED`); records `PortMark(portId, code, name, location)`, `VesselMark(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId, destination, voyageStatus, alerts)`, `AlertMark(type, severity, message)`, `RouteLine(voyageId, vesselId, points, exitLegPoints, distanceNm)`, `ZoneShape(areaId, name, description, riskLevel, corners)`
+- nested: `VesselState` (`NORMAL`, `LOW_FUEL`, `ROUTE_BLOCKED`, `HELP_REQUESTED`); records `PortMark(portId, code, name, location)`, `VesselMark(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId, destination, voyageStatus, alerts, atPort: PortMark)` (`atPort` since PR #23, null at sea; a 13-argument constructor makes a vessel at sea), `AlertMark(type, severity, message)`, `RouteLine(voyageId, vesselId, points, exitLegPoints, distanceNm)`, `ZoneShape(areaId, name, description, riskLevel, corners)`
 
 ## MapSnapshotDiff
 
@@ -880,6 +881,13 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 - `-name: String`
 - `-country: String`
 - `-active: boolean`
+
+## PortProximity
+
+`service.fleet`, since PR #23. Tells whether a vessel is at a port: its position lies within the position tolerance (FR-14) of the port. Derived each time, never stored. Pure, unit-tested.
+
+- `+portAt(position: GeoPoint, ports: Collection<T>, location: Function<T, GeoPoint>, toleranceNm: double): Optional<T>` (static; the nearest port within the tolerance)
+- `+isAt(position: GeoPoint, place: GeoPoint, toleranceNm: double): boolean` (static)
 
 ## «interface» PortRepository
 
@@ -1129,6 +1137,7 @@ A position just outside the navigable water but within the FR-14 tolerance is mo
 - `+ENTRY_TOLERANCE_NM: double = 0.01`
 - `+entersActiveZone(route: RouteResult): boolean` (inside a zone after the exit leg: needs an override)
 - `+isInsideActiveZone(point: GeoPoint): boolean`
+- `+positionToleranceNm(): double` (PR #23: the FR-14 tolerance, also used to tell whether a vessel is at a port)
 
 ## SerialCodec
 
@@ -1409,6 +1418,7 @@ Which voyage buttons the planner enables (record, no Swing, unit-tested). Displa
 The selected voyage in the Voyages tab: status (FR-31), route, departure, distance, arrival and fuel check (FR-25, FR-37), the buttons Start, Hold, Resume, Recalculate (FR-30), Edit and Cancel (FR-32), and the `NoRoutePanel` for a voyage without a route. Resume and Recalculate call `recalculate`; a held voyage without a route stays held, and the cause is shown as a message, not as an error.
 
 - `+VoyageDetailPanel(voyages: VoyageService, onChanged: Consumer<Voyage>, onEdit: Consumer<Voyage>)`
+- `+VoyageDetailPanel(..., locationOf: IntFunction<String>)` (PR #23: the "Vessel location" row, from the map)
 - `+show(voyage: Voyage, routeMessage: String): void`
 - `+onHold(): void`
 
