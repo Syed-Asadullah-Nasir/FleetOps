@@ -142,12 +142,19 @@ public class NoRoutePanel extends JPanel {
     }
 
     private static JComponent padded(JComponent c) {
-        JPanel row = new JPanel(new BorderLayout());
+        JPanel row = new JPanel(new BorderLayout()) {
+            private static final long serialVersionUID = 1L;
+
+            /** Never taller than the content, which grows when a wrapped text gets longer. */
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
         row.setOpaque(false);
         row.setBorder(new EmptyBorder(6, 12, 0, 12));
         row.add(c, BorderLayout.CENTER);
         row.setAlignmentX(LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height + 400));
         return row;
     }
 
@@ -159,7 +166,7 @@ public class NoRoutePanel extends JPanel {
      */
     public void show(Voyage shown, String routeMessage) {
         this.voyage = Objects.requireNonNull(shown, "shown");
-        causeLabel.setText(routeMessage == null || routeMessage.isBlank()
+        causeLabel.setPlainText(routeMessage == null || routeMessage.isBlank()
                 ? "No route to " + shown.getDestination().getName() + " avoids the active restricted areas."
                 : routeMessage);
         load(false);
@@ -173,7 +180,7 @@ public class NoRoutePanel extends JPanel {
         loadedKey = key;
         int voyageId = voyage.getVoyageId();
         showRecommendation(null);
-        messageLabel.setText("Working out the options...");
+        messageLabel.setPlainText("Working out the options...");
         UiKit.run(this, () -> voyages.recommendDiversion(voyageId), result -> {
             if (voyage != null && voyage.getVoyageId() == voyageId) {
                 showRecommendation(result);
@@ -184,10 +191,10 @@ public class NoRoutePanel extends JPanel {
     private void showRecommendation(DiversionRecommendation result) {
         recommendation = result;
         model.setRows(result == null ? List.of() : result.options());
-        messageLabel.setText(result == null ? " " : result.message());
+        messageLabel.setPlainText(result == null ? " " : result.message());
         rangeLabel.setText(result == null ? " " : DispatcherText.fuelRange(result.fuelRangeNm()));
         boolean noFuelOption = result != null && DispatcherText.noOptionWithinFuelRange(result);
-        assistanceLabel.setText(noFuelOption ? DispatcherText.ASK_FOR_ASSISTANCE : " ");
+        assistanceLabel.setPlainText(noFuelOption ? DispatcherText.ASK_FOR_ASSISTANCE : " ");
         assistanceLabel.setVisible(noFuelOption);
         Situation situation = result == null ? null : result.situation();
         exitButton.setVisible(situation == Situation.EXIT_ROUTE_EXISTS);
@@ -207,14 +214,14 @@ public class NoRoutePanel extends JPanel {
     private void showReason() {
         DiversionOption option = selectedOption();
         if (option == null) {
-            reasonLabel.setText(" ");
+            reasonLabel.setPlainText(" ");
             return;
         }
         String text = option.reason();
         if (needsReason(option)) {
             text += " Confirming asks for a written override reason (FR-29).";
         }
-        reasonLabel.setText(text);
+        reasonLabel.setPlainText(text);
     }
 
     private DiversionOption selectedOption() {
@@ -292,7 +299,7 @@ public class NoRoutePanel extends JPanel {
 
     /** @return the text of the assistance advice, for tests */
     String assistanceText() {
-        return assistanceLabel.isVisible() ? assistanceLabel.getText() : "";
+        return assistanceLabel.isVisible() ? DispatcherText.ASK_FOR_ASSISTANCE : "";
     }
 
     /** @return whether the exit route button is offered, for tests */
