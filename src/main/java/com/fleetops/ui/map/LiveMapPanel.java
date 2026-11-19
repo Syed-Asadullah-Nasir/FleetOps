@@ -592,8 +592,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (picked != null) {
             MapPainter.paintPicked(g, viewport, picked);
         }
-        MapPainter.paintScaleBar(g, viewport, getWidth() - MapPainter.MARGIN - 8.0, getHeight() - 22.0, SCALE_BAR_PX);
-        MapPainter.paintCompass(g, getWidth() - 36.0, getHeight() - 92.0);
+        double right = scaleRight(selected);
+        MapPainter.paintScaleBar(g, viewport, right - MapPainter.MARGIN - 8.0, getHeight() - 22.0, SCALE_BAR_PX);
+        MapPainter.paintCompass(g, right - 36.0, getHeight() - 92.0);
         if (overlays.isOpen(Overlay.LEGEND)) {
             MapPainter.paintLegend(g, legendBox(), legendItems());
         } else if (overlays.isCollapsed(Overlay.LEGEND)) {
@@ -773,8 +774,17 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             boolean active = snapshot.zones().contains(zone);
             String text = active ? MapPainter.zoneLabel(zone) : MapPainter.inactiveZoneLabel(zone);
             Dimension size = MapPainter.zoneLabelSize(fm, text);
-            Box box = keepInside(new Box((minX + maxX) / 2 - size.width / 2.0, minY - size.height - 6, size.width,
-                    size.height), fixed);
+            double above = minY - size.height - 6;
+            double y = above;
+            if (above < HEADER_HEIGHT + 4.0) {
+                // No room above the area: put the label below it rather than over the vessels inside it.
+                double maxY = -Double.MAX_VALUE;
+                for (GeoPoint p : zone.corners()) {
+                    maxY = Math.max(maxY, viewport.screenY(p.lat()));
+                }
+                y = maxY + 6;
+            }
+            Box box = keepInside(new Box((minX + maxX) / 2 - size.width / 2.0, y, size.width, size.height), fixed);
             labels.add(new ZoneLabel(text, active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE, box));
         }
         return labels;
@@ -907,6 +917,20 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             below = Math.max(below, r.getMaxY() + 6);
         }
         return overlaps ? new Rectangle2D.Double(box.getX(), below, box.getWidth(), box.getHeight()) : box;
+    }
+
+    /**
+     * The right edge for the scale bar and north arrow: the map's edge, or the left of the open vessel card when
+     * the card reaches down to them, so the card never covers them.
+     */
+    private double scaleRight(VesselMark selected) {
+        if (selected != null && cardShownOpen(selected)) {
+            Rectangle2D card = cardBox(selected);
+            if (card.getMaxY() > getHeight() - 120.0) {
+                return card.getX() - 4;
+            }
+        }
+        return getWidth();
     }
 
     private static String cardChipName(VesselMark vessel) {
