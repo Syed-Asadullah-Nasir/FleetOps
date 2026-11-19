@@ -119,6 +119,36 @@ class MapOverlaysTest {
     }
 
     @Test
+    void aLongTitleNeverCoversTheToolbarButtons() throws Exception {
+        onEdt(() -> {
+            panel.setTitle("Drawing a new area: click to add corners, double-click to close");
+            panel.setSize(700, 500);
+            panel.validate();
+            javax.swing.JLabel title = panel.titleLabel();
+            java.awt.Rectangle titleBounds = javax.swing.SwingUtilities.convertRectangle(title.getParent(), title.getBounds(), panel);
+            for (javax.swing.AbstractButton button : buttonsOf(panel)) {
+                java.awt.Rectangle b = javax.swing.SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), panel);
+                if (button.isVisible()) {
+                    assertFalse(titleBounds.intersects(b), "the title covers " + button.getText());
+                }
+            }
+        });
+    }
+
+    private static List<javax.swing.AbstractButton> buttonsOf(java.awt.Container root) {
+        List<javax.swing.AbstractButton> found = new ArrayList<>();
+        for (java.awt.Component c : root.getComponents()) {
+            if (c instanceof javax.swing.AbstractButton b) {
+                found.add(b);
+            }
+            if (c instanceof java.awt.Container k) {
+                found.addAll(buttonsOf(k));
+            }
+        }
+        return found;
+    }
+
+    @Test
     void theTitleChipCollapsesToItsName() throws Exception {
         onEdt(() -> panel.toggleOverlay(Overlay.TITLE));
 

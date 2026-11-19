@@ -1153,10 +1153,14 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 toggleOverlay(Overlay.TITLE);
             }
         });
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        // The title takes the room the toolbar leaves and shortens with "..." instead of covering the buttons.
+        JPanel left = new JPanel();
+        left.setLayout(new javax.swing.BoxLayout(left, javax.swing.BoxLayout.X_AXIS));
         left.setOpaque(false);
+        titleLabel.setMinimumSize(new Dimension(60, 10));
         left.add(titleLabel);
-        bar.add(left, BorderLayout.WEST);
+        left.add(javax.swing.Box.createHorizontalGlue());
+        bar.add(left, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.setOpaque(false);
         measureButton.setToolTipText("Measure straight-line distances (ignores restricted areas); click again to stop");
@@ -1234,6 +1238,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     /** @return the text of the title chip, for tests */
     String titleText() {
         return titleLabel.getText();
+    }
+
+    /** @return the title chip, for tests */
+    JLabel titleLabel() {
+        return titleLabel;
     }
 
     /** @return whether the title chip is shown, for tests */
