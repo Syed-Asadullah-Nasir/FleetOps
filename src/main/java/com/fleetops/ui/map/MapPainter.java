@@ -363,11 +363,27 @@ final class MapPainter {
         }
     }
 
-    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports) {
+    /** Side of the black port square, in pixels. */
+    static final double PORT_SQUARE = 8;
+
+    /** Side of the port square under a vessel marker: larger, so the square still shows around the marker. */
+    static final double PORT_SQUARE_WITH_VESSEL = 15;
+
+    /**
+     * Draws every port as a black square, always, also with a vessel at it and inside a restricted area.
+     * The square is larger where a vessel is at the port, so it shows around the vessel marker.
+     *
+     * @param g the graphics
+     * @param vp the projection
+     * @param ports the ports
+     * @param occupied the ids of the ports that have a vessel at them
+     */
+    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports, java.util.Set<Integer> occupied) {
         for (PortMark port : ports) {
             double x = vp.screenX(port.location().lng());
             double y = vp.screenY(port.location().lat());
-            Rectangle2D square = new Rectangle2D.Double(x - 4, y - 4, 8, 8);
+            double side = occupied.contains(port.portId()) ? PORT_SQUARE_WITH_VESSEL : PORT_SQUARE;
+            Rectangle2D square = new Rectangle2D.Double(x - side / 2, y - side / 2, side, side);
             g.setColor(MapStyle.PORT);
             g.fill(square);
             g.setColor(Color.WHITE);
@@ -377,13 +393,28 @@ final class MapPainter {
     }
 
     /**
-     * Returns where the name of a port with a vessel at it is drawn: to the left of the port ring, so it does
-     * not print over the vessel, whose own name stays on the right.
+     * Returns the places a port name may be drawn at, most wanted first: to the right of the port, or to
+     * the left when a vessel is at it (the vessel's own name stays on the right), then above, below and
+     * the corners, then the same one step further out.
      */
-    static Box portNameBoxLeft(FontMetrics fm, String text, double x, double y) {
+    static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel) {
         double w = fm.stringWidth(text);
         double h = fm.getAscent() + fm.getDescent();
-        return new Box(x - PORT_RING_RADIUS - 4 - w, y - h / 2, w, h);
+        double near = withVessel ? PORT_RING_RADIUS + 4 : NAME_GAP;
+        List<Box> options = new java.util.ArrayList<>();
+        for (double d : new double[] {near, near + h + 4}) {
+            Box right = new Box(x + d, y - h / 2, w, h);
+            Box left = new Box(x - d - w, y - h / 2, w, h);
+            options.add(withVessel ? left : right);
+            options.add(withVessel ? right : left);
+            options.add(new Box(x - w / 2, y - d - h, w, h));
+            options.add(new Box(x - w / 2, y + d, w, h));
+            options.add(new Box(x + d, y - d - h, w, h));
+            options.add(new Box(x - d - w, y - d - h, w, h));
+            options.add(new Box(x + d, y + d, w, h));
+            options.add(new Box(x - d - w, y + d, w, h));
+        }
+        return options;
     }
 
     /**

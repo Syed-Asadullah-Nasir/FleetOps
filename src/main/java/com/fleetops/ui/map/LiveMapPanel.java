@@ -137,6 +137,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private int backgroundBuilds;
     private long layoutVersion = -1;
     private transient List<Candidate<String>> staticNames = List.of();
+    private transient List<Candidate<String>> portNames = List.of();
+    private transient Set<Integer> occupiedPortIds = Set.of();
     private transient List<Box> zoneLabelBoxes = List.of();
     private transient Map<Integer, Candidate<String>> vesselNames = Map.of();
 
@@ -576,6 +578,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                             .orElse(null);
             MapPainter.paintSelectedRoute(g, viewport, route, destination);
         }
+        // Ports go after the zones, their labels and the routes and before the vessels, so a port is always seen.
+        MapPainter.paintPorts(g, viewport, snapshot.ports(), occupiedPortIds);
+        MapPainter.paintNames(g, portNames);
         for (VesselMark vessel : snapshot.vessels()) {
             if (selected == null || vessel.vesselId() != selected.vesselId()) {
                 MapPainter.paintVessel(g, viewport, vessel, false);
@@ -652,7 +657,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             MapPainter.paintInactiveZones(g, viewport, snapshot.inactiveZones());
             MapPainter.paintZones(g, viewport, snapshot.zones());
             MapPainter.paintRoutes(g, viewport, snapshot.routes());
-            MapPainter.paintPorts(g, viewport, snapshot.ports());
             MapPainter.paintNames(g, staticNames);
         } finally {
             g.dispose();
@@ -684,19 +688,31 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         FontMetrics portFm = getFontMetrics(MapPainter.PORT_FONT);
         List<Box> obstacles = reservedBoxes();
-        Set<Integer> occupied = occupiedPorts(snapshot);
+        zoneLabelBoxes = zoneLabelBoxes();
+        obstacles.addAll(zoneLabelBoxes);
+        occupiedPortIds = occupiedPorts(snapshot);
+        double half = MapPainter.VESSEL_OBSTACLE_HALF;
+        for (VesselMark vessel : snapshot.vessels()) {
+            obstacles.add(Box.centred(viewport.screenX(vessel.position().lng()), viewport.screenY(vessel.position().lat()),
+                    2 * half, 2 * half));
+        }
+        List<Box> squares = new ArrayList<>();
+        List<LabelLayout.Alternatives<String>> ports = new ArrayList<>();
         for (PortMark port : snapshot.ports()) {
             double x = viewport.screenX(port.location().lng());
             double y = viewport.screenY(port.location().lat());
-            boolean withVessel = occupied.contains(port.portId());
-            double ring = 2 * MapPainter.PORT_RING_RADIUS + 4;
-            obstacles.add(withVessel ? Box.centred(x, y, ring, ring) : Box.centred(x, y, 10, 10));
-            Box box = withVessel ? MapPainter.portNameBoxLeft(portFm, port.name(), x, y)
-                    : MapPainter.nameBox(portFm, MapLabel.Kind.PORT, port.name(), x, y);
-            candidates.add(new Candidate<>(port.name(), MapLabel.Kind.PORT, box, false));
+            boolean withVessel = occupiedPortIds.contains(port.portId());
+            double square = withVessel ? MapPainter.PORT_SQUARE_WITH_VESSEL : MapPainter.PORT_SQUARE;
+            squares.add(Box.centred(x, y, square, square));
+            ports.add(new LabelLayout.Alternatives<>(port.name(), MapLabel.Kind.PORT,
+                    MapPainter.portNameOptions(portFm, port.name(), x, y, withVessel)));
         }
-        zoneLabelBoxes = zoneLabelBoxes();
-        obstacles.addAll(zoneLabelBoxes);
+        List<Box> portObstacles = new ArrayList<>(obstacles);
+        portObstacles.addAll(squares);
+        // A port name is never dropped: when its first place is taken it moves to another side of the port.
+        portNames = LabelLayout.placeAlways(ports, portObstacles, screenBox());
+        obstacles.addAll(squares);
+        portNames.forEach(n -> obstacles.add(n.box()));
         staticNames = LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox());
     }
 
@@ -705,6 +721,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         List<Box> obstacles = reservedBoxes();
         obstacles.addAll(zoneLabelBoxes);
         staticNames.forEach(n -> obstacles.add(n.box()));
+        portNames.forEach(n -> obstacles.add(n.box()));
         List<Candidate<String>> candidates = new ArrayList<>();
         Map<Candidate<String>, Integer> idOf = new IdentityHashMap<>();
         for (VesselMark vessel : snapshot.vessels()) {
@@ -741,6 +758,31 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private record ZoneLabel(String text, java.awt.Color color, Box box) {
     }
 
+    /** @return where the zone label chips are drawn, for tests */
+    List<Box> zoneChipBoxes() {
+        return zoneLabelBoxes();
+    }
+
+    /** @return where the port names are drawn, one per port, for tests */
+    List<Box> portNameBoxes() {
+        return portNames.stream().map(Candidate::box).toList();
+    }
+
+    /** @return the legend's box, for tests */
+    Rectangle2D legendBoxForTest() {
+        return legendBox();
+    }
+
+    /** @return the cursor readout's box, for tests */
+    Rectangle2D readoutBoxForTest() {
+        return readoutBox();
+    }
+
+    /** @return the box of the scale bar and north arrow area, for tests */
+    Box scaleAndArrowBox() {
+        return new Box(scaleAreaLeft(), getHeight() - 120.0, getWidth() - scaleAreaLeft(), 120);
+    }
+
     private List<Box> zoneLabelBoxes() {
         return zoneLabels().stream().map(ZoneLabel::box).toList();
     }
@@ -755,8 +797,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             return List.of();
         }
         FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
-        List<Box> fixed = fixedTopBoxes();
-        List<ZoneLabel> labels = new ArrayList<>();
+        List<ZoneShape> shapes = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        List<Box> wishes = new ArrayList<>();
         List<ZoneShape> all = new ArrayList<>(snapshot.zones());
         all.addAll(snapshot.inactiveZones());
         for (ZoneShape zone : all) {
@@ -784,41 +827,36 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 }
                 y = maxY + 6;
             }
-            Box box = keepInside(new Box((minX + maxX) / 2 - size.width / 2.0, y, size.width, size.height), fixed);
-            labels.add(new ZoneLabel(text, active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE, box));
+            shapes.add(zone);
+            texts.add(text);
+            wishes.add(new Box((minX + maxX) / 2 - size.width / 2.0, y, size.width, size.height));
+        }
+        double top = HEADER_HEIGHT + 4.0;
+        Box area = new Box(MapPainter.MARGIN, top, getWidth() - 2 * MapPainter.MARGIN,
+                getHeight() - MapPainter.MARGIN - top);
+        List<Box> placed = ChipLayout.place(wishes, chipObstacles(), area);
+        List<ZoneLabel> labels = new ArrayList<>();
+        for (int i = 0; i < placed.size(); i++) {
+            boolean active = snapshot.zones().contains(shapes.get(i));
+            labels.add(new ZoneLabel(texts.get(i), active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE, placed.get(i)));
         }
         return labels;
     }
 
-    /** Keeps a box inside the map below the header and moves it below the fixed boxes it would cover. */
-    private Box keepInside(Box box, List<Box> fixed) {
-        double top = HEADER_HEIGHT + 4.0;
-        double x = clamp(box.x(), MapPainter.MARGIN, getWidth() - MapPainter.MARGIN - box.width());
-        double y = clamp(box.y(), top, getHeight() - MapPainter.MARGIN - box.height());
-        Box placed = new Box(x, y, box.width(), box.height());
-        for (int round = 0; round < fixed.size(); round++) {
-            Box hit = null;
-            for (Box f : fixed) {
-                if (f.intersects(placed)) {
-                    hit = f;
-                }
-            }
-            if (hit == null) {
-                break;
-            }
-            placed = new Box(x, hit.y() + hit.height() + 4, box.width(), box.height());
+    /**
+     * What a zone label chip must not cover: the chips and panels of the top-left corner, the vessel card,
+     * the legend, the cursor readout, and the scale bar with the north arrow.
+     */
+    private List<Box> chipObstacles() {
+        List<Box> boxes = fixedTopBoxes();
+        if (!overlays.isHidden()) {
+            Rectangle2D legend = legendBox();
+            boxes.add(new Box(legend.getX(), legend.getY(), legend.getWidth(), legend.getHeight()));
+            Rectangle2D readout = readoutBox();
+            boxes.add(new Box(readout.getX(), readout.getY(), readout.getWidth(), readout.getHeight()));
         }
-        Box corner = new Box(scaleAreaLeft(), getHeight() - 120.0, getWidth() - scaleAreaLeft(), 120);
-        if (corner.intersects(placed)) {
-            // Never over the scale bar and north arrow: step to their left.
-            placed = new Box(Math.max(MapPainter.MARGIN, corner.x() - placed.width() - 4), placed.y(), placed.width(),
-                    placed.height());
-        }
-        return placed;
-    }
-
-    private static double clamp(double value, double min, double max) {
-        return max < min ? min : Math.max(min, Math.min(max, value));
+        boxes.add(new Box(scaleAreaLeft(), getHeight() - 120.0, getWidth() - scaleAreaLeft(), 120));
+        return boxes;
     }
 
     /** The overlays fixed at the top of the map that zone labels must not cover. */

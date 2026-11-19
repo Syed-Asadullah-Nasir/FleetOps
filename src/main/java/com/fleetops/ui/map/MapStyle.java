@@ -51,7 +51,7 @@ public final class MapStyle {
     /** The picked point. */
     public static final Color PICKED = new Color(0x0D, 0x47, 0xA1);
     /** Background of the legend, the details card and other boxes. */
-    public static final Color PANEL = new Color(255, 255, 255, 235);
+    public static final Color PANEL = new Color(255, 255, 255, 255);
     /** Border of those boxes. */
     public static final Color PANEL_BORDER = new Color(0xC8, 0xD0, 0xDC);
 
