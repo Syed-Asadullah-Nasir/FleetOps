@@ -357,6 +357,138 @@ class LiveMapPanelTest {
         }
     }
 
+    // --- port clusters ---------------------------------------------------------------------------------
+
+    private static final PortMark BANDAR = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(26.4, 56.4));
+
+    private static List<VesselMark> atBandar(int count) {
+        List<VesselMark> list = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            list.add(vesselAtPort(i, BANDAR));
+        }
+        return list;
+    }
+
+    private void showAtBandar(int count) throws Exception {
+        show(new MapSnapshot(WATER, List.of(BANDAR), atBandar(count), List.of(), List.of()));
+        paint();
+    }
+
+    @Test
+    void threeVesselsAtAPortStandOnARingAroundIt() throws Exception {
+        showAtBandar(3);
+
+        Point port = screen(BANDAR.location());
+        for (VesselMark vessel : atBandar(3)) {
+            double[] at = panel.placement().positions().get(vessel.vesselId());
+            assertEquals(PortClusterLayout.RADIUS_PX, Math.hypot(at[0] - port.x, at[1] - port.y), 1.5,
+                    "vessel " + vessel.vesselId() + " is on the ring");
+        }
+        BufferedImage image = paint();
+        assertEquals(MapStyle.PORT.getRGB(), image.getRGB(port.x - 6, port.y - 6), "the port square stays visible");
+        assertEquals(1, panel.portNameBoxes().size(), "the port name stays");
+    }
+
+    @Test
+    void oneVesselAtAPortKeepsTheLookOfTheMarkerOnThePort() throws Exception {
+        showAtBandar(1);
+
+        Point port = screen(BANDAR.location());
+        double[] at = panel.placement().positions().get(1);
+        assertEquals(port.x, at[0], 1.0);
+        assertEquals(port.y, at[1], 1.0);
+        assertTrue(panel.placement().clusters().isEmpty());
+    }
+
+    @Test
+    void tenVesselsShowSixOnTheRingAndAPlusFourChipThatOpensTheList() throws Exception {
+        showAtBandar(10);
+
+        PortClusters.PortCluster cluster = panel.placement().cluster(8);
+        assertEquals(4, cluster.layout().hidden());
+        LabelLayout.Box chip = cluster.layout().overflowChip();
+        assertEquals(6, atBandar(10).stream().filter(v -> panel.placement().positions().containsKey(v.vesselId())).count());
+
+        onEdt(() -> panel.clickAt(chip.x() + chip.width() / 2, chip.y() + chip.height() / 2, 1));
+
+        assertEquals(8, panel.openListPortId());
+        assertTrue(panel.portList().isVisible());
+        assertEquals("Bandar Abbas · 10 vessels", panel.portList().headerText());
+
+        onEdt(() -> panel.clickAt(chip.x() + chip.width() / 2, chip.y() + chip.height() / 2, 1));
+        assertNull(panel.openListPortId(), "the chip toggles the list closed");
+    }
+
+    @Test
+    void escapeClosesTheListBeforeAnythingElse() throws Exception {
+        showAtBandar(10);
+        LabelLayout.Box chip = panel.placement().cluster(8).layout().overflowChip();
+        onEdt(() -> panel.clickAt(chip.x() + 5, chip.y() + 5, 1));
+        onEdt(() -> panel.pressKey(java.awt.event.KeyEvent.VK_ESCAPE));
+
+        assertNull(panel.openListPortId());
+        assertFalse(panel.portList().isVisible());
+    }
+
+    @Test
+    void aVesselSelectedFromOutsideThatWasInTheOverflowIsDrawnOnTheRing() throws Exception {
+        showAtBandar(10);
+        int hidden = atBandar(10).stream().filter(v -> !panel.placement().positions().containsKey(v.vesselId()))
+                .findFirst().orElseThrow().vesselId();
+
+        onEdt(() -> panel.selectVessel(hidden, true));
+        paint();
+
+        assertNotNull(panel.placement().positions().get(hidden), "the selected vessel is always drawn");
+        Point port = screen(BANDAR.location());
+        Point centre = new Point(WIDTH / 2, (HEIGHT - 46) / 2 + 46);
+        assertTrue(Math.hypot(port.x - centre.x, port.y - centre.y) < 60, "the map is centred on its port");
+        assertEquals(hidden, panel.getSelectedVessel().vesselId());
+    }
+
+    @Test
+    void clickingAVesselOnTheRingSelectsIt() throws Exception {
+        showAtBandar(4);
+        double[] at = panel.placement().positions().get(3);
+
+        onEdt(() -> panel.clickAt(at[0], at[1], 1));
+
+        assertEquals(3, panel.getSelectedVessel().vesselId());
+    }
+
+    @Test
+    void aPortNextToAnotherPortIsDrawnAsOneChipZoomedOut() throws Exception {
+        PortMark neighbour = new PortMark(9, "NB-1", "Neighbour", new GeoPoint(26.4, 56.41));
+        show(new MapSnapshot(WATER, List.of(BANDAR, neighbour), atBandar(5), List.of(), List.of()));
+        paint();
+
+        PortClusters.PortCluster cluster = panel.placement().cluster(8);
+        assertTrue(cluster.layout().collapsed());
+        assertEquals(0, atBandar(5).stream().filter(v -> panel.placement().positions().containsKey(v.vesselId())).count());
+        LabelLayout.Box chip = cluster.layout().portChip();
+
+        onEdt(() -> panel.clickAt(chip.x() + 5, chip.y() + 5, 1));
+
+        assertEquals(8, panel.openListPortId(), "the chip opens the list");
+        assertEquals("Bandar Abbas · 5 vessels", panel.portList().headerText());
+    }
+
+    @Test
+    void aPortWithFortyVesselsPaintsSmoothly() throws Exception {
+        showAtBandar(40);
+        onEdt(() -> panel.selectVessel(33, false));
+        paint();
+
+        long start = System.nanoTime();
+        for (int i = 0; i < 20; i++) {
+            paint();
+        }
+        long millis = (System.nanoTime() - start) / 20_000_000;
+
+        assertTrue(millis < 100, "a paint took " + millis + " ms");
+        assertEquals(34, panel.placement().cluster(8).layout().hidden());
+    }
+
     private static LabelLayout.Box box(java.awt.geom.Rectangle2D r) {
         return new LabelLayout.Box(r.getX(), r.getY(), r.getWidth(), r.getHeight());
     }

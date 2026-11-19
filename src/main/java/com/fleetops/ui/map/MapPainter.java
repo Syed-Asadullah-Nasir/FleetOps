@@ -397,12 +397,15 @@ final class MapPainter {
      * the left when a vessel is at it (the vessel's own name stays on the right), then above, below and
      * the corners, then the same one step further out.
      */
-    static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel) {
+    static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel, double ringRadius) {
         double w = fm.stringWidth(text);
         double h = fm.getAscent() + fm.getDescent();
         double near = withVessel ? PORT_RING_RADIUS + 4 : NAME_GAP;
+        double beyond = ringRadius + PortClusterLayout.FOOTPRINT_PX / 2 + 4;
+        double[] distances = ringRadius > 0 ? new double[] {near, near + h + 4, beyond, beyond + h + 4}
+                : new double[] {near, near + h + 4};
         List<Box> options = new java.util.ArrayList<>();
-        for (double d : new double[] {near, near + h + 4}) {
+        for (double d : distances) {
             Box right = new Box(x + d, y - h / 2, w, h);
             Box left = new Box(x - d - w, y - h / 2, w, h);
             options.add(withVessel ? left : right);
