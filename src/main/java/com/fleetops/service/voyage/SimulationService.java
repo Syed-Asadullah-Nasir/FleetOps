@@ -21,6 +21,7 @@ import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
 import com.fleetops.security.AccessControl;
 import com.fleetops.service.alert.AlertService;
+import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.auth.AuthService;
 import com.fleetops.strategy.route.RouteResult;
 import java.time.Clock;
@@ -313,10 +314,14 @@ public class SimulationService {
         }
         double stepHours = TICK_SECONDS * speed / 3600.0;
         for (Voyage candidate : voyages.findActive()) {
+            int voyageId = candidate.getVoyageId();
+            // FR-59 first: a vessel already at its destination arrives, before any route or zone check.
+            if (nearDestination(candidate) && voyageService.isAtDestination(candidate) && arrived(voyageId)) {
+                continue;
+            }
             if (!underWay(candidate)) {
                 continue;
             }
-            int voyageId = candidate.getVoyageId();
             try {
                 work.inTransaction(() -> {
                     step(voyageId, stepHours);
@@ -328,6 +333,28 @@ public class SimulationService {
                 LOGGER.log(Level.WARNING, "Voyage " + voyageId + " could not be moved", e);
             }
         }
+    }
+
+    /**
+     * A cheap first look, without reading the settings: the vessel is within the largest allowed position
+     * tolerance of its destination, so {@link VoyageService#arriveIfAtDestination} is worth asking.
+     */
+    private static boolean nearDestination(Voyage voyage) {
+        return voyage.getDestination() != null && voyage.getDestination().getLocation() != null
+                && voyage.getVessel().getPosition() != null
+                && voyage.getVessel().getPosition().distanceNmTo(voyage.getDestination().getLocation())
+                        <= PositionCheck.MAX_TOLERANCE_NM;
+    }
+
+    private boolean arrived(int voyageId) {
+        try {
+            return voyageService.arriveIfAtDestination(voyageId);
+        } catch (ConcurrentUpdateException changedMeanwhile) {
+            LOGGER.log(Level.INFO, "Voyage " + voyageId + " was changed at the same time; its arrival waits for the next beat");
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "Voyage " + voyageId + " could not arrive", e);
+        }
+        return false;
     }
 
     /** One vessel's move, inside its own transaction; the voyage is read again in that transaction. */

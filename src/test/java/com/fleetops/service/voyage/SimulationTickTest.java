@@ -262,4 +262,58 @@ class SimulationTickTest extends VoyageServiceFixture {
         assertTrue(published.isEmpty(), "the arrival failed, so the move of the same transaction is not announced");
         assertEquals(1, work.rollbacks());
     }
+
+    /** The V-47 case: diverted to the port it is already at, inside a zone, no route and no waypoints. */
+    private Voyage atItsDestinationWithoutARoute(double northOfPortNm) {
+        Voyage stuck = planWestToEast();
+        service.start(stuck.getVoyageId());
+        stuck.setStatus(VoyageStatus.DIVERTED);
+        stuck.getRoute().clear();
+        stuck.setRouteStatus(RouteStatus.NO_ROUTE);
+        activeZones.add(RoutingServiceTest.zone("Zone around East Harbour", 1.5, 8.5, 2.5, 9.5));
+        vessel.setPosition(new GeoPoint(east.getLocation().lat() + northOfPortNm / 60.0, east.getLocation().lng()));
+        vessel.setStatus(VesselStatus.ON_VOYAGE);
+        return stuck;
+    }
+
+    @Test
+    void aVesselAlreadyAtItsDestinationArrivesBeforeAnyRouteOrZoneCheck() {
+        Voyage stuck = atItsDestinationWithoutARoute(0.3);
+
+        simulation.tick();
+
+        assertEquals(VoyageStatus.COMPLETED, stuck.getStatus());
+        assertEquals(VesselStatus.IDLE, vessel.getStatus(), "the vessel is released");
+    }
+
+    @Test
+    void aHeldVoyageWhoseVesselIsAtItsDestinationArrivesToo() {
+        Voyage stuck = atItsDestinationWithoutARoute(0.0);
+        stuck.setStatus(VoyageStatus.HELD);
+        vessel.setStatus(VesselStatus.HELD);
+
+        simulation.tick();
+
+        assertEquals(VoyageStatus.COMPLETED, stuck.getStatus());
+        assertEquals(VesselStatus.IDLE, vessel.getStatus());
+    }
+
+    @Test
+    void aVesselJustOutsideTheToleranceOfItsDestinationDoesNotArrive() {
+        Voyage stuck = atItsDestinationWithoutARoute(0.6);
+
+        simulation.tick();
+
+        assertEquals(VoyageStatus.DIVERTED, stuck.getStatus());
+    }
+
+    @Test
+    void aVoyageThatHasNotStartedNeverArrives() {
+        Voyage planned = planWestToEast();
+        vessel.setPosition(east.getLocation());
+
+        simulation.tick();
+
+        assertEquals(VoyageStatus.PLANNED, planned.getStatus());
+    }
 }
