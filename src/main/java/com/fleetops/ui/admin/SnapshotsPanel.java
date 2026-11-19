@@ -1,10 +1,10 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.RowTableModel;
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.model.SettingsSnapshot;
 import com.fleetops.service.admin.SettingsService;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;

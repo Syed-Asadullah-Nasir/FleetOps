@@ -1,10 +1,10 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.service.admin.SettingsService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.voyage.FuelService;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.Objects;

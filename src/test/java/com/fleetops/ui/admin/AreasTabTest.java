@@ -1,7 +1,5 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.Ui;
-import com.fleetops.ui.map.MapHost;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,7 +18,9 @@ import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.exception.VesselsInsideAreaException;
 import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.fleet.RestrictedAreaService;
+import com.fleetops.ui.common.Ui;
 import com.fleetops.ui.map.LiveMapPanel;
+import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.map.MapMode;
 import java.util.List;
 import javax.swing.SwingUtilities;

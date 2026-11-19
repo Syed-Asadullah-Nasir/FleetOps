@@ -1,13 +1,13 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.RowTableModel;
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.model.Report;
 import com.fleetops.domain.model.ReportData;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.service.admin.ReportService;
 import com.fleetops.service.voyage.VoyageService;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.map.MapFormat;
 import java.awt.BorderLayout;
 import java.awt.Dimension;

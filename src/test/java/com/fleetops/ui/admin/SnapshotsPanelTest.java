@@ -1,6 +1,5 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.Ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -15,6 +14,7 @@ import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.SettingsSnapshot;
 import com.fleetops.domain.model.User;
 import com.fleetops.service.admin.SettingsService;
+import com.fleetops.ui.common.Ui;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;

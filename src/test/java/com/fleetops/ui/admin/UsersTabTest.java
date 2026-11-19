@@ -1,6 +1,5 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.Ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -17,6 +16,7 @@ import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.service.auth.UserService;
 import com.fleetops.service.fleet.VesselService;
+import com.fleetops.ui.common.Ui;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;

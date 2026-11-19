@@ -1,8 +1,5 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.map.MapHost;
-import com.fleetops.ui.common.RowTableModel;
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.RiskLevel;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.RestrictedArea;
@@ -11,9 +8,12 @@ import com.fleetops.service.fleet.PolygonValidator;
 import com.fleetops.service.fleet.RestrictedAreaService;
 import com.fleetops.ui.common.Background;
 import com.fleetops.ui.common.ErrorDialogs;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
 import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.map.MapListener;
 import com.fleetops.ui.map.MapMode;
 import java.awt.BorderLayout;

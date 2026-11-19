@@ -1,16 +1,16 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.map.MapHost;
-import com.fleetops.ui.common.RowTableModel;
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import com.fleetops.service.fleet.VesselService;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
 import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.map.MapListener;
 import com.fleetops.ui.map.MapMode;
 import java.awt.BorderLayout;

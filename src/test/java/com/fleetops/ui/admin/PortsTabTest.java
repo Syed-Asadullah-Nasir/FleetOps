@@ -1,7 +1,5 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.Ui;
-import com.fleetops.ui.map.MapHost;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -10,7 +8,9 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Port;
 import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.fleet.PortService;
+import com.fleetops.ui.common.Ui;
 import com.fleetops.ui.map.LiveMapPanel;
+import com.fleetops.ui.map.MapHost;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;

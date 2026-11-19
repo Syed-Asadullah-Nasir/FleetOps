@@ -1,11 +1,11 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.model.AlertRule;
 import com.fleetops.service.alert.AlertService;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.map.MapFormat;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;

@@ -1,7 +1,5 @@
 package com.fleetops.ui.admin;
 
-import com.fleetops.ui.common.RowTableModel;
-import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.model.User;
@@ -9,7 +7,9 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.service.auth.UserService;
 import com.fleetops.service.fleet.VesselService;
 import com.fleetops.ui.common.RoleLabels;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
