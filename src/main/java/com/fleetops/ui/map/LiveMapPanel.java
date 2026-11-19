@@ -144,6 +144,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private transient List<Candidate<String>> portNames = List.of();
     private transient Set<Integer> occupiedPortIds = Set.of();
     private transient PortClusters.Placement placement = new PortClusters.Placement(List.of(), Map.of());
+    /** The snapshot {@link #placement} was worked out for; a different snapshot means it is out of date. */
+    private transient MapSnapshot placementFor;
     private transient Integer openListPortId;
     private final PortVesselList portList = new PortVesselList(this::selectFromList, this::closeList);
     private final JPanel listHost = new JPanel(null);
@@ -486,7 +488,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             layoutVersion = -1;
             repaint();
         } else if (!diff.changedVessels().isEmpty()) {
-            if (samePlacement(placementBefore, computePlacement())) {
+            PortClusters.Placement after = computePlacement();
+            if (samePlacement(placementBefore, after)) {
+                // Vessels at sea moved: their drawn positions come from the new placement (the bug of PR #24:
+                // the old placement was kept, so they were drawn where they had been until the map was dragged).
+                setPlacement(after);
                 repaintVessels(before, diff.changedVessels());
             } else {
                 layoutVersion = -1;
@@ -591,6 +597,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     }
 
     private void paintOverlay(Graphics2D g) {
+        ensurePlacement();
         paintZoneLabels(g);
         VesselMark selected = getSelectedVessel();
         if (selected != null) {
@@ -735,7 +742,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         zoneLabelBoxes = zoneLabelBoxes();
         obstacles.addAll(zoneLabelBoxes);
         occupiedPortIds = occupiedPorts(snapshot);
-        placement = computePlacement();
+        setPlacement(computePlacement());
         double half = MapPainter.VESSEL_OBSTACLE_HALF;
         for (double[] at : placement.positions().values()) {
             obstacles.add(Box.centred(at[0], at[1], 2 * half, 2 * half));
@@ -769,6 +776,26 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         obstacles.addAll(squares);
         portNames.forEach(n -> obstacles.add(n.box()));
         staticNames = LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox());
+    }
+
+    private void setPlacement(PortClusters.Placement next) {
+        placement = next;
+        placementFor = snapshot;
+    }
+
+    /**
+     * Makes sure the drawn positions belong to the snapshot on screen. Called before painting and hit testing,
+     * so a new snapshot always moves the vessels, even when nothing else of the layout changed.
+     */
+    private void ensurePlacement() {
+        if (placementFor != snapshot) {
+            setPlacement(computePlacement());
+        }
+    }
+
+    /** @return whether the drawn positions belong to the snapshot on screen, for tests */
+    boolean placementIsCurrent() {
+        return placementFor == snapshot;
     }
 
     /** Works out where each vessel is drawn: on its own position, or on the ring of the port it is at. */
@@ -1667,6 +1694,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
     private VesselMark vesselAt(double x, double y) {
         ensureLayout();
+        ensurePlacement();
         VesselMark best = null;
         double bestDistance = CLICK_TOLERANCE_PX * CLICK_TOLERANCE_PX;
         for (VesselMark vessel : snapshot.vessels()) {
@@ -1686,6 +1714,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     /** @return the port whose "+N" chip or collapsed chip is at the position, or {@code null} */
     private PortClusters.PortCluster chipAt(double x, double y) {
         ensureLayout();
+        ensurePlacement();
         for (PortClusters.PortCluster cluster : placement.clusters()) {
             Box chip = cluster.layout().overflowChip() != null ? cluster.layout().overflowChip() : cluster.layout().portChip();
             if (chip != null && x >= chip.x() && x <= chip.x() + chip.width() && y >= chip.y()

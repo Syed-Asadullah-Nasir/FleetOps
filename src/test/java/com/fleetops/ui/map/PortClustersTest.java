@@ -159,4 +159,20 @@ class PortClustersTest {
         assertEquals(34, placement.cluster(1).layout().hidden());
         assertTrue(millis < 1500, "50 placements of 40 vessels took " + millis + " ms");
     }
+
+    @Test
+    void aVesselAtSeaThatMovedGetsItsNewPositionWhileThePortClustersStayTheSame() {
+        List<VesselMark> docked = atBandar(3);
+        List<VesselMark> before = new ArrayList<>(docked);
+        before.add(atSea(20));
+        Placement first = place(before, null);
+        List<VesselMark> after = new ArrayList<>(docked);
+        after.add(new VesselMark(20, "MV-20", "Vessel 20", new GeoPoint(25.5, 55.0), 12, 90, 5000, VesselStatus.ON_VOYAGE,
+                VesselState.NORMAL, null, null, null, List.of()));
+
+        Placement second = place(after, null);
+
+        assertEquals(first.clusters(), second.clusters(), "the clusters alone cannot tell that a vessel at sea moved");
+        assertTrue(first.positions().get(20)[0] != second.positions().get(20)[0], "so the new placement must be used");
+    }
 }

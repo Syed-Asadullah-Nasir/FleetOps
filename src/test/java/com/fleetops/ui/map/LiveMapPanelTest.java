@@ -376,6 +376,24 @@ class LiveMapPanelTest {
         assertTrue(panel.titleText().contains("15 vessels"), panel.titleText());
     }
 
+    @Test
+    void aNewSnapshotMovesTheVesselsWithoutTouchingTheMap() throws Exception {
+        show(snapshot(List.of(vessel(1, 25.5, 54.0, VesselState.ROUTE_BLOCKED))));
+        paint();
+        long viewBefore = panel.viewport().version();
+
+        show(snapshot(List.of(vessel(1, 25.2, 55.0, VesselState.ROUTE_BLOCKED))));
+        BufferedImage image = paint();
+
+        assertEquals(viewBefore, panel.viewport().version(), "the map was not dragged, zoomed or resized");
+        assertTrue(panel.placementIsCurrent(), "the drawn positions belong to the new snapshot");
+        Point now = screen(new GeoPoint(25.2, 55.0));
+        assertEquals(now.x, panel.placement().positions().get(1)[0], 1.0);
+        assertEquals(MapStyle.VESSEL_BLOCKED.getRGB(), image.getRGB(now.x, now.y), "the vessel is drawn where it is now");
+        Point was = screen(new GeoPoint(25.5, 54.0));
+        assertTrue(image.getRGB(was.x, was.y) != MapStyle.VESSEL_BLOCKED.getRGB(), "and no longer where it was");
+    }
+
     // --- port clusters ---------------------------------------------------------------------------------
 
     private static final PortMark BANDAR = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(26.4, 56.4));
