@@ -125,7 +125,7 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
     }
 
     @Test
-    void rule4BeforeTheStartExitAndHoldIsNotOffered() {
+    void rule4BeforeTheStartFromAPortExitAndHoldIsNotOffered() {
         zones.add(WEST_ZONE);
         Port origin = port(1, "Zone Origin", TEN_NM_FROM_EDGE);
         Port destination = port(2, "Zone Harbour", p(2, 2.55));
@@ -135,7 +135,25 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
         DiversionRecommendation result = advisor.advise(planned);
 
         assertEquals(List.of("Outside Harbour", "Zone Harbour", "HOLD_HERE"), labels(result),
-                "the vessel is not at sea yet, so there is no exit leg to sail and hold after");
+                "the voyage departs from a port, so there is no exit leg from the vessel to sail and hold after");
+    }
+
+    @Test
+    void rule4APlannedVoyageFromTheCurrentPositionInsideAZoneIsOfferedExitAndHold() {
+        zones.add(WEST_ZONE);
+        Port destination = port(1, "Zone Harbour", p(2, 2.55));
+        port(2, "Outside Harbour", p(2, 3.5));
+        vessel.setPosition(TEN_NM_FROM_EDGE);
+        Voyage planned = new Voyage(vessel, null, destination, RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
+
+        DiversionRecommendation result = advisor.advise(planned);
+
+        assertEquals(List.of("Outside Harbour", "EXIT_AND_HOLD", "Zone Harbour", "HOLD_HERE"), labels(result));
+        DiversionOption exit = result.options().get(1);
+        assertEquals(10.0, exit.totalNm(), EDGE_NM, "the total is the exit leg");
+        assertEquals(10.0, exit.insideZonesNm(), EDGE_NM);
+        assertTrue(exit.fuel().estimateT() > 0);
+        assertTrue(exit.reason().contains("nothing else changes until you confirm"), exit.reason());
     }
 
     @Test

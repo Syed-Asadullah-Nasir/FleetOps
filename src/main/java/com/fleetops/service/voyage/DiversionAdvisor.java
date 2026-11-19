@@ -29,7 +29,8 @@ import java.util.Optional;
  *       recommended, and always holding position.</li>
  *   <li>Start inside an area and the exit route reaches the destination: nothing to choose.</li>
  *   <li>Start inside, destination inside an area or unreachable: the original destination, the other ports
- *       and, once the voyage has started, exiting to hold at the nearest safe point (see
+ *       and, when the start is the vessel's own position (a started voyage, or one planned from the current
+ *       position, whether Planned, Held or In transit), exiting to hold at the nearest safe point (see
  *       {@link VoyageService#exitAndHold}), ranked by distance inside areas and then total
  *       distance; the first is recommended even if it needs an override for an area. Holding inside the
  *       area comes last and is marked dangerous.</li>
@@ -160,12 +161,13 @@ public class DiversionAdvisor {
         for (Port port : candidates(c.voyage, true)) {
             portInside(c, port, safeWater).ifPresent(ranked::add);
         }
-        if (safeWater && started(c.voyage)) {
+        if (safeWater && startsAtTheVessel(c.voyage)) {
             double insideNm = routing.insideZonesNm(exitLeg);
             FuelCheck check = fuel.check(exitLeg, c.vessel);
             ranked.add(new DiversionOption(DiversionCategory.HOLD, Kind.EXIT_AND_HOLD, null, exitLeg, insideNm, check,
-                    !check.isSufficient(), "Exit the restricted area and hold at the nearest safe point: " + distances(exitLeg, insideNm)
-                            + "." + fuelNote(check)));
+                    !check.isSufficient(), "Exit the restricted area and hold at the nearest safe point outside it: "
+                            + distances(exitLeg, insideNm) + ". The vessel stops there; nothing else changes until you confirm."
+                            + fuelNote(check)));
         }
         if (ranked.isEmpty()) {
             return onlyHold(c, holdHere, "No port can be reached through the navigable water. Hold position and request assistance.");
@@ -346,6 +348,14 @@ public class DiversionAdvisor {
 
     private static boolean started(Voyage voyage) {
         return voyage.getHistory().stream().anyMatch(e -> e.getEventType() == VoyageEventType.STARTED);
+    }
+
+    /**
+     * Tells whether the options start at the vessel's own position: once the voyage has started, or before the
+     * start when it was planned from the current position. Only then can the vessel sail an exit leg and hold.
+     */
+    private static boolean startsAtTheVessel(Voyage voyage) {
+        return started(voyage) || voyage.getOrigin() == null;
     }
 
     /** What every rule needs: the voyage, its vessel, the start and the fuel range. */
