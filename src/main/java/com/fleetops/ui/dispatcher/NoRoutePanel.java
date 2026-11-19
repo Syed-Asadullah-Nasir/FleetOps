@@ -63,6 +63,7 @@ public class NoRoutePanel extends JPanel {
     private final JButton exitButton = UiKit.primary("Request exit route");
     private final JButton recalculateButton = UiKit.primary("Recalculate route");
     private final JButton refreshButton = UiKit.secondary("Work out again");
+    private final JScrollPane scroll;
     private transient Voyage voyage;
     private transient DiversionRecommendation recommendation;
     private String loadedKey;
@@ -110,7 +111,7 @@ public class NoRoutePanel extends JPanel {
         assistanceLabel.setForeground(Theme.ERROR);
         assistanceLabel.setFont(Theme.font(Font.BOLD, Theme.FONT_SIZE));
         reasonLabel.setForeground(Theme.TEXT_MUTED);
-        JScrollPane scroll = UiKit.scroll(optionTable);
+        scroll = UiKit.scroll(optionTable);
         optionTable.setAutoCreateRowSorter(false);
         optionTable.setRowSorter(null);
         scroll.setPreferredSize(new Dimension(WIDTH, 150));
@@ -191,6 +192,7 @@ public class NoRoutePanel extends JPanel {
     private void showRecommendation(DiversionRecommendation result) {
         recommendation = result;
         model.setRows(result == null ? List.of() : result.options());
+        fitTableToRows();
         messageLabel.setPlainText(result == null ? " " : result.message());
         String onBoard = result == null || result.options().isEmpty() ? ""
                 : DispatcherText.fuelOnBoard(result.options().get(0).fuel()) + " ";
@@ -211,6 +213,22 @@ public class NoRoutePanel extends JPanel {
         showReason();
         revalidate();
         repaint();
+    }
+
+    /**
+     * Makes the option table as tall as its rows, so every option, including the exit row and Hold at the end,
+     * is visible without scrolling inside the table (the planner column scrolls instead).
+     */
+    private void fitTableToRows() {
+        int rows = Math.max(3, model.getRowCount());
+        int header = optionTable.getTableHeader().getPreferredSize().height;
+        scroll.setPreferredSize(new Dimension(WIDTH, header + rows * optionTable.getRowHeight() + 4));
+        scroll.revalidate();
+    }
+
+    /** @return the height of the visible part of the option table, for tests */
+    int visibleTableHeight() {
+        return scroll.getPreferredSize().height - optionTable.getTableHeader().getPreferredSize().height;
     }
 
     private void showReason() {

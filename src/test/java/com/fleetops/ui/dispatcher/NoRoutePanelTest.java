@@ -96,6 +96,28 @@ class NoRoutePanelTest {
     }
 
     @Test
+    void aPlannedVoyageInsideAZoneShowsTheExitRowAndEveryRowIsVisible() throws Exception {
+        List<DiversionOption> options = new ArrayList<>();
+        options.add(option(DiversionCategory.RECOMMENDED, Kind.PORT, DOHA, 57));
+        for (int i = 3; i < 12; i++) {
+            options.add(option(DiversionCategory.AVAILABLE, Kind.PORT, port(i, "Port " + i, 25, 52 + i * 0.1), 80 + i));
+        }
+        options.add(option(DiversionCategory.HOLD, Kind.EXIT_AND_HOLD, null, 6));
+        options.add(option(DiversionCategory.HOLD, Kind.HOLD_HERE, null, 0));
+        NoRoutePanel panel = show(blockedVoyage(), new DiversionRecommendation(Situation.INSIDE_BLOCKED, options, 7100,
+                "Cygnus is inside a restricted area and cannot reach Muscat after the exit leg."));
+
+        SwingUtilities.invokeAndWait(() -> {
+            int rows = panel.optionTable().getRowCount();
+            assertEquals(12, rows);
+            assertEquals("Exit the zone and hold outside", panel.optionTable().getValueAt(10, 1));
+            assertEquals("Hold", panel.optionTable().getValueAt(10, 0));
+            assertTrue(panel.visibleTableHeight() >= rows * panel.optionTable().getRowHeight(),
+                    "all rows fit without scrolling inside the table");
+        });
+    }
+
+    @Test
     void withoutAnOptionInFuelRangeTheOperatorShouldRequestAssistance() throws Exception {
         DiversionRecommendation recommendation = new DiversionRecommendation(Situation.OUTSIDE_BLOCKED, List.of(
                 option(DiversionCategory.RECOMMENDED, Kind.HOLD_HERE, null, 0),

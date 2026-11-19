@@ -141,7 +141,7 @@ class DispatcherTextTest {
                 route, 4.2, new FuelCheck(900, 500, 1000), true, "Too far for the fuel.");
 
         assertEquals("Divert to Doha", DispatcherText.option(divert));
-        assertEquals("Exit the area and hold", DispatcherText.option(exit));
+        assertEquals("Exit the zone and hold outside", DispatcherText.option(exit));
         assertEquals("57 t", DispatcherText.fuelNeeded(divert.fuel()));
         assertEquals("OK (7,200 t on board, 500 t reserve)", DispatcherText.fuelVerdict(divert.fuel()));
         assertEquals("400 t short (1,000 t on board, 500 t reserve)", DispatcherText.fuelVerdict(exit.fuel()));

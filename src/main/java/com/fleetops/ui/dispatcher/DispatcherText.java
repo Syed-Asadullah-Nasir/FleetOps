@@ -240,12 +240,12 @@ public final class DispatcherText {
      * Names what a diversion option does.
      *
      * @param option the option
-     * @return for example {@code Divert to Doha}, {@code Exit the area and hold}, {@code Hold position}
+     * @return for example {@code Divert to Doha}, {@code Exit the zone and hold outside}, {@code Hold position}
      */
     public static String option(DiversionOption option) {
         return switch (option.kind()) {
             case PORT -> "Divert to " + option.port().getName();
-            case EXIT_AND_HOLD -> "Exit the area and hold";
+            case EXIT_AND_HOLD -> "Exit the zone and hold outside";
             case HOLD_HERE -> "Hold position";
         };
     }
