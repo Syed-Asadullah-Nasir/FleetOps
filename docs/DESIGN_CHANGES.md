@@ -952,6 +952,13 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - Dashboard: a fleet table row selects the vessel on the map; a click on the map selects the row (a flag stops the echo).
 - The role filter is unchanged: `selectVessel` only selects vessels the snapshot contains, so the Operator screen (row 20) cannot select another vessel.
 
+**4. Collapsible overlays and adjustable map size.**
+- Each overlay has a clickable header with an arrow drawn with Java2D (no font character): the legend, the vessel card with its alerts, the title chip, the zone labels and the position readout. Collapsing leaves a small chip with the overlay's name ("Legend", "Zones", "Vessel MV-3", "Position"); a click opens it again. Hand cursor and a tooltip on every header. The legend starts collapsed; the others start open. The scale bar and the north arrow stay as they are.
+- *"Risk banner" (agreed with the user):* the zone label chips ("Zone · Medium risk"). They collapse together into one "Zones" chip.
+- *Overlaps:* the zone labels are now drawn on top of the map instead of in the cached background, kept inside the map edges, below the header with the title chip, and below the top-left chips and the vessel card. The readout moves to the right of the legend, or above it when there is no room before the scale bar. The vessel card moves below the top-left chips on a narrow map and is drawn as its chip when the map is too short for it (it stays open in the state). Test: on a 360 × 320 map no two overlays or chips intersect.
+- A "Layers" button next to Fit to water: "Hide all overlays" (chips too; scale bar and north arrow stay) and "Show all overlays" (all open). Clicks anywhere on an overlay never pan the map or select a vessel underneath. The state lives in the new pure `OverlayState` for the session.
+- *Splitters:* on the Voyages tab, plan form | map and map | voyage list are one-touch expandable `JSplitPane`s that keep their divider while the screen is open. The Dashboard and the Administrator's Fleet, Ports and Restricted Areas tabs also use the shared map; no splitter was added there (asked first, as agreed).
+
 ### Not in this row
 - Row 19b: the Alerts tab (filters, acknowledge and resolve with a comment, "please reload" on a stale copy; FR-41, FR-42, FR-81, FR-83), the Incidents tab (filters, respond, status, "Assign to me" with the assignee shown; FR-49, FR-50, FR-52), the FR-82 highlight of open help requests at login (with its known simplification), the chat (FR-48) and `DispatcherDashboard.respondToIncident`.
 - The map cannot select a vessel or highlight a route from code (row 17 left out `selectVessel`); selecting a voyage in the list does not move the map.

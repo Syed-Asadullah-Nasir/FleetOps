@@ -705,6 +705,7 @@ The live map (FR-22, FR-53 to FR-55), drawn with Java2D from stored data and the
 - `+addMapListener(listener: MapListener): void`, `+removeMapListener(listener: MapListener): void`
 - `+refresh(): void`, `+fitToWater(): void`, `+setTitle(title: String): void`
 - `+getSnapshot(): MapSnapshot`, `+getSelectedVessel(): VesselMark`
+- `+toggleOverlay(overlay: Overlay): void`, `+hideAllOverlays(): void`, `+showAllOverlays(): void`, `+overlays(): OverlayState` (PR #23: collapsible overlays; "Layers" button in the toolbar)
 - `+selectVessel(vesselId: int, centre: boolean): boolean` (PR #23: selection from the screen; ring, info card, optional centring at the same zoom; listeners are not called; false if the map does not show the vessel)
 - `+getDraftPolygon(): List<GeoPoint>`, `+isDraftClosed(): boolean`, `+setDraftPolygon(corners: List<GeoPoint>, closed: boolean): void`, `+clearDraft(): void`
 - `+getPickedPoint(): GeoPoint`, `+clearPickedPoint(): void`
@@ -870,6 +871,14 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 - `+reportIncident(): void`
 - `+requestAssistance(): void`
 - `+updateProgress(): void`
+
+## OverlayState
+
+`ui.map`, since PR #23. Which overlays of the live map are open, collapsed to a chip, or all hidden, in memory for the session (pure, unit-tested). Default: the legend collapsed, the others open. Nested enum `Overlay` = `TITLE`, `ZONE_LABELS`, `LEGEND`, `VESSEL_CARD`, `READOUT`, `MEASURE`, each with a chip name.
+
+- `+isOpen(overlay: Overlay): boolean`, `+isCollapsed(overlay: Overlay): boolean`, `+isHidden(): boolean`
+- `+toggle(overlay: Overlay): void`
+- `+hideAll(): void`, `+showAll(): void`
 
 ## PasswordHasher
 
@@ -1584,6 +1593,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - LiveMapPanel -> FleetEventPublisher «subscribes while shown»
 - LiveMapPanel -> MapViewport
 - LiveMapPanel -> MapListener «notifies»
+- LiveMapPanel -> OverlayState «create»
 - LiveMapPanel -> MapHitTester «use»
 - LiveMapPanel -> LabelLayout «use»
 - LiveMapPanel -> MapSnapshotDiff «use»
