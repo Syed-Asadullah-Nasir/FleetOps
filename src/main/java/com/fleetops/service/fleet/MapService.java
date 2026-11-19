@@ -248,7 +248,8 @@ public class MapService {
                 vessel.getSpeedKnots(), vessel.getHeading(), vessel.getFuelCurrentT(), vessel.getStatus(), marker.state(),
                 destination == null ? null : destination.getPortId(),
                 destination == null ? null : destination.getName(),
-                voyage == null ? null : voyage.getStatus(), alertMarks, atPort, marker.droplet(), atPortZone);
+                voyage == null ? null : voyage.getStatus(), alertMarks, atPort, marker.droplet(), atPortZone,
+                vessel.getPositionUpdatedAt());
     }
 
     private static RouteLine toLine(Voyage voyage) {

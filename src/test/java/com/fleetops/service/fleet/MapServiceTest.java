@@ -145,6 +145,19 @@ class MapServiceTest {
     }
 
     @Test
+    void theMarkCarriesWhenThePositionLastChangedOrNullIfNever() {
+        com.fleetops.domain.model.Vessel moved = vessel(1, 24.5, 56.9, 500);
+        java.time.LocalDateTime at = java.time.LocalDateTime.of(2026, 11, 19, 8, 30);
+        moved.moveTo(new GeoPoint(24.5, 56.9), at);
+        vessel(2, 24.5, 56.9, 500);
+
+        MapSnapshot snapshot = service.snapshot();
+
+        assertEquals(at, snapshot.vessel(1).positionUpdatedAt());
+        assertNull(snapshot.vessel(2).positionUpdatedAt());
+    }
+
+    @Test
     void theConfiguredToleranceDecidesWhetherAVesselIsAtAPort() {
         SettingsRepository settings = mock(SettingsRepository.class);
         when(settings.get(PositionCheck.TOLERANCE_KEY)).thenReturn(new SystemSetting(PositionCheck.TOLERANCE_KEY, "2", null));
