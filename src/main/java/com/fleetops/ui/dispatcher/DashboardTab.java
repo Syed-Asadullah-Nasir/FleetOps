@@ -296,6 +296,7 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
                     case LOW_FUEL -> MapStyle.VESSEL_LOW_FUEL.darker();
                     case ROUTE_BLOCKED -> MapStyle.VESSEL_BLOCKED;
                     case HELP_REQUESTED -> MapStyle.VESSEL_HELP;
+                    case SHELTERING -> MapStyle.VESSEL_SHELTERING;
                 });
             }
             return c;

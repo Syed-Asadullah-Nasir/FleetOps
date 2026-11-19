@@ -83,20 +83,35 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
     }
 
     /**
-     * The colour state of a vessel on the map (FR-54). When several apply, the higher one wins, in
-     * the order {@link #HELP_REQUESTED}, {@link #ROUTE_BLOCKED}, {@link #LOW_FUEL}, {@link #NORMAL}.
-     * The SRS fixes no order; this one was chosen because a help request is about people on board,
-     * and a vessel inside a restricted area must show the blocked colour (FR-67).
+     * The colour state of a vessel on the map (FR-54): what the Dispatcher must do. {@link MarkerRules}
+     * decides it: help requested, then inside an active restricted area (FR-67 takes precedence over the
+     * marker colours), then low fuel, then sheltering at a port, then route blocked, then normal.
      */
     public enum VesselState {
-        /** No conflict, fuel enough, no open help request. */
-        NORMAL,
-        /** An open low-fuel alert, a failed fuel check, or no fuel on board. */
-        LOW_FUEL,
+        /** No conflict, fuel enough, no open help request; also a vessel that has arrived at its destination. */
+        NORMAL("Normal"),
+        /** An open low-fuel alert, a failed fuel check, or no fuel on board, outside every active area. */
+        LOW_FUEL("Low fuel"),
         /** Inside an active restricted area, without a route, or with an open route or zone alert. */
-        ROUTE_BLOCKED,
+        ROUTE_BLOCKED("Route blocked"),
         /** An open help request that is not resolved yet. */
-        HELP_REQUESTED
+        HELP_REQUESTED("Help requested"),
+        /**
+         * At a port outside every active area that is not its destination, with a voyage that waits (no route,
+         * held or diverted): safe for now, still has to travel.
+         */
+        SHELTERING("At port, waiting for a route");
+
+        private final String label;
+
+        VesselState(String label) {
+            this.label = label;
+        }
+
+        /** @return the words used on the map, in the legend and in the tables, for example "Route blocked" */
+        public String label() {
+            return label;
+        }
     }
 
     /**

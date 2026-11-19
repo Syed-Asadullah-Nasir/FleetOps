@@ -368,12 +368,7 @@ public final class DispatcherText {
      * @return for example {@code Route blocked}
      */
     public static String state(VesselState state) {
-        return switch (state) {
-            case NORMAL -> "Normal";
-            case LOW_FUEL -> "Low fuel";
-            case ROUTE_BLOCKED -> "Route blocked";
-            case HELP_REQUESTED -> "Help requested";
-        };
+        return state.label();
     }
 
     /**

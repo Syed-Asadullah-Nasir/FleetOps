@@ -739,7 +739,7 @@ final class MapPainter {
         g.setColor(MapStyle.vessel(vessel.state()));
         g.fill(new Ellipse2D.Double(x, y - 8, 8, 8));
         g.setFont(BOX_BOLD_FONT);
-        g.drawString(MapFormat.words(vessel.state()), (float) (x + 13), (float) y);
+        g.drawString(vessel.state().label(), (float) (x + 13), (float) y);
         String[] values = {MapFormat.position(vessel.position()), MapFormat.location(vessel),
             MapFormat.speed(vessel.speedKnots()),
             MapFormat.heading(vessel.heading()), MapFormat.fuel(vessel.fuelT()),

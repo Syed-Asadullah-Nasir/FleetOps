@@ -1485,7 +1485,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         VesselMark vessel = vesselAt(e.getX(), e.getY());
         if (vessel != null) {
-            return vessel.code() + " " + vessel.name() + " - " + MapFormat.words(vessel.state());
+            return vessel.code() + " " + vessel.name() + " - " + vessel.state().label();
         }
         PortMark port = MapHitTester.nearest(snapshot.ports(), PortMark::location, viewport, e.getX(), e.getY(), 8);
         if (port != null) {

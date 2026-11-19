@@ -61,6 +61,8 @@ public final class MapStyle {
     public static final Color VESSEL_BLOCKED = new Color(0xD3, 0x2F, 0x2F);
     /** A vessel low on fuel. */
     public static final Color VESSEL_LOW_FUEL = new Color(0xF5, 0x9E, 0x0B);
+    /** A vessel waiting at a port outside every active area for a route to its destination. */
+    public static final Color VESSEL_SHELTERING = new Color(0x7B, 0x4B, 0xB7);
     /** A vessel that asked for help. */
     public static final Color VESSEL_HELP = new Color(0x1E, 0x88, 0xE5);
 
@@ -153,6 +155,7 @@ public final class MapStyle {
             case ROUTE_BLOCKED -> VESSEL_BLOCKED;
             case LOW_FUEL -> VESSEL_LOW_FUEL;
             case HELP_REQUESTED -> VESSEL_HELP;
+            case SHELTERING -> VESSEL_SHELTERING;
         };
     }
 
