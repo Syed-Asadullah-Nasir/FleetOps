@@ -1,0 +1,428 @@
+package com.fleetops.ui.dispatcher;
+
+import com.fleetops.domain.enums.VesselStatus;
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.Port;
+import com.fleetops.domain.model.Vessel;
+import com.fleetops.domain.model.Voyage;
+import com.fleetops.observer.FleetEventPublisher;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import com.fleetops.service.fleet.PortService;
+import com.fleetops.service.fleet.VesselService;
+import com.fleetops.service.voyage.VoyageService;
+import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
+import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapHost;
+import com.fleetops.ui.map.MapListener;
+import com.fleetops.ui.map.MapMode;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JSplitPane;
+import javax.swing.JTextField;
+import javax.swing.border.EmptyBorder;
+
+/**
+ * The Voyages tab of the Dispatcher screen, laid out as in the voyage planner mockup. On the left the form to
+ * plan a voyage: vessel, origin (the vessel's current position or a port), destination port and departure
+ * time (FR-23); origin and destination can be chosen by clicking near a port on the map, never by typing
+ * coordinates. "Calculate route" plans the voyage with {@link VoyageService#planVoyage}, which saves it as
+ * Planned with its route, distance, arrival time and fuel check (FR-25, FR-33 to FR-37), or with the route
+ * status No route and the cause (FR-26, FR-75). Below the form the selected voyage with its actions and,
+ * without a route, the options (FR-27 to FR-29, FR-68). On the right the live map and the list of voyages.
+ *
+ * <p>Every check is done by {@link VoyageService} (one active voyage per vessel, not retired, fuel on board,
+ * origin and destination different, ...); the form shows its messages as they are (NFR-06, NFR-11). Slow calls
+ * run in the background (NFR-01, NFR-03).
+ */
+public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapListener {
+
+    private static final long serialVersionUID = 1L;
+    private static final int LEFT_WIDTH = 440;
+    private static final String MAP_TITLE = "Voyage planner";
+    private static final String CURRENT_POSITION = "Current position of the vessel";
+
+    private final transient VoyageService voyages;
+    private final transient VesselService vessels;
+    private final transient PortService ports;
+    private final transient MapHost host;
+    private final JComboBox<Vessel> vesselCombo = new JComboBox<>();
+    private final JComboBox<Object> originCombo = new JComboBox<>();
+    private final JComboBox<Port> destCombo = new JComboBox<>();
+    private final JTextField departureField = new JTextField();
+    private final JLabel speedValue = new JLabel("-");
+    private final JLabel fuelValue = new JLabel("-");
+    private final JLabel formTitle = UiKit.heading("Plan Voyage");
+    private final JButton pickOriginButton = UiKit.secondary("Pick on map");
+    private final JButton pickDestButton = UiKit.secondary("Pick on map");
+    private final JButton calculateButton = UiKit.primary("Calculate Route");
+    private final JButton stopEditButton = UiKit.secondary("Stop editing");
+    private final JPanel mapSlot = new JPanel(new BorderLayout());
+    private final VoyageListPanel list;
+    private final VoyageDetailPanel detail;
+    private final transient Map<Integer, String> routeMessages = new HashMap<>();
+    private transient List<Port> portChoices = List.of();
+    private transient Voyage editing;
+    private Integer pendingVesselId;
+    private Pick picking = Pick.NONE;
+
+    /** What a click on the map chooses. */
+    private enum Pick { NONE, ORIGIN, DESTINATION }
+
+    /**
+     * Creates the tab. Called on the Swing thread.
+     *
+     * @param voyages the voyage service
+     * @param vessels the vessel service (the vessels to choose from)
+     * @param ports the port service (origin and destination)
+     * @param host the shared map
+     * @param events where the services announce changes; {@code null} for tests
+     */
+    public VoyagePlannerPanel(VoyageService voyages, VesselService vessels, PortService ports, MapHost host,
+            FleetEventPublisher events) {
+        super(new BorderLayout(12, 0));
+        this.voyages = Objects.requireNonNull(voyages, "voyages");
+        this.vessels = Objects.requireNonNull(vessels, "vessels");
+        this.ports = Objects.requireNonNull(ports, "ports");
+        this.host = Objects.requireNonNull(host, "host");
+        setBackground(Theme.BACKGROUND);
+        setBorder(new EmptyBorder(12, 12, 12, 12));
+        list = new VoyageListPanel(voyages, events, this::voyageSelected);
+        detail = new VoyageDetailPanel(voyages, this::voyageChanged, this::startEditing);
+
+        vesselCombo.setRenderer(new Renderer());
+        originCombo.setRenderer(new Renderer());
+        destCombo.setRenderer(new Renderer());
+        vesselCombo.addActionListener(e -> showVessel());
+        departureField.setToolTipText("Year-month-day hours:minutes, for example 2026-12-01 08:00");
+        departureField.setText(DispatcherText.departure(LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1)));
+        pickOriginButton.addActionListener(e -> pick(Pick.ORIGIN, "Click near the origin port"));
+        pickDestButton.addActionListener(e -> pick(Pick.DESTINATION, "Click near the destination port"));
+        calculateButton.addActionListener(e -> onCalculate());
+        stopEditButton.addActionListener(e -> stopEditing());
+        stopEditButton.setVisible(false);
+
+        JPanel listCard = UiKit.card();
+        listCard.setLayout(new BorderLayout());
+        listCard.add(list, BorderLayout.CENTER);
+        JSplitPane right = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapSlot, listCard);
+        right.setResizeWeight(0.62);
+        right.setBorder(null);
+        right.setOpaque(false);
+        add(UiKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
+        add(right, BorderLayout.CENTER);
+    }
+
+    private JComponent leftColumn() {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setOpaque(false);
+
+        JPanel form = UiKit.card();
+        form.setLayout(new BorderLayout(0, 8));
+        form.add(formTitle, BorderLayout.NORTH);
+        UiKit.Form fields = new UiKit.Form()
+                .add("Vessel", vesselCombo)
+                .add("Origin", withButton(originCombo, pickOriginButton))
+                .add("Destination", withButton(destCombo, pickDestButton))
+                .add("Departure", departureField)
+                .add("Speed", speedValue)
+                .add("Fuel on board", fuelValue);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        buttons.setOpaque(false);
+        buttons.add(calculateButton);
+        buttons.add(stopEditButton);
+        fields.wide(buttons);
+        fields.wide(UiKit.hint("Speed and fuel come from the vessel; the Vessel Operator reports them. "
+                + "Departure as year-month-day hours:minutes.", LEFT_WIDTH - 50));
+        form.add(fields, BorderLayout.CENTER);
+
+        JPanel voyageCard = UiKit.card();
+        voyageCard.setLayout(new BorderLayout());
+        voyageCard.add(detail, BorderLayout.CENTER);
+
+        form.setAlignmentX(LEFT_ALIGNMENT);
+        voyageCard.setAlignmentX(LEFT_ALIGNMENT);
+        column.add(form);
+        column.add(Box.createVerticalStrut(12));
+        column.add(voyageCard);
+        column.add(Box.createVerticalGlue());
+        return column;
+    }
+
+    private static JPanel withButton(JComponent field, JButton button) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        row.setOpaque(false);
+        row.add(field, BorderLayout.CENTER);
+        row.add(button, BorderLayout.EAST);
+        return row;
+    }
+
+    @Override
+    public void shown() {
+        host.showIn(mapSlot, this);
+        host.map().setTitle(MAP_TITLE);
+        picking = Pick.NONE;
+        reloadChoices();
+        list.reload();
+    }
+
+    private record Choices(List<Vessel> vessels, List<Port> ports) {
+    }
+
+    /** Loads the vessels and ports to choose from in the background (FR-23). */
+    private void reloadChoices() {
+        UiKit.run(this, () -> new Choices(
+                vessels.searchVessels(null, null, null).stream().filter(v -> v.getStatus() != VesselStatus.RETIRED).toList(),
+                ports.listPorts().stream().filter(Port::isActive).toList()), this::showChoices);
+    }
+
+    private void showChoices(Choices choices) {
+        Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
+        Object origin = originCombo.getSelectedItem();
+        Port destination = (Port) destCombo.getSelectedItem();
+        portChoices = choices.ports();
+        vesselCombo.setModel(new DefaultComboBoxModel<>(choices.vessels().toArray(new Vessel[0])));
+        DefaultComboBoxModel<Object> origins = new DefaultComboBoxModel<>();
+        origins.addElement(CURRENT_POSITION);
+        portChoices.forEach(origins::addElement);
+        originCombo.setModel(origins);
+        destCombo.setModel(new DefaultComboBoxModel<>(portChoices.toArray(new Port[0])));
+        selectVessel(pendingVesselId != null ? Integer.valueOf(pendingVesselId) : vessel == null ? null : vessel.getVesselId());
+        pendingVesselId = null;
+        selectPort(originCombo, origin instanceof Port p ? p : null);
+        selectPort(destCombo, destination);
+        showVessel();
+    }
+
+    private void selectVessel(Integer vesselId) {
+        for (int i = 0; vesselId != null && i < vesselCombo.getItemCount(); i++) {
+            if (vesselCombo.getItemAt(i).getVesselId() == vesselId) {
+                vesselCombo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private static void selectPort(JComboBox<?> combo, Port port) {
+        for (int i = 0; port != null && i < combo.getItemCount(); i++) {
+            if (combo.getItemAt(i) instanceof Port p && p.getPortId() == port.getPortId()) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private void showVessel() {
+        Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
+        speedValue.setText(vessel == null ? "-" : MapFormat.speed(vessel.getSpeedKnots()));
+        fuelValue.setText(vessel == null ? "-" : MapFormat.fuel(vessel.getFuelCurrentT()));
+    }
+
+    private void pick(Pick what, String title) {
+        picking = what;
+        host.map().setMode(MapMode.PICK_POINT);
+        host.map().setTitle(title);
+        host.map().requestFocusInWindow();
+    }
+
+    @Override
+    public void pointPicked(GeoPoint point) {
+        Pick what = picking;
+        picking = Pick.NONE;
+        host.map().setMode(MapMode.VIEW);
+        host.map().setTitle(MAP_TITLE);
+        Port port = DispatcherText.nearestPort(portChoices, point);
+        if (port == null || what == Pick.NONE) {
+            return;
+        }
+        selectPort(what == Pick.ORIGIN ? originCombo : destCombo, port);
+    }
+
+    @Override
+    public void vesselSelected(VesselMark vessel) {
+        if (vessel != null && editing == null) {
+            selectVessel(vessel.vesselId());
+            list.showVoyageOfVessel(vessel.vesselId());
+        }
+    }
+
+    /**
+     * Plans the voyage in the form, or saves the voyage being edited (FR-23 to FR-25, FR-32). The service
+     * checks everything; a voyage without a route is saved too and shows the options (FR-26, FR-27).
+     */
+    public void onCalculate() {
+        Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
+        Object origin = originCombo.getSelectedItem();
+        Port destination = (Port) destCombo.getSelectedItem();
+        String departure = departureField.getText();
+        Voyage edited = editing;
+        if (vessel == null || destination == null) {
+            UiKit.info(this, "Please choose a vessel and a destination port first.");
+            return;
+        }
+        int originId = origin instanceof Port p ? p.getPortId() : 0;
+        calculateButton.setEnabled(false);
+        UiKit.run(this, () -> {
+            LocalDateTime time = DispatcherText.parseDeparture(departure);
+            return edited == null
+                    ? voyages.planVoyage(vessel.getVesselId(), originId, destination.getPortId(), time)
+                    : voyages.editVoyage(edited.getVoyageId(), originId, destination.getPortId(), time);
+        }, saved -> {
+            if (edited != null) {
+                stopEditing();
+            }
+            voyageChanged(saved);
+        }, () -> calculateButton.setEnabled(true));
+    }
+
+    /** Holds the selected voyage (FR-27). */
+    public void onHold() {
+        detail.onHold();
+    }
+
+    /** Overrides "No route available" for the selected voyage with a written reason (FR-29). */
+    public void onOverride() {
+        detail.noRoute().onOverride();
+    }
+
+    private void voyageSelected(Voyage voyage) {
+        detail.show(voyage, voyage == null ? null : routeMessages.get(voyage.getVoyageId()));
+    }
+
+    private void voyageChanged(Voyage voyage) {
+        if (voyage.getRouteMessage() != null) {
+            routeMessages.put(voyage.getVoyageId(), voyage.getRouteMessage());
+        } else {
+            routeMessages.remove(voyage.getVoyageId());
+        }
+        list.select(voyage.getVoyageId());
+        host.map().refresh();
+    }
+
+    private void startEditing(Voyage voyage) {
+        editing = voyage;
+        formTitle.setText("Edit Voyage V-" + voyage.getVoyageId());
+        calculateButton.setText("Save changes");
+        stopEditButton.setVisible(true);
+        selectVessel(voyage.getVessel().getVesselId());
+        vesselCombo.setEnabled(false);
+        if (voyage.getOrigin() == null) {
+            originCombo.setSelectedItem(CURRENT_POSITION);
+        } else {
+            selectPort(originCombo, voyage.getOrigin());
+        }
+        selectPort(destCombo, voyage.getDestination());
+        departureField.setText(DispatcherText.departure(voyage.getDepartureTime()));
+    }
+
+    private void stopEditing() {
+        editing = null;
+        formTitle.setText("Plan Voyage");
+        calculateButton.setText("Calculate Route");
+        stopEditButton.setVisible(false);
+        vesselCombo.setEnabled(true);
+    }
+
+    /**
+     * Opens the voyages of a vessel: selects it in the form and its active voyage in the list.
+     *
+     * @param vesselId the vessel
+     */
+    public void openVessel(int vesselId) {
+        pendingVesselId = vesselId;
+        selectVessel(vesselId);
+        list.showVoyageOfVessel(vesselId);
+    }
+
+    /**
+     * Opens a voyage in the list and shows its details and options.
+     *
+     * @param voyageId the voyage
+     */
+    public void openVoyage(int voyageId) {
+        list.showActive();
+        list.select(voyageId);
+    }
+
+    /** Shows the voyages that are held or have no route, for a recalculation (FR-73). */
+    public void showHeldAndBlocked() {
+        list.showHeldAndBlocked();
+    }
+
+    /**
+     * Lets the next click on the map choose the origin or the destination, for tests.
+     *
+     * @param origin {@code true} for the origin, {@code false} for the destination
+     */
+    void startPicking(boolean origin) {
+        (origin ? pickOriginButton : pickDestButton).doClick();
+    }
+
+    /** @return the voyage list, for tests */
+    VoyageListPanel voyageList() {
+        return list;
+    }
+
+    /** @return the selected voyage's panel, for tests */
+    VoyageDetailPanel detail() {
+        return detail;
+    }
+
+    /** @return the vessel choice, for tests */
+    JComboBox<Vessel> vesselCombo() {
+        return vesselCombo;
+    }
+
+    /** @return the origin choice, for tests */
+    JComboBox<Object> originCombo() {
+        return originCombo;
+    }
+
+    /** @return the destination choice, for tests */
+    JComboBox<Port> destCombo() {
+        return destCombo;
+    }
+
+    /** @return the departure field, for tests */
+    JTextField departureField() {
+        return departureField;
+    }
+
+    /** Shows vessels and ports by name. */
+    private static final class Renderer extends DefaultListCellRenderer {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> jList, Object value, int index, boolean selected,
+                boolean focus) {
+            Object text = value instanceof Vessel v ? DispatcherText.vesselChoice(v)
+                    : value instanceof Port p ? p.getName() : value;
+            return super.getListCellRendererComponent(jList, text, index, selected, focus);
+        }
+    }
+
+    @Override
+    public Dimension getMinimumSize() {
+        return new Dimension(LEFT_WIDTH + 300, 400);
+    }
+}
