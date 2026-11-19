@@ -80,6 +80,8 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private final JButton calculateButton = UiKit.primary("Calculate Route");
     private final JButton stopEditButton = UiKit.secondary("Stop editing");
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    private final JSplitPane formMapSplit;
+    private final JSplitPane mapListSplit;
     private final VoyageListPanel list;
     private final VoyageDetailPanel detail;
     private final transient Map<Integer, String> routeMessages = new HashMap<>();
@@ -103,13 +105,12 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
      */
     public VoyagePlannerPanel(VoyageService voyages, VesselService vessels, PortService ports, MapHost host,
             FleetEventPublisher events) {
-        super(new BorderLayout(12, 0));
+        super(new BorderLayout());
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
         this.ports = Objects.requireNonNull(ports, "ports");
         this.host = Objects.requireNonNull(host, "host");
         setBackground(Theme.BACKGROUND);
-        setBorder(new EmptyBorder(12, 12, 12, 12));
         list = new VoyageListPanel(voyages, events, this::voyageSelected);
         detail = new VoyageDetailPanel(voyages, this::voyageChanged, this::startEditing,
                 vesselId -> MapFormat.location(host.map().getSnapshot().vessel(vesselId)));
@@ -129,12 +130,24 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         JPanel listCard = UiKit.card();
         listCard.setLayout(new BorderLayout());
         listCard.add(list, BorderLayout.CENTER);
-        JSplitPane right = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapSlot, listCard);
-        right.setResizeWeight(0.62);
-        right.setBorder(null);
-        right.setOpaque(false);
-        add(UiKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
-        add(right, BorderLayout.CENTER);
+        // Both splitters can be dragged or folded with their arrows; a JSplitPane keeps its divider while the
+        // screen is open, also when the shared map moves to another tab and back.
+        mapListSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapSlot, listCard);
+        mapListSplit.setResizeWeight(0.62);
+        mapListSplit.setOneTouchExpandable(true);
+        mapListSplit.setBorder(null);
+        mapListSplit.setOpaque(false);
+        JComponent left = UiKit.column(leftColumn(), LEFT_WIDTH);
+        left.setMinimumSize(new Dimension(0, 0));
+        formMapSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, mapListSplit);
+        formMapSplit.setResizeWeight(0);
+        formMapSplit.setOneTouchExpandable(true);
+        formMapSplit.setBorder(null);
+        formMapSplit.setOpaque(false);
+        formMapSplit.setDividerSize(10);
+        mapListSplit.setDividerSize(10);
+        setBorder(new EmptyBorder(12, 6, 12, 12));
+        add(formMapSplit, BorderLayout.CENTER);
     }
 
     private JComponent leftColumn() {
@@ -406,6 +419,16 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
      */
     void startPicking(boolean origin) {
         (origin ? pickOriginButton : pickDestButton).doClick();
+    }
+
+    /** @return the splitter between the plan form and the map, for tests */
+    JSplitPane formMapSplit() {
+        return formMapSplit;
+    }
+
+    /** @return the splitter between the map and the voyage list, for tests */
+    JSplitPane mapListSplit() {
+        return mapListSplit;
     }
 
     /** @return the voyage list, for tests */

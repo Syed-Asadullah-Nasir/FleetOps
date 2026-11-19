@@ -6,6 +6,7 @@ import static com.fleetops.ui.dispatcher.DispatcherFixtures.vessel;
 import static com.fleetops.ui.dispatcher.DispatcherFixtures.voyage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
@@ -91,6 +92,22 @@ class VoyagePlannerPanelTest {
         verify(voyages, timeout(2000)).planVoyage(3, 0, MUSCAT.getPortId(), LocalDateTime.of(2026, 12, 1, 8, 0));
         Ui.waitFor(() -> panel.detail().voyage() != null && panel.detail().voyage().getVoyageId() == 12);
         assertEquals("Route found: 322 NM.", panel.detail().message());
+    }
+
+    @Test
+    void bothSplittersCanBeFoldedAndKeepTheirDividerWhenTheTabIsShownAgain() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.formMapSplit().isOneTouchExpandable());
+            assertTrue(panel.mapListSplit().isOneTouchExpandable());
+            panel.setSize(1400, 800);
+            panel.doLayout();
+            panel.formMapSplit().setDividerLocation(333);
+            panel.mapListSplit().setDividerLocation(222);
+            panel.shown();
+            panel.doLayout();
+            assertEquals(333, panel.formMapSplit().getDividerLocation());
+            assertEquals(222, panel.mapListSplit().getDividerLocation());
+        });
     }
 
     @Test
