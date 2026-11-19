@@ -77,17 +77,14 @@ public class ExitRouteStrategy implements RouteStrategy {
     }
 
     /**
-     * Returns the nearest point outside every active area that the vessel can reach in a straight line
-     * without leaving the navigable water.
+     * Returns the point outside every active area where the vessel leaves them with the least distance inside
+     * the areas, in any direction, that it can reach in a straight line without leaving the navigable water.
+     * For a convex area this is the nearest point of its edge; where land lies in the way of the nearest point,
+     * it is the point where a clear straight line first leaves the areas, not a point far beyond.
      *
      * @return the point, or {@code null} if there is none
      */
     private static GeoPoint nearestSafePoint(RouteGeometry geometry, GeoPoint point) {
-        for (GeoPoint candidate : geometry.exitCandidates(point)) {
-            if (geometry.staysInWater(point, candidate)) {
-                return candidate;
-            }
-        }
-        return null;
+        return geometry.bestExitPoint(point);
     }
 }
