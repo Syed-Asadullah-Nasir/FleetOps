@@ -125,6 +125,19 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
     }
 
     @Test
+    void rule4AVesselAtAPortInsideAZoneIsNotOfferedThatPortAtZeroNm() {
+        zones.add(WEST_ZONE);
+        Port here = port(1, "Zone Port", TEN_NM_FROM_EDGE);
+        Port destination = port(2, "Zone Harbour", p(2, 2.55));
+        port(3, "Outside Harbour", p(2, 3.5));
+
+        DiversionRecommendation result = advisor.advise(underway(here.getLocation(), destination));
+
+        assertTrue(option(result, "Zone Port") == null, labels(result).toString());
+        assertEquals("Outside Harbour", result.recommended().orElseThrow().port().getName());
+    }
+
+    @Test
     void rule4BeforeTheStartFromAPortExitAndHoldIsNotOffered() {
         zones.add(WEST_ZONE);
         Port origin = port(1, "Zone Origin", TEN_NM_FROM_EDGE);

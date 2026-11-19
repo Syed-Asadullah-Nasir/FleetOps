@@ -250,6 +250,15 @@ public class RoutingService {
     }
 
     /**
+     * Returns the position tolerance (FR-14), which also decides whether a vessel is at a port.
+     *
+     * @return the tolerance in nautical miles
+     */
+    public double positionToleranceNm() {
+        return positions.toleranceNm();
+    }
+
+    /**
      * Tells whether a position lies inside an active restricted area or on its edge.
      *
      * @param point the position

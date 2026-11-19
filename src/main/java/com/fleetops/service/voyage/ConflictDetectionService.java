@@ -281,6 +281,9 @@ public class ConflictDetectionService implements FleetEventListener {
         String range = Double.isInfinite(recommendation.fuelRangeNm()) ? ""
                 : String.format(Locale.ROOT, " Fuel range %.1f NM.", recommendation.fuelRangeNm());
         Optional<DiversionOption> recommended = recommendation.recommended();
+        if (recommendation.situation() == DiversionRecommendation.Situation.AT_DESTINATION) {
+            return "The vessel is already at its destination.";
+        }
         if (recommended.isEmpty()) {
             return (recommendation.situation() == DiversionRecommendation.Situation.EXIT_ROUTE_EXISTS
                     ? "Request an exit route (FR-68)." : "Recalculate the route (FR-30).") + range;

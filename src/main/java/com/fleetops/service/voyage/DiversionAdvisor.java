@@ -7,6 +7,7 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.exception.NoRouteAvailableException;
 import com.fleetops.repository.PortRepository;
+import com.fleetops.service.fleet.PortProximity;
 import com.fleetops.service.voyage.DiversionOption.Kind;
 import com.fleetops.service.voyage.DiversionRecommendation.Situation;
 import com.fleetops.strategy.route.RouteResult;
@@ -39,6 +40,8 @@ import java.util.Optional;
  *   <li>Fuel on board but no option within the fuel range: holding is recommended, the others need an
  *       override, and the message gives the range and asks for assistance.</li>
  * </ol>
+ * A vessel that is already at a port (within the position tolerance) is never offered that port, and a vessel
+ * already at its destination gets {@link Situation#AT_DESTINATION} with no options.
  * A port inside an active area or beyond the fuel range needs an override with a written reason (FR-29,
  * FR-79). The recommended option is always the first ranked one within the fuel range, so the system never
  * recommends a port the fuel cannot reach.
@@ -82,7 +85,11 @@ public class DiversionAdvisor {
      */
     public DiversionRecommendation advise(Voyage voyage) {
         Objects.requireNonNull(voyage, "voyage");
-        Context c = new Context(voyage, start(voyage), fuel.rangeNm(voyage.getVessel()));
+        Context c = new Context(voyage, start(voyage), fuel.rangeNm(voyage.getVessel()), routing.positionToleranceNm());
+        if (startsAtTheVessel(voyage) && PortProximity.isAt(c.start, voyage.getDestination().getLocation(), c.toleranceNm)) {
+            return new DiversionRecommendation(Situation.AT_DESTINATION, List.of(), c.rangeNm,
+                    c.vessel.getName() + " is already at " + voyage.getDestination().getName() + ".");
+        }
         if (!routing.isInsideActiveZone(c.start)) {
             try {
                 route(voyage, voyage.getDestination());
@@ -109,7 +116,7 @@ public class DiversionAdvisor {
             return onlyHold(c, holdOutside(c), c.vessel.getName() + " has no fuel on board. " + ASSISTANCE);
         }
         List<DiversionOption> reachable = new ArrayList<>();
-        for (Port port : candidates(c.voyage, false)) {
+        for (Port port : candidates(c, false)) {
             try {
                 RouteResult route = route(c.voyage, port);
                 FuelCheck check = fuel.check(route, c.vessel);
@@ -158,7 +165,7 @@ public class DiversionAdvisor {
         RouteResult exitLeg = exitLeg(c.start);
         boolean safeWater = exitLeg != null;
         List<DiversionOption> ranked = new ArrayList<>();
-        for (Port port : candidates(c.voyage, true)) {
+        for (Port port : candidates(c, true)) {
             portInside(c, port, safeWater).ifPresent(ranked::add);
         }
         if (safeWater && startsAtTheVessel(c.voyage)) {
@@ -321,14 +328,19 @@ public class DiversionAdvisor {
         return vessel.getFuelCurrentT() > 0;
     }
 
-    /** Active ports other than the planned origin; the current destination only if asked for. */
-    private List<Port> candidates(Voyage voyage, boolean withDestination) {
+    /**
+     * Active ports other than the planned origin and the port the vessel is already at (within the position
+     * tolerance); the current destination only if asked for.
+     */
+    private List<Port> candidates(Context c, boolean withDestination) {
+        Voyage voyage = c.voyage;
         List<Port> result = new ArrayList<>();
         for (Port port : ports.findAll()) {
             boolean destination = port.equals(voyage.getDestination());
             boolean plannedOrigin = !started(voyage) && voyage.getOrigin() != null
                     && port.equals(voyage.getOrigin());
-            if (port.isActive() && !plannedOrigin && (withDestination || !destination)) {
+            boolean here = PortProximity.isAt(c.start, port.getLocation(), c.toleranceNm);
+            if (port.isActive() && !plannedOrigin && !here && (withDestination || !destination)) {
                 result.add(port);
             }
         }
@@ -358,11 +370,11 @@ public class DiversionAdvisor {
         return started(voyage) || voyage.getOrigin() == null;
     }
 
-    /** What every rule needs: the voyage, its vessel, the start and the fuel range. */
-    private record Context(Voyage voyage, Vessel vessel, GeoPoint start, double rangeNm) {
+    /** What every rule needs: the voyage, its vessel, the start, the fuel range and the position tolerance. */
+    private record Context(Voyage voyage, Vessel vessel, GeoPoint start, double rangeNm, double toleranceNm) {
 
-        Context(Voyage voyage, GeoPoint start, double rangeNm) {
-            this(voyage, voyage.getVessel(), start, rangeNm);
+        Context(Voyage voyage, GeoPoint start, double rangeNm, double toleranceNm) {
+            this(voyage, voyage.getVessel(), start, rangeNm, toleranceNm);
         }
     }
 }

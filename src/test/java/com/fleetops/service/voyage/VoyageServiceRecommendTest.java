@@ -32,6 +32,31 @@ class VoyageServiceRecommendTest extends VoyageServiceFixture {
     }
 
     @Test
+    void aVesselAlreadyAtItsDestinationIsToldSoInsteadOfGettingOptions() {
+        Voyage voyage = planWestToEast();
+        service.start(voyage.getVoyageId());
+        vessel.setPosition(east.getLocation());
+
+        DiversionRecommendation result = service.recommendDiversion(voyage.getVoyageId());
+
+        assertEquals(Situation.AT_DESTINATION, result.situation());
+        assertEquals("Aurora is already at East Harbour.", result.message());
+        assertEquals(0, result.options().size());
+    }
+
+    @Test
+    void aVesselAtAPortIsNotOfferedThePortItIsAt() {
+        Voyage voyage = planWestToEast();
+        service.start(voyage.getVoyageId());
+        blockStrait();
+        vessel.setPosition(southWest.getLocation());
+
+        DiversionRecommendation result = service.recommendDiversion(voyage.getVoyageId());
+
+        assertEquals(0, result.options().stream().filter(o -> o.port() != null && o.port().equals(southWest)).count());
+    }
+
+    @Test
     void theRecommendationSavesNothingAndPublishesNothing() {
         blockStrait();
         Voyage voyage = planWestToEast();

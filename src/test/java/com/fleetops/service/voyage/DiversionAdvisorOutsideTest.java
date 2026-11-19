@@ -34,6 +34,25 @@ class DiversionAdvisorOutsideTest extends DiversionAdvisorFixture {
     }
 
     @Test
+    void aVesselAlreadyAtAPortIsNotOfferedThatPort() {
+        zones.add(RoutingServiceTest.strait());
+
+        DiversionRecommendation result = advisor.advise(underway(northWest.getLocation(), east));
+
+        assertTrue(option(result, "North West") == null, labels(result).toString());
+        assertTrue(result.options().stream().noneMatch(o -> o.kind() == Kind.PORT && o.totalNm() == 0.0));
+    }
+
+    @Test
+    void aVesselAlreadyAtItsDestinationHasNothingToChoose() {
+        DiversionRecommendation result = advisor.advise(underway(east.getLocation(), east));
+
+        assertEquals(Situation.AT_DESTINATION, result.situation());
+        assertTrue(result.options().isEmpty());
+        assertEquals("Aurora is already at East Harbour.", result.message());
+    }
+
+    @Test
     void rule1ARouteToTheDestinationMeansNothingToChoose() {
         DiversionRecommendation result = advisor.advise(underway(p(2, 2), east));
 
