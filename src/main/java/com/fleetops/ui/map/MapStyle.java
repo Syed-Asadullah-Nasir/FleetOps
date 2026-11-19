@@ -95,7 +95,9 @@ public final class MapStyle {
         /** A dashed grey outline. */
         INACTIVE_ZONE,
         /** An alert badge. */
-        BADGE
+        BADGE,
+        /** A vessel inside a port ring: the vessel is at a port. */
+        PORT_RING
     }
 
     /**
@@ -117,6 +119,7 @@ public final class MapStyle {
             new LegendItem("Planned route", Swatch.LINE, ROUTE),
             new LegendItem("Exit leg out of an area", Swatch.DASHED_LINE, EXIT_LEG),
             new LegendItem("Port", Swatch.PORT, PORT),
+            new LegendItem("Vessel at port", Swatch.PORT_RING, PORT),
             new LegendItem("Active restricted area", Swatch.ZONE, ZONE_EDGE),
             new LegendItem("Active alert", Swatch.BADGE, severity(AlertSeverity.CRITICAL)));
 

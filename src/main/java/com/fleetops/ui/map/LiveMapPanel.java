@@ -395,6 +395,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         String newMessage = next.water().isEmpty() && next.vessels().isEmpty() && next.ports().isEmpty()
                 ? NO_DATA_MESSAGE : null;
         boolean messageChanged = !Objects.equals(message, newMessage);
+        boolean portsOccupiedChanged = !occupiedPorts(before).equals(occupiedPorts(next));
         snapshot = next;
         placeLabels = labels;
         message = newMessage;
@@ -407,7 +408,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         if (!fitted && dataBounds() != null && getWidth() > 1) {
             fitToWater();
-        } else if (diff.backgroundChanged() || labelsChanged || messageChanged || selectionLost) {
+        } else if (diff.backgroundChanged() || labelsChanged || messageChanged || selectionLost || portsOccupiedChanged) {
             backgroundStale = true;
             layoutVersion = -1;
             repaint();
@@ -598,12 +599,16 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         FontMetrics portFm = getFontMetrics(MapPainter.PORT_FONT);
         List<Box> obstacles = reservedBoxes();
+        Set<Integer> occupied = occupiedPorts(snapshot);
         for (PortMark port : snapshot.ports()) {
             double x = viewport.screenX(port.location().lng());
             double y = viewport.screenY(port.location().lat());
-            obstacles.add(Box.centred(x, y, 10, 10));
-            candidates.add(new Candidate<>(port.name(), MapLabel.Kind.PORT,
-                    MapPainter.nameBox(portFm, MapLabel.Kind.PORT, port.name(), x, y), false));
+            boolean withVessel = occupied.contains(port.portId());
+            double ring = 2 * MapPainter.PORT_RING_RADIUS + 4;
+            obstacles.add(withVessel ? Box.centred(x, y, ring, ring) : Box.centred(x, y, 10, 10));
+            Box box = withVessel ? MapPainter.portNameBoxLeft(portFm, port.name(), x, y)
+                    : MapPainter.nameBox(portFm, MapLabel.Kind.PORT, port.name(), x, y);
+            candidates.add(new Candidate<>(port.name(), MapLabel.Kind.PORT, box, false));
         }
         zoneLabelBoxes = zoneLabelBoxes();
         obstacles.addAll(zoneLabelBoxes);
@@ -634,6 +639,17 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             chosen.put(idOf.get(c), c);
         }
         vesselNames = chosen;
+    }
+
+    /** The ports that have a vessel at them; their names move to the left of the vessel. */
+    private static Set<Integer> occupiedPorts(MapSnapshot data) {
+        Set<Integer> ids = new HashSet<>();
+        for (VesselMark vessel : data.vessels()) {
+            if (vessel.atPort() != null) {
+                ids.add(vessel.atPort().portId());
+            }
+        }
+        return ids;
     }
 
     private List<Box> zoneLabelBoxes() {

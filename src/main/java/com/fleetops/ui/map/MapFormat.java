@@ -1,6 +1,7 @@
 package com.fleetops.ui.map;
 
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import java.util.Locale;
 
 /**
@@ -91,10 +92,23 @@ public final class MapFormat {
     }
 
     /**
-     * Turns an enum constant into words, for example {@code IN_TRANSIT} into {@code In transit}.
+     * Says where a vessel is (FR-55): at a port, within the position tolerance, or at sea.
      *
-     * @param value the constant, may be {@code null}
-     * @return the words, or {@code "-"} for {@code null}
+     * @param vessel the vessel, or {@code null}
+     * @return for example "At port Bandar Abbas" or "At sea"; "-" for {@code null}
+     */
+    public static String location(VesselMark vessel) {
+        if (vessel == null) {
+            return "-";
+        }
+        return vessel.atPort() == null ? "At sea" : "At port " + vessel.atPort().name();
+    }
+
+    /**
+     * Turns an enum constant into words, for example {@code IN_TRANSIT} into "In transit".
+     *
+     * @param value the constant, or {@code null}
+     * @return the words, or "-" for {@code null}
      */
     public static String words(Enum<?> value) {
         if (value == null) {

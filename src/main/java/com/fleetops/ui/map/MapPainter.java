@@ -37,6 +37,8 @@ final class MapPainter {
     static final double VESSEL_OBSTACLE_HALF = 8;
     /** Gap between a vessel or port and its name. */
     static final double NAME_GAP = 13;
+    /** Radius of the ring drawn around a vessel at a port. */
+    static final double PORT_RING_RADIUS = 12;
     /** Margin between the edge of the map and the boxes drawn on it. */
     static final int MARGIN = 12;
     /** Width of the vessel details card. */
@@ -56,7 +58,7 @@ final class MapPainter {
     static final Font BOX_BOLD_FONT = Theme.font(Font.BOLD, 11);
     static final Font CARD_TITLE_FONT = Theme.font(Font.BOLD, 13);
 
-    private static final String[] CARD_LABELS = {"Position", "Speed", "Heading", "Fuel", "Destination",
+    private static final String[] CARD_LABELS = {"Position", "Location", "Speed", "Heading", "Fuel", "Destination",
         "Voyage status"};
     private static final int CARD_ROW = 17;
     private static final int CARD_MAX_ALERTS = 3;
@@ -241,6 +243,16 @@ final class MapPainter {
     }
 
     /**
+     * Returns where the name of a port with a vessel at it is drawn: to the left of the port ring, so it does
+     * not print over the vessel, whose own name stays on the right.
+     */
+    static Box portNameBoxLeft(FontMetrics fm, String text, double x, double y) {
+        double w = fm.stringWidth(text);
+        double h = fm.getAscent() + fm.getDescent();
+        return new Box(x - PORT_RING_RADIUS - 4 - w, y - h / 2, w, h);
+    }
+
+    /**
      * Returns where a name would be drawn: centred on a place name's position, or to the right of a port
      * or vessel.
      */
@@ -331,10 +343,14 @@ final class MapPainter {
     static void paintVessel(Graphics2D g, MapViewport vp, VesselMark vessel, boolean selected) {
         double x = vp.screenX(vessel.position().lng());
         double y = vp.screenY(vessel.position().lat());
+        if (vessel.atPort() != null) {
+            paintPortRing(g, x, y, PORT_RING_RADIUS);
+        }
         if (selected) {
             g.setColor(MapStyle.DESTINATION);
             g.setStroke(new BasicStroke(2f));
-            g.draw(new Ellipse2D.Double(x - 13, y - 13, 26, 26));
+            double r = vessel.atPort() != null ? PORT_RING_RADIUS + 3 : 13;
+            g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
         }
         Shape triangle = triangle(x, y, vessel.heading(), 1.0);
         g.setColor(MapStyle.vessel(vessel.state()));
@@ -346,6 +362,17 @@ final class MapPainter {
         if (worst != null) {
             paintBadge(g, x + 9, y - 9, MapStyle.severity(worst.severity()));
         }
+    }
+
+    /** The small ring that shows a vessel is at a port: white halo, port-coloured line. */
+    private static void paintPortRing(Graphics2D g, double cx, double cy, double r) {
+        Ellipse2D ring = new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(3.5f));
+        g.draw(ring);
+        g.setColor(MapStyle.PORT);
+        g.setStroke(new BasicStroke(1.6f));
+        g.draw(ring);
     }
 
     private static void paintBadge(Graphics2D g, double cx, double cy, Color color) {
@@ -483,6 +510,11 @@ final class MapPainter {
                     g.draw(new Rectangle2D.Double(x + 2, cy - 6, LEGEND_SWATCH - 8, 12));
                 }
                 case BADGE -> paintBadge(g, sx, cy, item.color());
+                case PORT_RING -> {
+                    paintPortRing(g, sx, cy, 8);
+                    g.setColor(MapStyle.VESSEL_NORMAL);
+                    g.fill(triangle(sx, cy, 0, 0.55));
+                }
                 default -> {
                     // every swatch is handled above
                 }
@@ -570,7 +602,8 @@ final class MapPainter {
         g.fill(new Ellipse2D.Double(x, y - 8, 8, 8));
         g.setFont(BOX_BOLD_FONT);
         g.drawString(MapFormat.words(vessel.state()), (float) (x + 13), (float) y);
-        String[] values = {MapFormat.position(vessel.position()), MapFormat.speed(vessel.speedKnots()),
+        String[] values = {MapFormat.position(vessel.position()), MapFormat.location(vessel),
+            MapFormat.speed(vessel.speedKnots()),
             MapFormat.heading(vessel.heading()), MapFormat.fuel(vessel.fuelT()),
             vessel.destination() == null ? "No active voyage" : vessel.destination(),
             MapFormat.words(vessel.voyageStatus())};

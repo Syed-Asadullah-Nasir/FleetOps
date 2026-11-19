@@ -11,6 +11,21 @@ import org.junit.jupiter.api.Test;
 class MapFormatTest {
 
     @Test
+    void aVesselIsAtAPortOrAtSea() {
+        com.fleetops.service.fleet.MapSnapshot.PortMark port = new com.fleetops.service.fleet.MapSnapshot.PortMark(8, "BND-1",
+                "Bandar Abbas", new com.fleetops.domain.model.GeoPoint(26.62, 56.11));
+        com.fleetops.service.fleet.MapSnapshot.VesselMark atSea = LiveMapPanelTest.vessel(1, 26.0, 55.0,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL);
+        com.fleetops.service.fleet.MapSnapshot.VesselMark atPort = new com.fleetops.service.fleet.MapSnapshot.VesselMark(1, "MV-1",
+                "Aurora", port.location(), 0, 0, 100, com.fleetops.domain.enums.VesselStatus.IDLE,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, null, null, null, java.util.List.of(), port);
+
+        assertEquals("At sea", MapFormat.location(atSea));
+        assertEquals("At port Bandar Abbas", MapFormat.location(atPort));
+        assertEquals("-", MapFormat.location(null));
+    }
+
+    @Test
     void positionIsLatitudeThenLongitude() {
         assertEquals("26.55°N, 56.20°E", MapFormat.position(new GeoPoint(26.55, 56.2)));
         assertEquals("1.50°S, 3.25°W", MapFormat.position(new GeoPoint(-1.5, -3.25)));
