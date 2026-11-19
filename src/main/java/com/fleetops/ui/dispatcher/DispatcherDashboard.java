@@ -49,6 +49,7 @@ public class DispatcherDashboard extends JPanel {
         Objects.requireNonNull(services, "services");
         setBackground(Theme.BACKGROUND);
         host = new MapHost(new LiveMapPanel(services.map()::snapshot, services.events()));
+        host.map().setMeasureEnabled(true);
         dashboard = new DashboardTab(services.alerts(), services.simulation(), host, services.events(),
                 this::openAlert, this::openVessel);
         planner = new VoyagePlannerPanel(services.voyages(), services.vessels(), services.ports(), host, services.events());

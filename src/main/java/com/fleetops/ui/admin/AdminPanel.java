@@ -40,6 +40,7 @@ public class AdminPanel extends JPanel {
         Objects.requireNonNull(services, "services");
         setBackground(Theme.BACKGROUND);
         LiveMapPanel map = new LiveMapPanel(services.map()::snapshot, services.events());
+        map.setMeasureEnabled(true);
         MapHost host = new MapHost(map);
 
         usersTab = new UsersTab(services.users(), services.vessels());
