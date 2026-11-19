@@ -37,6 +37,18 @@ class MapViewportTest {
     }
 
     @Test
+    void centringMovesThePointToTheMiddleAndKeepsTheZoom() {
+        double scale = viewport.getScale();
+        GeoPoint target = viewport.toGeo(30, 40);
+
+        viewport.centreOn(target);
+
+        assertEquals(viewport.getWidth() / 2.0, viewport.screenX(target.lng()), 1e-6);
+        assertEquals(viewport.getHeight() / 2.0, viewport.screenY(target.lat()), 1e-6);
+        assertEquals(scale, viewport.getScale(), 1e-9);
+    }
+
+    @Test
     void northIsUpAndEastIsRight() {
         assertTrue(viewport.screenY(29) < viewport.screenY(23));
         assertTrue(viewport.screenX(58) > viewport.screenX(50));

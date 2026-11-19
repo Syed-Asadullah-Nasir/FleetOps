@@ -177,6 +177,18 @@ public final class MapViewport {
     }
 
     /**
+     * Moves the map so that a position is in the middle of the view; the zoom stays as it is.
+     *
+     * @param point the position to centre on
+     */
+    public void centreOn(GeoPoint point) {
+        if (point == null || width <= 0 || height <= 0) {
+            return;
+        }
+        pan(width / 2.0 - screenX(point.lng()), height / 2.0 - screenY(point.lat()));
+    }
+
+    /**
      * Zooms in or out while the point under the given screen position stays where it is, as when
      * turning the mouse wheel. The zoom stays between {@link #MIN_SCALE} and {@link #MAX_SCALE}.
      *

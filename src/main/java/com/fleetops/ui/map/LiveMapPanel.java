@@ -251,6 +251,34 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return selectedVesselId == null ? null : snapshot.vessel(selectedVesselId);
     }
 
+    /**
+     * Selects a vessel from the screen around the map, for example when a voyage or a fleet table row is
+     * clicked: the vessel gets the highlight ring and its info card, and the map can centre on it while the zoom
+     * stays as it is. The listeners are not told, because the screen asked for it; that keeps a list and the map
+     * from selecting each other in a loop. A vessel the map does not show (another role's view, or not loaded
+     * yet) is not selected. No business logic.
+     *
+     * @param vesselId the vessel
+     * @param centre whether the map moves so the vessel is in the middle
+     * @return {@code true} if the map shows the vessel and it is selected now
+     */
+    public boolean selectVessel(int vesselId, boolean centre) {
+        VesselMark vessel = snapshot.vessel(vesselId);
+        if (vessel == null) {
+            return false;
+        }
+        if (centre) {
+            viewport.setSize(getWidth(), getHeight());
+            viewport.centreOn(vessel.position());
+        }
+        if (!Objects.equals(selectedVesselId, vesselId)) {
+            selectedVesselId = vesselId;
+            layoutVesselNames();
+        }
+        repaint();
+        return true;
+    }
+
     /** @return the corners of the polygon being drawn, possibly empty */
     public List<GeoPoint> getDraftPolygon() {
         return List.copyOf(draft);

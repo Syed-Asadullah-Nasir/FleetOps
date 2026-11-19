@@ -317,6 +317,34 @@ class LiveMapPanelTest {
     }
 
     @Test
+    void selectingAVesselFromTheScreenRingsCentresAndKeepsTheZoomWithoutTellingTheListeners() throws Exception {
+        show(snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL), vessel(2, 25.0, 57.0, VesselState.NORMAL))));
+        double scale = panel.viewport().getScale();
+        events.clear();
+        boolean[] done = new boolean[1];
+
+        onEdt(() -> done[0] = panel.selectVessel(2, true));
+
+        assertTrue(done[0]);
+        assertEquals(2, panel.getSelectedVessel().vesselId());
+        assertEquals(WIDTH / 2.0, panel.viewport().screenX(57.0), 1.0);
+        assertEquals(HEIGHT / 2.0, panel.viewport().screenY(25.0), 1.0);
+        assertEquals(scale, panel.viewport().getScale(), 1e-9);
+        assertTrue(events.isEmpty(), "no listener call, so a list and the map cannot select each other in a loop");
+    }
+
+    @Test
+    void aVesselTheMapDoesNotShowIsNotSelected() throws Exception {
+        show(snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL))));
+        boolean[] done = {true};
+
+        onEdt(() -> done[0] = panel.selectVessel(99, true));
+
+        assertTrue(!done[0]);
+        assertEquals(null, panel.getSelectedVessel());
+    }
+
+    @Test
     void listenersReceiveEveryShownSnapshot() throws Exception {
         MapSnapshot first = snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL)));
         MapSnapshot second = snapshot(List.of(vessel(1, 26.1, 52.1, VesselState.LOW_FUEL)));
