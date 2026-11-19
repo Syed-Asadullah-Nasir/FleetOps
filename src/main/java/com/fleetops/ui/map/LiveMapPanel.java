@@ -1851,7 +1851,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         portList.show(cluster.port(), cluster.vessels(), selectedVesselId, getHeight());
         int w = portList.getWidth();
         int h = portList.getHeight();
-        double reach = PortClusterLayout.RADIUS_PX + PortClusterLayout.OVERFLOW_OFFSET_PX + 40;
+        double reach = PortClusterLayout.RADIUS_PX + PortClusterLayout.OVERFLOW_OFFSET_PX + 60;
         double x = cluster.x() + reach;
         if (x + w > getWidth() - MapPainter.MARGIN) {
             x = cluster.x() - reach - w;
