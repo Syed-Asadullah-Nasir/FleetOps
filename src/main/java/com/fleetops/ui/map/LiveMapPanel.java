@@ -15,6 +15,7 @@ import com.fleetops.ui.common.ErrorMessages;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.map.LabelLayout.Box;
 import com.fleetops.ui.map.LabelLayout.Candidate;
+import com.fleetops.ui.map.OverlayState.Overlay;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -108,6 +109,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private final transient List<MapListener> listeners = new CopyOnWriteArrayList<>();
     private final Timer refreshTimer;
     private final JLabel titleLabel = new JLabel();
+    private final transient OverlayState overlays = new OverlayState();
+    private boolean pressOnOverlay;
 
     private transient MapSnapshot snapshot = MapSnapshot.empty();
     private transient List<MapLabel> placeLabels = List.of();
@@ -540,6 +543,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     }
 
     private void paintOverlay(Graphics2D g) {
+        paintZoneLabels(g);
         VesselMark selected = getSelectedVessel();
         if (selected != null) {
             RouteLine route = snapshot.routeOf(selected.vesselId());
@@ -561,17 +565,37 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (picked != null) {
             MapPainter.paintPicked(g, viewport, picked);
         }
-        MapPainter.paintLegend(g, legendBox(), legendItems());
         MapPainter.paintScaleBar(g, viewport, getWidth() - MapPainter.MARGIN - 8.0, getHeight() - 22.0, SCALE_BAR_PX);
         MapPainter.paintCompass(g, getWidth() - 36.0, getHeight() - 92.0);
-        if (cursor != null) {
-            MapPainter.paintReadout(g, readoutBox(), MapFormat.position(cursor));
+        if (overlays.isOpen(Overlay.LEGEND)) {
+            MapPainter.paintLegend(g, legendBox(), legendItems());
+        } else if (overlays.isCollapsed(Overlay.LEGEND)) {
+            MapPainter.paintChip(g, legendBox(), Overlay.LEGEND.label());
         }
-        if (selected != null) {
+        if (overlays.isOpen(Overlay.READOUT) && cursor != null) {
+            MapPainter.paintReadout(g, readoutBox(), MapFormat.position(cursor));
+        } else if (overlays.isCollapsed(Overlay.READOUT)) {
+            MapPainter.paintChip(g, readoutBox(), Overlay.READOUT.label());
+        }
+        if (selected != null && cardShownOpen(selected)) {
             MapPainter.paintCard(g, cardBox(selected), selected);
+        } else if (selected != null && !overlays.isHidden()) {
+            MapPainter.paintChip(g, cardBox(selected), cardChipName(selected));
+        }
+        if (zonesChipShown()) {
+            MapPainter.paintChip(g, zonesChipBox(), Overlay.ZONE_LABELS.label());
         }
         if (message != null) {
             MapPainter.paintMessage(g, getWidth(), getHeight(), message);
+        }
+    }
+
+    private void paintZoneLabels(Graphics2D g) {
+        if (!overlays.isOpen(Overlay.ZONE_LABELS)) {
+            return;
+        }
+        for (ZoneLabel label : zoneLabels()) {
+            MapPainter.paintZoneLabel(g, label.box(), label.text(), label.color());
         }
     }
 
@@ -680,10 +704,26 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return ids;
     }
 
+    /** A zone label chip where it is drawn. */
+    private record ZoneLabel(String text, java.awt.Color color, Box box) {
+    }
+
     private List<Box> zoneLabelBoxes() {
-        // The labels are drawn by the painter; measure them the same way so names avoid them.
+        return zoneLabels().stream().map(ZoneLabel::box).toList();
+    }
+
+    /**
+     * The zone label chips ("name · risk", FR-22), each above its area but kept inside the map: never under
+     * the header with the title chip, never past an edge, and moved down below the vessel card or a chip in
+     * the top-left corner when it would cover them. Empty while the zone labels are collapsed or hidden.
+     */
+    private List<ZoneLabel> zoneLabels() {
+        if (!overlays.isOpen(Overlay.ZONE_LABELS)) {
+            return List.of();
+        }
         FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
-        List<Box> boxes = new ArrayList<>();
+        List<Box> fixed = fixedTopBoxes();
+        List<ZoneLabel> labels = new ArrayList<>();
         List<ZoneShape> all = new ArrayList<>(snapshot.zones());
         all.addAll(snapshot.inactiveZones());
         for (ZoneShape zone : all) {
@@ -698,10 +738,51 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 maxX = Math.max(maxX, viewport.screenX(p.lng()));
                 minY = Math.min(minY, viewport.screenY(p.lat()));
             }
-            String label = snapshot.zones().contains(zone) ? MapPainter.zoneLabel(zone) : MapPainter.inactiveZoneLabel(zone);
-            double w = fm.stringWidth(label) + 12;
-            double h = fm.getHeight() + 4;
-            boxes.add(new Box((minX + maxX) / 2 - w / 2, minY - h - 6, w, h));
+            boolean active = snapshot.zones().contains(zone);
+            String text = active ? MapPainter.zoneLabel(zone) : MapPainter.inactiveZoneLabel(zone);
+            Dimension size = MapPainter.zoneLabelSize(fm, text);
+            Box box = keepInside(new Box((minX + maxX) / 2 - size.width / 2.0, minY - size.height - 6, size.width,
+                    size.height), fixed);
+            labels.add(new ZoneLabel(text, active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE, box));
+        }
+        return labels;
+    }
+
+    /** Keeps a box inside the map below the header and moves it below the fixed boxes it would cover. */
+    private Box keepInside(Box box, List<Box> fixed) {
+        double top = HEADER_HEIGHT + 4.0;
+        double x = clamp(box.x(), MapPainter.MARGIN, getWidth() - MapPainter.MARGIN - box.width());
+        double y = clamp(box.y(), top, getHeight() - MapPainter.MARGIN - box.height());
+        Box placed = new Box(x, y, box.width(), box.height());
+        for (int round = 0; round < fixed.size(); round++) {
+            Box hit = null;
+            for (Box f : fixed) {
+                if (f.intersects(placed)) {
+                    hit = f;
+                }
+            }
+            if (hit == null) {
+                break;
+            }
+            placed = new Box(x, hit.y() + hit.height() + 4, box.width(), box.height());
+        }
+        return placed;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return max < min ? min : Math.max(min, Math.min(max, value));
+    }
+
+    /** The overlays fixed at the top of the map that zone labels must not cover. */
+    private List<Box> fixedTopBoxes() {
+        List<Box> boxes = new ArrayList<>();
+        for (Rectangle2D r : topLeftStack()) {
+            boxes.add(new Box(r.getX(), r.getY(), r.getWidth(), r.getHeight()));
+        }
+        VesselMark selected = getSelectedVessel();
+        if (selected != null && !overlays.isHidden()) {
+            Rectangle2D card = cardBox(selected);
+            boxes.add(new Box(card.getX(), card.getY(), card.getWidth(), card.getHeight()));
         }
         return boxes;
     }
@@ -709,11 +790,16 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private List<Box> reservedBoxes() {
         List<Box> boxes = new ArrayList<>();
         boxes.add(new Box(0, 0, getWidth(), HEADER_HEIGHT));
-        Rectangle2D legend = legendBox();
-        boxes.add(new Box(legend.getX(), legend.getY(), legend.getWidth(), legend.getHeight()));
         boxes.add(new Box(getWidth() - 170.0, getHeight() - 120.0, 170, 120));
-        Rectangle2D readout = readoutBox();
-        boxes.add(new Box(readout.getX(), readout.getY(), readout.getWidth(), readout.getHeight()));
+        if (!overlays.isHidden()) {
+            Rectangle2D legend = legendBox();
+            boxes.add(new Box(legend.getX(), legend.getY(), legend.getWidth(), legend.getHeight()));
+            Rectangle2D readout = readoutBox();
+            boxes.add(new Box(readout.getX(), readout.getY(), readout.getWidth(), readout.getHeight()));
+        }
+        for (Rectangle2D r : topLeftStack()) {
+            boxes.add(new Box(r.getX(), r.getY(), r.getWidth(), r.getHeight()));
+        }
         return boxes;
     }
 
@@ -725,22 +811,196 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return MapStyle.legend(!snapshot.inactiveZones().isEmpty());
     }
 
+    /** The legend, or its chip when collapsed, in the bottom-left corner. */
     private Rectangle2D legendBox() {
-        Rectangle2D size = MapPainter.legendSize(getFontMetrics(MapPainter.BOX_FONT), legendItems());
+        Rectangle2D size = overlays.isCollapsed(Overlay.LEGEND)
+                ? MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), Overlay.LEGEND.label())
+                : MapPainter.legendSize(getFontMetrics(MapPainter.BOX_FONT), legendItems());
         return new Rectangle2D.Double(MapPainter.MARGIN, getHeight() - MapPainter.MARGIN - size.getHeight() - 14,
                 size.getWidth(), size.getHeight());
     }
 
+    /**
+     * The cursor readout, or its chip, at the bottom in the middle; to the right of the legend if they would
+     * overlap, and above the legend if there is no room before the scale bar and north arrow.
+     */
     private Rectangle2D readoutBox() {
-        double w = 170;
-        return new Rectangle2D.Double((getWidth() - w) / 2, getHeight() - MapPainter.READOUT_HEIGHT - 18, w,
-                MapPainter.READOUT_HEIGHT);
+        Rectangle2D size = overlays.isCollapsed(Overlay.READOUT)
+                ? MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), Overlay.READOUT.label())
+                : new Rectangle2D.Double(0, 0, 170 + MapPainter.ARROW_SPACE, MapPainter.READOUT_HEIGHT);
+        double w = size.getWidth();
+        double h = size.getHeight();
+        double y = getHeight() - h - 18;
+        Rectangle2D box = new Rectangle2D.Double((getWidth() - w) / 2, y, w, h);
+        Rectangle2D legend = legendBox();
+        if (box.intersects(legend)) {
+            box = new Rectangle2D.Double(legend.getMaxX() + 8, y, w, h);
+        }
+        if (box.getMaxX() > getWidth() - 170.0) {
+            box = new Rectangle2D.Double(MapPainter.MARGIN, legend.getY() - h - 6, w, h);
+        }
+        return box;
     }
 
+    /**
+     * The vessel card, or its chip, in the top-right corner below the header; below the chips of the top-left
+     * corner if the map is too narrow for both side by side.
+     */
     private Rectangle2D cardBox(VesselMark vessel) {
-        int h = vessel == null ? 0 : MapPainter.cardHeight(vessel);
-        return new Rectangle2D.Double(getWidth() - MapPainter.CARD_WIDTH - MapPainter.MARGIN, HEADER_HEIGHT + 4.0,
-                MapPainter.CARD_WIDTH, h);
+        return cardBox(vessel, vessel != null && cardShownOpen(vessel));
+    }
+
+    /**
+     * Tells whether the card is drawn in full: it is open and fits above the overlays at the bottom. On a map
+     * too short for it, the card is drawn as its chip until there is room again; it stays open in the state.
+     */
+    private boolean cardShownOpen(VesselMark vessel) {
+        if (!overlays.isOpen(Overlay.VESSEL_CARD)) {
+            return false;
+        }
+        Rectangle2D open = cardBox(vessel, true);
+        return !open.intersects(legendBox()) && !open.intersects(readoutBox()) && open.getMaxY() <= getHeight();
+    }
+
+    private Rectangle2D cardBox(VesselMark vessel, boolean open) {
+        Rectangle2D size = !open && vessel != null
+                ? MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), cardChipName(vessel))
+                : new Rectangle2D.Double(0, 0, MapPainter.CARD_WIDTH, vessel == null ? 0 : MapPainter.cardHeight(vessel));
+        Rectangle2D box = new Rectangle2D.Double(getWidth() - size.getWidth() - MapPainter.MARGIN, HEADER_HEIGHT + 4.0,
+                size.getWidth(), size.getHeight());
+        double below = HEADER_HEIGHT + 4.0;
+        boolean overlaps = false;
+        for (Rectangle2D r : topLeftStack()) {
+            overlaps |= r.intersects(box);
+            below = Math.max(below, r.getMaxY() + 6);
+        }
+        return overlaps ? new Rectangle2D.Double(box.getX(), below, box.getWidth(), box.getHeight()) : box;
+    }
+
+    private static String cardChipName(VesselMark vessel) {
+        return Overlay.VESSEL_CARD.label() + " " + (vessel.code() == null ? vessel.name() : vessel.code());
+    }
+
+    /** The chips and panels stacked in the top-left corner below the header, top to bottom. */
+    private List<Rectangle2D> topLeftStack() {
+        List<Rectangle2D> stack = new ArrayList<>();
+        if (zonesChipShown()) {
+            stack.add(zonesChipBox());
+        }
+        return stack;
+    }
+
+    private boolean zonesChipShown() {
+        return overlays.isCollapsed(Overlay.ZONE_LABELS)
+                && !(snapshot.zones().isEmpty() && snapshot.inactiveZones().isEmpty());
+    }
+
+    private Rectangle2D zonesChipBox() {
+        Rectangle2D size = MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), Overlay.ZONE_LABELS.label());
+        return new Rectangle2D.Double(MapPainter.MARGIN, HEADER_HEIGHT + 4.0, size.getWidth(), size.getHeight());
+    }
+
+    /**
+     * Where an overlay is and which part of it is its clickable header.
+     *
+     * @param overlay the overlay
+     * @param area the whole overlay; clicks on it never reach the map underneath
+     * @param header the part that opens or collapses it
+     */
+    record OverlayHit(Overlay overlay, Rectangle2D area, Rectangle2D header) {
+    }
+
+    /** @return the overlays drawn on the map now, with their clickable headers (the title chip is a label) */
+    List<OverlayHit> overlayHits() {
+        List<OverlayHit> hits = new ArrayList<>();
+        if (overlays.isHidden()) {
+            return hits;
+        }
+        for (ZoneLabel label : zoneLabels()) {
+            Rectangle2D r = new Rectangle2D.Double(label.box().x(), label.box().y(), label.box().width(), label.box().height());
+            hits.add(new OverlayHit(Overlay.ZONE_LABELS, r, r));
+        }
+        if (zonesChipShown()) {
+            hits.add(new OverlayHit(Overlay.ZONE_LABELS, zonesChipBox(), zonesChipBox()));
+        }
+        VesselMark selected = getSelectedVessel();
+        if (selected != null) {
+            Rectangle2D card = cardBox(selected);
+            hits.add(new OverlayHit(Overlay.VESSEL_CARD, card, cardShownOpen(selected) ? header(card, 28) : card));
+        }
+        Rectangle2D legend = legendBox();
+        hits.add(new OverlayHit(Overlay.LEGEND, legend, overlays.isOpen(Overlay.LEGEND) ? header(legend, 24) : legend));
+        if (overlays.isCollapsed(Overlay.READOUT) || cursor != null) {
+            hits.add(new OverlayHit(Overlay.READOUT, readoutBox(), readoutBox()));
+        }
+        return hits;
+    }
+
+    private static Rectangle2D header(Rectangle2D box, double height) {
+        return new Rectangle2D.Double(box.getX(), box.getY(), box.getWidth(), Math.min(height, box.getHeight()));
+    }
+
+    private OverlayHit overlayAt(double x, double y) {
+        OverlayHit found = null;
+        for (OverlayHit hit : overlayHits()) {
+            if (hit.area().contains(x, y)) {
+                found = hit;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Handles a click on an overlay: its header opens or collapses it. Clicks anywhere on an overlay never
+     * pan the map or select a vessel underneath.
+     *
+     * @param x the x in panel coordinates
+     * @param y the y in panel coordinates
+     * @return {@code true} if the click was on an overlay
+     */
+    boolean overlayClick(double x, double y) {
+        OverlayHit hit = overlayAt(x, y);
+        if (hit == null) {
+            return false;
+        }
+        if (hit.header().contains(x, y)) {
+            toggleOverlay(hit.overlay());
+        }
+        return true;
+    }
+
+    /**
+     * Opens a collapsed overlay or collapses an open one.
+     *
+     * @param overlay the overlay
+     */
+    public void toggleOverlay(Overlay overlay) {
+        overlays.toggle(overlay);
+        overlaysChanged();
+    }
+
+    /** Hides every overlay, chips included; the scale bar and north arrow stay. */
+    public void hideAllOverlays() {
+        overlays.hideAll();
+        overlaysChanged();
+    }
+
+    /** Shows every overlay again, all open. */
+    public void showAllOverlays() {
+        overlays.showAll();
+        overlaysChanged();
+    }
+
+    /** @return which overlays are open, collapsed or hidden; for the screens and tests */
+    public OverlayState overlays() {
+        return overlays;
+    }
+
+    private void overlaysChanged() {
+        updateTitle();
+        layoutVersion = -1;
+        backgroundStale = true;
+        repaint();
     }
 
     private static Rectangle toRectangle(Rectangle2D r) {
@@ -774,12 +1034,32 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         titleLabel.setFont(Theme.font(Font.BOLD, 13));
         titleLabel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(MapStyle.PANEL_BORDER),
                 BorderFactory.createEmptyBorder(5, 10, 5, 10)));
+        titleLabel.setIcon(new ArrowIcon(true));
+        titleLabel.setHorizontalTextPosition(JLabel.LEFT);
+        titleLabel.setIconTextGap(8);
+        titleLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        titleLabel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                toggleOverlay(Overlay.TITLE);
+            }
+        });
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         left.setOpaque(false);
         left.add(titleLabel);
         bar.add(left, BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.setOpaque(false);
+        JButton layers = button("Layers", "Hide or show all overlays", null);
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem hide = new javax.swing.JMenuItem("Hide all overlays");
+        hide.addActionListener(e -> hideAllOverlays());
+        javax.swing.JMenuItem show = new javax.swing.JMenuItem("Show all overlays");
+        show.addActionListener(e -> showAllOverlays());
+        menu.add(hide);
+        menu.add(show);
+        layers.addActionListener(e -> menu.show(layers, 0, layers.getHeight()));
+        buttons.add(layers);
         buttons.add(button("Fit to water", "Show the whole navigable water", e -> fitToWater()));
         buttons.add(button("+", "Zoom in", e -> zoomBy(WHEEL_ZOOM)));
         buttons.add(button("−", "Zoom out", e -> zoomBy(1 / WHEEL_ZOOM)));
@@ -791,13 +1071,60 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         JButton b = new JButton(text);
         b.setToolTipText(tip);
         b.setFocusable(false);
-        b.addActionListener(action);
+        if (action != null) {
+            b.addActionListener(action);
+        }
         return b;
     }
 
+    /** The small arrow of the title chip, drawn with Java2D (no font character needed). */
+    private static final class ArrowIcon implements javax.swing.Icon {
+
+        private final boolean open;
+
+        ArrowIcon(boolean open) {
+            this.open = open;
+        }
+
+        @Override
+        public void paintIcon(java.awt.Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                MapPainter.smooth(g2);
+                MapPainter.paintArrow(g2, x + 5, y + 5, open, Theme.TEXT_MUTED);
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 10;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 10;
+        }
+    }
+
     private void updateTitle() {
-        titleLabel.setText(title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
-                + count(snapshot.ports().size(), "port"));
+        boolean open = overlays.isOpen(Overlay.TITLE);
+        titleLabel.setVisible(!overlays.isHidden());
+        titleLabel.setText(open ? title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
+                + count(snapshot.ports().size(), "port") : title);
+        titleLabel.setIcon(new ArrowIcon(open));
+        titleLabel.setToolTipText(open ? "Click to collapse the title" : "Click to show the vessel and port counts");
+    }
+
+    /** @return the text of the title chip, for tests */
+    String titleText() {
+        return titleLabel.getText();
+    }
+
+    /** @return whether the title chip is shown, for tests */
+    boolean titleTextVisible() {
+        return titleLabel.isVisible();
     }
 
     private static String count(int n, String word) {
@@ -817,6 +1144,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             @Override
             public void mousePressed(MouseEvent e) {
                 requestFocusInWindow();
+                pressOnOverlay = overlayAt(e.getX(), e.getY()) != null;
+                if (pressOnOverlay) {
+                    pressPoint = null;
+                    return;
+                }
                 pressPoint = e.getPoint();
                 lastDrag = e.getPoint();
                 dragging = false;
@@ -842,6 +1174,13 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
             @Override
             public void mouseReleased(MouseEvent e) {
+                if (pressOnOverlay) {
+                    pressOnOverlay = false;
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        overlayClick(e.getX(), e.getY());
+                    }
+                    return;
+                }
                 if (pressPoint != null && !dragging && SwingUtilities.isLeftMouseButton(e)) {
                     clickAt(e.getX(), e.getY(), e.getClickCount());
                 }
@@ -863,7 +1202,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             @Override
             public void mouseMoved(MouseEvent e) {
                 moveCursor(e.getPoint());
-                if (mode == MapMode.VIEW) {
+                OverlayHit hit = overlayAt(e.getX(), e.getY());
+                if (hit != null) {
+                    setCursor(hit.header().contains(e.getX(), e.getY()) ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                            : Cursor.getDefaultCursor());
+                } else if (mode == MapMode.VIEW) {
                     setCursor(vesselAt(e.getX(), e.getY()) != null ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                             : Cursor.getDefaultCursor());
                 }
@@ -996,6 +1339,14 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     @Override
     public String getToolTipText(MouseEvent e) {
         viewport.setSize(getWidth(), getHeight());
+        OverlayHit hit = overlayAt(e.getX(), e.getY());
+        if (hit != null) {
+            String name = hit.overlay().label().toLowerCase(java.util.Locale.ROOT);
+            if (!hit.header().contains(e.getX(), e.getY())) {
+                return null;
+            }
+            return overlays.isOpen(hit.overlay()) ? "Click to collapse the " + name : "Click to show the " + name;
+        }
         VesselMark vessel = vesselAt(e.getX(), e.getY());
         if (vessel != null) {
             return vessel.code() + " " + vessel.name() + " - " + MapFormat.words(vessel.state());

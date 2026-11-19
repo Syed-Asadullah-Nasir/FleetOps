@@ -125,12 +125,10 @@ final class MapPainter {
     }
 
     /**
-     * Draws the active restricted areas, hatched, with a "name · risk" label (FR-22).
-     *
-     * @return the boxes of the labels, which names must not cover
+     * Draws the active restricted areas, hatched (FR-22). Their "name · risk" labels are drawn on top by
+     * {@link #paintZoneLabel}, because they can be collapsed and must stay inside the map.
      */
-    static List<Box> paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
-        List<Box> labels = new ArrayList<>();
+    static void paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
             if (zone.corners().size() < 3) {
                 continue;
@@ -150,19 +148,14 @@ final class MapPainter {
             g.setColor(MapStyle.ZONE_EDGE);
             g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(shape);
-            labels.add(paintZoneLabel(g, zone, r));
         }
-        return labels;
     }
 
     /**
      * Draws the inactive restricted areas the Administrator gets (never another role): a dashed grey
-     * outline without fill and a "name · inactive" label. They do not block routes.
-     *
-     * @return the boxes of the labels, which names must not cover
+     * outline without fill; the "name · inactive" label is drawn on top. They do not block routes.
      */
-    static List<Box> paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
-        List<Box> labels = new ArrayList<>();
+    static void paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
             if (zone.corners().size() < 3) {
                 continue;
@@ -171,29 +164,97 @@ final class MapPainter {
             g.setColor(MapStyle.INACTIVE_ZONE);
             g.setStroke(MapStyle.INACTIVE_ZONE_STROKE);
             g.draw(shape);
-            labels.add(paintZoneLabel(g, inactiveZoneLabel(zone), shape.getBounds2D(), MapStyle.INACTIVE_ZONE));
         }
-        return labels;
     }
 
-    private static Box paintZoneLabel(Graphics2D g, ZoneShape zone, Rectangle2D shapeBounds) {
-        return paintZoneLabel(g, zoneLabel(zone), shapeBounds, MapStyle.ZONE_EDGE);
+    /**
+     * Returns the size of a zone label chip with its collapse arrow.
+     *
+     * @param fm the metrics of {@link #BOX_BOLD_FONT}
+     * @param text the label
+     * @return the width and height
+     */
+    static java.awt.Dimension zoneLabelSize(FontMetrics fm, String text) {
+        return new java.awt.Dimension(fm.stringWidth(text) + 12 + ARROW_SPACE, fm.getHeight() + 4);
     }
 
-    private static Box paintZoneLabel(Graphics2D g, String text, Rectangle2D shapeBounds, Color color) {
+    /**
+     * Draws a zone label chip ("name · risk") with a small arrow that collapses all zone labels.
+     *
+     * @param g the graphics
+     * @param box where the chip goes (already kept inside the map)
+     * @param text the label
+     * @param color the colour of the frame and text
+     */
+    static void paintZoneLabel(Graphics2D g, Box box, String text, Color color) {
         g.setFont(BOX_BOLD_FONT);
         FontMetrics fm = g.getFontMetrics();
-        double w = fm.stringWidth(text) + 12;
-        double h = fm.getHeight() + 4;
-        double x = shapeBounds.getCenterX() - w / 2;
-        double y = shapeBounds.getY() - h - 6;
+        Rectangle2D r = new Rectangle2D.Double(box.x(), box.y(), box.width(), box.height());
         g.setColor(Color.WHITE);
-        g.fill(new Rectangle2D.Double(x, y, w, h));
+        g.fill(r);
         g.setColor(color);
         g.setStroke(new BasicStroke(1.2f));
-        g.draw(new Rectangle2D.Double(x, y, w, h));
-        g.drawString(text, (float) (x + 6), (float) (y + 2 + fm.getAscent()));
-        return new Box(x, y, w, h);
+        g.draw(r);
+        g.drawString(text, (float) (box.x() + 6), (float) (box.y() + 2 + fm.getAscent()));
+        paintArrow(g, box.x() + box.width() - ARROW_SPACE / 2.0 - 2, box.y() + box.height() / 2.0, true, color);
+    }
+
+    /** Room on the right of a header for its arrow. */
+    static final int ARROW_SPACE = 16;
+    /** Height of a collapsed overlay chip. */
+    static final int CHIP_HEIGHT = 24;
+
+    /**
+     * Draws the small arrow of a collapsible overlay: pointing down when it is open, right when collapsed.
+     * Drawn with Java2D, so it does not depend on the font having an arrow character.
+     *
+     * @param g the graphics
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param open whether the overlay is open
+     * @param color the colour
+     */
+    static void paintArrow(Graphics2D g, double cx, double cy, boolean open, Color color) {
+        Path2D p = new Path2D.Double();
+        if (open) {
+            p.moveTo(cx - 4, cy - 2);
+            p.lineTo(cx + 4, cy - 2);
+            p.lineTo(cx, cy + 3);
+        } else {
+            p.moveTo(cx - 2, cy - 4);
+            p.lineTo(cx + 3, cy);
+            p.lineTo(cx - 2, cy + 4);
+        }
+        p.closePath();
+        g.setColor(color);
+        g.fill(p);
+    }
+
+    /**
+     * Returns the size of the chip a collapsed overlay leaves.
+     *
+     * @param fm the metrics of {@link #BOX_BOLD_FONT}
+     * @param name the overlay's name, for example "Legend"
+     * @return the chip box at (0, 0)
+     */
+    static Rectangle2D chipSize(FontMetrics fm, String name) {
+        return new Rectangle2D.Double(0, 0, fm.stringWidth(name) + 20 + ARROW_SPACE, CHIP_HEIGHT);
+    }
+
+    /**
+     * Draws the chip of a collapsed overlay: its name and an arrow pointing right.
+     *
+     * @param g the graphics
+     * @param box where the chip goes
+     * @param name the overlay's name
+     */
+    static void paintChip(Graphics2D g, Rectangle2D box, String name) {
+        panel(g, box);
+        g.setFont(BOX_BOLD_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(Theme.TEXT);
+        g.drawString(name, (float) (box.getX() + 10), (float) (box.getCenterY() + fm.getAscent() / 2.0 - 2));
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, box.getCenterY(), false, Theme.TEXT_MUTED);
     }
 
     /**
@@ -453,7 +514,7 @@ final class MapPainter {
         for (MapStyle.LegendItem item : items) {
             w = Math.max(w, fm.stringWidth(item.text()));
         }
-        return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26, (items.size() + 1) * LEGEND_ROW + 12);
+        return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26 + ARROW_SPACE, (items.size() + 1) * LEGEND_ROW + 12);
     }
 
     /** The legend of colours and symbols (FR-54). */
@@ -464,6 +525,7 @@ final class MapPainter {
         double x = box.getX() + 10;
         double y = box.getY() + 6 + LEGEND_ROW - 4;
         g.drawString("Legend", (float) x, (float) y);
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, y - 4, true, Theme.TEXT_MUTED);
         g.setFont(BOX_FONT);
         for (MapStyle.LegendItem item : items) {
             y += LEGEND_ROW;
@@ -577,10 +639,12 @@ final class MapPainter {
     static void paintReadout(Graphics2D g, Rectangle2D box, String text) {
         panel(g, box);
         g.setFont(BOX_FONT);
-        FontMetrics fm = g.getFontMetrics();
         g.setColor(Theme.TEXT);
-        g.drawString(text, (float) (box.getCenterX() - fm.stringWidth(text) / 2.0),
+        FontMetrics fm = g.getFontMetrics();
+        double textArea = box.getWidth() - ARROW_SPACE;
+        g.drawString(text, (float) (box.getX() + (textArea - fm.stringWidth(text)) / 2.0),
                 (float) (box.getCenterY() + fm.getAscent() / 2.0 - 2));
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 2, box.getCenterY(), true, Theme.TEXT_MUTED);
     }
 
     /** @return the height of the details card of a vessel */
@@ -597,6 +661,7 @@ final class MapPainter {
         g.setFont(CARD_TITLE_FONT);
         g.setColor(Theme.TEXT);
         g.drawString(vessel.code() + "  " + vessel.name(), (float) x, (float) y);
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 6, y - 5, true, Theme.TEXT_MUTED);
         y += 18;
         g.setColor(MapStyle.vessel(vessel.state()));
         g.fill(new Ellipse2D.Double(x, y - 8, 8, 8));
