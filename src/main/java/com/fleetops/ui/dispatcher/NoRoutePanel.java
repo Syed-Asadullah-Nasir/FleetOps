@@ -209,6 +209,13 @@ public class NoRoutePanel extends JPanel {
         assistanceLabel.setVisible(noFuelOption);
         Situation situation = result == null ? null : result.situation();
         styleFor(situation == Situation.AT_DESTINATION);
+        boolean anyOption = result != null && !result.options().isEmpty();
+        if (situation != Situation.AT_DESTINATION && optionRows.size() >= 5) {
+            // the heading, the table and the reason only when there are options to choose from
+            optionRows.get(2).setVisible(anyOption || result == null);
+            optionRows.get(3).setVisible(anyOption || result == null);
+            optionRows.get(4).setVisible(anyOption);
+        }
         exitButton.setVisible(situation == Situation.EXIT_ROUTE_EXISTS);
         recalculateButton.setVisible(situation == Situation.ROUTE_EXISTS);
         confirmButton.setVisible(result != null && !result.options().isEmpty());
