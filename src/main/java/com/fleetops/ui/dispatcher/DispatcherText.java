@@ -1,0 +1,377 @@
+package com.fleetops.ui.dispatcher;
+
+import com.fleetops.domain.enums.AlertSeverity;
+import com.fleetops.domain.enums.RouteStatus;
+import com.fleetops.domain.enums.VoyageStatus;
+import com.fleetops.domain.model.Alert;
+import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.Port;
+import com.fleetops.domain.model.Vessel;
+import com.fleetops.domain.model.Voyage;
+import com.fleetops.exception.ValidationException;
+import com.fleetops.service.fleet.MapSnapshot.VesselState;
+import com.fleetops.service.voyage.DiversionCategory;
+import com.fleetops.service.voyage.DiversionOption;
+import com.fleetops.service.voyage.FuelCheck;
+import com.fleetops.ui.map.MapFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+/**
+ * The texts of the Dispatcher screen: voyage titles, distances, arrival times, fuel checks (FR-37),
+ * diversion options (FR-27, FR-28, FR-79), the clock state (FR-57) and alert lines. It only formats what
+ * the services returned and reads the typed departure time; it decides nothing (no Swing, unit-tested).
+ */
+public final class DispatcherText {
+
+    /** How a departure time is typed and shown, for example {@code 2026-12-01 08:00}. */
+    public static final String DEPARTURE_PATTERN = "yyyy-MM-dd HH:mm";
+
+    /** Shown where a value does not exist, for example the arrival time of a voyage without a route. */
+    public static final String NOT_AVAILABLE = "not available";
+
+    private static final DateTimeFormatter DEPARTURE = DateTimeFormatter.ofPattern(DEPARTURE_PATTERN, Locale.ROOT);
+    private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd MMM, HH:mm", Locale.ENGLISH);
+
+    private DispatcherText() {
+    }
+
+    /**
+     * Reads a typed departure time.
+     *
+     * @param text for example {@code 2026-12-01 08:00}
+     * @return the time
+     * @throws ValidationException if the text is empty or not in that form, with a message that shows the form
+     */
+    public static LocalDateTime parseDeparture(String text) {
+        if (text == null || text.isBlank()) {
+            throw new ValidationException("departureTime", "Please enter the departure time, for example 2026-12-01 08:00.");
+        }
+        try {
+            return LocalDateTime.parse(text.trim(), DEPARTURE);
+        } catch (DateTimeParseException e) {
+            throw new ValidationException("departureTime",
+                    "Please enter the departure time as year-month-day and hours:minutes, for example 2026-12-01 08:00.");
+        }
+    }
+
+    /**
+     * Formats a time for the departure field.
+     *
+     * @param time the time
+     * @return for example {@code 2026-12-01 08:00}
+     */
+    public static String departure(LocalDateTime time) {
+        return time == null ? "" : DEPARTURE.format(time);
+    }
+
+    /**
+     * Formats a date and time for reading.
+     *
+     * @param time the time, or {@code null}
+     * @return for example {@code 01 Dec 2026, 08:00}, or {@value #NOT_AVAILABLE}
+     */
+    public static String dateTime(LocalDateTime time) {
+        return time == null ? NOT_AVAILABLE : SHOWN.format(time);
+    }
+
+    /**
+     * Formats a time in a list.
+     *
+     * @param time the time, or {@code null}
+     * @return for example {@code 01 Dec, 08:00}, or an empty text
+     */
+    public static String shortTime(LocalDateTime time) {
+        return time == null ? "" : TIME.format(time);
+    }
+
+    /**
+     * Names a vessel in lists.
+     *
+     * @param vessel the vessel, or {@code null}
+     * @return for example {@code MV-3 Cygnus}
+     */
+    public static String vessel(Vessel vessel) {
+        return vessel == null ? "-" : vessel.getCode() + " " + vessel.getName();
+    }
+
+    /**
+     * Names a vessel in the vessel choice, with its cargo as in the mockup.
+     *
+     * @param vessel the vessel
+     * @return for example {@code MV-3 Cygnus (LNG)}
+     */
+    public static String vesselChoice(Vessel vessel) {
+        return vessel(vessel) + " (" + vessel.getCargoType() + ")";
+    }
+
+    /**
+     * Names where a voyage starts.
+     *
+     * @param voyage the voyage
+     * @return the origin port, or "Current position" with the position the route started from
+     */
+    public static String origin(Voyage voyage) {
+        if (voyage.getOrigin() != null) {
+            return voyage.getOrigin().getName();
+        }
+        GeoPoint from = voyage.getOriginPoint();
+        return from == null ? "Current position" : "Current position " + MapFormat.position(from);
+    }
+
+    /**
+     * Gives a voyage a short title.
+     *
+     * @param voyage the voyage
+     * @return for example {@code V-12 · MV-3 Cygnus: Doha → Muscat}
+     */
+    public static String title(Voyage voyage) {
+        String destination = voyage.getDestination() == null ? "-" : voyage.getDestination().getName();
+        return "V-" + voyage.getVoyageId() + " · " + vessel(voyage.getVessel()) + ": " + origin(voyage) + " → " + destination;
+    }
+
+    /**
+     * Describes the status of a voyage, with its route status when that matters (FR-31).
+     *
+     * @param voyage the voyage
+     * @return for example {@code Held · no route} or {@code In transit · overridden}
+     */
+    public static String status(Voyage voyage) {
+        String status = MapFormat.words(voyage.getStatus());
+        RouteStatus route = voyage.getRouteStatus();
+        if (route == RouteStatus.NO_ROUTE) {
+            return status + " · no route";
+        }
+        if (route == RouteStatus.OVERRIDDEN) {
+            return status + " · overridden";
+        }
+        return status;
+    }
+
+    /**
+     * Tells whether a voyage is finished, so its actions are hidden. The services still refuse every action
+     * on a finished voyage (NFR-11).
+     *
+     * @param voyage the voyage
+     * @return {@code true} for Completed and Cancelled
+     */
+    public static boolean finished(Voyage voyage) {
+        return voyage.getStatus() == VoyageStatus.COMPLETED || voyage.getStatus() == VoyageStatus.CANCELLED;
+    }
+
+    /**
+     * Formats the distance of a voyage.
+     *
+     * @param voyage the voyage
+     * @return for example {@code 322 NM}, or {@value #NOT_AVAILABLE} without a route
+     */
+    public static String distance(Voyage voyage) {
+        Double nm = voyage.getDistanceNm();
+        return voyage.getRouteStatus() == RouteStatus.NO_ROUTE || nm == null ? NOT_AVAILABLE : MapFormat.distance(nm);
+    }
+
+    /**
+     * Formats the estimated arrival of a voyage (FR-25).
+     *
+     * @param voyage the voyage
+     * @return the time, or {@value #NOT_AVAILABLE} without a route
+     */
+    public static String eta(Voyage voyage) {
+        return voyage.getRouteStatus() == RouteStatus.NO_ROUTE ? NOT_AVAILABLE : dateTime(voyage.getEta());
+    }
+
+    /**
+     * Describes the fuel check stored with a voyage (FR-34, FR-35, FR-37).
+     *
+     * @param voyage the voyage
+     * @return for example {@code 57 t needed: enough with the reserve} or {@code 900 t needed: 120 t short}
+     */
+    public static String fuelCheck(Voyage voyage) {
+        if (voyage.getRouteStatus() == RouteStatus.NO_ROUTE || voyage.getEstFuelT() == null) {
+            return NOT_AVAILABLE;
+        }
+        String needed = MapFormat.fuel(voyage.getEstFuelT()) + " needed";
+        if (Boolean.FALSE.equals(voyage.getFuelSufficient())) {
+            double shortfall = voyage.getFuelShortfallT() == null ? 0 : voyage.getFuelShortfallT();
+            return needed + ": not enough fuel, " + MapFormat.fuel(shortfall) + " short";
+        }
+        return needed + ": enough fuel on board with the reserve";
+    }
+
+    /**
+     * Tells whether the stored fuel check failed (FR-35), so the screen can show it in the warning colour.
+     *
+     * @param voyage the voyage
+     * @return {@code true} if the voyage has a route and the fuel is not sufficient
+     */
+    public static boolean fuelShort(Voyage voyage) {
+        return voyage.getRouteStatus() != RouteStatus.NO_ROUTE && Boolean.FALSE.equals(voyage.getFuelSufficient());
+    }
+
+    /**
+     * Names the category of a diversion option. "Needs override" is shown as Dangerous, because the route
+     * enters an active restricted area or the fuel cannot reach it (FR-29, FR-79).
+     *
+     * @param category the category
+     * @return {@code Recommended}, {@code Available}, {@code Dangerous} or {@code Hold}
+     */
+    public static String category(DiversionCategory category) {
+        return switch (category) {
+            case RECOMMENDED -> "Recommended";
+            case AVAILABLE -> "Available";
+            case NEEDS_OVERRIDE -> "Dangerous";
+            case HOLD -> "Hold";
+        };
+    }
+
+    /**
+     * Names what a diversion option does.
+     *
+     * @param option the option
+     * @return for example {@code Divert to Doha}, {@code Exit the area and hold}, {@code Hold position}
+     */
+    public static String option(DiversionOption option) {
+        return switch (option.kind()) {
+            case PORT -> "Divert to " + option.port().getName();
+            case EXIT_AND_HOLD -> "Exit the area and hold";
+            case HOLD_HERE -> "Hold position";
+        };
+    }
+
+    /**
+     * Formats the fuel needed for an option.
+     *
+     * @param fuel the fuel check of the option
+     * @return for example {@code 57 t}
+     */
+    public static String fuelNeeded(FuelCheck fuel) {
+        return MapFormat.fuel(fuel.estimateT());
+    }
+
+    /**
+     * Compares the fuel needed for an option with the fuel on board and the reserve (FR-34, FR-79).
+     *
+     * @param fuel the fuel check of the option
+     * @return for example {@code OK (7,200 t on board, 500 t reserve)} or {@code 120 t short (...)}
+     */
+    public static String fuelVerdict(FuelCheck fuel) {
+        String detail = " (" + MapFormat.fuel(fuel.onBoardT()) + " on board, " + MapFormat.fuel(fuel.reserveT()) + " reserve)";
+        return fuel.isSufficient() ? "OK" + detail : MapFormat.fuel(fuel.shortfallT()) + " short" + detail;
+    }
+
+    /**
+     * Formats the fuel range of a vessel for the options (rule 7 of the diversion recommendation).
+     *
+     * @param rangeNm the distance the fuel above the reserve lasts
+     * @return for example {@code Fuel range: 7,100 NM with the fuel above the reserve.}
+     */
+    public static String fuelRange(double rangeNm) {
+        return String.format(Locale.ROOT, "Fuel range: %,d NM with the fuel above the reserve.", Math.round(Math.max(0, rangeNm)));
+    }
+
+    /**
+     * Describes the clock (FR-57, FR-87).
+     *
+     * @param running whether it runs
+     * @param speed simulated seconds per real second
+     * @return for example {@code Running at 600× (1 s = 10 min)} or {@code Paused (600×)}
+     */
+    public static String clock(boolean running, double speed) {
+        String factor = String.format(Locale.ROOT, "%d×", Math.round(speed));
+        return running ? "Running at " + factor + " (" + speedMeaning(speed) + ")" : "Paused (" + factor + ")";
+    }
+
+    /**
+     * Explains a clock speed in words.
+     *
+     * @param speed simulated seconds per real second
+     * @return for example {@code 1 s = 10 min}, {@code 1 s = 1 h} or {@code 1 s = 30 s}
+     */
+    public static String speedMeaning(double speed) {
+        long seconds = Math.round(speed);
+        if (seconds >= 3600 && seconds % 3600 == 0) {
+            return "1 s = " + seconds / 3600 + " h";
+        }
+        if (seconds >= 60 && seconds % 60 == 0) {
+            return "1 s = " + seconds / 60 + " min";
+        }
+        return "1 s = " + seconds + " s";
+    }
+
+    /**
+     * Names the colour state of a vessel as in the map legend (FR-54).
+     *
+     * @param state the state
+     * @return for example {@code Route blocked}
+     */
+    public static String state(VesselState state) {
+        return switch (state) {
+            case NORMAL -> "Normal";
+            case LOW_FUEL -> "Low fuel";
+            case ROUTE_BLOCKED -> "Route blocked";
+            case HELP_REQUESTED -> "Help requested";
+        };
+    }
+
+    /**
+     * Names the severity of an alert in capitals, as in the mockup.
+     *
+     * @param severity the severity
+     * @return for example {@code CRITICAL}
+     */
+    public static String severity(AlertSeverity severity) {
+        return severity == null ? "" : severity.name();
+    }
+
+    /**
+     * Gives an alert a short headline for the dashboard list (FR-41, FR-43).
+     *
+     * @param alert the alert
+     * @return for example {@code No route – MV-3 Cygnus}
+     */
+    public static String alertHeadline(Alert alert) {
+        String type = MapFormat.words(alert.getType());
+        return alert.getVessel() == null ? type : type + " – " + vessel(alert.getVessel());
+    }
+
+    /**
+     * Describes the voyages offered for a recalculation (FR-73).
+     *
+     * @param voyages the voyages from {@code voyagesToRecheck}, not empty
+     * @return a sentence for the banner
+     */
+    public static String recheck(Collection<Voyage> voyages) {
+        String list = voyages.stream()
+                .sorted(Comparator.comparingInt(Voyage::getVoyageId))
+                .map(v -> "V-" + v.getVoyageId() + " " + v.getVessel().getCode() + " (" + status(v) + ")")
+                .collect(Collectors.joining(", "));
+        String count = voyages.size() == 1 ? "1 voyage is" : voyages.size() + " voyages are";
+        return count + " held or without a route: " + list + ". If a restricted area was deactivated or deleted, "
+                + "a route may be possible now.";
+    }
+
+    /**
+     * Finds the port nearest to a point clicked on the map, so origin and destination are chosen by
+     * clicking (FR-23) and never typed.
+     *
+     * @param ports the ports to choose from
+     * @param point the clicked point
+     * @return the nearest port, or {@code null} if there is none
+     */
+    public static Port nearestPort(List<Port> ports, GeoPoint point) {
+        if (point == null) {
+            return null;
+        }
+        return ports.stream()
+                .filter(p -> p.getLocation() != null)
+                .min(Comparator.comparingDouble(p -> p.getLocation().distanceNmTo(point)))
+                .orElse(null);
+    }
+}
