@@ -558,16 +558,19 @@ public class VoyageService implements FleetEventListener {
      * there (FR-27, FR-68, FR-73): the "exit and hold" option of {@link #recommendDiversion(int)}. The route
      * becomes the exit leg alone and the route status stays No route, because the destination still cannot
      * be reached; the clock holds the voyage when the vessel reaches the safe point. A held voyage continues
-     * for the exit leg. If the fuel on board plus the reserve does not cover the exit leg, a written reason is
-     * needed (FR-79), which is kept in the history with the Dispatcher and the time.
+     * for the exit leg. A voyage that has not started yet and was planned from the vessel's current position
+     * is started for the exit leg only: it becomes In transit and the vessel On voyage, so the clock moves it to
+     * the safe point and holds it there. If the fuel on board plus the reserve does not cover the exit leg, a
+     * written reason is needed (FR-79), which is kept in the history with the Dispatcher and the time.
      *
      * @param voyageId the voyage
      * @param overrideReason why the Dispatcher accepts an exit leg the fuel cannot cover; {@code null} or
      *        blank otherwise, and ignored when the fuel is sufficient
      * @return the saved voyage
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
-     * @throws ValidationException if the voyage does not exist, is finished or has not started, the vessel
-     *         is not inside an active restricted area, or the fuel is not sufficient and no reason was given
+     * @throws ValidationException if the voyage does not exist or is finished, has not started and was planned
+     *         from a port, the vessel is not inside an active restricted area, or the fuel is not sufficient and
+     *         no reason was given
      * @throws NoRouteAvailableException if there is no safe water to exit to
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
@@ -578,9 +581,10 @@ public class VoyageService implements FleetEventListener {
             Voyage voyage = loadVoyage(voyageId);
             requireUnfinished(voyage);
             Vessel vessel = voyage.getVessel();
-            if (!started(voyage)) {
-                throw new ValidationException("status",
-                        "This voyage has not started, so the vessel is not at sea. Please hold or divert it instead.");
+            boolean wasStarted = started(voyage);
+            if (!wasStarted && voyage.getOrigin() != null) {
+                throw new ValidationException("status", "This voyage has not started and departs from "
+                        + voyage.getOrigin().getName() + ", not from the vessel's position. Please hold or divert it instead.");
             }
             RouteResult leg = routing.calculateExit(vessel, null);
             if (leg.getPoints().size() < 2) {
@@ -599,7 +603,11 @@ public class VoyageService implements FleetEventListener {
             voyage.setRouteMessage(String.format(Locale.ROOT,
                     "Exit leg of %.1f NM to the nearest safe point; the vessel holds there until a restricted area changes.",
                     leg.getDistanceNm()));
-            resumeIfHeld(voyage);
+            if (wasStarted) {
+                resumeIfHeld(voyage);
+            } else {
+                startForTheExitLeg(voyage, dispatcher);
+            }
             addEvent(voyage, dispatcher, VoyageEventType.EXIT_ROUTE, "Exit and hold at the nearest safe point");
             if (!check.isSufficient()) {
                 addEvent(voyage, dispatcher, VoyageEventType.OVERRIDDEN, reason);
@@ -927,6 +935,20 @@ public class VoyageService implements FleetEventListener {
         voyage.setRouteMessage("Overridden: " + reason);
         addEvent(voyage, dispatcher, VoyageEventType.OVERRIDDEN, reason);
         audit.record(dispatcher, AuditEntityType.VOYAGE, voyage.getVoyageId(), "OVERRIDE", before.name(), RouteStatus.OVERRIDDEN.name());
+    }
+
+    /**
+     * Starts a voyage that had not started yet for its exit leg only (exit and hold before the start): the voyage
+     * becomes In transit and the vessel On voyage, unless it is under assistance.
+     */
+    private void startForTheExitLeg(Voyage voyage, User dispatcher) {
+        voyage.setStatus(VoyageStatus.IN_TRANSIT);
+        Vessel vessel = voyage.getVessel();
+        if (vessel.getStatus() != VesselStatus.UNDER_ASSISTANCE) {
+            vessel.setStatus(VesselStatus.ON_VOYAGE);
+            vessels.save(vessel);
+        }
+        addEvent(voyage, dispatcher, VoyageEventType.STARTED, "Started for the exit leg only");
     }
 
     /**
