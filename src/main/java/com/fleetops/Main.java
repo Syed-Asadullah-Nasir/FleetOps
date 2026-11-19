@@ -1,12 +1,13 @@
 package com.fleetops;
 
-import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
 import com.fleetops.ui.admin.AdminPanel;
 import com.fleetops.ui.admin.AdminServices;
 import com.fleetops.ui.common.Background;
 import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.dispatcher.DispatcherDashboard;
+import com.fleetops.ui.dispatcher.DispatcherServices;
 import com.fleetops.ui.frame.FirstAdministratorDialog;
 import com.fleetops.ui.frame.LoginFrame;
 import com.fleetops.ui.frame.MainFrame;
@@ -118,19 +119,29 @@ public final class Main {
     }
 
     /**
-     * The screens of the roles: the Administrator screen for Administrators, the welcome page for the roles
-     * whose screens come later (rows 19 and 20). The screens get services, never the context itself.
+     * The screens of the roles: the Administrator screen for Administrators, the Dispatcher screen for
+     * Dispatchers, the welcome page for Vessel Operators until their screen comes (row 20). The screens get
+     * services, never the context itself.
      */
     static RoleViews roleViews(AppContext app) {
         RoleViews placeholders = RoleViews.placeholders();
-        return (role, user) -> role == Role.ADMINISTRATOR ? new AdminPanel(adminServices(app))
-                : placeholders.create(role, user);
+        return (role, user) -> switch (role) {
+            case ADMINISTRATOR -> new AdminPanel(adminServices(app));
+            case DISPATCHER -> new DispatcherDashboard(dispatcherServices(app));
+            default -> placeholders.create(role, user);
+        };
     }
 
     /** Hands the Administrator screen the services it uses. */
     static AdminServices adminServices(AppContext app) {
         return new AdminServices(app.users(), app.vessels(), app.ports(), app.imports(), app.areas(), app.alerts(),
                 app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events());
+    }
+
+    /** Hands the Dispatcher screen the services it uses. */
+    static DispatcherServices dispatcherServices(AppContext app) {
+        return new DispatcherServices(app.voyages(), app.vessels(), app.ports(), app.alerts(), app.simulation(),
+                app.map(), app.reports(), app.events());
     }
 
     private static void logout(MainFrame main) {
