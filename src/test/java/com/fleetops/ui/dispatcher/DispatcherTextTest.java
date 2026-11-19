@@ -20,6 +20,7 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.service.voyage.DiversionCategory;
 import com.fleetops.service.voyage.DiversionOption;
+import com.fleetops.service.voyage.DiversionRecommendation;
 import com.fleetops.service.voyage.FuelCheck;
 import com.fleetops.strategy.route.RouteResult;
 import java.time.LocalDateTime;
@@ -183,5 +184,38 @@ class DispatcherTextTest {
         assertSame(DOHA, DispatcherText.nearestPort(List.of(DOHA, MUSCAT), new GeoPoint(25.0, 52.0)));
         assertNull(DispatcherText.nearestPort(List.of(), new GeoPoint(25.0, 52.0)));
         assertNull(DispatcherText.nearestPort(List.of(DOHA), null));
+    }
+
+    private static DiversionOption option(DiversionCategory category, DiversionOption.Kind kind, Port port, FuelCheck fuel) {
+        RouteResult route = RouteResult.of(List.of(new GeoPoint(25.7, 53.0), DOHA.getLocation()), 0);
+        return new DiversionOption(category, kind, port, route, 0, fuel, false, "reason");
+    }
+
+    @Test
+    void theAssistanceAdviceIsGivenOnlyWhenNoMoveIsWithinTheFuelRange() {
+        FuelCheck enough = new FuelCheck(57, 500, 7200);
+        FuelCheck tooLittle = new FuelCheck(900, 500, 1000);
+        DiversionOption hold = option(DiversionCategory.RECOMMENDED, DiversionOption.Kind.HOLD_HERE, null, enough);
+        DiversionOption farPort = option(DiversionCategory.NEEDS_OVERRIDE, DiversionOption.Kind.PORT, DOHA, tooLittle);
+        DiversionOption nearPort = option(DiversionCategory.AVAILABLE, DiversionOption.Kind.PORT, MUSCAT, enough);
+
+        assertTrue(DispatcherText.noOptionWithinFuelRange(new DiversionRecommendation(
+                DiversionRecommendation.Situation.OUTSIDE_BLOCKED, List.of(hold, farPort), 30, "m")));
+        assertFalse(DispatcherText.noOptionWithinFuelRange(new DiversionRecommendation(
+                DiversionRecommendation.Situation.OUTSIDE_BLOCKED, List.of(farPort, nearPort, hold), 3000, "m")));
+        assertFalse(DispatcherText.noOptionWithinFuelRange(new DiversionRecommendation(
+                DiversionRecommendation.Situation.NOTHING_REACHABLE, List.of(hold), 0, "m")));
+    }
+
+    @Test
+    void aRecalculationSaysWhetherARouteWasFound() {
+        Voyage found = voyage(RouteStatus.ROUTED);
+        assertEquals("V-12 MV-3: route found (322 NM), planned.", DispatcherText.recalculated(found));
+
+        Voyage held = voyage(RouteStatus.NO_ROUTE);
+        held.setStatus(VoyageStatus.HELD);
+        held.setRouteMessage("Blocked by an active restricted area: Red Zone.");
+        assertEquals("V-12 MV-3: still no route, stays held. Blocked by an active restricted area: Red Zone.",
+                DispatcherText.recalculated(held));
     }
 }

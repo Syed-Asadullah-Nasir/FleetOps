@@ -12,6 +12,7 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.service.voyage.DiversionCategory;
 import com.fleetops.service.voyage.DiversionOption;
+import com.fleetops.service.voyage.DiversionRecommendation;
 import com.fleetops.service.voyage.FuelCheck;
 import com.fleetops.ui.map.MapFormat;
 import java.time.LocalDateTime;
@@ -35,6 +36,10 @@ public final class DispatcherText {
 
     /** Shown where a value does not exist, for example the arrival time of a voyage without a route. */
     public static final String NOT_AVAILABLE = "not available";
+
+    /** The advice when no option is within the fuel range (rule 7 of the diversion recommendation). */
+    public static final String ASK_FOR_ASSISTANCE = "No option is within the fuel range. Hold position and ask the Vessel "
+            + "Operator to request assistance (refuelling).";
 
     private static final DateTimeFormatter DEPARTURE = DateTimeFormatter.ofPattern(DEPARTURE_PATTERN, Locale.ROOT);
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH);
@@ -274,6 +279,37 @@ public final class DispatcherText {
      */
     public static String fuelRange(double rangeNm) {
         return String.format(Locale.ROOT, "Fuel range: %,d NM with the fuel above the reserve.", Math.round(Math.max(0, rangeNm)));
+    }
+
+    /**
+     * Tells whether a recommendation offers options to move but none of them is within the fuel range, so the
+     * Dispatcher is advised to ask the Vessel Operator to request assistance (rule 7).
+     *
+     * @param recommendation the recommendation from the service
+     * @return {@code true} if there is at least one option other than holding here and none is within range
+     */
+    public static boolean noOptionWithinFuelRange(DiversionRecommendation recommendation) {
+        List<DiversionOption> moves = recommendation.options().stream()
+                .filter(o -> o.kind() != DiversionOption.Kind.HOLD_HERE)
+                .toList();
+        return !moves.isEmpty() && moves.stream().noneMatch(DiversionOption::withinFuelRange);
+    }
+
+    /**
+     * Describes the result of a recalculation (FR-30, FR-73).
+     *
+     * @param voyage the voyage returned by the recalculation
+     * @return for example {@code V-12 MV-3: route found (322 NM).} or {@code V-12 MV-3: still no route. <cause>}
+     */
+    public static String recalculated(Voyage voyage) {
+        String name = "V-" + voyage.getVoyageId() + " " + voyage.getVessel().getCode();
+        if (voyage.getRouteStatus() == RouteStatus.NO_ROUTE) {
+            String cause = voyage.getRouteMessage();
+            return name + ": still no route" + (voyage.getStatus() == VoyageStatus.HELD ? ", stays held" : "") + "."
+                    + (cause == null || cause.isBlank() ? "" : " " + cause.trim());
+        }
+        return name + ": route found (" + distance(voyage) + ")" + (voyage.getStatus() == VoyageStatus.HELD ? "" : ", "
+                + MapFormat.words(voyage.getStatus()).toLowerCase(Locale.ROOT)) + ".";
     }
 
     /**
