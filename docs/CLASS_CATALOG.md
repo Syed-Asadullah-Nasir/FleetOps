@@ -377,11 +377,11 @@ How an option is offered, in `service.voyage`.
 
 ## DiversionOption
 
-One option for a voyage without a route; a record in `service.voyage`, with the nested enum `Kind` = `PORT`, `EXIT_AND_HOLD`, `HOLD_HERE`.
+One option for a voyage without a route; a record in `service.voyage`, with the nested enum `Kind` = `PORT`, `EXIT_AND_HOLD`, `HOLD_HERE`, and, added on PR #23 (approved extension of FR-90), `STAY_AT_PORT` (a vessel at a port stays instead of holding position), `REQUEST_EXIT_ROUTE` (FR-68, never recommended) and `PROCEED_THROUGH` (the Dispatcher override of FR-29 along the route with least distance inside the zones, never recommended). Only `EXIT_AND_HOLD` and `HOLD_HERE` have no port; the other kinds name one (the port to divert to, the port to stay at, or the destination).
 
 - `-category: DiversionCategory`
 - `-kind: Kind`
-- `-port: Port` (null for the two hold kinds)
+- `-port: Port` (null for `EXIT_AND_HOLD` and `HOLD_HERE`)
 - `-route: RouteResult`
 - `-insideZonesNm: double`
 - `-fuel: FuelCheck`
@@ -676,7 +676,21 @@ Decides which names the map shows at the current zoom (no Swing, unit-tested). E
 - `+minScale(kind: MapLabel.Kind): double` (static)
 - `+priority(kind: MapLabel.Kind): int` (static)
 - `+choose(candidates: List<Candidate<K>>, obstacles: List<Box>, scale: double, screen: Box): List<Candidate<K>>` (static)
-- nested records `Box(x, y, width, height)` and `Candidate<K>(key, kind, box, forced)`
+- `+placeAlways(names: List<Alternatives<K>>, obstacles: List<Box>, screen: Box): List<Candidate<K>>` (static, PR #23: for names that are never dropped, such as port names; each takes the first alternative box that covers nothing and lies inside the screen, else the one that covers least)
+- nested records `Box(x, y, width, height)`, `Candidate<K>(key, kind, box, forced)` and `Alternatives<K>(key, kind, options)`
+
+## ChipLayout
+
+In `ui.map` (PR #23, no Swing, unit-tested). Places the zone label chips (FR-22) one after another so that none covers another chip or a fixed part of the map (legend, cursor readout, scale bar and north arrow, the chips of the top-left stack, the vessel card) and every chip stays inside the map. A chip is never dropped: with no free spot it takes the place that covers least.
+
+- `+GAP: double = 4`
+- `+place(desired: List<Box>, fixed: List<Box>, area: Box): List<Box>` (static)
+
+## MinExposureRouter
+
+In `strategy.route` (PR #23). The route that crosses the active zones as little as possible: a Dijkstra over the nodes and zone corners (`RouteGeometry.exposureNodes`) with the cost (NM inside zones, total NM) compared in that order, so the fewest NM inside wins and the shortest decides ties. Edges are allowed wherever the line stays in water. Not a `RouteStrategy`, because the route may cross a zone.
+
+- `+findRoute(from: GeoPoint, to: GeoPoint, area: NavigableArea, zones: List<RestrictedArea>): RouteResult` (throws `NoRouteAvailableException` if a point is not in water or there is no path)
 
 ## LeastExposureRouter
 
@@ -1107,7 +1121,10 @@ Package-private helper in `strategy.route` that holds the JTS geometry.
 - `~staysInWater(from: GeoPoint, to: GeoPoint): boolean`
 - `~nodes(): List<GeoPoint>`
 - `~exitCandidates(point: GeoPoint): List<GeoPoint>`
-- `~exitPoints(point: GeoPoint): List<GeoPoint>` (the nearest safe point on each piece of the zone edge, for `LeastExposureRouter`)
+- `~exitPoints(point: GeoPoint): List<GeoPoint>` (the nearest safe point on each piece of the zone edge, and `bestExitPoint`, for `LeastExposureRouter`)
+- `~bestExitPoint(point: GeoPoint): GeoPoint` (PR #23: the point outside every zone, in any direction, with the least distance inside the zones from the point, then the shortest; the candidates are the exit candidates and a densified rim of the blocked region, kept when the leg stays in water)
+- `~insideNm(from: GeoPoint, to: GeoPoint): double`
+- `~exposureNodes(): List<GeoPoint>` (the nodes plus the corners of the blocked region that lie in water, for `MinExposureRouter`)
 
 ## RouteGraph
 
@@ -1165,6 +1182,7 @@ A position just outside the navigable water but within the FR-14 tolerance is mo
 - `+calculateExit(vessel: Vessel, destination: Port): RouteResult`
 - `+calculateExitFrom(from: GeoPoint, destination: Port): RouteResult` (destination null = exit leg only)
 - `+calculateLeastExposure(from: GeoPoint, destination: Port): RouteResult` (may cross a zone; see `LeastExposureRouter`)
+- `+calculateMinExposure(from: GeoPoint, destination: Port): RouteResult` (PR #23: the better of `MinExposureRouter` and `calculateLeastExposure`, fewest NM inside zones first; used by "Proceed through" and the override `VoyageService.overrideRoute`)
 - `+insideZonesNm(route: RouteResult): double`
 - `+ENTRY_TOLERANCE_NM: double = 0.01`
 - `+entersActiveZone(route: RouteResult): boolean` (inside a zone after the exit leg: needs an override)
@@ -1621,6 +1639,10 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - LiveMapPanel -> MeasureModel «create»
 - LiveMapPanel -> MapHitTester «use»
 - LiveMapPanel -> LabelLayout «use»
+- LiveMapPanel -> ChipLayout «use»
+- RoutingService -> MinExposureRouter «create»
+- MinExposureRouter -> RouteGeometry «use»
+- MinExposureRouter -> RouteGraphBuilder «use»
 - LiveMapPanel -> MapSnapshotDiff «use»
 - LiveMapPanel -> MapLabels «use»
 - LiveMapPanel -> MapSnapshot «draws»

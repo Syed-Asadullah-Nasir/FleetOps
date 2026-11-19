@@ -986,6 +986,39 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 
 **Not in this change:** the port cluster from the user's reference picture (vessels fanned out around a port, at most six plus a "+N" list, one chip per port when zoomed out). It is a separate later task after row 19b.
 
+### Changes after testing, fourth round (on PR #23)
+
+**Standing rule from the user:** when a request contradicts the SRS, build it as an approved extension and record it here and in `CLAUDE.md` with the FR it extends or changes, instead of stopping to ask. The one exception is the FR-67 marker-colour decision above, where the SRS wins. `docs/SRS.md` is **not edited**; the SRS rows below say what they would become.
+
+**Diversion rules for a vessel inside a restricted area (FR-90, approved extension; they replace rules 3 to 7 of the table in "Diversion recommendation" for this case).** Found with MV-4 Dragon inside the Hormuz Red Zone: the table offered only "Exit the zone and hold outside" (59 NM, 29 NM inside) and "Hold position", and Bandar Abbas, 14.4 NM away and the better shelter, was missing.
+
+| # | Start | Options |
+|---|---|---|
+| A | Inside a zone, at sea | **No "Hold position"** (a vessel cannot hold inside a restricted area). Up to **five shelter ports** (all ports with a route, never the destination, never the port the vessel is at), always listed, also when an exit route to the destination exists; routed with the least-exposure router. **Exit the zone and hold outside**: the point outside every active zone, in any direction, with the least distance inside the zones, plus the 0.005 degree (about 0.3 NM) margin. **Request exit route to <destination>** (FR-68) when the exit route reaches it: listed with total NM, NM inside and fuel, **never recommended**. **Proceed through the restricted area to <destination>**: always listed, never recommended, shown as Dangerous (`NEEDS_OVERRIDE`) with its numbers and fuel check. |
+| B | Outside every zone, no route | As before: ports reachable without entering a zone, Hold position (last), plus the new **Proceed through** row. |
+| C | At a port (outside or inside a zone) | **"Stay at <port>"** replaces "Hold position" (`STAY_AT_PORT`, same action as the voyage's Hold, FR-30); never offered the port it is already at. |
+| D | Recommended | Among the shelter ports and exit and hold: the **least NM inside the zones**, ties by the shortest total NM, then the port. The first ranked option within the fuel range; if none, nothing is recommended and the message says "No option is within the fuel range of X NM", asks the Operator for assistance (refuelling); the options stay listed as `NEEDS_OVERRIDE`. |
+| E | Table order | Recommended first, then by NM inside zones, then total NM. Every row keeps its fuel estimate against fuel on board and the reserve. |
+
+*Which category does a shelter port inside a zone get (for example Bandar Abbas for MV-4)?* `RECOMMENDED` when it is the first ranked option within the fuel range (it is for MV-4: 14.4 NM against 28.4 NM to leave), otherwise `AVAILABLE`, or `NEEDS_OVERRIDE` ("Dangerous") when the fuel does not reach it. Its `overrideRequired` flag is set because the route stays inside an active zone (`entersActiveZone`), so confirming it needs a written reason (FR-29, audited), even though it is recommended. The reason text says "a port inside a restricted area".
+
+*SRS text that changes (extension FR-90):* FR-27 lists "hold position" as an option for a vessel without a route; for a vessel inside a zone at sea it is no longer offered (the voyage's own Hold button, FR-30, is unchanged). FR-29 describes the override route as a route ignoring the zones; it now follows the route that crosses the zones as little as possible.
+
+**The override route.** `VoyageService.overrideRoute` used to take the **shortest route ignoring the zones** (`calculateIgnoringZones`). It now takes `RoutingService.calculateMinExposure`: the route with the fewest NM inside active zones, then the shortest. "Proceed through the restricted area" confirms this same action (`overrideRoute` with a written reason, FR-29). Nothing changed for a route that crosses no zone.
+
+**The hold point was too far (bug, fixed).** MV-4's exit leg was 58.7 NM in total but only 28.6 NM inside the zone: the hold point lay about 30 NM past the zone edge. `ExitRouteStrategy.nearestSafePoint` took the first reachable of the per-piece nearest points and corners of the blocked region, not the point where the line first leaves the zone. It now uses `RouteGeometry.bestExitPoint` (candidates: the exit candidates and a densified rim at 0.02 degrees, kept when the leg stays in water; the least distance inside the zones, rounded to 0.1 NM, then the shortest). On the real data: 28.6 NM in total, 28.4 NM inside. This also changes the exit leg of FR-68 "Request exit route" (same bug).
+
+**New classes.** `MinExposureRouter` (strategy.route); `RoutingService.calculateMinExposure`; `RouteGeometry.insideNm`, `bestExitPoint`, `exposureNodes`; `DiversionOption.Kind` gains `STAY_AT_PORT`, `REQUEST_EXIT_ROUTE`, `PROCEED_THROUGH`. No tables changed.
+
+**Performance.** MV-4 on the TA data (10 ports, one zone): about 1.9 to 2.6 seconds on a cold JVM in the test, well under the 3 seconds of NFR-01 once the routing code is warm (the planner has routed before this screen opens); the test measures the second call.
+
+**Map drawing (shared `LiveMapPanel`, drawing only).**
+- A port is **always drawn** as a black square and its name, also with a vessel at it and inside a zone. Draw order: land, water, zones, routes, zone label chips, selected route, **ports and port names**, vessels, then the overlays (legend, readout, card). A port under a vessel has a larger square (15 px against 8 px) so it shows around the marker, and its name goes to the left of the marker, the vessel's name stays on the right.
+- A port name is **never dropped**: if its first place is taken it moves to another side of the port (new `LabelLayout.placeAlways`, tested).
+- Zone label chips are placed by the new pure `ChipLayout`: they never overlap each other, the legend (open or collapsed), the cursor readout, the scale bar, the north arrow or the chips of the top-left stack, and stay inside the map. Checked at the Dashboard size (1280 x 800) and the Voyages-tab size (900 x 520).
+- The legend and all panels are **opaque** (`MapStyle.PANEL` alpha 235 to 255) and are drawn after the zone labels.
+- Still not done: the port cluster (fan-out, "+N" list, zoomed-out chips); it comes after row 19b.
+
 ### Not in this row
 - Row 19b: the Alerts tab (filters, acknowledge and resolve with a comment, "please reload" on a stale copy; FR-41, FR-42, FR-81, FR-83), the Incidents tab (filters, respond, status, "Assign to me" with the assignee shown; FR-49, FR-50, FR-52), the FR-82 highlight of open help requests at login (with its known simplification), the chat (FR-48) and `DispatcherDashboard.respondToIncident`.
 - (Done on PR #23: the map now selects and centres a vessel when its voyage is selected.)
@@ -999,6 +1032,7 @@ The team decided to add these features, which the SRS does not ask for. `docs/SR
 | Extension | Status | Branch | Proposed SRS row |
 |---|---|---|---|
 | Diversion options for voyages without a route | Implemented, PR #21 (see the next section) | `feature/diversion-recommendation` | **FR-90**, below |
+| Diversion rules for a vessel inside a restricted area (no Hold position at sea inside a zone, Stay at port, shelter ports always, Request exit route, Proceed through, least-exposure override route) | Implemented on PR #23 (row 19a, "Changes after testing, fourth round") | `feature/ui-dispatcher-voyages` | **FR-90**, revised: changes the text of **FR-27** (hold position) and **FR-29** (override route) |
 | Refuelling ship | Planned, only after rows 18 to 21 | `feature/refuel-ship` | Not written yet; to be proposed and approved before the branch starts |
 | Measure tool on the map (straight-line distance, UI only; Dispatcher and Administrator screens, not the Vessel Operator) | Implemented on PR #23 (row 19a, "Changes after testing", item 5) | `feature/ui-dispatcher-voyages` | None: a UI aid, not a system function; no database, no audit |
 
