@@ -878,10 +878,26 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         if (box.intersects(legend)) {
             box = new Rectangle2D.Double(legend.getMaxX() + 8, y, w, h);
         }
-        if (box.getMaxX() > getWidth() - 170.0) {
+        if (box.getMaxX() > scaleAreaLeft()) {
             box = new Rectangle2D.Double(MapPainter.MARGIN, legend.getY() - h - 6, w, h);
         }
         return box;
+    }
+
+    /**
+     * The left edge of the scale bar and north arrow area: 170 px from the map's edge, or from the open vessel
+     * card's left side when the card reaches down to that area (see {@link #scaleRight}). Uses the card's open
+     * size directly, so it does not depend on the readout.
+     */
+    private double scaleAreaLeft() {
+        VesselMark selected = getSelectedVessel();
+        if (selected != null && overlays.isOpen(Overlay.VESSEL_CARD)) {
+            Rectangle2D open = cardBox(selected, true);
+            if (open.getMaxY() > getHeight() - 120.0) {
+                return open.getX() - 4 - 170.0;
+            }
+        }
+        return getWidth() - 170.0;
     }
 
     /**
