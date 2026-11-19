@@ -111,7 +111,8 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         setBackground(Theme.BACKGROUND);
         setBorder(new EmptyBorder(12, 12, 12, 12));
         list = new VoyageListPanel(voyages, events, this::voyageSelected);
-        detail = new VoyageDetailPanel(voyages, this::voyageChanged, this::startEditing);
+        detail = new VoyageDetailPanel(voyages, this::voyageChanged, this::startEditing,
+                vesselId -> MapFormat.location(host.map().getSnapshot().vessel(vesselId)));
 
         vesselCombo.setRenderer(new Renderer());
         originCombo.setRenderer(new Renderer());

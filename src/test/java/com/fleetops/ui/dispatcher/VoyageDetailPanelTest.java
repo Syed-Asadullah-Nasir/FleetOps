@@ -80,6 +80,18 @@ class VoyageDetailPanelTest {
     }
 
     @Test
+    void theDetailsSayWhereTheVesselIs() throws Exception {
+        VoyageDetailPanel[] panel = new VoyageDetailPanel[1];
+        SwingUtilities.invokeAndWait(() -> panel[0] = new VoyageDetailPanel(voyages, changed::set, edited::set,
+                vesselId -> vesselId == 3 ? "At port Bandar Abbas" : "At sea"));
+        Voyage voyage = voyage(12, vessel(3), VoyageStatus.PLANNED, RouteStatus.ROUTED);
+
+        SwingUtilities.invokeAndWait(() -> panel[0].show(voyage, null));
+
+        SwingUtilities.invokeAndWait(() -> assertEquals("At port Bandar Abbas", panel[0].locationText()));
+    }
+
+    @Test
     void editingHandsTheVoyageToTheForm() throws Exception {
         VoyageDetailPanel panel = create();
         Voyage voyage = voyage(12, vessel(3), VoyageStatus.PLANNED, RouteStatus.ROUTED);

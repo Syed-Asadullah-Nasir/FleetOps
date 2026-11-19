@@ -102,13 +102,14 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
 
         fleetModel = new RowTableModel<>(List.of(
                 new RowTableModel.Column<>("Vessel", v -> v.code() + " " + v.name()),
+                new RowTableModel.Column<>("Location", MapFormat::location),
                 new RowTableModel.Column<>("Destination", v -> v.destination() == null ? "-" : v.destination()),
                 new RowTableModel.Column<>("Fuel (t)", v -> MapFormat.fuel(v.fuelT())),
                 new RowTableModel.Column<>("Status", v -> MapFormat.words(v.status())),
                 new RowTableModel.Column<>("Condition", VesselMark::state)));
         fleetTable = new JTable(fleetModel);
-        fleetTable.getColumnModel().getColumn(4).setCellRenderer(new StateRenderer());
-        int[] widths = {150, 100, 80, 90, 120};
+        fleetTable.getColumnModel().getColumn(5).setCellRenderer(new StateRenderer());
+        int[] widths = {120, 140, 90, 70, 80, 110};
         for (int i = 0; i < widths.length; i++) {
             fleetTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }

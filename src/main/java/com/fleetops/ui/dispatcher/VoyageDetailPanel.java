@@ -11,6 +11,7 @@ import java.awt.GridLayout;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -36,6 +37,8 @@ public class VoyageDetailPanel extends JPanel {
     private final JLabel title = UiKit.subheading("No voyage selected");
     private final JLabel statusValue = new JLabel();
     private final JLabel routeValue = new JLabel();
+    private final JLabel locationValue = new JLabel();
+    private final transient IntFunction<String> locationOf;
     private final JLabel departureValue = new JLabel();
     private final JLabel distanceValue = new JLabel();
     private final JLabel etaValue = new JLabel();
@@ -61,7 +64,21 @@ public class VoyageDetailPanel extends JPanel {
      * @param onEdit receives the voyage the Dispatcher wants to edit in the form
      */
     public VoyageDetailPanel(VoyageService voyages, Consumer<Voyage> onChanged, Consumer<Voyage> onEdit) {
+        this(voyages, onChanged, onEdit, vesselId -> "-");
+    }
+
+    /**
+     * Creates the panel with the vessel's location. Called on the Swing thread.
+     *
+     * @param voyages the voyage service
+     * @param onChanged receives the voyage after an action changed it
+     * @param onEdit receives the voyage the Dispatcher wants to edit in the form
+     * @param locationOf says where a vessel is, by vessel id, for example "At port Bandar Abbas" (from the map)
+     */
+    public VoyageDetailPanel(VoyageService voyages, Consumer<Voyage> onChanged, Consumer<Voyage> onEdit,
+            IntFunction<String> locationOf) {
         super(new BorderLayout(0, 8));
+        this.locationOf = Objects.requireNonNull(locationOf, "locationOf");
         this.voyages = Objects.requireNonNull(voyages, "voyages");
         this.onChanged = Objects.requireNonNull(onChanged, "onChanged");
         this.onEdit = Objects.requireNonNull(onEdit, "onEdit");
@@ -73,6 +90,7 @@ public class VoyageDetailPanel extends JPanel {
         UiKit.Form form = new UiKit.Form()
                 .add("Status", statusValue)
                 .add("Route", routeValue)
+                .add("Vessel location", locationValue)
                 .add("Departure", departureValue)
                 .add("Distance", distanceValue)
                 .add("Estimated arrival", etaValue)
@@ -136,6 +154,7 @@ public class VoyageDetailPanel extends JPanel {
         statusValue.setForeground(shown.getRouteStatus() == RouteStatus.NO_ROUTE ? Theme.ERROR : Theme.TEXT);
         routeValue.setText(DispatcherText.origin(shown) + " → "
                 + (shown.getDestination() == null ? "-" : shown.getDestination().getName()));
+        locationValue.setText(locationOf.apply(shown.getVessel().getVesselId()));
         departureValue.setText(DispatcherText.dateTime(shown.getDepartureTime()));
         distanceValue.setText(DispatcherText.distance(shown));
         etaValue.setText(DispatcherText.eta(shown));
@@ -211,6 +230,11 @@ public class VoyageDetailPanel extends JPanel {
     /** @return the no-route box, for tests */
     NoRoutePanel noRoute() {
         return noRoute;
+    }
+
+    /** @return the vessel location shown, for tests */
+    String locationText() {
+        return locationValue.getText();
     }
 
     /** @return the message under the details, for tests */

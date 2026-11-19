@@ -38,6 +38,12 @@ class DashboardTabTest {
                 List.of());
     }
 
+    private static VesselMark atBandarAbbas(VesselMark v) {
+        MapSnapshot.PortMark port = new MapSnapshot.PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(26.62, 56.11));
+        return new VesselMark(v.vesselId(), v.code(), v.name(), port.location(), v.speedKnots(), v.heading(), v.fuelT(),
+                v.status(), v.state(), v.destinationPortId(), v.destination(), v.voyageStatus(), v.alerts(), port);
+    }
+
     private DashboardTab create() throws Exception {
         when(simulation.getSpeed()).thenReturn(SimulationService.DEFAULT_SPEED);
         DashboardTab[] tab = new DashboardTab[1];
@@ -52,7 +58,8 @@ class DashboardTabTest {
     void theFleetTableShowsEachVesselWithDestinationFuelAndStatus() throws Exception {
         DashboardTab tab = create();
         MapSnapshot snapshot = new MapSnapshot(List.of(), List.of(),
-                List.of(vessel(1, "Muscat", VesselState.ROUTE_BLOCKED), vessel(2, null, VesselState.NORMAL)), List.of(),
+                List.of(vessel(1, "Muscat", VesselState.ROUTE_BLOCKED), atBandarAbbas(vessel(2, null, VesselState.NORMAL))),
+                List.of(),
                 List.of());
 
         SwingUtilities.invokeAndWait(() -> tab.snapshotLoaded(snapshot));
@@ -60,11 +67,13 @@ class DashboardTabTest {
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(2, tab.fleetTable().getRowCount());
             assertEquals("MV-1 Vessel 1", tab.fleetTable().getValueAt(0, 0));
-            assertEquals("Muscat", tab.fleetTable().getValueAt(0, 1));
-            assertEquals("7,200 t", tab.fleetTable().getValueAt(0, 2));
-            assertEquals("On voyage", tab.fleetTable().getValueAt(0, 3));
-            assertEquals(VesselState.ROUTE_BLOCKED, tab.fleetTable().getValueAt(0, 4));
-            assertEquals("-", tab.fleetTable().getValueAt(1, 1));
+            assertEquals("At sea", tab.fleetTable().getValueAt(0, 1));
+            assertEquals("At port Bandar Abbas", tab.fleetTable().getValueAt(1, 1));
+            assertEquals("Muscat", tab.fleetTable().getValueAt(0, 2));
+            assertEquals("7,200 t", tab.fleetTable().getValueAt(0, 3));
+            assertEquals("On voyage", tab.fleetTable().getValueAt(0, 4));
+            assertEquals(VesselState.ROUTE_BLOCKED, tab.fleetTable().getValueAt(0, 5));
+            assertEquals("-", tab.fleetTable().getValueAt(1, 2));
         });
     }
 
