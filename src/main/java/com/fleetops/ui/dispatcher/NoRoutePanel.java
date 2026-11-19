@@ -87,7 +87,7 @@ public class NoRoutePanel extends JPanel {
                 new RowTableModel.Column<>("Check", o -> DispatcherText.fuelShortVerdict(o.fuel()))));
         optionTable = new JTable(model);
         optionTable.setAutoCreateRowSorter(false);
-        int[] widths = {110, 145, 60, 60, 50, 60};
+        int[] widths = {125, 140, 55, 60, 50, 55};
         for (int i = 0; i < widths.length; i++) {
             optionTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
