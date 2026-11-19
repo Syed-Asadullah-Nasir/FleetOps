@@ -705,6 +705,7 @@ The live map (FR-22, FR-53 to FR-55), drawn with Java2D from stored data and the
 - `+addMapListener(listener: MapListener): void`, `+removeMapListener(listener: MapListener): void`
 - `+refresh(): void`, `+fitToWater(): void`, `+setTitle(title: String): void`
 - `+getSnapshot(): MapSnapshot`, `+getSelectedVessel(): VesselMark`
+- `+selectVessel(vesselId: int, centre: boolean): boolean` (PR #23: selection from the screen; ring, info card, optional centring at the same zoom; listeners are not called; false if the map does not show the vessel)
 - `+getDraftPolygon(): List<GeoPoint>`, `+isDraftClosed(): boolean`, `+setDraftPolygon(corners: List<GeoPoint>, closed: boolean): void`, `+clearDraft(): void`
 - `+getPickedPoint(): GeoPoint`, `+clearPickedPoint(): void`
 - `+getToolTipText(e: MouseEvent): String` (vessel, port, or area name with risk level and description)
@@ -829,6 +830,7 @@ Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular wit
 - `+setSize(width: int, height: int): void`
 - `+screenX(lng: double): double`, `+screenY(lat: double): double`, `+toGeo(x: double, y: double): GeoPoint`
 - `+pan(dx: double, dy: double): void`
+- `+centreOn(point: GeoPoint): void` (PR #23; the zoom stays)
 - `+zoomAt(factor: double, x: double, y: double): void`, `+zoom(factor: double): void`
 - `+fitTo(bounds: Bounds, marginPx: int): void`
 - `+visibleBounds(): Bounds`, `+version(): long`
@@ -1451,6 +1453,7 @@ The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, sta
 - `+reload(): void`
 - `+select(voyageId: int): void`
 - `+showVoyageOfVessel(vesselId: int): void`, `+showHeldAndBlocked(): void`, `+showActive(): void`
+- `+selectVoyageOfVessel(vesselId: int): boolean` (PR #23: selects the vessel's active voyage in the list as it is, without loading)
 
 ## VoyagePlannerPanel
 
