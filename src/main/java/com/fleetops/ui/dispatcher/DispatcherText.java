@@ -448,6 +448,16 @@ public final class DispatcherText {
     }
 
     /**
+     * Gives the one-line summary of the FR-73 banner.
+     *
+     * @param count how many voyages are held or have no route
+     * @return for example {@code 8 voyages held or without a route}
+     */
+    public static String recheckSummary(int count) {
+        return (count == 1 ? "1 voyage" : count + " voyages") + " held or without a route";
+    }
+
+    /**
      * Finds the port nearest to a point clicked on the map, so origin and destination are chosen by
      * clicking (FR-23) and never typed.
      *

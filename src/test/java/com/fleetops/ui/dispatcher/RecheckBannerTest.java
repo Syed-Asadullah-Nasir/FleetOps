@@ -4,6 +4,7 @@ import static com.fleetops.ui.dispatcher.DispatcherFixtures.vessel;
 import static com.fleetops.ui.dispatcher.DispatcherFixtures.voyage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -50,5 +51,19 @@ class RecheckBannerTest {
 
         Ui.waitFor(banner::isVisible);
         assertEquals(DispatcherText.recheck(List.of(held)), banner.text());
+        assertEquals("1 voyage held or without a route", banner.summaryText());
+    }
+
+    @Test
+    void theBannerIsOneLineUntilItsArrowShowsTheList() throws Exception {
+        Voyage held = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.NO_ROUTE);
+        when(voyages.voyagesToRecheck()).thenReturn(List.of(held));
+        RecheckBanner banner = create();
+        SwingUtilities.invokeAndWait(banner::reload);
+        Ui.waitFor(banner::isVisible);
+
+        SwingUtilities.invokeAndWait(() -> assertFalse(banner.isExpanded(), "collapsed by default, so the map keeps its height"));
+        SwingUtilities.invokeAndWait(() -> banner.setExpanded(true));
+        SwingUtilities.invokeAndWait(() -> assertTrue(banner.isExpanded()));
     }
 }

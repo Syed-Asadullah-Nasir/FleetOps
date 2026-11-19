@@ -38,6 +38,8 @@ public class RecheckBanner extends JPanel {
     private final transient VoyageService voyages;
     private final transient Runnable onRecalculated;
     private final WrappedLabel text = new WrappedLabel(" ", TEXT_WIDTH);
+    private final javax.swing.JLabel summary = new javax.swing.JLabel(" ");
+    private final javax.swing.JToggleButton expandButton = new javax.swing.JToggleButton();
     private final JButton recalculateButton = UiKit.primary("Recalculate all");
     private final JButton showButton = UiKit.secondary("Show in Voyages");
     private final JButton dismissButton = UiKit.secondary("Dismiss");
@@ -60,13 +62,35 @@ public class RecheckBanner extends JPanel {
         setBackground(new java.awt.Color(0xFF, 0xF4, 0xE5));
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
                 new EmptyBorder(8, 14, 8, 14)));
+        setLayout(new BorderLayout(0, 4));
+        setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
+                new EmptyBorder(4, 10, 4, 14)));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.setOpaque(false);
         buttons.add(recalculateButton);
         buttons.add(showButton);
         buttons.add(dismissButton);
+        // One line, collapsed by default, so the map keeps its height; the arrow shows the list of voyages.
+        expandButton.setIcon(new Arrow(false));
+        expandButton.setSelectedIcon(new Arrow(true));
+        expandButton.setFocusable(false);
+        expandButton.setBorderPainted(false);
+        expandButton.setContentAreaFilled(false);
+        expandButton.setToolTipText("Show or hide the voyages");
+        expandButton.addActionListener(e -> setExpanded(expandButton.isSelected()));
+        summary.setFont(Theme.font(java.awt.Font.BOLD, Theme.FONT_SIZE));
+        JPanel line = new JPanel(new BorderLayout(6, 0));
+        line.setOpaque(false);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        left.setOpaque(false);
+        left.add(expandButton);
+        left.add(summary);
+        line.add(left, BorderLayout.CENTER);
+        line.add(buttons, BorderLayout.EAST);
+        add(line, BorderLayout.NORTH);
+        text.setBorder(new EmptyBorder(0, 30, 2, 0));
+        text.setVisible(false);
         add(text, BorderLayout.CENTER);
-        add(buttons, BorderLayout.EAST);
         setVisible(false);
 
         recalculateButton.addActionListener(e -> recalculateAll());
@@ -92,6 +116,7 @@ public class RecheckBanner extends JPanel {
             return;
         }
         text.setPlainText(DispatcherText.recheck(found));
+        summary.setText(DispatcherText.recheckSummary(found.size()));
         setVisible(true);
         revalidate();
     }
@@ -113,11 +138,79 @@ public class RecheckBanner extends JPanel {
                 }
             }
             return String.join("\n", lines);
-        }, summary -> {
+        }, result -> {
             onRecalculated.run();
+            java.awt.Component owner = getTopLevelAncestor() == null ? this : getTopLevelAncestor();
             reload();
-            UiKit.info(this, summary);
+            UiKit.info(owner, result);
         }, () -> recalculateButton.setEnabled(true));
+    }
+
+    /**
+     * Shows or hides the list of voyages under the one-line summary.
+     *
+     * @param expanded whether the list is shown
+     */
+    public void setExpanded(boolean expanded) {
+        expandButton.setSelected(expanded);
+        text.setVisible(expanded);
+        revalidate();
+        repaint();
+    }
+
+    /** @return whether the list of voyages is shown, for tests */
+    boolean isExpanded() {
+        return text.isVisible();
+    }
+
+    /** @return the one-line summary, for tests */
+    String summaryText() {
+        return summary.getText();
+    }
+
+    /** The small arrow of the expand toggle, drawn with Java2D. */
+    private static final class Arrow implements javax.swing.Icon {
+
+        private final boolean open;
+
+        Arrow(boolean open) {
+            this.open = open;
+        }
+
+        @Override
+        public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+                double cx = x + 6;
+                double cy = y + 6;
+                if (open) {
+                    p.moveTo(cx - 5, cy - 2);
+                    p.lineTo(cx + 5, cy - 2);
+                    p.lineTo(cx, cy + 4);
+                } else {
+                    p.moveTo(cx - 2, cy - 5);
+                    p.lineTo(cx + 4, cy);
+                    p.lineTo(cx - 2, cy + 5);
+                }
+                p.closePath();
+                g2.setColor(Theme.TEXT);
+                g2.fill(p);
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 12;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 12;
+        }
     }
 
     /** @return the text of the banner, or an empty text while it is hidden, for tests */
