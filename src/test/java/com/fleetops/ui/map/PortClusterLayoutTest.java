@@ -28,12 +28,12 @@ class PortClusterLayoutTest {
         return ids;
     }
 
-    private static Cluster layout(int count, Integer selected, List<Box> obstacles, List<double[]> others) {
-        return PortClusterLayout.layout(500, 350, ids(count), selected, SCREEN, obstacles, others, CHIP, PORT_CHIP);
+    private static Cluster layout(int count, Integer selected, List<Box> obstacles, boolean ringMode) {
+        return PortClusterLayout.layout(500, 350, ids(count), selected, SCREEN, obstacles, ringMode, CHIP, PORT_CHIP);
     }
 
     private static Cluster layout(int count) {
-        return layout(count, null, List.of(), List.of());
+        return layout(count, null, List.of(), true);
     }
 
     private static void assertMarkersDoNotTouch(Cluster cluster) {
@@ -70,14 +70,59 @@ class PortClusterLayoutTest {
     }
 
     @Test
-    void oneVesselKeepsTheCurrentLookOnThePort() {
+    void inRingModeOneVesselStandsNextToThePortNotOnIt() {
         Cluster cluster = layout(1);
 
         assertEquals(1, cluster.slots().size());
-        assertEquals(500, cluster.slots().get(0).x(), 1e-9);
-        assertEquals(350, cluster.slots().get(0).y(), 1e-9);
+        assertEquals(500, cluster.slots().get(0).x(), 1e-6);
+        assertEquals(350 - PortClusterLayout.RADIUS_PX, cluster.slots().get(0).y(), 1e-6, "above the square");
         assertTrue(cluster.slots().get(0).named());
-        assertFalse(cluster.ring());
+        assertTrue(cluster.ring());
+    }
+
+    @Test
+    void inTileModeAnyNumberOfVesselsIsOneTileAndNoMarker() {
+        for (int count : new int[] {1, 2, 10, 40}) {
+            Cluster cluster = layout(count, null, List.of(), false);
+
+            assertTrue(cluster.collapsed(), count + " vessels");
+            assertTrue(cluster.slots().isEmpty(), "no vessel marker in tile mode");
+            assertEquals(count, cluster.hidden());
+            assertNotNull(cluster.portChip());
+            assertTrue(cluster.portChip().x() >= 500 + PortClusterLayout.TILE_GAP_PX - 1e-9, "beside the square");
+        }
+    }
+
+    @Test
+    void aTileNearTheRightEdgeGoesToTheLeftOfThePort() {
+        Cluster cluster = PortClusterLayout.layout(990, 350, ids(3), null, SCREEN, List.of(), false, CHIP, PORT_CHIP);
+
+        assertTrue(cluster.portChip().x() + cluster.portChip().width() <= 990);
+    }
+
+    @Test
+    void aPortOffTheScreenDrawsNothing() {
+        for (double[] at : new double[][] {{-50, 350}, {1050, 350}, {500, -40}, {500, 760}}) {
+            for (boolean ring : new boolean[] {true, false}) {
+                Cluster cluster = PortClusterLayout.layout(at[0], at[1], ids(10), 3, SCREEN, List.of(), ring, CHIP, PORT_CHIP);
+
+                assertFalse(cluster.visible());
+                assertTrue(cluster.slots().isEmpty());
+                assertNull(cluster.overflowChip());
+                assertNull(cluster.portChip());
+            }
+        }
+    }
+
+    @Test
+    void aVisiblePortAtTheEdgeMovesItsRingInwardByAtMostOneRadius() {
+        Cluster cluster = PortClusterLayout.layout(2, 2, ids(6), null, SCREEN, List.of(), true, CHIP, PORT_CHIP);
+
+        assertTrue(cluster.visible());
+        double cx = cluster.slots().stream().mapToDouble(Slot::x).average().orElseThrow();
+        double cy = cluster.slots().stream().mapToDouble(Slot::y).average().orElseThrow();
+        assertTrue(Math.abs(cx - 2) <= PortClusterLayout.RADIUS_PX + 1e-6, "moved " + (cx - 2) + " px");
+        assertTrue(Math.abs(cy - 2) <= PortClusterLayout.RADIUS_PX + 1e-6, "moved " + (cy - 2) + " px");
     }
 
     @Test
@@ -140,7 +185,7 @@ class PortClusterLayoutTest {
 
     @Test
     void aSelectedVesselInTheOverflowTakesThePlaceOfTheOldestOnTheRingAndIsNamed() {
-        Cluster cluster = layout(10, 9, List.of(), List.of());
+        Cluster cluster = layout(10, 9, List.of(), true);
 
         List<Integer> shown = cluster.slots().stream().map(Slot::vesselId).toList();
         assertEquals(List.of(1, 2, 3, 4, 5, 9), shown);
@@ -151,14 +196,14 @@ class PortClusterLayoutTest {
     @Test
     void aSelectedVesselThatIsAlreadyOnTheRingChangesNothing() {
         Cluster plain = layout(10);
-        Cluster selected = layout(10, 2, List.of(), List.of());
+        Cluster selected = layout(10, 2, List.of(), true);
 
         assertEquals(plain.slots().stream().map(Slot::vesselId).toList(), selected.slots().stream().map(Slot::vesselId).toList());
     }
 
     @Test
     void theRingTurnsAwayFromTheEdgeOfTheMap() {
-        Cluster cluster = PortClusterLayout.layout(500, 20, ids(7), null, SCREEN, List.of(), List.of(), CHIP, PORT_CHIP);
+        Cluster cluster = PortClusterLayout.layout(500, 20, ids(7), null, SCREEN, List.of(), true, CHIP, PORT_CHIP);
 
         assertInsideScreen(cluster);
         assertMarkersDoNotTouch(cluster);
@@ -170,7 +215,7 @@ class PortClusterLayoutTest {
     void theRingTurnsAwayFromAnOverlay() {
         Box legend = new Box(500, 300, 60, 20);
 
-        Cluster cluster = layout(3, null, List.of(legend), List.of());
+        Cluster cluster = layout(3, null, List.of(legend), true);
 
         for (Slot slot : cluster.slots()) {
             assertFalse(Box.centred(slot.x(), slot.y(), PortClusterLayout.FOOTPRINT_PX, PortClusterLayout.FOOTPRINT_PX)
@@ -179,35 +224,10 @@ class PortClusterLayoutTest {
     }
 
     @Test
-    void aPortNextToAnotherPortIsDrawnAsOneChip() {
-        Cluster cluster = layout(10, null, List.of(), List.<double[]>of(new double[] {540, 350}));
-
-        assertTrue(cluster.collapsed());
-        assertTrue(cluster.slots().isEmpty());
-        assertEquals(10, cluster.hidden());
-        assertNotNull(cluster.portChip());
-    }
-
-    @Test
-    void aSingleVesselIsNeverCollapsed() {
-        Cluster cluster = layout(1, null, List.of(), List.<double[]>of(new double[] {510, 350}));
-
-        assertFalse(cluster.collapsed());
-        assertEquals(1, cluster.slots().size());
-    }
-
-    @Test
-    void aFarAwayPortDoesNotCollapseTheRing() {
-        Cluster cluster = layout(10, null, List.of(), List.<double[]>of(new double[] {900, 600}));
-
-        assertFalse(cluster.collapsed());
-    }
-
-    @Test
     void layingOutFortyVesselsIsFast() {
         long start = System.nanoTime();
         for (int i = 0; i < 1000; i++) {
-            layout(40, 33, List.of(new Box(430, 250, 140, 70)), List.of());
+            layout(40, 33, List.of(new Box(430, 250, 140, 70)), true);
         }
         long millis = (System.nanoTime() - start) / 1_000_000;
 

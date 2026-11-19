@@ -48,7 +48,7 @@ class PortClustersTest {
         viewport.fitTo(MapViewport.Bounds.of(List.of(BANDAR.location(), MUSCAT.location(), new GeoPoint(22, 50),
                 new GeoPoint(29, 60))), 40);
         return PortClusters.place(new MapSnapshot(List.of(), List.of(BANDAR, MUSCAT), vessels, List.of(), List.of()), viewport,
-                selected, new Box(0, 0, 1000, 700), List.of(), CHIP, PORT_CHIP);
+                selected, new Box(0, 0, 1000, 700), List.of(), true, CHIP, PORT_CHIP);
     }
 
     private static List<VesselMark> atBandar(int count) {
@@ -60,13 +60,45 @@ class PortClustersTest {
     }
 
     @Test
-    void vesselsAtSeaAndAloneAtAPortKeepTheirOwnPosition() {
+    void vesselsAtSeaKeepTheirPositionAndAVesselAloneAtAPortStandsNextToIt() {
         VesselMark alone = at(1, MUSCAT, VesselState.NORMAL, NOON);
         Placement placement = place(List.of(alone, atSea(2)), null);
 
-        assertTrue(placement.clusters().isEmpty());
-        assertEquals(viewport.screenX(MUSCAT.location().lng()), placement.positions().get(1)[0], 1e-9);
+        assertEquals(1, placement.clusters().size());
+        assertEquals(viewport.screenX(MUSCAT.location().lng()), placement.positions().get(1)[0], 1e-6);
+        assertEquals(viewport.screenY(MUSCAT.location().lat()) - PortClusterLayout.RADIUS_PX,
+                placement.positions().get(1)[1], 1e-6);
         assertEquals(viewport.screenY(25.0), placement.positions().get(2)[1], 1e-9);
+    }
+
+    @Test
+    void inTileModeNoDockedVesselIsDrawnNotEvenTheSelectedOne() {
+        viewport = new MapViewport();
+        viewport.setSize(1000, 700);
+        viewport.fitTo(MapViewport.Bounds.of(List.of(new GeoPoint(22, 50), new GeoPoint(29, 60))), 40);
+        List<VesselMark> vessels = new ArrayList<>(atBandar(3));
+        vessels.add(at(9, MUSCAT, VesselState.NORMAL, NOON));
+        vessels.add(atSea(20));
+
+        Placement placement = PortClusters.place(new MapSnapshot(List.of(), List.of(BANDAR, MUSCAT), vessels, List.of(),
+                List.of()), viewport, 2, new Box(0, 0, 1000, 700), List.of(), false, CHIP, PORT_CHIP);
+
+        assertEquals(java.util.Set.of(20), placement.positions().keySet(), "only the vessel at sea is drawn");
+        assertTrue(placement.cluster(1).layout().collapsed());
+        assertTrue(placement.cluster(2).layout().collapsed(), "a single vessel is a tile too");
+    }
+
+    @Test
+    void theVesselsOfAPortOffTheScreenAreNotDrawnAnywhere() {
+        viewport = new MapViewport();
+        viewport.setSize(1000, 700);
+        viewport.fitTo(MapViewport.Bounds.of(List.of(new GeoPoint(23.0, 58.0), new GeoPoint(24.0, 59.0))), 40);
+
+        Placement placement = PortClusters.place(new MapSnapshot(List.of(), List.of(BANDAR, MUSCAT), atBandar(5), List.of(),
+                List.of()), viewport, null, new Box(0, 0, 1000, 700), List.of(), true, CHIP, PORT_CHIP);
+
+        assertFalse(placement.cluster(1).layout().visible(), "Bandar Abbas is off the screen");
+        assertTrue(placement.positions().isEmpty(), "no marker at the edge of the map");
     }
 
     @Test
@@ -115,25 +147,6 @@ class PortClustersTest {
     }
 
     @Test
-    void aSelectedVesselAtACollapsedPortIsStillDrawnOnThePort() {
-        PortMark neighbour = new PortMark(3, "NB-1", "Neighbour", new GeoPoint(26.5, 56.01));
-        List<VesselMark> vessels = new ArrayList<>(atBandar(10));
-        viewport = new MapViewport();
-        viewport.setSize(1000, 700);
-        viewport.fitTo(MapViewport.Bounds.of(List.of(new GeoPoint(26.4, 55.9), new GeoPoint(26.6, 56.1))), 40);
-        Placement placement = PortClusters.place(new MapSnapshot(List.of(), List.of(BANDAR, neighbour), vessels, List.of(),
-                List.of()), viewport, 4, new Box(0, 0, 1000, 700), List.of(), CHIP, PORT_CHIP);
-
-        PortCluster cluster = placement.cluster(1);
-        assertTrue(cluster.layout().collapsed() || cluster.layout().ring());
-        assertNotNull(placement.positions().get(4));
-        if (cluster.layout().collapsed()) {
-            assertEquals(1, placement.positions().keySet().stream().filter(id -> id <= 10).count(),
-                    "only the selected vessel is drawn beside the chip");
-        }
-    }
-
-    @Test
     void theChipBorderUsesTheMostUrgentStateOfTheVesselsAtThePort() {
         List<VesselMark> vessels = List.of(at(1, BANDAR, VesselState.NORMAL, NOON), at(2, BANDAR, VesselState.LOW_FUEL, NOON),
                 at(3, BANDAR, VesselState.SHELTERING, NOON), at(4, BANDAR, VesselState.HELP_REQUESTED, NOON));
@@ -142,7 +155,7 @@ class PortClustersTest {
 
         assertEquals(VesselState.HELP_REQUESTED,
                 MarkerRules.mostUrgent(placement.cluster(1).vessels().stream().map(VesselMark::state).toList()));
-        assertNull(placement.cluster(2));
+        assertNull(placement.cluster(3));
         assertFalse(placement.positions().isEmpty());
     }
 

@@ -40,7 +40,7 @@ public final class PortClusters {
     /**
      * Where everything is drawn.
      *
-     * @param clusters one entry per port that has two or more vessels
+     * @param clusters one entry per port that has vessels at it
      * @param positions the screen position of each vessel that is drawn (the middle of its marker); a vessel
      *        that is not in this map is not drawn on the map but is in its port's list
      */
@@ -55,30 +55,27 @@ public final class PortClusters {
     }
 
     /**
-     * Groups the vessels at ports and lays each group out. Vessels at sea, and vessels alone at a port, are
-     * drawn where they are.
+     * Groups the vessels at ports and lays each group out. Vessels at sea are drawn where they are; a vessel at
+     * a port is drawn on its port's ring in ring mode and not at all in tile mode or when the port is off the
+     * screen (its port's list still shows it).
      *
      * @param snapshot what the map shows
      * @param viewport the projection
      * @param selectedId the selected vessel, or {@code null}
      * @param screen the drawing area
      * @param obstacles overlays the rings should not cover
+     * @param ringMode {@code true} to stand the vessels on rings, {@code false} for one tile per port
      * @param overflowSize the size of the "+N" chip
-     * @param portChipSize the size of the collapsed port chip
+     * @param portChipSize the size of the tile
      * @return the placement
      */
     public static Placement place(MapSnapshot snapshot, MapViewport viewport, Integer selectedId, Box screen,
-            List<Box> obstacles, double[] overflowSize, double[] portChipSize) {
+            List<Box> obstacles, boolean ringMode, double[] overflowSize, double[] portChipSize) {
         Map<Integer, List<VesselMark>> byPort = new HashMap<>();
         for (VesselMark vessel : snapshot.vessels()) {
             if (vessel.atPort() != null) {
                 byPort.computeIfAbsent(vessel.atPort().portId(), id -> new ArrayList<>()).add(vessel);
             }
-        }
-        List<double[]> portPositions = new ArrayList<>();
-        for (PortMark port : snapshot.ports()) {
-            portPositions.add(new double[] {viewport.screenX(port.location().lng()), viewport.screenY(port.location().lat()),
-                    port.portId()});
         }
         Map<Integer, double[]> positions = new HashMap<>();
         for (VesselMark vessel : snapshot.vessels()) {
@@ -88,30 +85,20 @@ public final class PortClusters {
         List<PortCluster> clusters = new ArrayList<>();
         for (PortMark port : snapshot.ports()) {
             List<VesselMark> here = byPort.get(port.portId());
-            if (here == null || here.size() < 2) {
+            if (here == null || here.isEmpty()) {
                 continue;
             }
             here.sort(NEWEST_FIRST);
             double x = viewport.screenX(port.location().lng());
             double y = viewport.screenY(port.location().lat());
-            List<double[]> others = new ArrayList<>();
-            for (double[] p : portPositions) {
-                if ((int) p[2] != port.portId()) {
-                    others.add(new double[] {p[0], p[1]});
-                }
-            }
             Cluster layout = PortClusterLayout.layout(x, y, here.stream().map(VesselMark::vesselId).toList(), selectedId,
-                    screen, obstacles, others, overflowSize, portChipSize);
+                    screen, obstacles, ringMode, overflowSize, portChipSize);
             clusters.add(new PortCluster(port, x, y, List.copyOf(here), layout));
             for (VesselMark vessel : here) {
                 positions.remove(vessel.vesselId());
             }
             for (PortClusterLayout.Slot slot : layout.slots()) {
                 positions.put(slot.vesselId(), new double[] {slot.x(), slot.y()});
-            }
-            if (layout.collapsed() && selectedId != null && here.stream().anyMatch(v -> v.vesselId() == selectedId)) {
-                // The selected vessel is always drawn: on the port, beside the chip of its port.
-                positions.put(selectedId, new double[] {x, y});
             }
         }
         return new Placement(List.copyOf(clusters), positions);

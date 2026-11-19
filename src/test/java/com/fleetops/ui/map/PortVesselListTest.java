@@ -26,6 +26,7 @@ class PortVesselListTest {
 
     private final List<Integer> chosen = new ArrayList<>();
     private final AtomicInteger closed = new AtomicInteger();
+    private final AtomicInteger zoomed = new AtomicInteger();
     private PortVesselList list;
 
     private static List<VesselMark> vessels(int count, VesselState state) {
@@ -50,7 +51,7 @@ class PortVesselListTest {
     private void show(List<VesselMark> vessels, Integer selected, int mapHeight) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             if (list == null) {
-                list = new PortVesselList(chosen::add, closed::incrementAndGet);
+                list = new PortVesselList(chosen::add, closed::incrementAndGet, zoomed::incrementAndGet);
             }
             list.show(BANDAR, vessels, selected, mapHeight);
             list.setSize(list.getPreferredSize());
@@ -147,13 +148,25 @@ class PortVesselListTest {
     }
 
     @Test
-    void collapsingLeavesOnlyTheHeader() throws Exception {
+    void theCloseButtonClosesAndZoomToPortZooms() throws Exception {
         show(vessels(10, VesselState.NORMAL), null, 800);
 
-        SwingUtilities.invokeAndWait(() -> list.setCollapsed(true));
+        SwingUtilities.invokeAndWait(() -> {
+            list.closeButton().doClick();
+            list.zoomButton().doClick();
+        });
 
-        assertEquals(30, list.getPreferredSize().height);
-        assertFalse(list.scrollPane().isVisible());
+        assertEquals(1, closed.get());
+        assertEquals(1, zoomed.get());
+        assertEquals("\u2715", list.closeButton().getText());
+    }
+
+    @Test
+    void clicksOnTheListNeverReachTheMapBelow() {
+        list = new PortVesselList(chosen::add, closed::incrementAndGet, zoomed::incrementAndGet);
+
+        assertTrue(list.getMouseListeners().length > 0, "the list takes its own clicks: the map neither pans nor closes it");
+        assertTrue(list.getMouseMotionListeners().length > 0);
     }
 
     @Test

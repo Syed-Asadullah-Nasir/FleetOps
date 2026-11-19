@@ -106,6 +106,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private static final int HEADER_HEIGHT = 46;
     private static final double SCALE_BAR_PX = 130;
 
+    /**
+     * The longest scale bar, in nautical miles, at which the vessels at a port stand on a ring around it; with a
+     * longer bar (zoomed out further) each port with vessels shows one tile "anchor N" instead.
+     */
+    public static final double RING_MAX_BAR_NM = 1.0;
+
     private final transient MapDataSource source;
     private final transient FleetEventPublisher publisher;
     private final transient MapViewport viewport = new MapViewport();
@@ -142,12 +148,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private long layoutVersion = -1;
     private transient List<Candidate<String>> staticNames = List.of();
     private transient List<Candidate<String>> portNames = List.of();
-    private transient Set<Integer> occupiedPortIds = Set.of();
     private transient PortClusters.Placement placement = new PortClusters.Placement(List.of(), Map.of());
     /** The snapshot {@link #placement} was worked out for; a different snapshot means it is out of date. */
     private transient MapSnapshot placementFor;
     private transient Integer openListPortId;
-    private final PortVesselList portList = new PortVesselList(this::selectFromList, this::closeList);
+    private final PortVesselList portList = new PortVesselList(this::selectFromList, this::closeList, this::zoomToOpenPort);
     private final JPanel listHost = new JPanel(null);
     private transient List<Box> zoneLabelBoxes = List.of();
     private transient Map<Integer, Candidate<String>> vesselNames = Map.of();
@@ -607,10 +612,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                             .orElse(null);
             MapPainter.paintSelectedRoute(g, viewport, route, destination);
         }
-        // Ports go after the zones, their labels and the routes and before the vessels, so a port is always seen.
-        MapPainter.paintPorts(g, viewport, snapshot.ports(), occupiedPortIds);
-        MapPainter.paintNames(g, portNames);
+        // The ring lines go under the ports; ports go after the zones, their labels and the routes and before the
+        // vessels, so a port is always seen.
         placement.clusters().forEach(c -> MapPainter.paintClusterLines(g, c));
+        MapPainter.paintPorts(g, viewport, snapshot.ports());
+        MapPainter.paintNames(g, portNames);
         for (VesselMark vessel : snapshot.vessels()) {
             double[] at = placement.positions().get(vessel.vesselId());
             if (at != null && (selected == null || vessel.vesselId() != selected.vesselId())) {
@@ -673,7 +679,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             if (layout.collapsed()) {
                 Color border = MapStyle.vessel(MarkerRules.mostUrgent(
                         cluster.vessels().stream().map(VesselMark::state).toList()));
-                MapPainter.paintPortChip(g, layout.portChip(), cluster.vessels().size(), border);
+                boolean selected = selectedVesselId != null
+                        && cluster.vessels().stream().anyMatch(v -> v.vesselId() == selectedVesselId);
+                MapPainter.paintPortChip(g, layout.portChip(), cluster.vessels().size(), border, selected);
             }
         }
     }
@@ -741,7 +749,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         List<Box> obstacles = reservedBoxes();
         zoneLabelBoxes = zoneLabelBoxes();
         obstacles.addAll(zoneLabelBoxes);
-        occupiedPortIds = occupiedPorts(snapshot);
         setPlacement(computePlacement());
         double half = MapPainter.VESSEL_OBSTACLE_HALF;
         for (double[] at : placement.positions().values()) {
@@ -761,13 +768,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         for (PortMark port : snapshot.ports()) {
             double x = viewport.screenX(port.location().lng());
             double y = viewport.screenY(port.location().lat());
-            boolean withVessel = occupiedPortIds.contains(port.portId());
-            double square = withVessel ? MapPainter.PORT_SQUARE_WITH_VESSEL : MapPainter.PORT_SQUARE;
-            squares.add(Box.centred(x, y, square, square));
+            squares.add(Box.centred(x, y, MapPainter.PORT_SQUARE, MapPainter.PORT_SQUARE));
             PortClusters.PortCluster cluster = placement.cluster(port.portId());
             double ring = cluster != null && cluster.layout().ring() ? PortClusterLayout.RADIUS_PX : 0;
             ports.add(new LabelLayout.Alternatives<>(port.name(), MapLabel.Kind.PORT,
-                    MapPainter.portNameOptions(portFm, port.name(), x, y, withVessel, ring)));
+                    MapPainter.portNameOptions(portFm, port.name(), x, y, false, ring)));
         }
         List<Box> portObstacles = new ArrayList<>(obstacles);
         portObstacles.addAll(squares);
@@ -803,8 +808,54 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
         List<Box> obstacles = reservedBoxes();
         obstacles.addAll(zoneLabelBoxes);
-        return PortClusters.place(snapshot, viewport, selectedVesselId, screenBox(), obstacles,
+        return PortClusters.place(snapshot, viewport, selectedVesselId, screenBox(), obstacles, ringMode(),
                 MapPainter.overflowChipSize(fm, 999), MapPainter.portChipSize(fm, 999));
+    }
+
+    /**
+     * Whether the vessels at ports stand on rings: the scale bar, with the same function that draws it, shows
+     * {@link #RING_MAX_BAR_NM} or less.
+     *
+     * @return {@code true} in ring mode, {@code false} in tile mode
+     */
+    boolean ringMode() {
+        return viewport.scaleBarNm(SCALE_BAR_PX) <= RING_MAX_BAR_NM;
+    }
+
+    /**
+     * The zoom at which the scale bar first shows {@link #RING_MAX_BAR_NM}: the bar is the longest round length
+     * that fits {@code SCALE_BAR_PX}, so it shows 1 NM once {@code SCALE_BAR_PX} pixels are less than 2 NM.
+     */
+    private static double ringScale() {
+        double scale = SCALE_BAR_PX * MapViewport.NM_PER_DEGREE / (2 * RING_MAX_BAR_NM) * 1.05;
+        return Math.min(MapViewport.MAX_SCALE, scale);
+    }
+
+    /**
+     * Zooms in on a port so far that its vessels stand on a ring (the scale bar shows 1 NM), with the port in the
+     * middle. A map that is zoomed in further keeps its zoom.
+     *
+     * @param portId the port
+     * @return {@code true} if the map shows that port
+     */
+    public boolean zoomToPort(int portId) {
+        PortMark port = snapshot.ports().stream().filter(p -> p.portId() == portId).findFirst().orElse(null);
+        if (port == null) {
+            return false;
+        }
+        viewport.setSize(getWidth(), getHeight());
+        if (viewport.getScale() < ringScale()) {
+            viewport.zoom(ringScale() / viewport.getScale());
+        }
+        viewport.centreOn(port.location());
+        repaint();
+        return true;
+    }
+
+    private void zoomToOpenPort() {
+        if (openListPortId != null) {
+            zoomToPort(openListPortId);
+        }
     }
 
     /**
@@ -1600,12 +1651,21 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
      */
     void clickAt(double x, double y, int clickCount) {
         viewport.setSize(getWidth(), getHeight());
+        if (mode != MapMode.VIEW) {
+            closeListIfOpen();
+        }
         switch (mode) {
             case VIEW -> {
                 PortClusters.PortCluster chip = chipAt(x, y);
-                if (chip != null) {
+                if (chip != null && chip.layout().collapsed() && clickCount >= 2) {
+                    zoomToPort(chip.port().portId());
+                } else if (chip != null && chip.layout().collapsed() && chip.vessels().size() == 1) {
+                    closeListIfOpen();
+                    select(chip.vessels().get(0));
+                } else if (chip != null) {
                     toggleList(chip);
                 } else {
+                    closeListIfOpen();
                     select(vesselAt(x, y));
                 }
             }
@@ -1760,6 +1820,13 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             portList.focusRows();
         }
         repaint();
+    }
+
+    /** A click on the map outside the list closes it. */
+    private void closeListIfOpen() {
+        if (openListPortId != null) {
+            closeList();
+        }
     }
 
     private void closeList() {

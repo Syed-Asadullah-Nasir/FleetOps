@@ -366,23 +366,19 @@ final class MapPainter {
     /** Side of the black port square, in pixels. */
     static final double PORT_SQUARE = 8;
 
-    /** Side of the port square under a vessel marker: larger, so the square still shows around the marker. */
-    static final double PORT_SQUARE_WITH_VESSEL = 15;
-
     /**
-     * Draws every port as a black square, always, also with a vessel at it and inside a restricted area.
-     * The square is larger where a vessel is at the port, so it shows around the vessel marker.
+     * Draws every port as a black square of the same size at every zoom, also with vessels at it and inside a
+     * restricted area. Tiles and rings are drawn beside it and never change it.
      *
      * @param g the graphics
      * @param vp the projection
      * @param ports the ports
-     * @param occupied the ids of the ports that have a vessel at them
      */
-    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports, java.util.Set<Integer> occupied) {
+    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports) {
         for (PortMark port : ports) {
             double x = vp.screenX(port.location().lng());
             double y = vp.screenY(port.location().lat());
-            double side = occupied.contains(port.portId()) ? PORT_SQUARE_WITH_VESSEL : PORT_SQUARE;
+            double side = PORT_SQUARE;
             Rectangle2D square = new Rectangle2D.Double(x - side / 2, y - side / 2, side, side);
             g.setColor(MapStyle.PORT);
             g.fill(square);
@@ -589,8 +585,16 @@ final class MapPainter {
         g.fill(arrow);
     }
 
-    /** The chip of a port drawn alone because its ring would not fit: an anchor, the count, a border in the most urgent colour. */
-    static void paintPortChip(Graphics2D g, Box box, int count, Color border) {
+    /**
+     * The tile of a port with vessels at it when zoomed out: an anchor, the count and a border in the most urgent
+     * colour; with the selection outline when the selected vessel is at that port.
+     */
+    static void paintPortChip(Graphics2D g, Box box, int count, Color border, boolean selected) {
+        if (selected) {
+            g.setColor(MapStyle.DESTINATION);
+            g.setStroke(new BasicStroke(1.6f));
+            g.draw(new RoundRectangle2D.Double(box.x() - 4, box.y() - 4, box.width() + 8, box.height() + 8, 14, 14));
+        }
         RoundRectangle2D shape = new RoundRectangle2D.Double(box.x(), box.y(), box.width(), box.height(), 10, 10);
         g.setColor(Color.WHITE);
         g.fill(shape);

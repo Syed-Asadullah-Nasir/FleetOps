@@ -31,11 +31,12 @@ import javax.swing.ListSelectionModel;
 import javax.swing.ScrollPaneConstants;
 
 /**
- * The list of all vessels at one port, opened from the "+N" chip or the port chip (approved extension "Port
- * cluster display", UI only). A fixed header "Port · N vessels" with a collapse arrow sits above a scrollable list,
- * newest arrival first; each row shows the vessel's state marker, its name and its state in words. Clicking a row
- * or pressing Enter selects the vessel, Escape closes the list. The rows are replaced in place, so the scroll
- * position survives clock updates. It reads the snapshot only and holds no business logic.
+ * The list of all vessels at one port, opened from the "+N" chip or the port's tile (approved extension "Port
+ * cluster display", UI only). A fixed header "Port · N vessels" with a "Zoom to port" button and a close button
+ * sits above a scrollable list, newest arrival first; each row shows the vessel's state marker, its name and its
+ * state in words. Clicking a row or pressing Enter selects the vessel and keeps the list open; Escape or the close
+ * button closes it. Clicks on the list never reach the map below it. The rows are replaced in place, so the
+ * scroll position survives clock updates. It reads the snapshot only and holds no business logic.
  */
 public final class PortVesselList extends JPanel {
 
@@ -48,7 +49,7 @@ public final class PortVesselList extends JPanel {
     /** The share of the map's height the list may use. */
     static final double MAX_HEIGHT_SHARE = 0.6;
     private static final int HEADER_HEIGHT = 30;
-    private static final int WIDTH = 320;
+    private static final int WIDTH = 360;
 
     private final transient IntConsumer onSelect;
     private final transient Runnable onClose;
@@ -57,8 +58,8 @@ public final class PortVesselList extends JPanel {
     private final JScrollPane scroll = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
             ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     private final JLabel title = new JLabel();
-    private final ArrowLabel arrow = new ArrowLabel();
-    private boolean collapsed;
+    private final javax.swing.JButton zoomButton = new javax.swing.JButton("Zoom to port");
+    private final javax.swing.JButton closeButton = new javax.swing.JButton("\u2715");
     private boolean programmatic;
     private int mapHeight = 600;
     private int portId = -1;
@@ -67,12 +68,19 @@ public final class PortVesselList extends JPanel {
      * Creates the list.
      *
      * @param onSelect called with the vessel id when a row is clicked or Enter is pressed
-     * @param onClose called when Escape is pressed
+     * @param onClose called when Escape or the close button is pressed
+     * @param onZoom called when "Zoom to port" is pressed
      */
-    public PortVesselList(IntConsumer onSelect, Runnable onClose) {
+    public PortVesselList(IntConsumer onSelect, Runnable onClose, Runnable onZoom) {
         super(new BorderLayout());
         this.onSelect = onSelect;
         this.onClose = onClose;
+        // Listeners on the list itself, so a click or drag on it never reaches the map below (no pan, no close).
+        MouseAdapter swallow = new MouseAdapter() {
+        };
+        addMouseListener(swallow);
+        addMouseMotionListener(swallow);
+        addMouseWheelListener(e -> { });
         setOpaque(true);
         setBackground(MapStyle.PANEL);
         setBorder(BorderFactory.createLineBorder(MapStyle.PANEL_BORDER));
@@ -82,14 +90,21 @@ public final class PortVesselList extends JPanel {
         title.setFont(MapPainter.BOX_BOLD_FONT);
         title.setForeground(Theme.TEXT);
         header.add(title, BorderLayout.CENTER);
-        header.add(arrow, BorderLayout.EAST);
+        JPanel actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
+        actions.setOpaque(false);
+        for (javax.swing.JButton button : new javax.swing.JButton[] {zoomButton, closeButton}) {
+            button.setFocusable(false);
+            button.setMargin(new java.awt.Insets(0, 6, 0, 6));
+            button.setFont(MapPainter.BOX_FONT);
+            actions.add(button);
+        }
+        zoomButton.setToolTipText("Zoom in on the port so the vessels stand around it");
+        closeButton.setToolTipText("Close the list");
+        zoomButton.addActionListener(e -> onZoom.run());
+        closeButton.addActionListener(e -> PortVesselList.this.onClose.run());
+        header.add(actions, BorderLayout.EAST);
         header.setPreferredSize(new Dimension(WIDTH, HEADER_HEIGHT));
-        header.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                setCollapsed(!collapsed);
-            }
-        });
+        header.addMouseListener(swallow);
         add(header, BorderLayout.NORTH);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setFixedCellHeight(ROW_HEIGHT);
@@ -186,8 +201,7 @@ public final class PortVesselList extends JPanel {
 
     private void applySize() {
         int rows = Math.min(model.size(), visibleRows());
-        int height = HEADER_HEIGHT + (collapsed ? 0 : rows * ROW_HEIGHT + 1);
-        scroll.setVisible(!collapsed);
+        int height = HEADER_HEIGHT + rows * ROW_HEIGHT + 1;
         setPreferredSize(new Dimension(WIDTH, height));
         setSize(WIDTH, height);
         revalidate();
@@ -198,19 +212,6 @@ public final class PortVesselList extends JPanel {
     int visibleRows() {
         int byHeight = (int) ((mapHeight * MAX_HEIGHT_SHARE - HEADER_HEIGHT) / ROW_HEIGHT);
         return Math.max(1, Math.min(MAX_ROWS, byHeight));
-    }
-
-    /**
-     * @param collapsed {@code true} to show only the header
-     */
-    public void setCollapsed(boolean collapsed) {
-        this.collapsed = collapsed;
-        applySize();
-    }
-
-    /** @return whether only the header is shown */
-    public boolean isCollapsed() {
-        return collapsed;
     }
 
     /** @return the id of the port shown, or -1 */
@@ -228,6 +229,16 @@ public final class PortVesselList extends JPanel {
         return scroll;
     }
 
+    /** @return the close button, for tests */
+    javax.swing.JButton closeButton() {
+        return closeButton;
+    }
+
+    /** @return the "Zoom to port" button, for tests */
+    javax.swing.JButton zoomButton() {
+        return zoomButton;
+    }
+
     /** @return the text of the header, for tests */
     String headerText() {
         return title.getText();
@@ -236,35 +247,6 @@ public final class PortVesselList extends JPanel {
     /** Puts the keyboard focus on the rows so Up, Down and Enter work. */
     public void focusRows() {
         list.requestFocusInWindow();
-    }
-
-    /** The collapse arrow of the header, drawn with Java2D (no font character needed). */
-    private final class ArrowLabel extends JComponent {
-        private static final long serialVersionUID = 1L;
-
-        ArrowLabel() {
-            setPreferredSize(new Dimension(16, 16));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Theme.TEXT_MUTED);
-                double cx = getWidth() / 2.0;
-                double cy = getHeight() / 2.0;
-                double d = collapsed ? 1 : -1;
-                Path2D arrow = new Path2D.Double();
-                arrow.moveTo(cx - 4, cy - 2 * d);
-                arrow.lineTo(cx + 4, cy - 2 * d);
-                arrow.lineTo(cx, cy + 2.5 * d);
-                arrow.closePath();
-                g2.fill(arrow);
-            } finally {
-                g2.dispose();
-            }
-        }
     }
 
     /** One row: the state marker, the name and the state in words. */
