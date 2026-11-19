@@ -71,7 +71,7 @@ class PortVesselListTest {
         show(vessels(40, VesselState.NORMAL), null, 1000);
 
         assertEquals(8, list.visibleRows());
-        assertEquals(PortVesselList.ROW_HEIGHT * 8 + 30 + 1, list.getPreferredSize().height);
+        assertEquals(PortVesselList.ROW_HEIGHT * 8 + 34 + 1, list.getPreferredSize().height);
         assertEquals(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 list.scrollPane().getVerticalScrollBarPolicy());
     }
@@ -88,7 +88,7 @@ class PortVesselListTest {
     void aFewVesselsNeedNoScrollingSpace() throws Exception {
         show(vessels(3, VesselState.NORMAL), null, 800);
 
-        assertEquals(PortVesselList.ROW_HEIGHT * 3 + 30 + 1, list.getPreferredSize().height);
+        assertEquals(PortVesselList.ROW_HEIGHT * 3 + 34 + 1, list.getPreferredSize().height);
     }
 
     @Test
@@ -158,7 +158,7 @@ class PortVesselListTest {
 
         assertEquals(1, closed.get());
         assertEquals(1, zoomed.get());
-        assertEquals("\u2715", list.closeButton().getText());
+        assertEquals("Close", list.closeButton().getAccessibleContext().getAccessibleName());
     }
 
     @Test

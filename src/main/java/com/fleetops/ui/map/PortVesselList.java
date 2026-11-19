@@ -48,7 +48,7 @@ public final class PortVesselList extends JPanel {
     static final int MAX_ROWS = 8;
     /** The share of the map's height the list may use. */
     static final double MAX_HEIGHT_SHARE = 0.6;
-    private static final int HEADER_HEIGHT = 30;
+    private static final int HEADER_HEIGHT = 34;
     private static final int WIDTH = 360;
 
     private final transient IntConsumer onSelect;
@@ -59,7 +59,7 @@ public final class PortVesselList extends JPanel {
             ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
     private final JLabel title = new JLabel();
     private final javax.swing.JButton zoomButton = new javax.swing.JButton("Zoom to port");
-    private final javax.swing.JButton closeButton = new javax.swing.JButton("\u2715");
+    private final javax.swing.JButton closeButton = new javax.swing.JButton(new CloseIcon());
     private boolean programmatic;
     private int mapHeight = 600;
     private int portId = -1;
@@ -86,7 +86,7 @@ public final class PortVesselList extends JPanel {
         setBorder(BorderFactory.createLineBorder(MapStyle.PANEL_BORDER));
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        header.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 8));
+        header.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 6));
         title.setFont(MapPainter.BOX_BOLD_FONT);
         title.setForeground(Theme.TEXT);
         header.add(title, BorderLayout.CENTER);
@@ -100,6 +100,9 @@ public final class PortVesselList extends JPanel {
         }
         zoomButton.setToolTipText("Zoom in on the port so the vessels stand around it");
         closeButton.setToolTipText("Close the list");
+        closeButton.getAccessibleContext().setAccessibleName("Close");
+        closeButton.setPreferredSize(new Dimension(26, 24));
+        zoomButton.setPreferredSize(new Dimension(zoomButton.getPreferredSize().width, 24));
         zoomButton.addActionListener(e -> onZoom.run());
         closeButton.addActionListener(e -> PortVesselList.this.onClose.run());
         header.add(actions, BorderLayout.EAST);
@@ -247,6 +250,33 @@ public final class PortVesselList extends JPanel {
     /** Puts the keyboard focus on the rows so Up, Down and Enter work. */
     public void focusRows() {
         list.requestFocusInWindow();
+    }
+
+    /** The cross of the close button, drawn with Java2D (the fonts may have no such character). */
+    private static final class CloseIcon implements javax.swing.Icon {
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.TEXT);
+                g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.drawLine(x + 1, y + 1, x + 9, y + 9);
+                g2.drawLine(x + 9, y + 1, x + 1, y + 9);
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 11;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 11;
+        }
     }
 
     /** One row: the state marker, the name and the state in words. */
