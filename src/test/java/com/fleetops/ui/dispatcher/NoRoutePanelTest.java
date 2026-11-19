@@ -118,6 +118,18 @@ class NoRoutePanelTest {
     }
 
     @Test
+    void aVesselAlreadyAtItsDestinationGetsAnAlreadyAtPortBoxInsteadOfOptions() throws Exception {
+        NoRoutePanel panel = show(blockedVoyage(), new DiversionRecommendation(Situation.AT_DESTINATION, List.of(), 7100,
+                "Cygnus is already at Muscat."));
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(panel.showsAlreadyAtPort());
+            assertEquals("VESSEL ALREADY AT PORT", panel.titleText());
+            assertEquals(0, panel.optionTable().getRowCount());
+        });
+    }
+
+    @Test
     void withoutAnOptionInFuelRangeTheOperatorShouldRequestAssistance() throws Exception {
         DiversionRecommendation recommendation = new DiversionRecommendation(Situation.OUTSIDE_BLOCKED, List.of(
                 option(DiversionCategory.RECOMMENDED, Kind.HOLD_HERE, null, 0),

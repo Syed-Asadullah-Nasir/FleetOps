@@ -48,6 +48,9 @@ public class NoRoutePanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
     private static final int WIDTH = 460;
+    private static final String NO_ROUTE_TITLE = "NO ROUTE AVAILABLE";
+    private static final String AT_PORT_TITLE = "VESSEL ALREADY AT PORT";
+    private static final Color AT_PORT_BACKGROUND = new Color(0xE8, 0xF0, 0xFB);
 
     private final transient VoyageService voyages;
     private final transient IntConsumer onChanged;
@@ -64,6 +67,10 @@ public class NoRoutePanel extends JPanel {
     private final JButton recalculateButton = UiKit.primary("Recalculate route");
     private final JButton refreshButton = UiKit.secondary("Work out again");
     private final JScrollPane scroll;
+    private final JLabel title = new JLabel(NO_ROUTE_TITLE);
+    private final JPanel box = new JPanel();
+    private final java.util.List<JComponent> optionRows = new java.util.ArrayList<>();
+    private boolean atDestination;
     private transient Voyage voyage;
     private transient DiversionRecommendation recommendation;
     private String loadedKey;
@@ -95,14 +102,8 @@ public class NoRoutePanel extends JPanel {
         optionTable.getColumnModel().getColumn(0).setCellRenderer(new CategoryRenderer());
         optionTable.getSelectionModel().addListSelectionListener(e -> showReason());
 
-        JPanel box = new JPanel();
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
-        box.setBackground(Theme.ERROR_BACKGROUND);
-        box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.ERROR, 2),
-                new EmptyBorder(0, 0, 10, 0)));
-        JLabel title = new JLabel("NO ROUTE AVAILABLE");
         title.setOpaque(true);
-        title.setBackground(Theme.ERROR);
         title.setForeground(Color.WHITE);
         title.setFont(Theme.font(Font.BOLD, 15));
         title.setBorder(new EmptyBorder(8, 12, 8, 12));
@@ -127,11 +128,17 @@ public class NoRoutePanel extends JPanel {
         overrideRow.add(overrideButton);
 
         box.add(title);
-        for (JComponent c : List.<JComponent>of(padded(causeLabel), padded(messageLabel), padded(rangeLabel),
-                padded(assistanceLabel), padded(UiKit.subheading("Dispatcher options")), padded(scroll),
-                padded(reasonLabel), padded(buttons), padded(overrideRow))) {
+        JComponent causeRow = padded(causeLabel);
+        JComponent messageRow = padded(messageLabel);
+        box.add(causeRow);
+        box.add(messageRow);
+        for (JComponent c : List.<JComponent>of(padded(rangeLabel), padded(assistanceLabel),
+                padded(UiKit.subheading("Dispatcher options")), padded(scroll), padded(reasonLabel), padded(buttons),
+                padded(overrideRow))) {
             box.add(c);
+            optionRows.add(c);
         }
+        styleFor(false);
         add(box, BorderLayout.CENTER);
 
         confirmButton.addActionListener(e -> confirmSelected());
@@ -201,6 +208,7 @@ public class NoRoutePanel extends JPanel {
         assistanceLabel.setPlainText(noFuelOption ? DispatcherText.ASK_FOR_ASSISTANCE : " ");
         assistanceLabel.setVisible(noFuelOption);
         Situation situation = result == null ? null : result.situation();
+        styleFor(situation == Situation.AT_DESTINATION);
         exitButton.setVisible(situation == Situation.EXIT_ROUTE_EXISTS);
         recalculateButton.setVisible(situation == Situation.ROUTE_EXISTS);
         confirmButton.setVisible(result != null && !result.options().isEmpty());
@@ -213,6 +221,33 @@ public class NoRoutePanel extends JPanel {
         showReason();
         revalidate();
         repaint();
+    }
+
+    /**
+     * Switches between the red "No route available" box and the neutral "Vessel already at port" box, which
+     * shows only the message: there is nothing to divert to when the vessel is already at its destination.
+     */
+    private void styleFor(boolean alreadyThere) {
+        atDestination = alreadyThere;
+        title.setText(alreadyThere ? AT_PORT_TITLE : NO_ROUTE_TITLE);
+        title.setBackground(alreadyThere ? Theme.PRIMARY : Theme.ERROR);
+        box.setBackground(alreadyThere ? AT_PORT_BACKGROUND : Theme.ERROR_BACKGROUND);
+        box.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(alreadyThere ? Theme.PRIMARY : Theme.ERROR, 2), new EmptyBorder(0, 0, 10, 0)));
+        optionRows.forEach(row -> row.setVisible(!alreadyThere));
+        if (alreadyThere && causeLabel.getParent() != null) {
+            causeLabel.getParent().setVisible(false);
+        }
+    }
+
+    /** @return whether the box says the vessel is already at its destination, for tests */
+    boolean showsAlreadyAtPort() {
+        return atDestination;
+    }
+
+    /** @return the title of the box, for tests */
+    String titleText() {
+        return title.getText();
     }
 
     /**
