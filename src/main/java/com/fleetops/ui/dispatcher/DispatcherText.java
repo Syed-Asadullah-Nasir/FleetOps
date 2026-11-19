@@ -132,14 +132,14 @@ public final class DispatcherText {
     }
 
     /**
-     * Gives a voyage a short title.
+     * Gives a voyage a short title; the origin is shown separately, because a position is long.
      *
      * @param voyage the voyage
-     * @return for example {@code V-12 · MV-3 Cygnus: Doha → Muscat}
+     * @return for example {@code V-12 · MV-3 Cygnus → Muscat}
      */
     public static String title(Voyage voyage) {
         String destination = voyage.getDestination() == null ? "-" : voyage.getDestination().getName();
-        return "V-" + voyage.getVoyageId() + " · " + vessel(voyage.getVessel()) + ": " + origin(voyage) + " → " + destination;
+        return "V-" + voyage.getVoyageId() + " · " + vessel(voyage.getVessel()) + " → " + destination;
     }
 
     /**
@@ -269,6 +269,26 @@ public final class DispatcherText {
     public static String fuelVerdict(FuelCheck fuel) {
         String detail = " (" + MapFormat.fuel(fuel.onBoardT()) + " on board, " + MapFormat.fuel(fuel.reserveT()) + " reserve)";
         return fuel.isSufficient() ? "OK" + detail : MapFormat.fuel(fuel.shortfallT()) + " short" + detail;
+    }
+
+    /**
+     * Says in a few words whether the fuel covers an option, for the option table (FR-79).
+     *
+     * @param fuel the fuel check of the option
+     * @return {@code OK} or for example {@code 120 t short}
+     */
+    public static String fuelShortVerdict(FuelCheck fuel) {
+        return fuel.isSufficient() ? "OK" : MapFormat.fuel(fuel.shortfallT()) + " short";
+    }
+
+    /**
+     * Gives the fuel on board and the reserve the options are compared with (FR-34).
+     *
+     * @param fuel the fuel check of any option of the vessel
+     * @return for example {@code Fuel on board 7,200 t, reserve 500 t.}
+     */
+    public static String fuelOnBoard(FuelCheck fuel) {
+        return "Fuel on board " + MapFormat.fuel(fuel.onBoardT()) + ", reserve " + MapFormat.fuel(fuel.reserveT()) + ".";
     }
 
     /**

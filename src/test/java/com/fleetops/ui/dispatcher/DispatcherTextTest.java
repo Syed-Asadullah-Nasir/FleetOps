@@ -75,7 +75,7 @@ class DispatcherTextTest {
     void aVoyageWithARouteShowsDistanceArrivalAndFuelCheck() {
         Voyage voyage = voyage(RouteStatus.ROUTED);
 
-        assertEquals("V-12 · MV-3 Cygnus: Doha → Muscat", DispatcherText.title(voyage));
+        assertEquals("V-12 · MV-3 Cygnus → Muscat", DispatcherText.title(voyage));
         assertEquals("322 NM", DispatcherText.distance(voyage));
         assertEquals("02 Dec 2026, 04:09", DispatcherText.eta(voyage));
         assertEquals("161 t needed: enough fuel on board with the reserve", DispatcherText.fuelCheck(voyage));
@@ -145,6 +145,9 @@ class DispatcherTextTest {
         assertEquals("57 t", DispatcherText.fuelNeeded(divert.fuel()));
         assertEquals("OK (7,200 t on board, 500 t reserve)", DispatcherText.fuelVerdict(divert.fuel()));
         assertEquals("400 t short (1,000 t on board, 500 t reserve)", DispatcherText.fuelVerdict(exit.fuel()));
+        assertEquals("OK", DispatcherText.fuelShortVerdict(divert.fuel()));
+        assertEquals("400 t short", DispatcherText.fuelShortVerdict(exit.fuel()));
+        assertEquals("Fuel on board 7,200 t, reserve 500 t.", DispatcherText.fuelOnBoard(divert.fuel()));
         assertEquals("Fuel range: 7,100 NM with the fuel above the reserve.", DispatcherText.fuelRange(7100.2));
         assertEquals("Fuel range: 0 NM with the fuel above the reserve.", DispatcherText.fuelRange(-3));
     }
