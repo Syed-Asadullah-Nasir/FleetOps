@@ -967,6 +967,25 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - Distances come from the pure `MeasureModel` with `GeoPoint.distanceNmTo`, the same great-circle distance `RouteResult` uses for route lengths. It is not a route. Memory only: no database, no audit.
 - Recorded in `CLAUDE.md` under "Approved extensions beyond the SRS" and in "Extensions beyond the SRS" below. That section and the `CLAUDE.md` list came from commit `ce82eed`, which was pushed after PR #21 had merged and so never reached `main`; it was cherry-picked onto this branch.
 
+### Changes after testing, third round (on PR #23)
+
+**FR-67 takes precedence over marker colours.** The SRS was checked as asked: FR-67 says a vessel inside an active restricted area gets a critical "vessel inside restricted area" alert and "shall show the vessel in the blocked colour on the map", with no exception for a docked vessel. FR-44 (no duplicate alert for the same condition) and FR-38 (the alert types) say nothing about docking. So, agreed with the user: inside an active zone the marker is always the blocked colour (red), docked or at sea; only help requested is drawn above it. Violet (waiting at port) and the orange low-fuel body colour apply outside zones only. The FR-67 alert, the alert rules and their severities are unchanged.
+
+**Service changes.**
+- `VoyageService.divert` refuses the port the vessel is already at (within the FR-14 tolerance): "<vessel> is already at <port>." It used to save a one-point route the clock never moved (V-47).
+- Arrival comes first in the clock step: `SimulationService.tick` asks `VoyageService.arriveIfAtDestination` before any route or zone check. A started voyage (In transit, Diverted or Held) whose vessel is within the FR-14 tolerance of its destination port is completed and the vessel released on the next step, even when the port lies inside a zone and no route can be calculated. A cheap distance check (at most the largest tolerance, 10 NM) and then the configured tolerance come first, so no extra transaction runs for vessels that are not there. Tests: the V-47 case, a held voyage, just outside the tolerance, a voyage not started, the refused diversion.
+
+**Marker = what the Dispatcher must do** (new pure `MarkerRules`, used by `MapService`).
+- Order: help requested (blue) > inside an active zone (red, FR-67) > low fuel (orange) > sheltering (violet #7b4bb7: at a port outside zones that is not its destination, with a voyage that waits: no route, held or diverted) > route blocked (red) > normal (green, which includes a vessel that has arrived at its destination port, even with no route).
+- Badges, a fixed pixel size at every zoom: the at-port anchor in a small dark square (bottom-right of the marker; it replaces the port ring), the low-fuel droplet (top-right, always when low on fuel, inside or outside a zone), the alert circle (smaller, moved to top-left). A docked low-fuel vessel shows both badges. With the selection ring (marker size plus 3 px, thinner line) the badges sit on the ring's line; they are drawn on top and stay readable.
+- Legend: "Vessel - at port, waiting for a route" (violet), "Vessel at port (anchor badge)", "Low fuel (droplet badge)", besides the existing colours.
+- Texts (display only; service statuses unchanged): info card, fleet table and voyage details say "At port X - waiting for a route to Y" when sheltering, and "At port X, inside restricted area Z" in amber when the port lies in an active zone. The voyage list and details show "At port · waiting for a route" instead of a red "no route", and "At destination - <port>" for a voyage whose vessel is already at its destination until the next clock step completes it.
+- Tests: arrived, sheltering outside a zone, docked inside a zone, at sea inside a zone, low fuel outside and inside a zone, low fuel while docked, help requested over all of them, not near any port.
+
+**Banner.** The FR-73 banner is one line, collapsed by default ("8 voyages held or without a route", Recalculate all, Show in Voyages, Dismiss, and an arrow that shows the list), so the map keeps its height. Behaviour unchanged.
+
+**Not in this change:** the port cluster from the user's reference picture (vessels fanned out around a port, at most six plus a "+N" list, one chip per port when zoomed out). It is a separate later task after row 19b.
+
 ### Not in this row
 - Row 19b: the Alerts tab (filters, acknowledge and resolve with a comment, "please reload" on a stale copy; FR-41, FR-42, FR-81, FR-83), the Incidents tab (filters, respond, status, "Assign to me" with the assignee shown; FR-49, FR-50, FR-52), the FR-82 highlight of open help requests at login (with its known simplification), the chat (FR-48) and `DispatcherDashboard.respondToIncident`.
 - (Done on PR #23: the map now selects and centres a vessel when its voyage is selected.)

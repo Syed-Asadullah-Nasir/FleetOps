@@ -350,7 +350,8 @@ The texts of the Dispatcher screen, without Swing (unit-tested): voyage title, s
 - `+title(voyage)`, `+status(voyage)`, `+distance(voyage)`, `+eta(voyage)`, `+fuelCheck(voyage)`: `String` (static)
 - `+category(category: DiversionCategory)`, `+option(option: DiversionOption)`, `+fuelShortVerdict(fuel: FuelCheck)`, `+fuelVerdict(fuel: FuelCheck)`, `+fuelOnBoard(fuel: FuelCheck)`, `+fuelRange(rangeNm: double)`: `String` (static)
 - `+noOptionWithinFuelRange(recommendation: DiversionRecommendation): boolean` (static)
-- `+recalculated(voyage: Voyage): String`, `+recheck(voyages: Collection<Voyage>): String` (static)
+- `+recalculated(voyage: Voyage): String`, `+recheck(voyages: Collection<Voyage>): String`, `+recheckSummary(count: int): String` (static)
+- `+status(voyage: Voyage, vessel: VesselMark): String`, `+statusIsProblem(voyage: Voyage, vessel: VesselMark): boolean` (static; PR #23: "At destination - <port>", "At port · waiting for a route")
 - `+clock(running: boolean, speed: double): String` (static)
 - `+nearestPort(ports: List<Port>, point: GeoPoint): Port` (static)
 
@@ -814,7 +815,7 @@ What the map shows at one moment (record, immutable lists, equal when the conten
 - `+empty(): MapSnapshot` (static)
 - `+vessel(vesselId: int): VesselMark`
 - `+routeOf(vesselId: int): RouteLine`
-- nested: `VesselState` (`NORMAL`, `LOW_FUEL`, `ROUTE_BLOCKED`, `HELP_REQUESTED`); records `PortMark(portId, code, name, location)`, `VesselMark(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId, destination, voyageStatus, alerts, atPort: PortMark)` (`atPort` since PR #23, null at sea; a 13-argument constructor makes a vessel at sea), `AlertMark(type, severity, message)`, `RouteLine(voyageId, vesselId, points, exitLegPoints, distanceNm)`, `ZoneShape(areaId, name, description, riskLevel, corners)`
+- nested: `VesselState` (`NORMAL`, `LOW_FUEL`, `ROUTE_BLOCKED`, `HELP_REQUESTED`, `SHELTERING` since PR #23; each with `label()`); records `PortMark(portId, code, name, location)`, `VesselMark(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId, destination, voyageStatus, alerts, atPort: PortMark, lowFuel: boolean, atPortZone: String)` (since PR #23: `atPort` null at sea, `lowFuel` for the droplet badge, `atPortZone` the active area the port lies in; 13- and 14-argument constructors stay), `AlertMark(type, severity, message)`, `RouteLine(voyageId, vesselId, points, exitLegPoints, distanceNm)`, `ZoneShape(areaId, name, description, riskLevel, corners)`
 
 ## MapSnapshotDiff
 
@@ -839,6 +840,14 @@ Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular wit
 - `+visibleBounds(): Bounds`, `+version(): long`
 - `+nmPerPixel(): double`, `+scaleBarNm(maxPx: double): double`, `+gridStepDegrees(minPx: double): double`
 - nested record `Bounds(minLat, minLng, maxLat, maxLng)` with `of(points)`, `center()`, `contains(point)`
+
+## MarkerRules
+
+`service.fleet`, since PR #23. Decides a map marker (pure, unit-tested): colour = what the Dispatcher must do, plus badges. Order: help requested; inside an active restricted area, docked or at sea (red: FR-67 takes precedence over marker colours); low fuel; sheltering (violet: at a port outside zones that is not its destination, voyage waiting: no route, held or diverted); route blocked; normal (also arrived at its destination). Anchor badge at a port, droplet badge whenever low on fuel. Display only.
+
+- nested records `Facts(helpRequested, insideActiveZone, lowFuel, blocked, atPort, atDestinationPort, voyageWaiting)` and `Marker(state: VesselState, anchor: boolean, droplet: boolean)`
+- `+marker(facts: Facts): Marker` (static)
+- `+state(facts: Facts): VesselState` (static)
 
 ## MeasureModel
 
@@ -939,6 +948,7 @@ The banner above the Dispatcher tabs (FR-73). It asks `VoyageService.voyagesToRe
 - `+RecheckBanner(voyages: VoyageService, events: FleetEventPublisher, showInVoyages: Runnable, onRecalculated: Runnable)`
 - `+reload(): void`
 - `+recalculateAll(): void`
+- `+setExpanded(expanded: boolean): void` (PR #23: one line by default, the arrow shows the voyages)
 
 ## Report
 
@@ -1440,7 +1450,7 @@ Which voyage buttons the planner enables (record, no Swing, unit-tested). Displa
 The selected voyage in the Voyages tab: status (FR-31), route, departure, distance, arrival and fuel check (FR-25, FR-37), the buttons Start, Hold, Resume, Recalculate (FR-30), Edit and Cancel (FR-32), and the `NoRoutePanel` for a voyage without a route. Resume and Recalculate call `recalculate`; a held voyage without a route stays held, and the cause is shown as a message, not as an error.
 
 - `+VoyageDetailPanel(voyages: VoyageService, onChanged: Consumer<Voyage>, onEdit: Consumer<Voyage>)`
-- `+VoyageDetailPanel(..., locationOf: IntFunction<String>)` (PR #23: the "Vessel location" row, from the map)
+- `+VoyageDetailPanel(..., markOf: IntFunction<VesselMark>)`, `+refreshVesselTexts(): void` (PR #23: status and "Vessel location" from the map)
 - `+show(voyage: Voyage, routeMessage: String): void`
 - `+onHold(): void`
 
@@ -1470,6 +1480,7 @@ The selected voyage in the Voyages tab: status (FR-31), route, departure, distan
 The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, status, distance, arrival and fuel check, with the filters Active, Held or without a route (`voyagesToRecheck`, FR-73) and All. It reloads on voyage and area changes, keeps the selection, and shows only the newest of overlapping loads.
 
 - `+VoyageListPanel(voyages: VoyageService, events: FleetEventPublisher, onSelect: Consumer<Voyage>)`
+- `+VoyageListPanel(..., markOf: IntFunction<VesselMark>)`, `+repaintRows(): void` (PR #23: status texts from the map)
 - `+reload(): void`
 - `+select(voyageId: int): void`
 - `+showVoyageOfVessel(vesselId: int): void`, `+showHeldAndBlocked(): void`, `+showActive(): void`
@@ -1507,7 +1518,9 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+hold(voyageId: int): void`
 - `+divertOptions(voyageId: int): List<DivertOption>`
 - `+recommendDiversion(voyageId: int): DiversionRecommendation` (Dispatcher only; saves and publishes nothing)
-- `+divert(voyageId: int, portId: int, overrideReason: String): Voyage` (from inside a zone: least-exposure route, the current destination allowed, a reason needed if the route enters a zone after the exit leg)
+- `+divert(voyageId: int, portId: int, overrideReason: String): Voyage` (refuses the port the vessel is already at, "<vessel> is already at <port>.", since PR #23; from inside a zone: least-exposure route, the current destination allowed, a reason needed if the route enters a zone after the exit leg)
+- `+arriveIfAtDestination(voyageId: int): boolean` (PR #23: for the clock, before any route check; a started voyage whose vessel is within the FR-14 tolerance of its destination is completed)
+- `+isAtDestination(voyage: Voyage): boolean` (PR #23)
 - `+exitAndHold(voyageId: int, overrideReason: String): Voyage` (exit leg alone, route status stays No route; reason needed if the fuel cannot cover it; since PR #23 a voyage not started yet and planned from the current position is started for the exit leg only, one planned from a port is refused)
 - `+overrideRoute(voyageId: int, reason: String): void`
 - `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel` (the operator's own vessel; status In Transit, Held or null)
@@ -1619,6 +1632,8 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MapService -> AssistanceRequestRepository
 - MapService -> AuthService
 - MapService -> MapSnapshot «create»
+- MapService -> MarkerRules «use»
+- MapService -> PortProximity «use»
 - MapLabels -> MapLabel «create»
 - AdminPanel -> LiveMapPanel «create, one shared map»
 - AlertPanel -> FleetEventListener
