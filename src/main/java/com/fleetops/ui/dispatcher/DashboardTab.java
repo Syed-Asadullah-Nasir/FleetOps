@@ -61,6 +61,7 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
     private final RowTableModel<VesselMark> fleetModel;
     private final JTable fleetTable;
     private final JLabel fleetCount = new JLabel(" ");
+    private boolean syncing;
 
     /**
      * Creates the tab. Called on the Swing thread.
@@ -113,7 +114,13 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         for (int i = 0; i < widths.length; i++) {
             fleetTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
-        fleetTable.setToolTipText("Double-click a vessel to plan or see its voyage");
+        fleetTable.setToolTipText("Click to show the vessel on the map; double-click to plan or see its voyage");
+        fleetTable.getSelectionModel().addListSelectionListener(e -> {
+            VesselMark vessel = e.getValueIsAdjusting() || syncing ? null : UiKit.selected(fleetTable, fleetModel);
+            if (vessel != null) {
+                host.map().selectVessel(vessel.vesselId(), true);
+            }
+        });
         onDoubleClick(fleetTable, () -> {
             VesselMark vessel = UiKit.selected(fleetTable, fleetModel);
             if (vessel != null) {
@@ -194,10 +201,40 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         });
     }
 
-    /** Shows the fleet of the snapshot the map shows now (FR-56). */
+    /** Selects the vessel clicked on the map in the fleet table, without selecting it on the map again. */
+    @Override
+    public void vesselSelected(VesselMark vessel) {
+        selectFleetRow(vessel == null ? null : vessel.vesselId());
+    }
+
+    private void selectFleetRow(Integer vesselId) {
+        syncing = true;
+        try {
+            fleetTable.clearSelection();
+            List<VesselMark> rows = fleetModel.rows();
+            for (int i = 0; vesselId != null && i < rows.size(); i++) {
+                if (rows.get(i).vesselId() == vesselId) {
+                    int view = fleetTable.convertRowIndexToView(i);
+                    fleetTable.setRowSelectionInterval(view, view);
+                    fleetTable.scrollRectToVisible(fleetTable.getCellRect(view, 0, true));
+                }
+            }
+        } finally {
+            syncing = false;
+        }
+    }
+
+    /** Shows the fleet of the snapshot the map shows now (FR-56), keeping the selected vessel selected. */
     @Override
     public void snapshotLoaded(MapSnapshot snapshot) {
-        fleetModel.setRows(snapshot.vessels());
+        VesselMark selected = host.map().getSelectedVessel();
+        syncing = true;
+        try {
+            fleetModel.setRows(snapshot.vessels());
+        } finally {
+            syncing = false;
+        }
+        selectFleetRow(selected == null ? null : selected.vesselId());
         int count = snapshot.vessels().size();
         fleetCount.setText(count == 1 ? "1 vessel" : count + " vessels");
     }

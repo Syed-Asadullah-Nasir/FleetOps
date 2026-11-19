@@ -106,6 +106,34 @@ class VoyagePlannerPanelTest {
     }
 
     @Test
+    void aVoyageAndItsVesselOnTheMapSelectEachOther() throws Exception {
+        Voyage planned = voyage(12, cygnus, VoyageStatus.PLANNED, RouteStatus.ROUTED);
+        stored.add(planned);
+        MapSnapshot.VesselMark mark = new MapSnapshot.VesselMark(3, "MV-3", "Vessel 3", new GeoPoint(25.7, 53.0), 16, 90,
+                7200, VesselStatus.IDLE, MapSnapshot.VesselState.NORMAL, 2, "Muscat", VoyageStatus.PLANNED, List.of());
+        MapSnapshot withVessel = new MapSnapshot(List.of(), List.of(), List.of(mark), List.of(), List.of());
+        LiveMapPanel[] map = new LiveMapPanel[1];
+        VoyagePlannerPanel[] planner = new VoyagePlannerPanel[1];
+        SwingUtilities.invokeAndWait(() -> {
+            map[0] = new LiveMapPanel(() -> withVessel, null);
+            map[0].setSize(800, 600);
+            planner[0] = new VoyagePlannerPanel(voyages, vessels, ports, new MapHost(map[0]), null);
+            planner[0].shown();
+            map[0].refresh();
+        });
+        Ui.waitFor(() -> map[0].getSnapshot().vessel(3) != null && planner[0].voyageList().table().getRowCount() == 1);
+
+        SwingUtilities.invokeAndWait(() -> planner[0].openVoyage(12));
+        Ui.waitFor(() -> map[0].getSelectedVessel() != null && map[0].getSelectedVessel().vesselId() == 3);
+
+        SwingUtilities.invokeAndWait(() -> {
+            planner[0].voyageList().table().clearSelection();
+            planner[0].vesselSelected(mark);
+        });
+        Ui.waitFor(() -> planner[0].detail().voyage() != null && planner[0].detail().voyage().getVoyageId() == 12);
+    }
+
+    @Test
     void editingAPlannedVoyageSavesItThroughTheService() throws Exception {
         Voyage planned = voyage(12, cygnus, VoyageStatus.PLANNED, RouteStatus.ROUTED);
         stored.add(planned);

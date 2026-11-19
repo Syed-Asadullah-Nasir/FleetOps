@@ -185,6 +185,30 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
+    /**
+     * Selects the newest unfinished voyage of a vessel in the list as it is now, without loading it again;
+     * nothing happens if that voyage is already selected.
+     *
+     * @param vesselId the vessel
+     * @return {@code true} if the list shows such a voyage
+     */
+    public boolean selectVoyageOfVessel(int vesselId) {
+        Voyage current = selected();
+        if (current != null && current.getVessel().getVesselId() == vesselId && !DispatcherText.finished(current)) {
+            return true;
+        }
+        Voyage found = model.rows().stream()
+                .filter(v -> v.getVessel().getVesselId() == vesselId && !DispatcherText.finished(v))
+                .max(java.util.Comparator.comparingInt(Voyage::getVoyageId))
+                .orElse(null);
+        if (found == null) {
+            return false;
+        }
+        selectedId = found.getVoyageId();
+        selectRow(selectedId);
+        return true;
+    }
+
     /** @return the selected voyage, or {@code null} */
     public Voyage selected() {
         return UiKit.selected(table, model);

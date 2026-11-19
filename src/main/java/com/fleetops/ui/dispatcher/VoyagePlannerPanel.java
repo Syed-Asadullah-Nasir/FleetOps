@@ -271,8 +271,15 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     public void vesselSelected(VesselMark vessel) {
         if (vessel != null && editing == null) {
             selectVessel(vessel.vesselId());
-            list.showVoyageOfVessel(vessel.vesselId());
+            // Select its active voyage in the list; switch to the active voyages only if the list does not show it.
+            if (!list.selectVoyageOfVessel(vessel.vesselId()) && vesselHasActiveVoyage(vessel)) {
+                list.showVoyageOfVessel(vessel.vesselId());
+            }
         }
+    }
+
+    private static boolean vesselHasActiveVoyage(VesselMark vessel) {
+        return vessel.voyageStatus() != null;
     }
 
     /**
@@ -317,6 +324,8 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private void voyageSelected(Voyage voyage) {
         detail.show(voyage, voyage == null ? null : routeMessages.get(voyage.getVoyageId()));
         if (voyage != null) {
+            // Select the voyage's vessel on the map too; the map does not call back, so there is no loop.
+            host.map().selectVessel(voyage.getVessel().getVesselId(), true);
             // Bring the selected voyage and its options into view: its card at the top of the column.
             SwingUtilities.invokeLater(this::scrollToVoyage);
         }
