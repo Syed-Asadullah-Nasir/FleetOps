@@ -60,6 +60,7 @@ class LiveMapPanelTest {
     private final AtomicInteger loads = new AtomicInteger();
     private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
     private final List<Object> events = Collections.synchronizedList(new ArrayList<>());
+    private final List<MapSnapshot> loadedSnapshots = Collections.synchronizedList(new ArrayList<>());
     private LiveMapPanel panel;
 
     private final MapDataSource source = () -> {
@@ -90,6 +91,11 @@ class LiveMapPanelTest {
         @Override
         public void polygonClosed(List<GeoPoint> corners) {
             events.add("closed " + corners.size());
+        }
+
+        @Override
+        public void snapshotLoaded(MapSnapshot snapshot) {
+            loadedSnapshots.add(snapshot);
         }
     };
 
@@ -308,6 +314,15 @@ class LiveMapPanelTest {
         List<MapStyle.LegendItem> withInactive = MapStyle.legend(true);
         assertEquals(MapStyle.LEGEND.size() + 1, withInactive.size());
         assertTrue(withInactive.contains(MapStyle.INACTIVE_LEGEND_ITEM));
+    }
+
+    @Test
+    void listenersReceiveEveryShownSnapshot() throws Exception {
+        MapSnapshot first = snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL)));
+        MapSnapshot second = snapshot(List.of(vessel(1, 26.1, 52.1, VesselState.LOW_FUEL)));
+        show(first);
+        show(second);
+        assertEquals(List.of(first, second), loadedSnapshots);
     }
 
     @Test

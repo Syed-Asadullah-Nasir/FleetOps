@@ -414,6 +414,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         } else if (!diff.changedVessels().isEmpty()) {
             repaintVessels(before, diff.changedVessels());
         }
+        listeners.forEach(l -> l.snapshotLoaded(next));
     }
 
     private void repaintVessels(MapSnapshot before, Set<Integer> changed) {
