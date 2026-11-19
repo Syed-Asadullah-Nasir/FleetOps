@@ -140,6 +140,17 @@ class MapOverlaysTest {
     }
 
     @Test
+    void aZoneLabelNeverCoversTheScaleBarAndNorthArrow() throws Exception {
+        ZoneShape low = new ZoneShape(3, "Southern Patrol", "Exercise", RiskLevel.LOW, List.of(new GeoPoint(22.6, 59.6),
+                new GeoPoint(22.6, 59.95), new GeoPoint(22.4, 59.95), new GeoPoint(22.4, 59.6)));
+        onEdt(() -> panel.apply(new MapSnapshot(WATER, List.of(), List.of(), List.of(), List.of(low)), List.of()));
+
+        Rectangle2D label = hit(Overlay.ZONE_LABELS).area();
+        Rectangle2D corner = new Rectangle2D.Double(WIDTH - 170.0, HEIGHT - 120.0, 170, 120);
+        assertFalse(label.intersects(corner), label.toString());
+    }
+
+    @Test
     void overlaysAndChipsDoNotCoverEachOtherOnASmallMap() throws Exception {
         onEdt(() -> {
             panel.setSize(360, 320);

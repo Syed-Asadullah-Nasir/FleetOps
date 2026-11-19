@@ -808,6 +808,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             }
             placed = new Box(x, hit.y() + hit.height() + 4, box.width(), box.height());
         }
+        Box corner = new Box(scaleAreaLeft(), getHeight() - 120.0, getWidth() - scaleAreaLeft(), 120);
+        if (corner.intersects(placed)) {
+            // Never over the scale bar and north arrow: step to their left.
+            placed = new Box(Math.max(MapPainter.MARGIN, corner.x() - placed.width() - 4), placed.y(), placed.width(),
+                    placed.height());
+        }
         return placed;
     }
 
