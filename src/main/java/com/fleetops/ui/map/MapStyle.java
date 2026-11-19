@@ -50,6 +50,8 @@ public final class MapStyle {
     public static final Color DRAFT = new Color(0x7B, 0x1F, 0xA2);
     /** The picked point. */
     public static final Color PICKED = new Color(0x0D, 0x47, 0xA1);
+    /** The thin lines from a port to the vessels on its ring. */
+    public static final Color CLUSTER_LINE = new Color(0x55, 0x55, 0x55, 170);
     /** Background of the legend, the details card and other boxes. */
     public static final Color PANEL = new Color(255, 255, 255, 255);
     /** Border of those boxes. */

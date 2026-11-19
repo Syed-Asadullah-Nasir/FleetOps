@@ -506,8 +506,11 @@ final class MapPainter {
 
     /** A vessel triangle turned to its heading (FR-53), coloured by state (FR-54), with alert badge. */
     static void paintVessel(Graphics2D g, MapViewport vp, VesselMark vessel, boolean selected) {
-        double x = vp.screenX(vessel.position().lng());
-        double y = vp.screenY(vessel.position().lat());
+        paintVesselAt(g, vp.screenX(vessel.position().lng()), vp.screenY(vessel.position().lat()), vessel, selected);
+    }
+
+    /** Draws a vessel marker with its badges at a screen position (a ring place at a port, or its own position). */
+    static void paintVesselAt(Graphics2D g, double x, double y, VesselMark vessel, boolean selected) {
         if (selected) {
             // Tight: the marker's size (10 px from its centre) plus 3 px, a thin line, the same at every zoom.
             g.setColor(MapStyle.DESTINATION);
@@ -531,6 +534,71 @@ final class MapPainter {
         if (vessel.atPort() != null) {
             paintAnchor(g, x + 9, y + 8);
         }
+    }
+
+    // --- port clusters (approved extension "Port cluster display") -------------------------------------
+
+    /** Height of the "+N" and port chips on the map. */
+    static final double CLUSTER_CHIP_HEIGHT = 20;
+
+    /** @return the size of the "+N" chip */
+    static double[] overflowChipSize(FontMetrics fm, int hidden) {
+        return new double[] {fm.stringWidth("+" + hidden) + 24, CLUSTER_CHIP_HEIGHT};
+    }
+
+    /** @return the size of the collapsed port chip */
+    static double[] portChipSize(FontMetrics fm, int count) {
+        return new double[] {fm.stringWidth(String.valueOf(count)) + 32, CLUSTER_CHIP_HEIGHT};
+    }
+
+    /** Thin lines from the port to the markers on its ring (and to the "+N" chip), drawn under the markers. */
+    static void paintClusterLines(Graphics2D g, PortClusters.PortCluster cluster) {
+        g.setColor(MapStyle.CLUSTER_LINE);
+        g.setStroke(new BasicStroke(1f));
+        for (PortClusterLayout.Slot slot : cluster.layout().slots()) {
+            g.draw(new Line2D.Double(cluster.x(), cluster.y(), slot.x(), slot.y()));
+        }
+        Box chip = cluster.layout().overflowChip();
+        if (chip != null) {
+            g.draw(new Line2D.Double(cluster.x(), cluster.y(), chip.x() + chip.width() / 2, chip.y() + chip.height() / 2));
+        }
+    }
+
+    /** The "+N" chip of a port with more vessels than the ring shows; its arrow points down, up when the list is open. */
+    static void paintOverflowChip(Graphics2D g, Box box, int hidden, boolean open) {
+        RoundRectangle2D shape = new RoundRectangle2D.Double(box.x(), box.y(), box.width(), box.height(), 10, 10);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.4f));
+        g.draw(shape);
+        g.setFont(BOX_BOLD_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString("+" + hidden, (float) (box.x() + 7), (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
+        double ax = box.x() + box.width() - 9;
+        double ay = box.y() + box.height() / 2;
+        Path2D arrow = new Path2D.Double();
+        double d = open ? -1 : 1;
+        arrow.moveTo(ax - 3.5, ay - 1.5 * d);
+        arrow.lineTo(ax + 3.5, ay - 1.5 * d);
+        arrow.lineTo(ax, ay + 2.5 * d);
+        arrow.closePath();
+        g.fill(arrow);
+    }
+
+    /** The chip of a port drawn alone because its ring would not fit: an anchor, the count, a border in the most urgent colour. */
+    static void paintPortChip(Graphics2D g, Box box, int count, Color border) {
+        RoundRectangle2D shape = new RoundRectangle2D.Double(box.x(), box.y(), box.width(), box.height(), 10, 10);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.setColor(border);
+        g.setStroke(new BasicStroke(2.4f));
+        g.draw(shape);
+        paintAnchor(g, box.x() + 13, box.y() + box.height() / 2);
+        g.setColor(Theme.TEXT);
+        g.setFont(BOX_BOLD_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(String.valueOf(count), (float) (box.x() + 24), (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
     }
 
     /** Radius of the selection ring around a vessel marker. */
