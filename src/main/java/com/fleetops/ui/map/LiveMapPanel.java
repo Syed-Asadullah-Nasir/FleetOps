@@ -112,6 +112,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private final transient List<MapListener> listeners = new CopyOnWriteArrayList<>();
     private final Timer refreshTimer;
     private final JLabel titleLabel = new JLabel();
+    private JPanel toolbar;
     private final transient OverlayState overlays = new OverlayState();
     private final transient MeasureModel measure = new MeasureModel();
     private final javax.swing.JToggleButton measureButton = new javax.swing.JToggleButton("Measure");
@@ -1319,6 +1320,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         left.add(javax.swing.Box.createHorizontalGlue());
         bar.add(left, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        toolbar = buttons;
         buttons.setOpaque(false);
         measureButton.setToolTipText("Measure straight-line distances (ignores restricted areas); click again to stop");
         measureButton.setFocusable(false);
@@ -1383,13 +1385,40 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
+    /**
+     * Lays out the map and then makes the title chip fit: the counts are dropped when the toolbar leaves too
+     * little room (a map beside a table), so the title is never cut to "Voyag...".
+     */
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        updateTitle();
+    }
+
+    /** The room the title chip has: the map's width less the toolbar, the margins and a gap. */
+    private int titleRoom() {
+        int buttons = toolbar == null ? 0 : toolbar.getPreferredSize().width;
+        return getWidth() - 20 - buttons - 8;
+    }
+
     private void updateTitle() {
         boolean open = overlays.isOpen(Overlay.TITLE);
         titleLabel.setVisible(!overlays.isHidden());
-        titleLabel.setText(open ? title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
-                + count(snapshot.ports().size(), "port") : title);
+        String withCounts = title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
+                + count(snapshot.ports().size(), "port");
+        String text = open ? withCounts : title;
+        if (open && getWidth() > 1 && textWidth(withCounts) > titleRoom()) {
+            text = title;
+        }
+        titleLabel.setMinimumSize(new Dimension(Math.min(textWidth(title), Math.max(60, titleRoom())), 10));
+        titleLabel.setText(text);
         titleLabel.setIcon(new ArrowIcon(open));
         titleLabel.setToolTipText(open ? "Click to collapse the title" : "Click to show the vessel and port counts");
+    }
+
+    /** The width the title chip needs for a text: the text, the arrow, the gap and the padding. */
+    private int textWidth(String text) {
+        return getFontMetrics(titleLabel.getFont()).stringWidth(text) + 10 + 8 + 22;
     }
 
     /** @return the text of the title chip, for tests */

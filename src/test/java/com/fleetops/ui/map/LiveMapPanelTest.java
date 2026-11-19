@@ -357,6 +357,25 @@ class LiveMapPanelTest {
         }
     }
 
+    @Test
+    void aNarrowMapKeepsTheWholeTitleAndDropsTheCounts() throws Exception {
+        show(snapshot(fleet()));
+        onEdt(() -> {
+            panel.setTitle("Voyage planner");
+            panel.setSize(560, 400);
+            panel.doLayout();
+        });
+
+        assertEquals("Voyage planner", panel.titleText(), "no \"Voyag...\", the counts go first");
+
+        onEdt(() -> {
+            panel.setSize(1280, 800);
+            panel.doLayout();
+        });
+
+        assertTrue(panel.titleText().contains("15 vessels"), panel.titleText());
+    }
+
     // --- port clusters ---------------------------------------------------------------------------------
 
     private static final PortMark BANDAR = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(26.4, 56.4));
