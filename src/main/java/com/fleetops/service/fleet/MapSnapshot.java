@@ -161,11 +161,15 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
      * @param destination the name of that port, or {@code null} without an active voyage
      * @param voyageStatus the status of the active voyage, or {@code null} without one
      * @param alerts the open and acknowledged alerts of the vessel, most severe first
-     * @param atPort the port the vessel is at (within the position tolerance), or {@code null} at sea
+     * @param atPort the port the vessel is at (within the position tolerance), or {@code null} at sea; the
+     *        anchor badge is drawn when it is set
+     * @param lowFuel whether the vessel is low on fuel, so the droplet badge is drawn, inside or outside a zone
+     * @param atPortZone the name of the active restricted area the port lies in, or {@code null}
      */
     public record VesselMark(int vesselId, String code, String name, GeoPoint position, double speedKnots,
             double heading, double fuelT, VesselStatus status, VesselState state, Integer destinationPortId,
-            String destination, VoyageStatus voyageStatus, List<AlertMark> alerts, PortMark atPort) {
+            String destination, VoyageStatus voyageStatus, List<AlertMark> alerts, PortMark atPort, boolean lowFuel,
+            String atPortZone) {
         /** @throws NullPointerException if the name, position, status, state or alerts are {@code null} */
         public VesselMark {
             Objects.requireNonNull(name, "name");
@@ -197,6 +201,32 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
                 VoyageStatus voyageStatus, List<AlertMark> alerts) {
             this(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId,
                     destination, voyageStatus, alerts, null);
+        }
+
+        /**
+         * A vessel at a port outside every zone, low on fuel when its state says so; see the canonical
+         * constructor for the parameters.
+         *
+         * @param vesselId the database id
+         * @param code the ID from the fleet file
+         * @param name the vessel name
+         * @param position the current position
+         * @param speedKnots the speed in knots
+         * @param heading the heading in degrees
+         * @param fuelT the fuel on board in tons
+         * @param status the vessel status
+         * @param state the colour state
+         * @param destinationPortId the destination port id, or {@code null}
+         * @param destination the destination name, or {@code null}
+         * @param voyageStatus the voyage status, or {@code null}
+         * @param alerts the active alerts, most severe first
+         * @param atPort the port the vessel is at, or {@code null}
+         */
+        public VesselMark(int vesselId, String code, String name, GeoPoint position, double speedKnots, double heading,
+                double fuelT, VesselStatus status, VesselState state, Integer destinationPortId, String destination,
+                VoyageStatus voyageStatus, List<AlertMark> alerts, PortMark atPort) {
+            this(vesselId, code, name, position, speedKnots, heading, fuelT, status, state, destinationPortId,
+                    destination, voyageStatus, alerts, atPort, state == VesselState.LOW_FUEL, null);
         }
 
         /** @return the most severe alert, or {@code null} if the vessel has no active alert */

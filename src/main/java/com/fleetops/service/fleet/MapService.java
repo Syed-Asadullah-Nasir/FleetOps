@@ -4,6 +4,7 @@ import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VesselStatus;
+import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Alert;
 import com.fleetops.domain.model.AssistanceRequest;
 import com.fleetops.domain.model.GeoPoint;
@@ -162,9 +163,11 @@ public class MapService {
         for (Vessel vessel : visible) {
             int id = vessel.getVesselId();
             List<Alert> own = alertsOf.getOrDefault(id, List.of());
-            VesselState state = stateOf(vessel, voyageOf.get(id), own, helpRequested.contains(id), zones);
             PortMark atPort = PortProximity.portAt(vessel.getPosition(), portMarks, PortMark::location, tolerance).orElse(null);
-            vesselMarks.add(toMark(vessel, voyageOf.get(id), own, state, atPort));
+            MarkerRules.Marker marker = markerOf(vessel, voyageOf.get(id), own, helpRequested.contains(id), zones, atPort);
+            String atPortZone = atPort == null ? null : zones.stream().filter(z -> z.contains(atPort.location()))
+                    .map(RestrictedArea::getName).findFirst().orElse(null);
+            vesselMarks.add(toMark(vessel, voyageOf.get(id), own, marker, atPort, atPortZone));
         }
         List<RouteLine> routes = new ArrayList<>();
         for (Voyage voyage : voyageOf.values()) {
@@ -181,31 +184,31 @@ public class MapService {
     }
 
     /**
-     * Decides the colour state of a vessel (FR-54, FR-67). Help requested wins over route blocked,
-     * which wins over low fuel; the SRS fixes no order.
+     * Gathers the facts about a vessel for {@link MarkerRules} and returns its marker (FR-54, FR-67).
      *
      * @param vessel the vessel
      * @param voyage its active voyage, or {@code null}
      * @param openAlerts its open and acknowledged alerts
      * @param openHelpRequest whether it has a help request that is not resolved
      * @param activeZones the active restricted areas
-     * @return the colour state
+     * @param atPort the port the vessel is at, or {@code null}
+     * @return the colour state and badges
      */
-    static VesselState stateOf(Vessel vessel, Voyage voyage, List<Alert> openAlerts, boolean openHelpRequest,
-            List<RestrictedArea> activeZones) {
-        if (openHelpRequest || hasType(openAlerts, HELP_TYPES)) {
-            return VesselState.HELP_REQUESTED;
-        }
+    static MarkerRules.Marker markerOf(Vessel vessel, Voyage voyage, List<Alert> openAlerts, boolean openHelpRequest,
+            List<RestrictedArea> activeZones, PortMark atPort) {
+        boolean help = openHelpRequest || hasType(openAlerts, HELP_TYPES);
         boolean insideZone = activeZones.stream().anyMatch(z -> z.contains(vessel.getPosition()));
         boolean noRoute = voyage != null && voyage.getRouteStatus() == RouteStatus.NO_ROUTE;
-        if (insideZone || noRoute || hasType(openAlerts, BLOCKED_TYPES)) {
-            return VesselState.ROUTE_BLOCKED;
-        }
+        boolean blocked = noRoute || hasType(openAlerts, BLOCKED_TYPES);
         boolean fuelCheckFailed = voyage != null && Boolean.FALSE.equals(voyage.getFuelSufficient());
-        if (fuelCheckFailed || vessel.getFuelCurrentT() <= 0 || hasType(openAlerts, EnumSet.of(AlertType.LOW_FUEL))) {
-            return VesselState.LOW_FUEL;
-        }
-        return VesselState.NORMAL;
+        boolean lowFuel = fuelCheckFailed || vessel.getFuelCurrentT() <= 0
+                || hasType(openAlerts, EnumSet.of(AlertType.LOW_FUEL));
+        boolean atDestination = atPort != null && voyage != null && voyage.getDestination() != null
+                && voyage.getDestination().getPortId() == atPort.portId();
+        boolean waiting = voyage != null && (noRoute || voyage.getStatus() == VoyageStatus.HELD
+                || voyage.getStatus() == VoyageStatus.DIVERTED);
+        return MarkerRules.marker(new MarkerRules.Facts(help, insideZone, lowFuel, blocked, atPort != null, atDestination,
+                waiting));
     }
 
     private List<Vessel> visibleVessels(User user) {
@@ -233,7 +236,8 @@ public class MapService {
                 .toList();
     }
 
-    private static VesselMark toMark(Vessel vessel, Voyage voyage, List<Alert> own, VesselState state, PortMark atPort) {
+    private static VesselMark toMark(Vessel vessel, Voyage voyage, List<Alert> own, MarkerRules.Marker marker,
+            PortMark atPort, String atPortZone) {
         List<AlertMark> alertMarks = own.stream()
                 .sorted(Comparator.comparing(Alert::getSeverity).reversed()
                         .thenComparing(Alert::getAlertId))
@@ -241,10 +245,10 @@ public class MapService {
                 .toList();
         Port destination = voyage == null ? null : voyage.getDestination();
         return new VesselMark(vessel.getVesselId(), vessel.getCode(), vessel.getName(), vessel.getPosition(),
-                vessel.getSpeedKnots(), vessel.getHeading(), vessel.getFuelCurrentT(), vessel.getStatus(), state,
+                vessel.getSpeedKnots(), vessel.getHeading(), vessel.getFuelCurrentT(), vessel.getStatus(), marker.state(),
                 destination == null ? null : destination.getPortId(),
                 destination == null ? null : destination.getName(),
-                voyage == null ? null : voyage.getStatus(), alertMarks, atPort);
+                voyage == null ? null : voyage.getStatus(), alertMarks, atPort, marker.droplet(), atPortZone);
     }
 
     private static RouteLine toLine(Voyage voyage) {
