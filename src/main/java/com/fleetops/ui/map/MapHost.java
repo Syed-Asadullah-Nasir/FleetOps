@@ -1,22 +1,20 @@
-package com.fleetops.ui.admin;
+package com.fleetops.ui.map;
 
-import com.fleetops.ui.map.LiveMapPanel;
-import com.fleetops.ui.map.MapListener;
-import com.fleetops.ui.map.MapMode;
 import java.awt.BorderLayout;
 import java.util.Objects;
 import javax.swing.JPanel;
 
 /**
- * Shares one {@link LiveMapPanel} between the Administrator tabs that need a map (Fleet, Ports and
- * Restricted Areas). Only the selected tab shows it, so only one map listens to events and reloads.
- * Moving the panel to another tab takes it off screen and puts it back, which makes it unsubscribe and
- * subscribe again and reload its snapshot (NFR-02).
+ * Shares one {@link LiveMapPanel} between the tabs of a role screen that need a map (the Administrator's
+ * Fleet, Ports and Restricted Areas tabs, the Dispatcher's Dashboard and Voyages tabs). Only the selected
+ * tab shows it, so only one map listens to events and reloads. Moving the panel to another tab takes it
+ * off screen and puts it back, which makes it unsubscribe and subscribe again and reload its snapshot
+ * (NFR-02).
  *
  * <p>Each tab gets the map's clicks through its own {@link MapListener}; the listener of the tab that was
  * shown before is removed, so a click never reaches a hidden tab.
  */
-final class MapHost {
+public final class MapHost {
 
     private final LiveMapPanel map;
     private MapListener listener;
@@ -24,19 +22,19 @@ final class MapHost {
     /**
      * Creates the host.
      *
-     * @param map the one map of the Administrator screen
+     * @param map the one map of the role screen
      */
-    MapHost(LiveMapPanel map) {
+    public MapHost(LiveMapPanel map) {
         this.map = Objects.requireNonNull(map, "map");
     }
 
     /** @return the shared map */
-    LiveMapPanel map() {
+    public LiveMapPanel map() {
         return map;
     }
 
     /** @return the listener of the tab that shows the map now, or {@code null} */
-    MapListener listener() {
+    public MapListener listener() {
         return listener;
     }
 
@@ -46,7 +44,7 @@ final class MapHost {
      * @param slot the panel of the tab that holds the map (with a border layout)
      * @param tabListener what the tab does with clicks on the map
      */
-    void showIn(JPanel slot, MapListener tabListener) {
+    public void showIn(JPanel slot, MapListener tabListener) {
         Objects.requireNonNull(slot, "slot");
         Objects.requireNonNull(tabListener, "tabListener");
         if (listener != null) {

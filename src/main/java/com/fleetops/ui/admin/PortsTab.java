@@ -3,8 +3,11 @@ package com.fleetops.ui.admin;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Port;
 import com.fleetops.service.fleet.PortService;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.map.MapFormat;
+import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.map.MapListener;
 import com.fleetops.ui.map.MapMode;
 import java.awt.BorderLayout;
@@ -43,8 +46,8 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
     private final JTextField nameField = new JTextField();
     private final JTextField countryField = new JTextField();
     private final JLabel positionLabel = new JLabel("Not chosen yet");
-    private final JButton pickButton = AdminKit.secondary("Pick on map");
-    private final JButton addButton = AdminKit.primary("Add port");
+    private final JButton pickButton = UiKit.secondary("Pick on map");
+    private final JButton addButton = UiKit.primary("Add port");
     private transient GeoPoint position;
     private boolean picking;
 
@@ -88,21 +91,21 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         column.setOpaque(false);
         column.setPreferredSize(new Dimension(LEFT_WIDTH, 10));
 
-        JPanel list = AdminKit.card();
+        JPanel list = UiKit.card();
         list.setLayout(new BorderLayout(0, 8));
-        list.add(AdminKit.heading("Ports"), BorderLayout.NORTH);
-        JScrollPane scroll = AdminKit.scroll(portTable);
+        list.add(UiKit.heading("Ports"), BorderLayout.NORTH);
+        JScrollPane scroll = UiKit.scroll(portTable);
         scroll.setPreferredSize(new Dimension(LEFT_WIDTH, 300));
         list.add(scroll, BorderLayout.CENTER);
 
-        JPanel form = AdminKit.card();
+        JPanel form = UiKit.card();
         form.setLayout(new BorderLayout(0, 6));
-        form.add(AdminKit.subheading("New port"), BorderLayout.NORTH);
+        form.add(UiKit.subheading("New port"), BorderLayout.NORTH);
         JPanel positionRow = new JPanel(new BorderLayout(8, 0));
         positionRow.setOpaque(false);
         positionRow.add(positionLabel, BorderLayout.CENTER);
         positionRow.add(pickButton, BorderLayout.EAST);
-        AdminKit.Form fields = new AdminKit.Form()
+        UiKit.Form fields = new UiKit.Form()
                 .add("Port ID", codeField)
                 .add("Name", nameField)
                 .add("Country", countryField)
@@ -111,7 +114,7 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         buttons.setOpaque(false);
         buttons.add(addButton);
         fields.wide(buttons);
-        fields.wide(AdminKit.hint("The country may be left empty. Ports are normally imported from the fleet "
+        fields.wide(UiKit.hint("The country may be left empty. Ports are normally imported from the fleet "
                 + "file in the Data Import tab.", LEFT_WIDTH - 40));
         form.add(fields, BorderLayout.CENTER);
 
@@ -134,7 +137,7 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
 
     /** Loads the ports in the background (FR-16). */
     public void reload() {
-        AdminKit.run(this, ports::listPorts, model::setRows);
+        UiKit.run(this, ports::listPorts, model::setRows);
     }
 
     @Override
@@ -154,7 +157,7 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         String name = nameField.getText();
         String country = countryField.getText().isBlank() ? null : countryField.getText();
         GeoPoint at = position;
-        AdminKit.run(this, () -> ports.addPort(new Port(code, name, country, at)), saved -> {
+        UiKit.run(this, () -> ports.addPort(new Port(code, name, country, at)), saved -> {
             codeField.setText("");
             nameField.setText("");
             countryField.setText("");

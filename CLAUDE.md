@@ -77,3 +77,14 @@ Database setup: see README. Schema script: `src/main/resources/db/schema.sql`. S
 - Do only the feature that was asked for. Do not add features that are not in the SRS.
 - After finishing: run tests, summarise what was done in 3-5 lines, list the commits, and say which FR/NFR IDs are now covered. Update the checkbox for that feature in `docs/IMPLEMENTATION_PLAN.md` in the final commit.
 - When unsure about a requirement, ask the user instead of guessing.
+
+### Approved extensions beyond the SRS
+The team decided to add these:
+- **FR-90** diversion options for voyages without a route (branch `feature/diversion-recommendation`).
+- The **refuelling ship** (planned, branch `feature/refuel-ship`, only after rows 18-21).
+- The **Measure tool** on the map: straight-line distance between clicked points, UI only, on the Dispatcher and Administrator screens, not the Vessel Operator screen (added on PR #23, branch `feature/ui-dispatcher-voyages`).
+
+- **Diversion rules for a vessel inside a restricted area** (extends **FR-90**, changes the text of **FR-27** and **FR-29**; PR #23): no "Hold position" at sea inside a zone ("Stay at <port>" at a port), up to five shelter ports always listed, "Exit the zone and hold outside" at the point with the least distance inside the zones, "Request exit route" (FR-68) never recommended, "Proceed through the restricted area" (the FR-29 override, least distance inside the zones) never recommended; recommended = least NM inside zones, then total NM, then a port.
+- **Rule for new requests that contradict the SRS:** do not stop to ask; build it as an approved extension, record it here and in `docs/DESIGN_CHANGES.md` with the FR it extends or changes, and list it in the summary. Exception: the FR-67 marker-colour decision stays, SRS wins.
+
+Everything else still follows the SRS only. All are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS").

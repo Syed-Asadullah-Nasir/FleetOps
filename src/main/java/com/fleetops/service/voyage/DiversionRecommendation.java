@@ -35,7 +35,13 @@ public record DiversionRecommendation(Situation situation, List<DiversionOption>
         NO_SAFE_WATER,
 
         /** No port can be reached, or the vessel has no fuel on board: only holding is possible. */
-        NOTHING_REACHABLE
+        NOTHING_REACHABLE,
+
+        /**
+         * The vessel is already at the voyage's destination port, within the position tolerance: there is
+         * nothing to choose and no diversion is offered.
+         */
+        AT_DESTINATION
     }
 
     /**

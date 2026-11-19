@@ -89,7 +89,7 @@ abstract class DiversionAdvisorFixture {
 
     static DiversionOption option(DiversionRecommendation recommendation, String portName) {
         return recommendation.options().stream()
-                .filter(o -> o.port() != null && o.port().getName().equals(portName))
+                .filter(o -> o.kind() == Kind.PORT && o.port().getName().equals(portName))
                 .findFirst().orElse(null);
     }
 
@@ -98,7 +98,7 @@ abstract class DiversionAdvisorFixture {
     }
 
     static List<String> labels(DiversionRecommendation recommendation) {
-        return recommendation.options().stream().map(o -> o.port() != null ? o.port().getName() : o.kind().name()).toList();
+        return recommendation.options().stream().map(o -> o.kind() == Kind.PORT ? o.port().getName() : o.kind().name()).toList();
     }
 
     /** No leg of the option's route touches an active zone. */

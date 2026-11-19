@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.fleetops.exception.ValidationException;
 import com.fleetops.service.fleet.ImportService;
+import com.fleetops.ui.common.Ui;
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;

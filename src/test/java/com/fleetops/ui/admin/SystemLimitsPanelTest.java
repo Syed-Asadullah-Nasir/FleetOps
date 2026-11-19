@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.fleetops.service.admin.SettingsService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.voyage.FuelService;
+import com.fleetops.ui.common.Ui;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 

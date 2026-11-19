@@ -1,6 +1,7 @@
 package com.fleetops.ui.map;
 
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import java.util.Locale;
 
 /**
@@ -91,10 +92,46 @@ public final class MapFormat {
     }
 
     /**
-     * Turns an enum constant into words, for example {@code IN_TRANSIT} into {@code In transit}.
+     * Says where a vessel is (FR-55): at sea, at a port (within the position tolerance), at a port inside an
+     * active restricted area, or waiting at a port for a route to its destination.
      *
-     * @param value the constant, may be {@code null}
-     * @return the words, or {@code "-"} for {@code null}
+     * @param vessel the vessel, or {@code null}
+     * @return for example "At sea", "At port Sohar", "At port Bandar Abbas, inside restricted area Hormuz Red
+     *         Zone" or "At port Sohar - waiting for a route to Muscat"; "-" for {@code null}
+     */
+    public static String location(VesselMark vessel) {
+        if (vessel == null) {
+            return "-";
+        }
+        if (vessel.atPort() == null) {
+            return "At sea";
+        }
+        String port = "At port " + vessel.atPort().name();
+        if (vessel.atPortZone() != null) {
+            return port + ", inside restricted area " + vessel.atPortZone();
+        }
+        if (vessel.state() == com.fleetops.service.fleet.MapSnapshot.VesselState.SHELTERING) {
+            return port + " - waiting for a route" + (vessel.destination() == null ? "" : " to " + vessel.destination());
+        }
+        return port;
+    }
+
+    /**
+     * Tells whether the location is shown as a warning (amber): the vessel is at a port inside an active
+     * restricted area.
+     *
+     * @param vessel the vessel, or {@code null}
+     * @return {@code true} if the port lies inside an active area
+     */
+    public static boolean locationWarns(VesselMark vessel) {
+        return vessel != null && vessel.atPort() != null && vessel.atPortZone() != null;
+    }
+
+    /**
+     * Turns an enum constant into words, for example {@code IN_TRANSIT} into "In transit".
+     *
+     * @param value the constant, or {@code null}
+     * @return the words, or "-" for {@code null}
      */
     public static String words(Enum<?> value) {
         if (value == null) {

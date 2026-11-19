@@ -1,6 +1,7 @@
 package com.fleetops.ui.map;
 
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import java.util.List;
 
@@ -47,6 +48,17 @@ public interface MapListener {
      * @param corners the corners, at least three
      */
     default void polygonClosed(List<GeoPoint> corners) {
+        // optional
+    }
+
+    /**
+     * The map loaded and shows a new snapshot, for example after a clock step or a new alert (NFR-02). A
+     * screen that lists the same data, such as the Dispatcher's fleet status table (FR-56), uses it so the
+     * data is not loaded twice.
+     *
+     * @param snapshot the snapshot now shown
+     */
+    default void snapshotLoaded(MapSnapshot snapshot) {
         // optional
     }
 }

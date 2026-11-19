@@ -15,6 +15,7 @@ import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.model.AlertRule;
 import com.fleetops.service.alert.AlertService;
+import com.fleetops.ui.common.Ui;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;

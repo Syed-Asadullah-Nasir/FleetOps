@@ -14,6 +14,7 @@ import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.strategy.route.ExitRouteStrategy;
 import com.fleetops.strategy.route.LeastExposureRouter;
+import com.fleetops.strategy.route.MinExposureRouter;
 import com.fleetops.strategy.route.RouteResult;
 import com.fleetops.strategy.route.RouteStrategy;
 import com.fleetops.strategy.route.VisibilityGraphRouteStrategy;
@@ -228,6 +229,53 @@ public class RoutingService {
     }
 
     /**
+     * Calculates the route that crosses the active restricted areas as little as possible, for the
+     * "Proceed through the restricted area" option and the Dispatcher override (FR-29, approved extension
+     * FR-90): the fewest nautical miles inside the areas first, then the shortest. It is the better of the
+     * route of {@link MinExposureRouter}, which may bend at the corners of the areas, and the route of
+     * {@link #calculateLeastExposure}, which starts with an exit leg when the vessel is inside an area.
+     *
+     * @param from the start position; it may lie inside an active area
+     * @param destination the destination port; it may lie inside an active area
+     * @return the route
+     * @throws NoRouteAvailableException if not even the navigable water alone connects the two points
+     * @throws ValidationException if no navigable water has been imported yet
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     */
+    public RouteResult calculateMinExposure(GeoPoint from, Port destination) {
+        AccessControl.requireLoggedIn(auth.currentUser());
+        Objects.requireNonNull(from, "from");
+        Objects.requireNonNull(destination, "destination");
+        NavigableArea area = navigableArea();
+        GeoPoint start = onWater(area, from);
+        GeoPoint end = onWater(area, destination.getLocation());
+        List<RestrictedArea> zones = areas.findActive();
+        RouteResult best = null;
+        double bestInside = 0;
+        for (java.util.function.Supplier<RouteResult> candidate : List.<java.util.function.Supplier<RouteResult>>of(
+                () -> new MinExposureRouter().findRoute(start, end, area, zones),
+                () -> new LeastExposureRouter(strategy).findRoute(start, end, area, zones))) {
+            try {
+                RouteResult route = candidate.get();
+                double inside = ZoneExposure.insideNm(route, zones);
+                boolean better = best == null || inside < bestInside - 0.01
+                        || (Math.abs(inside - bestInside) <= 0.01 && route.getDistanceNm() < best.getDistanceNm() - 0.01);
+                if (better) {
+                    best = route;
+                    bestInside = inside;
+                }
+            } catch (NoRouteAvailableException none) {
+                // this router found nothing; the other may
+            }
+        }
+        if (best == null) {
+            throw new NoRouteAvailableException(from.toString(), destination.getName(),
+                    CAUSE_NO_CONNECTION + ": there is no path through the navigable water, not even through restricted areas.");
+        }
+        return join(from, best, destination.getLocation(), end);
+    }
+
+    /**
      * Returns how far a route sails inside the active restricted areas.
      *
      * @param route the route
@@ -247,6 +295,15 @@ public class RoutingService {
      */
     public boolean entersActiveZone(RouteResult route) {
         return ZoneExposure.insideNmAfterExitLeg(route, areas.findActive()) > ENTRY_TOLERANCE_NM;
+    }
+
+    /**
+     * Returns the position tolerance (FR-14), which also decides whether a vessel is at a port.
+     *
+     * @return the tolerance in nautical miles
+     */
+    public double positionToleranceNm() {
+        return positions.toleranceNm();
     }
 
     /**

@@ -244,6 +244,14 @@ class ConflictDetectionServiceTest {
     }
 
     @Test
+    void aVesselAlreadyAtItsDestinationIsSaidSoInTheAlertText() {
+        DiversionRecommendation recommendation = new DiversionRecommendation(DiversionRecommendation.Situation.AT_DESTINATION,
+                List.of(), 30, "Aurora is already at West Harbour.");
+
+        assertEquals("The vessel is already at its destination.", ConflictDetectionService.recommendationText(recommendation));
+    }
+
+    @Test
     void aRoutedVoyageHasNoNoRouteAlert() {
         assertTrue(service.checkVoyage(voyage(RouteStatus.ROUTED, p(2, 1), p(2, 9))).isEmpty());
     }

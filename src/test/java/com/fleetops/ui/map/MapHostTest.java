@@ -1,4 +1,4 @@
-package com.fleetops.ui.admin;
+package com.fleetops.ui.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -6,9 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.service.fleet.MapSnapshot;
-import com.fleetops.ui.map.LiveMapPanel;
-import com.fleetops.ui.map.MapListener;
-import com.fleetops.ui.map.MapMode;
 import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.List;

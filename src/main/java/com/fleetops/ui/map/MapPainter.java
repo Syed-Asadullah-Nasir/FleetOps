@@ -37,6 +37,8 @@ final class MapPainter {
     static final double VESSEL_OBSTACLE_HALF = 8;
     /** Gap between a vessel or port and its name. */
     static final double NAME_GAP = 13;
+    /** Radius of the ring drawn around a vessel at a port. */
+    static final double PORT_RING_RADIUS = 12;
     /** Margin between the edge of the map and the boxes drawn on it. */
     static final int MARGIN = 12;
     /** Width of the vessel details card. */
@@ -56,7 +58,7 @@ final class MapPainter {
     static final Font BOX_BOLD_FONT = Theme.font(Font.BOLD, 11);
     static final Font CARD_TITLE_FONT = Theme.font(Font.BOLD, 13);
 
-    private static final String[] CARD_LABELS = {"Position", "Speed", "Heading", "Fuel", "Destination",
+    private static final String[] CARD_LABELS = {"Position", "Location", "Speed", "Heading", "Fuel", "Destination",
         "Voyage status"};
     private static final int CARD_ROW = 17;
     private static final int CARD_MAX_ALERTS = 3;
@@ -123,12 +125,10 @@ final class MapPainter {
     }
 
     /**
-     * Draws the active restricted areas, hatched, with a "name · risk" label (FR-22).
-     *
-     * @return the boxes of the labels, which names must not cover
+     * Draws the active restricted areas, hatched (FR-22). Their "name · risk" labels are drawn on top by
+     * {@link #paintZoneLabel}, because they can be collapsed and must stay inside the map.
      */
-    static List<Box> paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
-        List<Box> labels = new ArrayList<>();
+    static void paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
             if (zone.corners().size() < 3) {
                 continue;
@@ -148,19 +148,14 @@ final class MapPainter {
             g.setColor(MapStyle.ZONE_EDGE);
             g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(shape);
-            labels.add(paintZoneLabel(g, zone, r));
         }
-        return labels;
     }
 
     /**
      * Draws the inactive restricted areas the Administrator gets (never another role): a dashed grey
-     * outline without fill and a "name · inactive" label. They do not block routes.
-     *
-     * @return the boxes of the labels, which names must not cover
+     * outline without fill; the "name · inactive" label is drawn on top. They do not block routes.
      */
-    static List<Box> paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
-        List<Box> labels = new ArrayList<>();
+    static void paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
             if (zone.corners().size() < 3) {
                 continue;
@@ -169,29 +164,170 @@ final class MapPainter {
             g.setColor(MapStyle.INACTIVE_ZONE);
             g.setStroke(MapStyle.INACTIVE_ZONE_STROKE);
             g.draw(shape);
-            labels.add(paintZoneLabel(g, inactiveZoneLabel(zone), shape.getBounds2D(), MapStyle.INACTIVE_ZONE));
         }
-        return labels;
     }
 
-    private static Box paintZoneLabel(Graphics2D g, ZoneShape zone, Rectangle2D shapeBounds) {
-        return paintZoneLabel(g, zoneLabel(zone), shapeBounds, MapStyle.ZONE_EDGE);
+    /**
+     * Returns the size of a zone label chip with its collapse arrow.
+     *
+     * @param fm the metrics of {@link #BOX_BOLD_FONT}
+     * @param text the label
+     * @return the width and height
+     */
+    static java.awt.Dimension zoneLabelSize(FontMetrics fm, String text) {
+        return new java.awt.Dimension(fm.stringWidth(text) + 12 + ARROW_SPACE, fm.getHeight() + 4);
     }
 
-    private static Box paintZoneLabel(Graphics2D g, String text, Rectangle2D shapeBounds, Color color) {
+    /**
+     * Draws a zone label chip ("name · risk") with a small arrow that collapses all zone labels.
+     *
+     * @param g the graphics
+     * @param box where the chip goes (already kept inside the map)
+     * @param text the label
+     * @param color the colour of the frame and text
+     */
+    static void paintZoneLabel(Graphics2D g, Box box, String text, Color color) {
         g.setFont(BOX_BOLD_FONT);
         FontMetrics fm = g.getFontMetrics();
-        double w = fm.stringWidth(text) + 12;
-        double h = fm.getHeight() + 4;
-        double x = shapeBounds.getCenterX() - w / 2;
-        double y = shapeBounds.getY() - h - 6;
+        Rectangle2D r = new Rectangle2D.Double(box.x(), box.y(), box.width(), box.height());
         g.setColor(Color.WHITE);
-        g.fill(new Rectangle2D.Double(x, y, w, h));
+        g.fill(r);
         g.setColor(color);
         g.setStroke(new BasicStroke(1.2f));
-        g.draw(new Rectangle2D.Double(x, y, w, h));
-        g.drawString(text, (float) (x + 6), (float) (y + 2 + fm.getAscent()));
-        return new Box(x, y, w, h);
+        g.draw(r);
+        g.drawString(text, (float) (box.x() + 6), (float) (box.y() + 2 + fm.getAscent()));
+        paintArrow(g, box.x() + box.width() - ARROW_SPACE / 2.0 - 2, box.y() + box.height() / 2.0, true, color);
+    }
+
+    /** Room on the right of a header for its arrow. */
+    static final int ARROW_SPACE = 16;
+    /** Height of a collapsed overlay chip. */
+    static final int CHIP_HEIGHT = 24;
+
+    /**
+     * Draws the small arrow of a collapsible overlay: pointing down when it is open, right when collapsed.
+     * Drawn with Java2D, so it does not depend on the font having an arrow character.
+     *
+     * @param g the graphics
+     * @param cx the centre x
+     * @param cy the centre y
+     * @param open whether the overlay is open
+     * @param color the colour
+     */
+    static void paintArrow(Graphics2D g, double cx, double cy, boolean open, Color color) {
+        Path2D p = new Path2D.Double();
+        if (open) {
+            p.moveTo(cx - 4, cy - 2);
+            p.lineTo(cx + 4, cy - 2);
+            p.lineTo(cx, cy + 3);
+        } else {
+            p.moveTo(cx - 2, cy - 4);
+            p.lineTo(cx + 3, cy);
+            p.lineTo(cx - 2, cy + 4);
+        }
+        p.closePath();
+        g.setColor(color);
+        g.fill(p);
+    }
+
+    /** Colour of the measure line and its labels. */
+    static final Color MEASURE_COLOR = new Color(0x6A, 0x1B, 0x9A);
+    /** Size of the measure overlay. */
+    static final int MEASURE_WIDTH = 300;
+    static final int MEASURE_HEIGHT = 74;
+
+    /**
+     * Draws the measure line through the clicked points with a small "12.3 NM" label on each leg.
+     *
+     * @param g the graphics
+     * @param vp the projection
+     * @param model the points and distances
+     */
+    static void paintMeasureLine(Graphics2D g, MapViewport vp, MeasureModel model) {
+        List<GeoPoint> points = model.points();
+        List<Double> legs = model.legsNm();
+        g.setColor(MEASURE_COLOR);
+        g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, new float[] {6f, 4f}, 0f));
+        for (int i = 1; i < points.size(); i++) {
+            g.draw(segment(vp, points.get(i - 1), points.get(i)));
+        }
+        for (GeoPoint p : points) {
+            double x = vp.screenX(p.lng());
+            double y = vp.screenY(p.lat());
+            g.setColor(Color.WHITE);
+            g.fill(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
+            g.setColor(MEASURE_COLOR);
+            g.setStroke(new BasicStroke(2f));
+            g.draw(new Ellipse2D.Double(x - 4, y - 4, 8, 8));
+        }
+        for (int i = 1; i < points.size(); i++) {
+            double x = (vp.screenX(points.get(i - 1).lng()) + vp.screenX(points.get(i).lng())) / 2;
+            double y = (vp.screenY(points.get(i - 1).lat()) + vp.screenY(points.get(i).lat())) / 2;
+            paintTextBox(g, MeasureModel.format(legs.get(i - 1)), x, y - 12, MEASURE_COLOR, true);
+        }
+    }
+
+    /**
+     * Draws the measure overlay: its header with the arrow, the total, the note that it is not a route, and
+     * a "Clear" link.
+     *
+     * @param g the graphics
+     * @param box where it goes
+     * @param model the points and distances
+     * @return where the "Clear" link is, for clicks
+     */
+    static Rectangle2D paintMeasurePanel(Graphics2D g, Rectangle2D box, MeasureModel model) {
+        panel(g, box);
+        double x = box.getX() + 10;
+        double y = box.getY() + 17;
+        g.setFont(BOX_BOLD_FONT);
+        g.setColor(MEASURE_COLOR);
+        g.drawString("Measure", (float) x, (float) y);
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, y - 4, true, Theme.TEXT_MUTED);
+        int legs = model.legsNm().size();
+        y += 19;
+        g.setColor(Theme.TEXT);
+        g.drawString("Total " + MeasureModel.format(model.totalNm()) + (legs == 1 ? " (1 leg)" : " (" + legs + " legs)"),
+                (float) x, (float) y);
+        g.setFont(BOX_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        String clear = "Clear";
+        double clearX = box.getMaxX() - 10 - fm.stringWidth(clear);
+        g.setColor(Theme.PRIMARY);
+        g.drawString(clear, (float) clearX, (float) y);
+        Rectangle2D clearBox = new Rectangle2D.Double(clearX - 4, y - fm.getAscent() - 2, fm.stringWidth(clear) + 8,
+                fm.getHeight() + 4);
+        y += 18;
+        g.setColor(Theme.TEXT_MUTED);
+        g.drawString(fit(fm, MeasureModel.NOTE, box.getWidth() - 20), (float) x, (float) y);
+        return clearBox;
+    }
+
+    /**
+     * Returns the size of the chip a collapsed overlay leaves.
+     *
+     * @param fm the metrics of {@link #BOX_BOLD_FONT}
+     * @param name the overlay's name, for example "Legend"
+     * @return the chip box at (0, 0)
+     */
+    static Rectangle2D chipSize(FontMetrics fm, String name) {
+        return new Rectangle2D.Double(0, 0, fm.stringWidth(name) + 20 + ARROW_SPACE, CHIP_HEIGHT);
+    }
+
+    /**
+     * Draws the chip of a collapsed overlay: its name and an arrow pointing right.
+     *
+     * @param g the graphics
+     * @param box where the chip goes
+     * @param name the overlay's name
+     */
+    static void paintChip(Graphics2D g, Rectangle2D box, String name) {
+        panel(g, box);
+        g.setFont(BOX_BOLD_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(Theme.TEXT);
+        g.drawString(name, (float) (box.getX() + 10), (float) (box.getCenterY() + fm.getAscent() / 2.0 - 2));
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, box.getCenterY(), false, Theme.TEXT_MUTED);
     }
 
     /**
@@ -227,17 +363,58 @@ final class MapPainter {
         }
     }
 
-    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports) {
+    /** Side of the black port square, in pixels. */
+    static final double PORT_SQUARE = 8;
+
+    /** Side of the port square under a vessel marker: larger, so the square still shows around the marker. */
+    static final double PORT_SQUARE_WITH_VESSEL = 15;
+
+    /**
+     * Draws every port as a black square, always, also with a vessel at it and inside a restricted area.
+     * The square is larger where a vessel is at the port, so it shows around the vessel marker.
+     *
+     * @param g the graphics
+     * @param vp the projection
+     * @param ports the ports
+     * @param occupied the ids of the ports that have a vessel at them
+     */
+    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports, java.util.Set<Integer> occupied) {
         for (PortMark port : ports) {
             double x = vp.screenX(port.location().lng());
             double y = vp.screenY(port.location().lat());
-            Rectangle2D square = new Rectangle2D.Double(x - 4, y - 4, 8, 8);
+            double side = occupied.contains(port.portId()) ? PORT_SQUARE_WITH_VESSEL : PORT_SQUARE;
+            Rectangle2D square = new Rectangle2D.Double(x - side / 2, y - side / 2, side, side);
             g.setColor(MapStyle.PORT);
             g.fill(square);
             g.setColor(Color.WHITE);
             g.setStroke(new BasicStroke(1f));
             g.draw(square);
         }
+    }
+
+    /**
+     * Returns the places a port name may be drawn at, most wanted first: to the right of the port, or to
+     * the left when a vessel is at it (the vessel's own name stays on the right), then above, below and
+     * the corners, then the same one step further out.
+     */
+    static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel) {
+        double w = fm.stringWidth(text);
+        double h = fm.getAscent() + fm.getDescent();
+        double near = withVessel ? PORT_RING_RADIUS + 4 : NAME_GAP;
+        List<Box> options = new java.util.ArrayList<>();
+        for (double d : new double[] {near, near + h + 4}) {
+            Box right = new Box(x + d, y - h / 2, w, h);
+            Box left = new Box(x - d - w, y - h / 2, w, h);
+            options.add(withVessel ? left : right);
+            options.add(withVessel ? right : left);
+            options.add(new Box(x - w / 2, y - d - h, w, h));
+            options.add(new Box(x - w / 2, y + d, w, h));
+            options.add(new Box(x + d, y - d - h, w, h));
+            options.add(new Box(x - d - w, y - d - h, w, h));
+            options.add(new Box(x + d, y + d, w, h));
+            options.add(new Box(x - d - w, y + d, w, h));
+        }
+        return options;
     }
 
     /**
@@ -332,9 +509,10 @@ final class MapPainter {
         double x = vp.screenX(vessel.position().lng());
         double y = vp.screenY(vessel.position().lat());
         if (selected) {
+            // Tight: the marker's size (10 px from its centre) plus 3 px, a thin line, the same at every zoom.
             g.setColor(MapStyle.DESTINATION);
-            g.setStroke(new BasicStroke(2f));
-            g.draw(new Ellipse2D.Double(x - 13, y - 13, 26, 26));
+            g.setStroke(new BasicStroke(1.4f));
+            g.draw(new Ellipse2D.Double(x - SELECTION_RADIUS, y - SELECTION_RADIUS, 2 * SELECTION_RADIUS, 2 * SELECTION_RADIUS));
         }
         Shape triangle = triangle(x, y, vessel.heading(), 1.0);
         g.setColor(MapStyle.vessel(vessel.state()));
@@ -342,20 +520,61 @@ final class MapPainter {
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(triangle);
+        // Badges at fixed pixel offsets: alert top-left, low fuel top-right, at port bottom-right.
         AlertMark worst = vessel.worstAlert();
         if (worst != null) {
-            paintBadge(g, x + 9, y - 9, MapStyle.severity(worst.severity()));
+            paintBadge(g, x - 9, y - 9, MapStyle.severity(worst.severity()));
+        }
+        if (vessel.lowFuel()) {
+            paintDroplet(g, x + 9, y - 9);
+        }
+        if (vessel.atPort() != null) {
+            paintAnchor(g, x + 9, y + 8);
         }
     }
 
+    /** Radius of the selection ring around a vessel marker. */
+    static final double SELECTION_RADIUS = 13;
+
+    /** The low-fuel droplet badge: a small orange drop with a white edge, centred at (cx, cy). */
+    static void paintDroplet(Graphics2D g, double cx, double cy) {
+        Path2D drop = new Path2D.Double();
+        drop.moveTo(cx, cy - 5);
+        drop.curveTo(cx + 1.5, cy - 2.5, cx + 4, cy - 0.5, cx + 4, cy + 1.5);
+        drop.curveTo(cx + 4, cy + 4, cx + 2.2, cy + 5, cx, cy + 5);
+        drop.curveTo(cx - 2.2, cy + 5, cx - 4, cy + 4, cx - 4, cy + 1.5);
+        drop.curveTo(cx - 4, cy - 0.5, cx - 1.5, cy - 2.5, cx, cy - 5);
+        drop.closePath();
+        g.setColor(MapStyle.VESSEL_LOW_FUEL);
+        g.fill(drop);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1.2f));
+        g.draw(drop);
+    }
+
+    /** The at-port anchor badge: a small dark square with a white anchor, centred at (cx, cy). */
+    static void paintAnchor(Graphics2D g, double cx, double cy) {
+        Rectangle2D square = new Rectangle2D.Double(cx - 4.5, cy - 4.5, 9, 9);
+        g.setColor(MapStyle.ANCHOR_BADGE);
+        g.fill(square);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(square);
+        g.setStroke(new BasicStroke(0.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(cx - 1, cy - 3.4, 2, 2));
+        g.draw(new Line2D.Double(cx, cy - 1.4, cx, cy + 3));
+        g.draw(new Line2D.Double(cx - 1.8, cy - 0.6, cx + 1.8, cy - 0.6));
+        g.draw(new java.awt.geom.Arc2D.Double(cx - 2.8, cy - 0.2, 5.6, 4, 180, 180, java.awt.geom.Arc2D.OPEN));
+    }
+
     private static void paintBadge(Graphics2D g, double cx, double cy, Color color) {
-        Ellipse2D circle = new Ellipse2D.Double(cx - 5.5, cy - 5.5, 11, 11);
+        Ellipse2D circle = new Ellipse2D.Double(cx - 4.5, cy - 4.5, 9, 9);
         g.setColor(Color.WHITE);
         g.fill(circle);
         g.setColor(color);
-        g.setStroke(new BasicStroke(1.5f));
+        g.setStroke(new BasicStroke(1.3f));
         g.draw(circle);
-        g.setFont(Theme.font(Font.BOLD, 9));
+        g.setFont(Theme.font(Font.BOLD, 8));
         FontMetrics fm = g.getFontMetrics();
         g.drawString("!", (float) (cx - fm.stringWidth("!") / 2.0), (float) (cy + fm.getAscent() / 2.0 - 1));
     }
@@ -426,7 +645,7 @@ final class MapPainter {
         for (MapStyle.LegendItem item : items) {
             w = Math.max(w, fm.stringWidth(item.text()));
         }
-        return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26, (items.size() + 1) * LEGEND_ROW + 12);
+        return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26 + ARROW_SPACE, (items.size() + 1) * LEGEND_ROW + 12);
     }
 
     /** The legend of colours and symbols (FR-54). */
@@ -437,6 +656,7 @@ final class MapPainter {
         double x = box.getX() + 10;
         double y = box.getY() + 6 + LEGEND_ROW - 4;
         g.drawString("Legend", (float) x, (float) y);
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, y - 4, true, Theme.TEXT_MUTED);
         g.setFont(BOX_FONT);
         for (MapStyle.LegendItem item : items) {
             y += LEGEND_ROW;
@@ -483,6 +703,12 @@ final class MapPainter {
                     g.draw(new Rectangle2D.Double(x + 2, cy - 6, LEGEND_SWATCH - 8, 12));
                 }
                 case BADGE -> paintBadge(g, sx, cy, item.color());
+                case ANCHOR -> {
+                    g.setColor(MapStyle.VESSEL_NORMAL);
+                    g.fill(triangle(sx - 3, cy, 0, 0.6));
+                    paintAnchor(g, sx + 4, cy + 3);
+                }
+                case DROPLET -> paintDroplet(g, sx, cy);
                 default -> {
                     // every swatch is handled above
                 }
@@ -545,10 +771,12 @@ final class MapPainter {
     static void paintReadout(Graphics2D g, Rectangle2D box, String text) {
         panel(g, box);
         g.setFont(BOX_FONT);
-        FontMetrics fm = g.getFontMetrics();
         g.setColor(Theme.TEXT);
-        g.drawString(text, (float) (box.getCenterX() - fm.stringWidth(text) / 2.0),
+        FontMetrics fm = g.getFontMetrics();
+        double textArea = box.getWidth() - ARROW_SPACE;
+        g.drawString(text, (float) (box.getX() + (textArea - fm.stringWidth(text)) / 2.0),
                 (float) (box.getCenterY() + fm.getAscent() / 2.0 - 2));
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 2, box.getCenterY(), true, Theme.TEXT_MUTED);
     }
 
     /** @return the height of the details card of a vessel */
@@ -565,12 +793,14 @@ final class MapPainter {
         g.setFont(CARD_TITLE_FONT);
         g.setColor(Theme.TEXT);
         g.drawString(vessel.code() + "  " + vessel.name(), (float) x, (float) y);
+        paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 6, y - 5, true, Theme.TEXT_MUTED);
         y += 18;
         g.setColor(MapStyle.vessel(vessel.state()));
         g.fill(new Ellipse2D.Double(x, y - 8, 8, 8));
         g.setFont(BOX_BOLD_FONT);
-        g.drawString(MapFormat.words(vessel.state()), (float) (x + 13), (float) y);
-        String[] values = {MapFormat.position(vessel.position()), MapFormat.speed(vessel.speedKnots()),
+        g.drawString(vessel.state().label(), (float) (x + 13), (float) y);
+        String[] values = {MapFormat.position(vessel.position()), MapFormat.location(vessel),
+            MapFormat.speed(vessel.speedKnots()),
             MapFormat.heading(vessel.heading()), MapFormat.fuel(vessel.fuelT()),
             vessel.destination() == null ? "No active voyage" : vessel.destination(),
             MapFormat.words(vessel.voyageStatus())};
@@ -579,8 +809,8 @@ final class MapPainter {
             y += CARD_ROW;
             g.setColor(Theme.TEXT_MUTED);
             g.drawString(CARD_LABELS[i], (float) x, (float) y);
-            g.setColor(Theme.TEXT);
-            g.drawString(values[i], (float) (x + 96), (float) y);
+            g.setColor(i == 1 && MapFormat.locationWarns(vessel) ? MapStyle.WARNING_TEXT : Theme.TEXT);
+            g.drawString(fit(g.getFontMetrics(), values[i], box.getMaxX() - x - 96 - 8), (float) (x + 96), (float) y);
         }
         if (!vessel.alerts().isEmpty()) {
             y += CARD_ROW + 10;

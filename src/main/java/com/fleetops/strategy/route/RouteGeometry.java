@@ -15,6 +15,7 @@ import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
+import org.locationtech.jts.densify.Densifier;
 import org.locationtech.jts.geom.util.GeometryFixer;
 import org.locationtech.jts.operation.buffer.BufferOp;
 import org.locationtech.jts.operation.buffer.BufferParameters;
@@ -151,6 +152,84 @@ final class RouteGeometry {
     }
 
     /**
+     * Returns how far a straight leg sails inside the blocked region.
+     *
+     * @param from the start of the leg
+     * @param to the end of the leg
+     * @return the distance inside the active restricted areas in nautical miles, between 0 and the leg's length
+     */
+    double insideNm(GeoPoint from, GeoPoint to) {
+        if (preparedBlocked == null || from.equals(to)) {
+            return 0.0;
+        }
+        Geometry leg = FACTORY.createLineString(new Coordinate[] {coordinate(from), coordinate(to)});
+        if (!preparedBlocked.intersects(leg)) {
+            return 0.0;
+        }
+        double share = preparedBlocked.getGeometry().intersection(leg).getLength() / leg.getLength();
+        return Math.min(1.0, share) * from.distanceNmTo(to);
+    }
+
+    /** Spacing of the points tried along the edge of the blocked region, in degrees (about 1.2 NM). */
+    private static final double RIM_SPACING_DEG = 0.02;
+
+    /**
+     * Returns the place where a vessel inside the blocked region leaves it with the least distance inside
+     * the areas (FR-68, exit and hold): a point just outside every active area, on the margin around the
+     * blocked region, in any direction, that the vessel can sail to in a straight line without leaving the
+     * navigable water. The points tried are the nearest point and the corners of every piece of the margin
+     * edge and points along it every {@value #RIM_SPACING_DEG} degrees, so the point where a straight line
+     * first leaves the region is among them even when the nearest point of the edge lies behind land. Among
+     * them the one with the fewest nautical miles inside the areas wins, then the shortest leg.
+     *
+     * @param point a point inside the blocked region
+     * @return the exit point, or {@code null} if there is no safe water the vessel can sail to
+     */
+    GeoPoint bestExitPoint(GeoPoint point) {
+        Geometry rim = margin.getBoundary().intersection(water);
+        if (rim.isEmpty()) {
+            return null;
+        }
+        Set<GeoPoint> candidates = new LinkedHashSet<>(exitCandidates(point));
+        addUsable(Densifier.densify(rim, RIM_SPACING_DEG).getCoordinates(), candidates);
+        GeoPoint best = null;
+        double bestInside = Double.MAX_VALUE;
+        double bestLength = Double.MAX_VALUE;
+        for (GeoPoint candidate : candidates) {
+            if (!staysInWater(point, candidate)) {
+                continue;
+            }
+            double inside = Math.round(insideNm(point, candidate) * 10) / 10.0;
+            double length = point.distanceNmTo(candidate);
+            if (inside < bestInside || (inside == bestInside && length < bestLength)) {
+                best = candidate;
+                bestInside = inside;
+                bestLength = length;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Returns the bends a route of the least exposure can have: the nodes of the shortest-route graph and
+     * the corners of the blocked region itself, because a route that has to cross an area bends at its
+     * corners to sail the least distance inside it.
+     *
+     * @return the nodes in the water, without duplicates
+     */
+    List<GeoPoint> exposureNodes() {
+        Set<GeoPoint> nodes = new LinkedHashSet<>(nodes());
+        if (preparedBlocked != null) {
+            for (Coordinate c : preparedBlocked.getGeometry().getCoordinates()) {
+                if (c.y >= -90 && c.y <= 90 && c.x >= -180 && c.x <= 180 && inWater(new GeoPoint(c.y, c.x))) {
+                    nodes.add(new GeoPoint(c.y, c.x));
+                }
+            }
+        }
+        return new ArrayList<>(nodes);
+    }
+
+    /**
      * Returns places just outside the blocked region where an exit leg could end (FR-68), nearest first.
      * The edge of the margin inside the water may fall into several pieces (for example one in each
      * basin); the candidates are the nearest point of each piece and the corners of every piece.
@@ -194,6 +273,10 @@ final class RouteGeometry {
             }
         }
         List<GeoPoint> reachable = new ArrayList<>(nearest.stream().filter(p -> staysInWater(point, p)).toList());
+        GeoPoint best = bestExitPoint(point);
+        if (best != null && !reachable.contains(best)) {
+            reachable.add(best);
+        }
         reachable.sort(Comparator.comparingDouble(point::distanceNmTo));
         return reachable;
     }

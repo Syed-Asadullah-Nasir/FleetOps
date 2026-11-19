@@ -19,6 +19,7 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.service.admin.ReportService;
 import com.fleetops.service.voyage.VoyageService;
+import com.fleetops.ui.common.Ui;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

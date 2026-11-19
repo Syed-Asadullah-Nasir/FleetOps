@@ -1,6 +1,8 @@
 package com.fleetops.ui.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.GeoPoint;
@@ -9,6 +11,35 @@ import org.junit.jupiter.api.Test;
 
 /** The texts on the map: positions in [lat, lng] order (NFR-25), distances, details (FR-55). */
 class MapFormatTest {
+
+    @Test
+    void aVesselIsAtAPortOrAtSea() {
+        com.fleetops.service.fleet.MapSnapshot.PortMark port = new com.fleetops.service.fleet.MapSnapshot.PortMark(8, "BND-1",
+                "Bandar Abbas", new com.fleetops.domain.model.GeoPoint(26.62, 56.11));
+        com.fleetops.service.fleet.MapSnapshot.VesselMark atSea = LiveMapPanelTest.vessel(1, 26.0, 55.0,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL);
+        com.fleetops.service.fleet.MapSnapshot.VesselMark atPort = new com.fleetops.service.fleet.MapSnapshot.VesselMark(1, "MV-1",
+                "Aurora", port.location(), 0, 0, 100, com.fleetops.domain.enums.VesselStatus.IDLE,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, null, null, null, java.util.List.of(), port);
+
+        assertEquals("At sea", MapFormat.location(atSea));
+        assertEquals("At port Bandar Abbas", MapFormat.location(atPort));
+        assertEquals("-", MapFormat.location(null));
+
+        com.fleetops.service.fleet.MapSnapshot.VesselMark sheltering = new com.fleetops.service.fleet.MapSnapshot.VesselMark(1,
+                "MV-1", "Aurora", port.location(), 0, 0, 100, com.fleetops.domain.enums.VesselStatus.ON_VOYAGE,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.SHELTERING, 2, "Jebel Ali",
+                com.fleetops.domain.enums.VoyageStatus.DIVERTED, java.util.List.of(), port, false, null);
+        com.fleetops.service.fleet.MapSnapshot.VesselMark inZone = new com.fleetops.service.fleet.MapSnapshot.VesselMark(1,
+                "MV-1", "Aurora", port.location(), 0, 0, 100, com.fleetops.domain.enums.VesselStatus.ON_VOYAGE,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.ROUTE_BLOCKED, 2, "Jebel Ali",
+                com.fleetops.domain.enums.VoyageStatus.DIVERTED, java.util.List.of(), port, false, "Hormuz Red Zone");
+        assertEquals("At port Bandar Abbas - waiting for a route to Jebel Ali", MapFormat.location(sheltering));
+        assertEquals("At port Bandar Abbas, inside restricted area Hormuz Red Zone", MapFormat.location(inZone));
+        assertTrue(MapFormat.locationWarns(inZone));
+        assertFalse(MapFormat.locationWarns(sheltering));
+        assertFalse(MapFormat.locationWarns(atSea));
+    }
 
     @Test
     void positionIsLatitudeThenLongitude() {

@@ -1,6 +1,7 @@
 package com.fleetops.service.fleet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +22,7 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.NavigableArea;
 import com.fleetops.domain.model.Port;
 import com.fleetops.domain.model.RestrictedArea;
+import com.fleetops.domain.model.SystemSetting;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
@@ -30,6 +32,7 @@ import com.fleetops.repository.AlertRepository;
 import com.fleetops.repository.AssistanceRequestRepository;
 import com.fleetops.repository.PortRepository;
 import com.fleetops.repository.RestrictedAreaRepository;
+import com.fleetops.repository.SettingsRepository;
 import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
 import com.fleetops.service.auth.AuthService;
@@ -128,6 +131,85 @@ class MapServiceTest {
         zone.setAreaId(3);
         zones.add(zone);
         return zone;
+    }
+
+    @Test
+    void aVesselWithinThePositionToleranceOfAPortIsAtThatPort() {
+        vessel(1, 24.5 + 0.4 / 60, 56.9, 500);
+        vessel(2, 24.5 + 0.6 / 60, 56.9, 500);
+
+        MapSnapshot snapshot = service.snapshot();
+
+        assertEquals("Muscat", snapshot.vessel(1).atPort().name(), "0.4 NM is within the default 0.5 NM");
+        assertNull(snapshot.vessel(2).atPort(), "0.6 NM is at sea");
+    }
+
+    @Test
+    void theConfiguredToleranceDecidesWhetherAVesselIsAtAPort() {
+        SettingsRepository settings = mock(SettingsRepository.class);
+        when(settings.get(PositionCheck.TOLERANCE_KEY)).thenReturn(new SystemSetting(PositionCheck.TOLERANCE_KEY, "2", null));
+        MapService withTolerance = new MapService(vessels, ports, mock(RestrictedAreaRepository.class),
+                mock(VoyageRepository.class), mock(AlertRepository.class), mock(AssistanceRequestRepository.class), auth,
+                new PositionCheck(settings));
+        vessel(1, 24.5 + 1.5 / 60, 56.9, 500);
+
+        assertEquals("Muscat", withTolerance.snapshot().vessel(1).atPort().name());
+    }
+
+    /** Muscat plus Sohar (outside every zone) and Bandar (inside the Red Zone when it is active). */
+    private void portsOutsideAndInsideTheZone() {
+        Port sohar = new Port("SOH-1", "Sohar", null, new GeoPoint(24.72, 57.02));
+        sohar.setPortId(9);
+        Port bandar = new Port("BND-1", "Bandar", null, new GeoPoint(26.2, 56.3));
+        bandar.setPortId(10);
+        when(ports.findAll()).thenReturn(List.of(muscat, sohar, bandar));
+    }
+
+    @Test
+    void aVesselWaitingAtAPortOutsideZonesForARouteIsSheltering() {
+        portsOutsideAndInsideTheZone();
+        voyage(1, vessel(1, 24.72, 57.02, 500), RouteStatus.NO_ROUTE);
+
+        VesselMark mark = service.snapshot().vessel(1);
+
+        assertEquals(VesselState.SHELTERING, mark.state());
+        assertEquals("Sohar", mark.atPort().name());
+        assertNull(mark.atPortZone());
+        assertFalse(mark.lowFuel());
+    }
+
+    @Test
+    void aVesselDockedAtAPortInsideAnActiveZoneIsBlockedAndKnowsTheZone() {
+        portsOutsideAndInsideTheZone();
+        zone();
+        voyage(1, vessel(1, 26.2, 56.3, 500), RouteStatus.NO_ROUTE);
+
+        VesselMark mark = service.snapshot().vessel(1);
+
+        assertEquals(VesselState.ROUTE_BLOCKED, mark.state(), "FR-67 takes precedence over the marker colours");
+        assertEquals("Bandar", mark.atPort().name());
+        assertEquals("Red Zone", mark.atPortZone());
+    }
+
+    @Test
+    void aLowFuelVesselInsideAZoneIsRedButCarriesTheDroplet() {
+        zone();
+        vessel(1, 26.1, 56.1, 0);
+
+        VesselMark mark = service.snapshot().vessel(1);
+
+        assertEquals(VesselState.ROUTE_BLOCKED, mark.state());
+        assertTrue(mark.lowFuel());
+    }
+
+    @Test
+    void aVesselAtItsDestinationPortIsNormalEvenWithoutARoute() {
+        voyage(1, vessel(1, 24.5, 56.9, 500), RouteStatus.NO_ROUTE);
+
+        VesselMark mark = service.snapshot().vessel(1);
+
+        assertEquals(VesselState.NORMAL, mark.state());
+        assertEquals("Muscat", mark.atPort().name());
     }
 
     @Test

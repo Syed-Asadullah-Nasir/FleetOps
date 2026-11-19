@@ -2,7 +2,9 @@ package com.fleetops.ui.admin;
 
 import com.fleetops.domain.model.SettingsSnapshot;
 import com.fleetops.service.admin.SettingsService;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -44,12 +46,12 @@ class SnapshotsPanel extends JPanel {
     private final RowTableModel<SettingsSnapshot> model;
     private final JTable snapshotTable;
     private final JTextField nameField = new JTextField(16);
-    private final JButton saveButton = AdminKit.primary("Save snapshot");
-    private final JButton restoreButton = AdminKit.secondary("Restore");
-    private final JButton exportButton = AdminKit.secondary("Export to file...");
-    private final JButton fileButton = AdminKit.secondary("Restore from file...");
+    private final JButton saveButton = UiKit.primary("Save snapshot");
+    private final JButton restoreButton = UiKit.secondary("Restore");
+    private final JButton exportButton = UiKit.secondary("Export to file...");
+    private final JButton fileButton = UiKit.secondary("Restore from file...");
     private final JLabel status = new JLabel(" ");
-    private transient Predicate<String> confirmer = q -> AdminKit.confirm(this, q, "Restore");
+    private transient Predicate<String> confirmer = q -> UiKit.confirm(this, q, "Restore");
 
     /**
      * Creates the panel.
@@ -70,7 +72,7 @@ class SnapshotsPanel extends JPanel {
 
         JPanel top = new JPanel(new BorderLayout(0, 6));
         top.setOpaque(false);
-        top.add(AdminKit.subheading("Settings snapshots"), BorderLayout.NORTH);
+        top.add(UiKit.subheading("Settings snapshots"), BorderLayout.NORTH);
         JPanel saveRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         saveRow.setOpaque(false);
         saveRow.add(new JLabel("Name"));
@@ -78,8 +80,8 @@ class SnapshotsPanel extends JPanel {
         saveRow.add(saveButton);
         top.add(saveRow, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
-        JScrollPane scroll = AdminKit.scroll(snapshotTable);
-        scroll.setPreferredSize(new Dimension(AdminKit.TEXT_WIDTH, 150));
+        JScrollPane scroll = UiKit.scroll(snapshotTable);
+        scroll.setPreferredSize(new Dimension(UiKit.TEXT_WIDTH, 150));
         add(scroll, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         actions.setOpaque(false);
@@ -107,7 +109,7 @@ class SnapshotsPanel extends JPanel {
 
     /** Loads the stored snapshots, newest first, in the background. */
     void reload() {
-        AdminKit.run(this, settings::listSnapshots, list -> {
+        UiKit.run(this, settings::listSnapshots, list -> {
             model.setRows(list);
             updateButtons();
         });
@@ -116,7 +118,7 @@ class SnapshotsPanel extends JPanel {
     /** Saves the current settings as a snapshot with the typed name (FR-63). */
     void saveSnapshot() {
         String name = nameField.getText();
-        AdminKit.run(this, () -> settings.saveSnapshot(name), saved -> {
+        UiKit.run(this, () -> settings.saveSnapshot(name), saved -> {
             nameField.setText("");
             status.setText("Snapshot \"" + saved.getName() + "\" saved.");
             reload();
@@ -124,17 +126,17 @@ class SnapshotsPanel extends JPanel {
     }
 
     private void restoreSelected() {
-        SettingsSnapshot snapshot = AdminKit.selected(snapshotTable, model);
+        SettingsSnapshot snapshot = UiKit.selected(snapshotTable, model);
         if (snapshot == null || !confirmer.test(RESTORE_QUESTION)) {
             return;
         }
         int id = snapshot.getSnapshotId();
         String name = snapshot.getName();
-        AdminKit.call(this, () -> settings.restoreSnapshot(id, true), () -> restored("Snapshot \"" + name + "\" restored."));
+        UiKit.call(this, () -> settings.restoreSnapshot(id, true), () -> restored("Snapshot \"" + name + "\" restored."));
     }
 
     private void exportSelected() {
-        SettingsSnapshot snapshot = AdminKit.selected(snapshotTable, model);
+        SettingsSnapshot snapshot = UiKit.selected(snapshotTable, model);
         if (snapshot == null) {
             return;
         }
@@ -148,7 +150,7 @@ class SnapshotsPanel extends JPanel {
     /** Exports a snapshot to a file in the background (FR-63). */
     void exportTo(SettingsSnapshot snapshot, Path file) {
         int id = snapshot.getSnapshotId();
-        AdminKit.call(this, () -> settings.exportSnapshot(id, file), () -> status.setText("Exported to " + file.getFileName() + "."));
+        UiKit.call(this, () -> settings.exportSnapshot(id, file), () -> status.setText("Exported to " + file.getFileName() + "."));
     }
 
     private void chooseFileToRestore() {
@@ -166,7 +168,7 @@ class SnapshotsPanel extends JPanel {
         if (!confirmer.test(RESTORE_QUESTION)) {
             return;
         }
-        AdminKit.call(this, () -> settings.restoreFromFile(file, true),
+        UiKit.call(this, () -> settings.restoreFromFile(file, true),
                 () -> restored("Settings restored from " + file.getFileName() + "."));
     }
 

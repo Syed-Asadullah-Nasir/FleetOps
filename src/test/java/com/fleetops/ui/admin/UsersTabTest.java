@@ -16,6 +16,7 @@ import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.service.auth.UserService;
 import com.fleetops.service.fleet.VesselService;
+import com.fleetops.ui.common.Ui;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;

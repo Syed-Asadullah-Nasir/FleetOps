@@ -26,7 +26,7 @@ class DiversionAdvisorFuelTest extends DiversionAdvisorFixture {
         DiversionRecommendation result = advisor.advise(underway(p(2, 2), east));
 
         assertEquals(70.0, result.fuelRangeNm(), 1e-6);
-        assertEquals(List.of("West Harbour", "South West", "HOLD_HERE"), labels(result));
+        assertEquals(List.of("West Harbour", "South West", "PROCEED_THROUGH", "HOLD_HERE"), labels(result));
         assertEquals(DiversionCategory.RECOMMENDED, result.options().get(0).category());
         DiversionOption far = option(result, "South West");
         assertEquals(DiversionCategory.NEEDS_OVERRIDE, far.category());
@@ -43,7 +43,7 @@ class DiversionAdvisorFuelTest extends DiversionAdvisorFixture {
 
         DiversionRecommendation result = advisor.advise(underway(p(2, 2), east));
 
-        assertEquals(List.of("HOLD_HERE", "West Harbour"), labels(result));
+        assertEquals(List.of("HOLD_HERE", "West Harbour", "PROCEED_THROUGH"), labels(result));
         assertEquals(DiversionCategory.RECOMMENDED, result.options().get(0).category());
         assertEquals(DiversionCategory.NEEDS_OVERRIDE, option(result, "West Harbour").category());
         assertEquals(30.0, result.fuelRangeNm(), 1e-6);
@@ -73,7 +73,7 @@ class DiversionAdvisorFuelTest extends DiversionAdvisorFixture {
     }
 
     @Test
-    void insideWithFuelOnBoardButNoOptionInRangeHoldIsRecommended() {
+    void insideAtSeaWithFuelOnBoardButNoOptionInRangeNothingIsRecommendedAndAssistanceIsAsked() {
         zones.add(WEST_ZONE);
         Port destination = port(1, "Zone Harbour", p(2, 2.55));
         port(2, "Outside Harbour", p(2, 3.5));
@@ -81,16 +81,15 @@ class DiversionAdvisorFuelTest extends DiversionAdvisorFixture {
 
         DiversionRecommendation result = advisor.advise(underway(TEN_NM_FROM_EDGE, destination));
 
-        DiversionOption first = result.options().get(0);
-        assertEquals(Kind.HOLD_HERE, first.kind());
-        assertEquals(DiversionCategory.RECOMMENDED, first.category());
+        assertTrue(result.recommended().isEmpty(), "a vessel cannot hold position inside a zone at sea: " + labels(result));
         assertEquals(5.0, result.fuelRangeNm(), 1e-6);
         assertTrue(result.message().contains("fuel range of 5.0 NM"), result.message());
         assertTrue(result.message().contains("request assistance"), result.message());
-        result.options().subList(1, result.options().size()).forEach(o -> {
+        result.options().forEach(o -> {
             assertEquals(DiversionCategory.NEEDS_OVERRIDE, o.category(), o.reason());
             assertTrue(o.overrideRequired());
         });
-        assertEquals(4, result.options().size(), "every option stays listed: " + labels(result));
+        assertEquals(List.of("EXIT_AND_HOLD", "Outside Harbour", "PROCEED_THROUGH"), labels(result),
+                "every option stays listed");
     }
 }

@@ -4,6 +4,7 @@ import com.fleetops.service.admin.SettingsService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.voyage.FuelService;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.Objects;
@@ -28,7 +29,7 @@ class SystemLimitsPanel extends JPanel {
     private final JTextField burnField = new JTextField(8);
     private final JTextField reserveField = new JTextField(8);
     private final JTextField toleranceField = new JTextField(8);
-    private final JButton saveButton = AdminKit.primary("Save limits");
+    private final JButton saveButton = UiKit.primary("Save limits");
     private final JLabel status = new JLabel(" ");
     private transient Limits loaded;
 
@@ -47,14 +48,14 @@ class SystemLimitsPanel extends JPanel {
         this.fuel = Objects.requireNonNull(fuel, "fuel");
         this.settings = Objects.requireNonNull(settings, "settings");
         setOpaque(false);
-        add(AdminKit.subheading("Fuel and position limits"), BorderLayout.NORTH);
-        AdminKit.Form form = new AdminKit.Form()
+        add(UiKit.subheading("Fuel and position limits"), BorderLayout.NORTH);
+        UiKit.Form form = new UiKit.Form()
                 .add("Default burn rate (t/NM)", burnField)
                 .add("Minimum fuel reserve (t)", reserveField)
                 .add("Position tolerance (NM)", toleranceField);
-        form.wide(AdminKit.hint("A vessel without its own burn rate uses the default burn rate. The tolerance is how "
+        form.wide(UiKit.hint("A vessel without its own burn rate uses the default burn rate. The tolerance is how "
                 + "far a port or vessel may lie outside the navigable water and still count as inside.",
-                AdminKit.TEXT_WIDTH));
+                UiKit.TEXT_WIDTH));
         add(form, BorderLayout.CENTER);
         JPanel south = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         south.setOpaque(false);
@@ -74,15 +75,15 @@ class SystemLimitsPanel extends JPanel {
 
     /** Loads the current values in the background. */
     void reload() {
-        AdminKit.run(this, () -> {
+        UiKit.run(this, () -> {
             String tolerance = settings.getSetting(PositionCheck.TOLERANCE_KEY);
             return new Limits(fuel.defaultBurnPerNm(), fuel.minimumReserveT(),
                     tolerance == null ? PositionCheck.DEFAULT_TOLERANCE_NM : Double.parseDouble(tolerance.trim()));
         }, limits -> {
             loaded = limits;
-            burnField.setText(AdminKit.plain(limits.burn()));
-            reserveField.setText(AdminKit.plain(limits.reserve()));
-            toleranceField.setText(AdminKit.plain(limits.tolerance()));
+            burnField.setText(UiKit.plain(limits.burn()));
+            reserveField.setText(UiKit.plain(limits.reserve()));
+            toleranceField.setText(UiKit.plain(limits.tolerance()));
         });
     }
 
@@ -96,10 +97,10 @@ class SystemLimitsPanel extends JPanel {
         String tolerance = toleranceField.getText();
         status.setText(" ");
         // After success, or after an error that stopped part-way, show what is stored now.
-        AdminKit.run(this, () -> {
-            double b = AdminKit.number(burn, "The default burn rate");
-            double r = AdminKit.number(reserve, "The minimum fuel reserve");
-            double t = AdminKit.number(tolerance, "The position tolerance");
+        UiKit.run(this, () -> {
+            double b = UiKit.number(burn, "The default burn rate");
+            double r = UiKit.number(reserve, "The minimum fuel reserve");
+            double t = UiKit.number(tolerance, "The position tolerance");
             int changed = 0;
             if (b != before.burn()) {
                 fuel.setDefaultBurnPerNm(b);

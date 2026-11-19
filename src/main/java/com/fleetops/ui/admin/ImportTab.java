@@ -5,6 +5,7 @@ import com.fleetops.ui.common.Background;
 import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.ErrorMessages;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -41,10 +42,10 @@ public class ImportTab extends JPanel implements AdminTab {
     private final transient ImportService imports;
     private final transient Runnable afterImport;
     private final JLabel fileLabel = new JLabel("No file chosen");
-    private final JButton chooseButton = AdminKit.secondary("Choose file...");
+    private final JButton chooseButton = UiKit.secondary("Choose file...");
     private final JRadioButton skipButton = new JRadioButton("Skip records whose ID already exists", true);
     private final JRadioButton updateButton = new JRadioButton("Update records whose ID already exists");
-    private final JButton importButton = AdminKit.primary("Import");
+    private final JButton importButton = UiKit.primary("Import");
     private final JTextArea summary = new JTextArea(18, 60);
     private transient File file;
 
@@ -74,13 +75,13 @@ public class ImportTab extends JPanel implements AdminTab {
     }
 
     private JComponent card() {
-        JPanel card = AdminKit.card();
+        JPanel card = UiKit.card();
         card.setLayout(new BorderLayout(0, 10));
         JPanel top = new JPanel();
         top.setOpaque(false);
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        JComponent[] rows = {AdminKit.heading("Data Import"),
-            AdminKit.hint("Imports the ports, the vessels and the navigable-water polygon from the fleet JSON file. "
+        JComponent[] rows = {UiKit.heading("Data Import"),
+            UiKit.hint("Imports the ports, the vessels and the navigable-water polygon from the fleet JSON file. "
                     + "The whole file is checked first; if anything is wrong nothing is imported and every problem "
                     + "is listed below. The file itself is never changed.", TEXT_WIDTH),
             row(chooseButton, fileLabel), skipButton, updateButton, row(importButton)};

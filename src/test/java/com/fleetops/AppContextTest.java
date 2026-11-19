@@ -181,4 +181,18 @@ class AppContextTest {
         assertSame(context.map(), services.map());
         assertSame(context.events(), services.events());
     }
+
+    @Test
+    void theDispatcherScreenGetsTheServicesOfTheContext() {
+        com.fleetops.ui.dispatcher.DispatcherServices services = Main.dispatcherServices(context);
+
+        assertSame(context.voyages(), services.voyages());
+        assertSame(context.vessels(), services.vessels());
+        assertSame(context.ports(), services.ports());
+        assertSame(context.alerts(), services.alerts());
+        assertSame(context.simulation(), services.simulation());
+        assertSame(context.map(), services.map());
+        assertSame(context.reports(), services.reports());
+        assertSame(context.events(), services.events());
+    }
 }

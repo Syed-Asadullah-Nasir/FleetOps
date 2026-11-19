@@ -65,6 +65,39 @@ class RoutingServiceExposureTest {
     }
 
     @Test
+    void theMinimumExposureRouteCrossesAZoneAsLittleAsPossible() {
+        active.add(strait());
+        Port west = port("WEST", "West Harbour", p(2, 1));
+        GeoPoint inEast = p(1, 8);
+
+        RouteResult route = service.calculateMinExposure(inEast, west);
+
+        assertEquals(inEast, route.getPoints().get(0));
+        assertEquals(west.getLocation(), route.getPoints().get(route.getPoints().size() - 1));
+        assertTrue(service.insideZonesNm(route) > 0, "the strait has to be crossed");
+        assertTrue(service.insideZonesNm(route) <= service.insideZonesNm(
+                service.calculateIgnoringZones(inEast, west)) + 0.01, "no more than the shortest route ignoring zones");
+    }
+
+    @Test
+    void theMinimumExposureRouteWithoutAnyZoneIsTheNormalRoute() {
+        Port west = port("WEST", "West Harbour", p(2, 1));
+
+        RouteResult route = service.calculateMinExposure(p(1, 8), west);
+
+        assertEquals(0.0, service.insideZonesNm(route));
+        assertEquals(service.calculate(p(1, 8), west).getDistanceNm(), route.getDistanceNm(), 1e-6);
+    }
+
+    @Test
+    void theMinimumExposureRouteNeedsALoginAndWater() {
+        Port west = port("WEST", "West Harbour", p(2, 1));
+        when(auth.currentUser()).thenReturn(null);
+
+        assertThrows(com.fleetops.exception.AuthenticationException.class, () -> service.calculateMinExposure(p(1, 8), west));
+    }
+
+    @Test
     void aPortInsideAZoneIsReachedWithAShortEntryLeg() {
         active.add(zone("Harbour zone", 1, 0.5, 3, 1.5));
         Port west = port("WEST", "West Harbour", p(2, 1));

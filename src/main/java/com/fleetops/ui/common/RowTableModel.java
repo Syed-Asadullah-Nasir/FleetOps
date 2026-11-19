@@ -1,4 +1,4 @@
-package com.fleetops.ui.admin;
+package com.fleetops.ui.common;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -7,8 +7,8 @@ import java.util.function.Function;
 import javax.swing.table.AbstractTableModel;
 
 /**
- * A read-only table of rows of one type, where each column takes its text from the row. The Administrator
- * tabs use it for their lists of users, vessels, ports, areas, snapshots and reports, so a table never
+ * A read-only table of rows of one type, where each column takes its text from the row. The role screens
+ * use it for their lists (users, vessels, ports, areas, voyages, alerts, reports), so a table never
  * holds anything but what the service returned.
  *
  * @param <T> the type of a row

@@ -4,6 +4,7 @@ import com.fleetops.service.admin.SettingsService;
 import com.fleetops.service.alert.AlertService;
 import com.fleetops.service.voyage.FuelService;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import javax.swing.Box;
@@ -39,10 +40,10 @@ public class SettingsTab extends JPanel implements AdminTab {
         limits = new SystemLimitsPanel(fuel, settings);
         snapshots = new SnapshotsPanel(settings, this::reloadValues);
 
-        JPanel left = AdminKit.card();
+        JPanel left = UiKit.card();
         left.setLayout(new BorderLayout());
         left.add(rules, BorderLayout.NORTH);
-        JPanel right = AdminKit.card();
+        JPanel right = UiKit.card();
         right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
         limits.setAlignmentX(LEFT_ALIGNMENT);
         snapshots.setAlignmentX(LEFT_ALIGNMENT);

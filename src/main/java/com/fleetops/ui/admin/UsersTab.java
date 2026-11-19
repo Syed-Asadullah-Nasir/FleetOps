@@ -7,7 +7,9 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.service.auth.UserService;
 import com.fleetops.service.fleet.VesselService;
 import com.fleetops.ui.common.RoleLabels;
+import com.fleetops.ui.common.RowTableModel;
 import com.fleetops.ui.common.Theme;
+import com.fleetops.ui.common.UiKit;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -50,13 +52,13 @@ public class UsersTab extends JPanel implements AdminTab {
     private final JTextField fullNameField = new JTextField(18);
     private final JComboBox<Role> roleBox = new JComboBox<>(Role.values());
     private final JPasswordField passwordField = new JPasswordField(18);
-    private final JLabel formTitle = AdminKit.subheading("New user");
-    private final JButton newButton = AdminKit.secondary("New user");
-    private final JButton saveButton = AdminKit.primary("Create user");
-    private final JButton roleButton = AdminKit.secondary("Change role");
-    private final JButton activeButton = AdminKit.danger("Deactivate");
+    private final JLabel formTitle = UiKit.subheading("New user");
+    private final JButton newButton = UiKit.secondary("New user");
+    private final JButton saveButton = UiKit.primary("Create user");
+    private final JButton roleButton = UiKit.secondary("Change role");
+    private final JButton activeButton = UiKit.danger("Deactivate");
     private final JComboBox<Vessel> vesselBox = new JComboBox<>();
-    private final JButton linkButton = AdminKit.secondary("Save vessel link");
+    private final JButton linkButton = UiKit.secondary("Save vessel link");
     private final JLabel linkHint = new JLabel(" ");
 
     private transient Map<Integer, Vessel> vesselOfOperator = new HashMap<>();
@@ -97,23 +99,23 @@ public class UsersTab extends JPanel implements AdminTab {
     }
 
     private JComponent listCard() {
-        JPanel card = AdminKit.card();
+        JPanel card = UiKit.card();
         card.setLayout(new BorderLayout(0, 10));
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(AdminKit.heading("Users"), BorderLayout.WEST);
+        top.add(UiKit.heading("Users"), BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(newButton);
         buttons.add(activeButton);
         top.add(buttons, BorderLayout.EAST);
         card.add(top, BorderLayout.NORTH);
-        card.add(AdminKit.scroll(userTable), BorderLayout.CENTER);
+        card.add(UiKit.scroll(userTable), BorderLayout.CENTER);
         return card;
     }
 
     private JComponent formCard() {
-        JPanel card = AdminKit.card();
+        JPanel card = UiKit.card();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setPreferredSize(new Dimension(FORM_WIDTH + 32, 10));
         roleBox.setRenderer(new DefaultListCellRenderer() {
@@ -138,7 +140,7 @@ public class UsersTab extends JPanel implements AdminTab {
         });
         roleBox.addActionListener(e -> updateButtons());
 
-        AdminKit.Form form = new AdminKit.Form()
+        UiKit.Form form = new UiKit.Form()
                 .add("User name", usernameField)
                 .add("Full name", fullNameField)
                 .add("Role", roleBox)
@@ -149,10 +151,10 @@ public class UsersTab extends JPanel implements AdminTab {
         actions.add(Box.createHorizontalStrut(8));
         actions.add(roleButton);
         form.wide(actions);
-        form.wide(AdminKit.hint("The password is only needed for a new account and is stored as a salted hash. "
+        form.wide(UiKit.hint("The password is only needed for a new account and is stored as a salted hash. "
                 + "Select a user in the list to edit it.", FORM_WIDTH));
 
-        AdminKit.Form link = new AdminKit.Form().add("Vessel", vesselBox);
+        UiKit.Form link = new UiKit.Form().add("Vessel", vesselBox);
         JPanel linkActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         linkActions.setOpaque(false);
         linkActions.add(linkButton);
@@ -161,7 +163,7 @@ public class UsersTab extends JPanel implements AdminTab {
         link.wide(linkHint);
 
         for (JComponent c : new JComponent[] {formTitle, form, (JComponent) Box.createVerticalStrut(18),
-                AdminKit.subheading("Operator's vessel"), link}) {
+                UiKit.subheading("Operator's vessel"), link}) {
             c.setAlignmentX(LEFT_ALIGNMENT);
             card.add(c);
         }
@@ -182,7 +184,7 @@ public class UsersTab extends JPanel implements AdminTab {
     /** Loads the accounts and vessels again in the background and keeps the selection if possible. */
     public void reload() {
         int keep = editing == null ? 0 : editing.getUserId();
-        AdminKit.run(this, () -> new Loaded(users.listUsers(), vessels.searchVessels(null, null, null)), loaded -> {
+        UiKit.run(this, () -> new Loaded(users.listUsers(), vessels.searchVessels(null, null, null)), loaded -> {
             Map<Integer, Vessel> links = new HashMap<>();
             vesselBox.removeAllItems();
             vesselBox.addItem(null);
@@ -212,7 +214,7 @@ public class UsersTab extends JPanel implements AdminTab {
     }
 
     private void showSelected() {
-        User user = AdminKit.selected(userTable, model);
+        User user = UiKit.selected(userTable, model);
         if (user == null) {
             return;
         }
@@ -261,13 +263,13 @@ public class UsersTab extends JPanel implements AdminTab {
             Role role = (Role) roleBox.getSelectedItem();
             String password = new String(passwordField.getPassword());
             passwordField.setText("");
-            AdminKit.run(this, () -> users.createUser(new User(username, null, fullName, role), password), saved -> {
+            UiKit.run(this, () -> users.createUser(new User(username, null, fullName, role), password), saved -> {
                 editing = saved;
                 reload();
             });
         } else {
             int id = editing.getUserId();
-            AdminKit.run(this, () -> users.updateUser(id, username, fullName), saved -> reload());
+            UiKit.run(this, () -> users.updateUser(id, username, fullName), saved -> reload());
         }
     }
 
@@ -277,7 +279,7 @@ public class UsersTab extends JPanel implements AdminTab {
         }
         int id = editing.getUserId();
         Role role = (Role) roleBox.getSelectedItem();
-        AdminKit.call(this, () -> users.changeRole(id, role), this::reload);
+        UiKit.call(this, () -> users.changeRole(id, role), this::reload);
     }
 
     private void toggleActive() {
@@ -286,13 +288,13 @@ public class UsersTab extends JPanel implements AdminTab {
         }
         int id = editing.getUserId();
         if (editing.isActive()) {
-            if (!AdminKit.confirm(this, "Deactivate " + editing.getUsername() + "? A deactivated user cannot log in.",
+            if (!UiKit.confirm(this, "Deactivate " + editing.getUsername() + "? A deactivated user cannot log in.",
                     "Deactivate")) {
                 return;
             }
-            AdminKit.call(this, () -> users.deactivate(id), this::reload);
+            UiKit.call(this, () -> users.deactivate(id), this::reload);
         } else {
-            AdminKit.call(this, () -> users.activate(id), this::reload);
+            UiKit.call(this, () -> users.activate(id), this::reload);
         }
     }
 
@@ -306,7 +308,7 @@ public class UsersTab extends JPanel implements AdminTab {
         if (chosen == null && current == null) {
             return;
         }
-        AdminKit.call(this, () -> {
+        UiKit.call(this, () -> {
             if (chosen == null) {
                 vessels.assignOperator(current.getVesselId(), 0);
             } else {

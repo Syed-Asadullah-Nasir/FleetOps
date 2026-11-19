@@ -33,6 +33,26 @@ class ExitRouteStrategyTest {
         assertEquals(expected.getLng(), actual.getLng(), 1e-9, "longitude of " + actual);
     }
 
+    /**
+     * The nearest points of the zone's edge lie behind land, so the vessel leaves through the corridor mouth: the
+     * exit ends where a clear straight line first leaves the zone, not at a corner far beyond it.
+     */
+    @Test
+    void theExitLegEndsWhereAClearLineFirstLeavesTheZoneNotFarBeyond() {
+        RestrictedArea basin = zone("Basin", 0, 6, 4, 8);
+        GeoPoint vessel = p(3.5, 6.2);
+
+        RouteResult leg = strategy.findRoute(vessel, null, WATER, List.of(basin));
+
+        GeoPoint end = leg.getPoints().get(1);
+        assertEquals(5.995, end.getLng(), 1e-9, "on the west edge, at the corridor mouth");
+        assertTrue(end.getLat() >= 1.8 && end.getLat() <= 2.2, "inside the corridor: " + end);
+        assertFalse(basin.contains(end));
+        double inside = ZoneExposure.insideNm(leg, List.of(basin));
+        assertTrue(inside < 90, "about 81 NM, where leaving to the east takes 108 NM: " + inside);
+        assertTrue(leg.getDistanceNm() - inside < 3.0, "the hold point is at the zone edge, not 30 NM beyond it: total " + leg.getDistanceNm() + ", inside " + inside + ", end " + end);
+    }
+
     @Test
     void aVesselInsideAZoneLeavesByTheNearestEdgeAndThenFollowsTheNormalRoute() {
         GeoPoint vessel = p(2, 2.4);

@@ -281,6 +281,13 @@ public class ConflictDetectionService implements FleetEventListener {
         String range = Double.isInfinite(recommendation.fuelRangeNm()) ? ""
                 : String.format(Locale.ROOT, " Fuel range %.1f NM.", recommendation.fuelRangeNm());
         Optional<DiversionOption> recommended = recommendation.recommended();
+        if (recommendation.situation() == DiversionRecommendation.Situation.AT_DESTINATION) {
+            return "The vessel is already at its destination.";
+        }
+        if (recommended.isEmpty() && !recommendation.options().isEmpty()) {
+            return String.format(Locale.ROOT, "No option is within the fuel range of %.1f NM. Request assistance (refuelling).",
+                    recommendation.fuelRangeNm());
+        }
         if (recommended.isEmpty()) {
             return (recommendation.situation() == DiversionRecommendation.Situation.EXIT_ROUTE_EXISTS
                     ? "Request an exit route (FR-68)." : "Recalculate the route (FR-30).") + range;
@@ -291,7 +298,11 @@ public class ConflictDetectionService implements FleetEventListener {
                     option.totalNm(), option.fuel().estimateT(), option.overrideRequired() ? ", needs an override" : "") + range;
             case EXIT_AND_HOLD -> String.format(Locale.ROOT, "Recommended: exit and hold at the nearest safe point (%.1f NM).",
                     option.totalNm()) + range;
-            case HOLD_HERE -> recommendation.options().size() > 1
+            case STAY_AT_PORT -> "Recommended: stay at " + option.port().getName() + "." + range;
+            case REQUEST_EXIT_ROUTE -> "Request an exit route (FR-68)." + range;
+            case PROCEED_THROUGH -> "Proceed through the restricted area (override)." + range;
+            case HOLD_HERE -> recommendation.options().stream().anyMatch(o -> o.kind() == DiversionOption.Kind.PORT
+                    || o.kind() == DiversionOption.Kind.EXIT_AND_HOLD || o.kind() == DiversionOption.Kind.REQUEST_EXIT_ROUTE)
                     ? String.format(Locale.ROOT, "Recommended: hold position; no option is within the fuel range of %.1f NM."
                             + " Request assistance (refuelling).", recommendation.fuelRangeNm())
                     : "Recommended: hold position." + range;

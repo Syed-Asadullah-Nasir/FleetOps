@@ -60,6 +60,7 @@ class LiveMapPanelTest {
     private final AtomicInteger loads = new AtomicInteger();
     private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
     private final List<Object> events = Collections.synchronizedList(new ArrayList<>());
+    private final List<MapSnapshot> loadedSnapshots = Collections.synchronizedList(new ArrayList<>());
     private LiveMapPanel panel;
 
     private final MapDataSource source = () -> {
@@ -90,6 +91,11 @@ class LiveMapPanelTest {
         @Override
         public void polygonClosed(List<GeoPoint> corners) {
             events.add("closed " + corners.size());
+        }
+
+        @Override
+        public void snapshotLoaded(MapSnapshot snapshot) {
+            loadedSnapshots.add(snapshot);
         }
     };
 
@@ -269,6 +275,97 @@ class LiveMapPanelTest {
         assertTrue(close(MapStyle.LAND.getRGB(), image.getRGB(land.x, land.y)), "land, possibly under a grid line");
     }
 
+    private static VesselMark vesselAtPort(int id, PortMark port) {
+        return new VesselMark(id, "MV-" + id, "Vessel " + id, port.location(), 0, 0, 5000, VesselStatus.IDLE,
+                VesselState.NORMAL, null, null, null, List.of(), port, false, null);
+    }
+
+    private static ZoneShape zone(int id, String name, double south, double west, double north, double east) {
+        return new ZoneShape(id, name, "closed", RiskLevel.HIGH, List.of(new GeoPoint(south, west),
+                new GeoPoint(south, east), new GeoPoint(north, east), new GeoPoint(north, west)));
+    }
+
+    @Test
+    void aPortWithAVesselAtItStillShowsItsBlackSquareAndItsName() throws Exception {
+        PortMark port = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(27.1, 56.3));
+        show(new MapSnapshot(WATER, List.of(port), List.of(vesselAtPort(1, port)), List.of(), List.of()));
+
+        BufferedImage image = paint();
+
+        Point at = screen(port.location());
+        // The top-left corner of the square lies outside the vessel triangle and has no badge.
+        int corner = image.getRGB(at.x - 6, at.y - 6);
+        assertEquals(MapStyle.PORT.getRGB(), corner, "the black port square shows around the vessel marker");
+        assertEquals(1, panel.portNameBoxes().size(), "the port's name is placed, next to the marker");
+    }
+
+    @Test
+    void aPortInsideAZoneIsDrawnAboveTheZone() throws Exception {
+        PortMark port = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(26.4, 56.4));
+        show(new MapSnapshot(WATER, List.of(port), List.of(), List.of(), List.of(ZONE)));
+
+        BufferedImage image = paint();
+
+        Point at = screen(port.location());
+        assertEquals(MapStyle.PORT.getRGB(), image.getRGB(at.x, at.y), "the square is drawn after the zone");
+        assertEquals(1, panel.portNameBoxes().size());
+    }
+
+    @Test
+    void everyPortNameIsPlacedEvenWhenPortsAreCloseTogether() throws Exception {
+        List<PortMark> ports = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));
+        }
+        show(new MapSnapshot(WATER, ports, List.of(), List.of(), List.of(ZONE)));
+
+        paint();
+
+        assertEquals(8, panel.portNameBoxes().size());
+    }
+
+    @Test
+    void theZoneChipsNeverOverlapEachOtherOrTheLegendReadoutScaleBarAndNorthArrow() throws Exception {
+        for (int[] size : new int[][] {{WIDTH, HEIGHT}, {900, 520}}) {
+            onEdt(() -> {
+                panel.setSize(size[0], size[1]);
+                panel.doLayout();
+            });
+            show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(),
+                    List.of(zone(1, "Hormuz Red Zone", 26.0, 55.8, 26.9, 56.6), zone(2, "Oman Red Zone", 25.8, 56.0, 26.7, 56.9),
+                            zone(3, "Gulf Red Zone", 24.5, 52.0, 25.5, 53.0), zone(4, "South Red Zone", 22.8, 58.0, 23.5, 59.5))));
+            paint();
+
+            List<LabelLayout.Box> chips = panel.zoneChipBoxes();
+            List<LabelLayout.Box> fixed = new ArrayList<>();
+            fixed.add(box(panel.legendBoxForTest()));
+            fixed.add(box(panel.readoutBoxForTest()));
+            fixed.add(panel.scaleAndArrowBox());
+            String where = size[0] + "x" + size[1];
+            assertEquals(4, chips.size(), where);
+            for (int i = 0; i < chips.size(); i++) {
+                LabelLayout.Box chip = chips.get(i);
+                assertTrue(chip.x() >= 0 && chip.y() >= 0 && chip.x() + chip.width() <= size[0]
+                        && chip.y() + chip.height() <= size[1], where + ": chip inside the map " + chip);
+                for (LabelLayout.Box other : fixed) {
+                    assertFalse(chip.intersects(other), where + ": chip " + i + " covers a fixed box " + other);
+                }
+                for (int j = i + 1; j < chips.size(); j++) {
+                    assertFalse(chip.intersects(chips.get(j)), where + ": chips " + i + " and " + j + " overlap");
+                }
+            }
+        }
+    }
+
+    private static LabelLayout.Box box(java.awt.geom.Rectangle2D r) {
+        return new LabelLayout.Box(r.getX(), r.getY(), r.getWidth(), r.getHeight());
+    }
+
+    @Test
+    void theLegendIsOpaqueSoNothingShowsThroughIt() {
+        assertEquals(255, MapStyle.PANEL.getAlpha());
+    }
+
     /** Whether two colours differ by at most 30 in each channel (anti-aliased grid lines blend in). */
     private static boolean close(int expected, int actual) {
         for (int shift = 0; shift <= 16; shift += 8) {
@@ -308,6 +405,43 @@ class LiveMapPanelTest {
         List<MapStyle.LegendItem> withInactive = MapStyle.legend(true);
         assertEquals(MapStyle.LEGEND.size() + 1, withInactive.size());
         assertTrue(withInactive.contains(MapStyle.INACTIVE_LEGEND_ITEM));
+    }
+
+    @Test
+    void selectingAVesselFromTheScreenRingsCentresAndKeepsTheZoomWithoutTellingTheListeners() throws Exception {
+        show(snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL), vessel(2, 25.0, 57.0, VesselState.NORMAL))));
+        double scale = panel.viewport().getScale();
+        events.clear();
+        boolean[] done = new boolean[1];
+
+        onEdt(() -> done[0] = panel.selectVessel(2, true));
+
+        assertTrue(done[0]);
+        assertEquals(2, panel.getSelectedVessel().vesselId());
+        assertEquals(WIDTH / 2.0, panel.viewport().screenX(57.0), 1.0);
+        assertEquals(HEIGHT / 2.0, panel.viewport().screenY(25.0), 1.0);
+        assertEquals(scale, panel.viewport().getScale(), 1e-9);
+        assertTrue(events.isEmpty(), "no listener call, so a list and the map cannot select each other in a loop");
+    }
+
+    @Test
+    void aVesselTheMapDoesNotShowIsNotSelected() throws Exception {
+        show(snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL))));
+        boolean[] done = {true};
+
+        onEdt(() -> done[0] = panel.selectVessel(99, true));
+
+        assertTrue(!done[0]);
+        assertEquals(null, panel.getSelectedVessel());
+    }
+
+    @Test
+    void listenersReceiveEveryShownSnapshot() throws Exception {
+        MapSnapshot first = snapshot(List.of(vessel(1, 26.0, 52.0, VesselState.NORMAL)));
+        MapSnapshot second = snapshot(List.of(vessel(1, 26.1, 52.1, VesselState.LOW_FUEL)));
+        show(first);
+        show(second);
+        assertEquals(List.of(first, second), loadedSnapshots);
     }
 
     @Test

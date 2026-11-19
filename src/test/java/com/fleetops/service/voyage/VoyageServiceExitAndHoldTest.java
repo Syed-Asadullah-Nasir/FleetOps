@@ -21,6 +21,7 @@ import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.service.alert.AlertService;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -116,7 +117,7 @@ class VoyageServiceExitAndHoldTest extends VoyageServiceFixture {
     }
 
     @Test
-    void aVesselOutsideEveryZoneOrAVoyageNotStartedIsRejected() {
+    void aVesselOutsideEveryZoneOrAVoyageNotStartedFromAPortIsRejected() {
         vessel.setPosition(RoutingServiceTest.p(2, 2));
         assertEquals("vesselId", assertThrows(ValidationException.class,
                 () -> service.exitAndHold(voyage.getVoyageId(), null)).getField());
@@ -125,6 +126,56 @@ class VoyageServiceExitAndHoldTest extends VoyageServiceFixture {
         Voyage planned = service.planVoyage(vessel.getVesselId(), southWest.getPortId(), west.getPortId(), DEPARTURE);
         assertEquals("status", assertThrows(ValidationException.class,
                 () -> service.exitAndHold(planned.getVoyageId(), null)).getField());
+    }
+
+    /** A Planned voyage from the current position of a vessel inside the zone, as in the MV-15 Orca case. */
+    private Voyage plannedFromInsideTheZone() {
+        service.cancel(voyage.getVoyageId());
+        Voyage planned = service.planVoyage(vessel.getVesselId(), 0, east.getPortId(), DEPARTURE);
+        assertEquals(RouteStatus.NO_ROUTE, planned.getRouteStatus());
+        assertEquals(VoyageStatus.PLANNED, planned.getStatus());
+        return planned;
+    }
+
+    @Test
+    void aPlannedVoyageFromTheVesselIsStartedForTheExitLegOnly() {
+        vessel.setStatus(VesselStatus.IDLE);
+        Voyage planned = plannedFromInsideTheZone();
+
+        service.exitAndHold(planned.getVoyageId(), null);
+
+        assertEquals(VoyageStatus.IN_TRANSIT, planned.getStatus());
+        assertEquals(VesselStatus.ON_VOYAGE, vessel.getStatus());
+        assertEquals(RouteStatus.NO_ROUTE, planned.getRouteStatus());
+        assertTrue(planned.getRoute().stream().allMatch(Waypoint::isExitLeg));
+        List<VoyageEventType> events = planned.getHistory().stream().map(VoyageEvent::getEventType).toList();
+        assertTrue(events.indexOf(VoyageEventType.STARTED) < events.indexOf(VoyageEventType.EXIT_ROUTE), events.toString());
+    }
+
+    @Test
+    void aHeldPlannedVoyageFromTheVesselIsStartedForTheExitLegToo() {
+        Voyage planned = plannedFromInsideTheZone();
+        service.hold(planned.getVoyageId());
+
+        service.exitAndHold(planned.getVoyageId(), null);
+
+        assertEquals(VoyageStatus.IN_TRANSIT, planned.getStatus());
+        assertEquals(VesselStatus.ON_VOYAGE, vessel.getStatus());
+    }
+
+    @Test
+    void theClockHoldsAPlannedVoyageAtTheSafePointAfterItsExitLeg() {
+        SimulationService simulation = new SimulationService(voyages, vessels, service, fuel, mock(AlertService.class), work,
+                publisher, auth, clock);
+        Voyage planned = plannedFromInsideTheZone();
+        service.exitAndHold(planned.getVoyageId(), null);
+
+        for (int beat = 0; beat < 20 && planned.getStatus() != VoyageStatus.HELD; beat++) {
+            simulation.tick();
+        }
+
+        assertEquals(VoyageStatus.HELD, planned.getStatus());
+        assertFalse(RoutingServiceTest.strait().contains(vessel.getPosition()), "it waits outside the zone");
     }
 
     @Test
