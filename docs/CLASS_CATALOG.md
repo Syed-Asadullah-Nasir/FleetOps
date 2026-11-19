@@ -1475,7 +1475,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+divertOptions(voyageId: int): List<DivertOption>`
 - `+recommendDiversion(voyageId: int): DiversionRecommendation` (Dispatcher only; saves and publishes nothing)
 - `+divert(voyageId: int, portId: int, overrideReason: String): Voyage` (from inside a zone: least-exposure route, the current destination allowed, a reason needed if the route enters a zone after the exit leg)
-- `+exitAndHold(voyageId: int, overrideReason: String): Voyage` (exit leg alone, route status stays No route; reason needed if the fuel cannot cover it)
+- `+exitAndHold(voyageId: int, overrideReason: String): Voyage` (exit leg alone, route status stays No route; reason needed if the fuel cannot cover it; since PR #23 a voyage not started yet and planned from the current position is started for the exit leg only, one planned from a port is refused)
 - `+overrideRoute(voyageId: int, reason: String): void`
 - `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel` (the operator's own vessel; status In Transit, Held or null)
 - `+completeArrival(voyageId: int): Voyage` (for the clock; needs only a login)
