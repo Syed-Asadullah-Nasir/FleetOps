@@ -76,4 +76,23 @@ class VoyageListPanelTest {
 
         Ui.waitFor(() -> selected.get() != null && selected.get().getVoyageId() == 3);
     }
+
+    @Test
+    void whenLoadsOverlapOnlyTheNewestIsShown() throws Exception {
+        java.util.concurrent.CountDownLatch slow = new java.util.concurrent.CountDownLatch(1);
+        when(voyages.listVoyages()).thenAnswer(call -> {
+            slow.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            return List.of(underWay, held, cancelled);
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.reload();
+            panel.showHeldAndBlocked();
+        });
+        Ui.waitFor(() -> panel.table().getRowCount() == 1);
+        slow.countDown();
+        Thread.sleep(300);
+
+        SwingUtilities.invokeAndWait(() -> assertEquals(1, panel.table().getRowCount()));
+    }
 }

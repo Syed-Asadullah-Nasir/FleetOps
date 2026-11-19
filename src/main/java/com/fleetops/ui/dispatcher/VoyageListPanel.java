@@ -43,6 +43,7 @@ public class VoyageListPanel extends JPanel {
     private final JLabel count = new JLabel(" ");
     private Integer selectedId;
     private Integer pendingVesselId;
+    private int lastRequest;
     private boolean reloading;
 
     /**
@@ -100,11 +101,17 @@ public class VoyageListPanel extends JPanel {
     /** Loads the voyages of the chosen filter in the background and keeps the selection. */
     public void reload() {
         String choice = (String) filter.getSelectedItem();
+        int request = ++lastRequest;
         UiKit.run(this, () -> switch (choice) {
             case RECHECK -> voyages.voyagesToRecheck();
             case ALL -> voyages.listVoyages();
             default -> voyages.listVoyages().stream().filter(v -> !DispatcherText.finished(v)).toList();
-        }, this::show);
+        }, list -> {
+            // Loads can overlap (a tab switch and a filter change); only the newest one is shown.
+            if (request == lastRequest) {
+                show(list);
+            }
+        });
     }
 
     private void show(List<Voyage> list) {
