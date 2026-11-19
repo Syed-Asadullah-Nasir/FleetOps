@@ -21,6 +21,7 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.NavigableArea;
 import com.fleetops.domain.model.Port;
 import com.fleetops.domain.model.RestrictedArea;
+import com.fleetops.domain.model.SystemSetting;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
@@ -30,6 +31,7 @@ import com.fleetops.repository.AlertRepository;
 import com.fleetops.repository.AssistanceRequestRepository;
 import com.fleetops.repository.PortRepository;
 import com.fleetops.repository.RestrictedAreaRepository;
+import com.fleetops.repository.SettingsRepository;
 import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
 import com.fleetops.service.auth.AuthService;
@@ -128,6 +130,29 @@ class MapServiceTest {
         zone.setAreaId(3);
         zones.add(zone);
         return zone;
+    }
+
+    @Test
+    void aVesselWithinThePositionToleranceOfAPortIsAtThatPort() {
+        vessel(1, 24.5 + 0.4 / 60, 56.9, 500);
+        vessel(2, 24.5 + 0.6 / 60, 56.9, 500);
+
+        MapSnapshot snapshot = service.snapshot();
+
+        assertEquals("Muscat", snapshot.vessel(1).atPort().name(), "0.4 NM is within the default 0.5 NM");
+        assertNull(snapshot.vessel(2).atPort(), "0.6 NM is at sea");
+    }
+
+    @Test
+    void theConfiguredToleranceDecidesWhetherAVesselIsAtAPort() {
+        SettingsRepository settings = mock(SettingsRepository.class);
+        when(settings.get(PositionCheck.TOLERANCE_KEY)).thenReturn(new SystemSetting(PositionCheck.TOLERANCE_KEY, "2", null));
+        MapService withTolerance = new MapService(vessels, ports, mock(RestrictedAreaRepository.class),
+                mock(VoyageRepository.class), mock(AlertRepository.class), mock(AssistanceRequestRepository.class), auth,
+                new PositionCheck(settings));
+        vessel(1, 24.5 + 1.5 / 60, 56.9, 500);
+
+        assertEquals("Muscat", withTolerance.snapshot().vessel(1).atPort().name());
     }
 
     @Test

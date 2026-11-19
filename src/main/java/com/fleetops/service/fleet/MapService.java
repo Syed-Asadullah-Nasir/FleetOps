@@ -73,6 +73,7 @@ public class MapService {
     private final AlertRepository alerts;
     private final AssistanceRequestRepository requests;
     private final AuthService auth;
+    private final PositionCheck positions;
 
     /**
      * Creates the service.
@@ -94,6 +95,33 @@ public class MapService {
         this.alerts = Objects.requireNonNull(alerts, "alerts");
         this.requests = Objects.requireNonNull(requests, "requests");
         this.auth = Objects.requireNonNull(auth, "auth");
+        this.positions = null;
+    }
+
+    /**
+     * Creates the service with the position check, so that a vessel within the position tolerance of a port
+     * is shown at that port (FR-14).
+     *
+     * @param vessels where the vessels are stored
+     * @param ports where the ports and the navigable water are stored
+     * @param areas where the restricted areas are stored
+     * @param voyages where the voyages are stored
+     * @param alerts where the alerts are stored
+     * @param requests where the help requests are stored
+     * @param auth gives the logged-in user
+     * @param positions gives the position tolerance
+     */
+    public MapService(VesselRepository vessels, PortRepository ports, RestrictedAreaRepository areas,
+            VoyageRepository voyages, AlertRepository alerts, AssistanceRequestRepository requests, AuthService auth,
+            PositionCheck positions) {
+        this.vessels = Objects.requireNonNull(vessels, "vessels");
+        this.ports = Objects.requireNonNull(ports, "ports");
+        this.areas = Objects.requireNonNull(areas, "areas");
+        this.voyages = Objects.requireNonNull(voyages, "voyages");
+        this.alerts = Objects.requireNonNull(alerts, "alerts");
+        this.requests = Objects.requireNonNull(requests, "requests");
+        this.auth = Objects.requireNonNull(auth, "auth");
+        this.positions = Objects.requireNonNull(positions, "positions");
     }
 
     /**
@@ -128,12 +156,15 @@ public class MapService {
             helpRequested.add(request.getVessel().getVesselId());
         }
 
+        List<PortMark> portMarks = portMarks();
+        double tolerance = positions == null ? PositionCheck.DEFAULT_TOLERANCE_NM : positions.toleranceNm();
         List<VesselMark> vesselMarks = new ArrayList<>();
         for (Vessel vessel : visible) {
             int id = vessel.getVesselId();
             List<Alert> own = alertsOf.getOrDefault(id, List.of());
             VesselState state = stateOf(vessel, voyageOf.get(id), own, helpRequested.contains(id), zones);
-            vesselMarks.add(toMark(vessel, voyageOf.get(id), own, state));
+            PortMark atPort = PortProximity.portAt(vessel.getPosition(), portMarks, PortMark::location, tolerance).orElse(null);
+            vesselMarks.add(toMark(vessel, voyageOf.get(id), own, state, atPort));
         }
         List<RouteLine> routes = new ArrayList<>();
         for (Voyage voyage : voyageOf.values()) {
@@ -145,7 +176,7 @@ public class MapService {
         List<ZoneShape> inactive = user.hasRole(Role.ADMINISTRATOR)
                 ? areas.findAll().stream().filter(a -> !a.isActive()).map(MapService::toShape).toList()
                 : List.of();
-        return new MapSnapshot(waterCorners(), portMarks(), vesselMarks, routes,
+        return new MapSnapshot(waterCorners(), portMarks, vesselMarks, routes,
                 zones.stream().map(MapService::toShape).toList(), inactive);
     }
 
@@ -202,7 +233,7 @@ public class MapService {
                 .toList();
     }
 
-    private static VesselMark toMark(Vessel vessel, Voyage voyage, List<Alert> own, VesselState state) {
+    private static VesselMark toMark(Vessel vessel, Voyage voyage, List<Alert> own, VesselState state, PortMark atPort) {
         List<AlertMark> alertMarks = own.stream()
                 .sorted(Comparator.comparing(Alert::getSeverity).reversed()
                         .thenComparing(Alert::getAlertId))
@@ -213,7 +244,7 @@ public class MapService {
                 vessel.getSpeedKnots(), vessel.getHeading(), vessel.getFuelCurrentT(), vessel.getStatus(), state,
                 destination == null ? null : destination.getPortId(),
                 destination == null ? null : destination.getName(),
-                voyage == null ? null : voyage.getStatus(), alertMarks);
+                voyage == null ? null : voyage.getStatus(), alertMarks, atPort);
     }
 
     private static RouteLine toLine(Voyage voyage) {
