@@ -39,8 +39,8 @@ public final class DispatcherText {
     public static final String NOT_AVAILABLE = "not available";
 
     /** The advice when no option is within the fuel range (rule 7 of the diversion recommendation). */
-    public static final String ASK_FOR_ASSISTANCE = "No option is within the fuel range. Hold position and ask the Vessel "
-            + "Operator to request assistance (refuelling).";
+    public static final String ASK_FOR_ASSISTANCE = "No option is within the fuel range. Ask the Vessel Operator to "
+            + "request assistance (refuelling).";
 
     private static final DateTimeFormatter DEPARTURE = DateTimeFormatter.ofPattern(DEPARTURE_PATTERN, Locale.ROOT);
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH);
@@ -286,6 +286,9 @@ public final class DispatcherText {
             case PORT -> "Divert to " + option.port().getName();
             case EXIT_AND_HOLD -> "Exit the zone and hold outside";
             case HOLD_HERE -> "Hold position";
+            case STAY_AT_PORT -> "Stay at " + option.port().getName();
+            case REQUEST_EXIT_ROUTE -> "Request exit route to " + option.port().getName();
+            case PROCEED_THROUGH -> "Proceed through the restricted area to " + option.port().getName();
         };
     }
 
@@ -349,7 +352,7 @@ public final class DispatcherText {
      */
     public static boolean noOptionWithinFuelRange(DiversionRecommendation recommendation) {
         List<DiversionOption> moves = recommendation.options().stream()
-                .filter(o -> o.kind() != DiversionOption.Kind.HOLD_HERE)
+                .filter(o -> o.kind() != DiversionOption.Kind.HOLD_HERE && o.kind() != DiversionOption.Kind.STAY_AT_PORT)
                 .toList();
         return !moves.isEmpty() && moves.stream().noneMatch(DiversionOption::withinFuelRange);
     }

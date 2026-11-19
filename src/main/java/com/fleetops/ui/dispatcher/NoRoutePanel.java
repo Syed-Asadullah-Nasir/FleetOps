@@ -320,7 +320,9 @@ public class NoRoutePanel extends JPanel {
             switch (option.kind()) {
                 case PORT -> voyages.divert(voyageId, option.port().getPortId(), why);
                 case EXIT_AND_HOLD -> voyages.exitAndHold(voyageId, why);
-                case HOLD_HERE -> voyages.hold(voyageId);
+                case HOLD_HERE, STAY_AT_PORT -> voyages.hold(voyageId);
+                case REQUEST_EXIT_ROUTE -> voyages.requestExitRoute(voyageId);
+                case PROCEED_THROUGH -> voyages.overrideRoute(voyageId, why);
             }
         }, () -> onChanged.accept(voyageId));
     }
