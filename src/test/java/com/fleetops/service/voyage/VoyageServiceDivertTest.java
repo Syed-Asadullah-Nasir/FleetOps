@@ -229,4 +229,17 @@ class VoyageServiceDivertTest extends VoyageServiceFixture {
         assertThrows(AccessDeniedException.class, () -> service.divertOptions(voyage.getVoyageId()));
         assertThrows(AccessDeniedException.class, () -> service.divert(voyage.getVoyageId(), southWest.getPortId(), null));
     }
+
+    @Test
+    void divertingToThePortTheVesselIsAlreadyAtIsRefused() {
+        Voyage started = planWestToEast();
+        service.start(started.getVoyageId());
+        vessel.setPosition(southWest.getLocation());
+
+        ValidationException refused = assertThrows(ValidationException.class,
+                () -> service.divert(started.getVoyageId(), southWest.getPortId(), null));
+
+        assertEquals("Aurora is already at South West.", refused.getMessage());
+        assertEquals(east, stored(started.getVoyageId()).getDestination(), "nothing changed");
+    }
 }

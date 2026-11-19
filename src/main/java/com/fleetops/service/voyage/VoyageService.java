@@ -27,6 +27,7 @@ import com.fleetops.repository.VoyageRepository;
 import com.fleetops.security.AccessControl;
 import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
+import com.fleetops.service.fleet.PortProximity;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.fleet.VesselService;
 import com.fleetops.strategy.route.RouteResult;
@@ -455,6 +456,9 @@ public class VoyageService implements FleetEventListener {
             requireUnfinished(voyage);
             Port port = loadPort(portId, "portId");
             GeoPoint start = currentStart(voyage);
+            if (PortProximity.isAt(start, port.getLocation(), positions.toleranceNm())) {
+                throw new ValidationException("portId", voyage.getVessel().getName() + " is already at " + port.getName() + ".");
+            }
             boolean inside = routing.isInsideActiveZone(start);
             if (!inside && port.getPortId() == voyage.getDestination().getPortId()) {
                 throw new ValidationException("portId", "The voyage already goes to " + port.getName() + ".");
@@ -776,17 +780,67 @@ public class VoyageService implements FleetEventListener {
             if (voyage.getStatus() != VoyageStatus.IN_TRANSIT && voyage.getStatus() != VoyageStatus.DIVERTED) {
                 throw new ValidationException("status", "Only a voyage under way can arrive.");
             }
-            voyage.complete();
-            Vessel vessel = voyage.getVessel();
-            if (vessel.getStatus() == VesselStatus.ON_VOYAGE || vessel.getStatus() == VesselStatus.HELD) {
-                vessel.setStatus(VesselStatus.IDLE);
-            }
-            vessels.save(vessel);
-            addEvent(voyage, user, VoyageEventType.COMPLETED, "Arrived at " + voyage.getDestination().getName());
-            Voyage saved = voyages.save(voyage);
-            work.afterCommit(() -> published(saved));
-            return saved;
+            return arrive(voyage, user);
         });
+    }
+
+    /**
+     * Completes a started voyage whose vessel is already within the position tolerance (FR-14) of its
+     * destination port, for the simulated clock (FR-59). The clock asks this before it looks at the route or
+     * the zones, so a vessel that is at its destination arrives even when the port lies inside an active
+     * restricted area and no route can be calculated (for example a voyage diverted to the port it was
+     * already at). The voyage must have started and be In transit, Diverted or Held; it becomes Completed and
+     * the vessel Idle (unless it is under assistance).
+     *
+     * <p>The clock acts as the system, so only a login is needed. Inside the clock's transaction, the change
+     * is published only after that transaction commits.
+     *
+     * @param voyageId the voyage
+     * @return {@code true} if the voyage arrived now
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws ValidationException if the voyage does not exist
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
+     */
+    public boolean arriveIfAtDestination(int voyageId) {
+        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        return work.inTransaction(() -> {
+            Voyage voyage = loadVoyage(voyageId);
+            VoyageStatus status = voyage.getStatus();
+            boolean underWay = status == VoyageStatus.IN_TRANSIT || status == VoyageStatus.DIVERTED
+                    || status == VoyageStatus.HELD;
+            if (!underWay || !started(voyage) || !isAtDestination(voyage)) {
+                return false;
+            }
+            arrive(voyage, user);
+            return true;
+        });
+    }
+
+    /**
+     * Tells whether the vessel of a voyage is within the position tolerance (FR-14) of the voyage's destination
+     * port.
+     *
+     * @param voyage the voyage
+     * @return {@code true} if it is at its destination
+     */
+    public boolean isAtDestination(Voyage voyage) {
+        return voyage.getDestination() != null
+                && PortProximity.isAt(voyage.getVessel().getPosition(), voyage.getDestination().getLocation(),
+                        positions.toleranceNm());
+    }
+
+    /** Completes a voyage: Completed, vessel Idle unless under assistance, event, published after commit. */
+    private Voyage arrive(Voyage voyage, User user) {
+        voyage.complete();
+        Vessel vessel = voyage.getVessel();
+        if (vessel.getStatus() == VesselStatus.ON_VOYAGE || vessel.getStatus() == VesselStatus.HELD) {
+            vessel.setStatus(VesselStatus.IDLE);
+        }
+        vessels.save(vessel);
+        addEvent(voyage, user, VoyageEventType.COMPLETED, "Arrived at " + voyage.getDestination().getName());
+        Voyage saved = voyages.save(voyage);
+        work.afterCommit(() -> published(saved));
+        return saved;
     }
 
     /**
