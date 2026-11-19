@@ -679,6 +679,30 @@ Decides which names the map shows at the current zoom (no Swing, unit-tested). E
 - `+placeAlways(names: List<Alternatives<K>>, obstacles: List<Box>, screen: Box): List<Candidate<K>>` (static, PR #23: for names that are never dropped, such as port names; each takes the first alternative box that covers nothing and lies inside the screen, else the one that covers least)
 - nested records `Box(x, y, width, height)`, `Candidate<K>(key, kind, box, forced)` and `Alternatives<K>(key, kind, options)`
 
+## PortClusterLayout
+
+In `ui.map` (approved extension "Port cluster display", UI only; no Swing, unit-tested). Where the vessels at one port are drawn. One vessel keeps today's look (on the port); from two on they stand on a ring of `RADIUS_PX` pixels (the same at every zoom), from the top, clockwise, newest arrival first. At most `MAX_ON_RING` are drawn; the next place on the ring is a "+N" chip, set `OVERFLOW_OFFSET_PX` outside the ring. The selected vessel is always drawn: if it was in the overflow it takes the place of the oldest on the ring. Only the first `NAMED` vessels get a name. The ring moves inward at the map edge and turns in steps to avoid overlays; next to another port the port becomes one chip.
+
+- `+RADIUS_PX: double = 38`, `+MAX_ON_RING: int = 6`, `+NAMED: int = 3`, `+FOOTPRINT_PX: double = 30`, `+OVERFLOW_OFFSET_PX: double = 22`, `+STEP_DEGREES: int = 15`
+- `+layout(cx, cy, newestFirst, selectedId, screen, obstacles, otherPorts, overflowSize, portChipSize): Cluster` (static)
+- nested records `Slot(vesselId, x, y, named)` and `Cluster(slots, overflowChip, hidden, collapsed, portChip, ring)`
+
+## PortClusters
+
+In `ui.map` (same extension, no Swing). Groups the vessels of a snapshot by the port they are at and works out where each is drawn.
+
+- `+NEWEST_FIRST: Comparator<VesselMark>` (latest position change first, vessels without one last, then by vessel id)
+- `+place(snapshot, viewport, selectedId, screen, obstacles, overflowSize, portChipSize): Placement` (static)
+- nested records `PortCluster(port, x, y, vessels, layout)` and `Placement(clusters, positions)` with `cluster(portId)`
+
+## PortVesselList
+
+In `ui.map` (same extension). The list of all vessels at one port, opened from the "+N" chip or the port chip: a fixed header "Port · N vessels" with a collapse arrow above a `JScrollPane` (vertical scrollbar; at most 8 rows or 60 percent of the map's height), rows with the state marker, name and the state in words (the Condition column of the fleet table). Click or Enter selects the vessel, Esc closes. The rows are replaced in place, so the scroll position survives clock updates.
+
+- `+PortVesselList(onSelect: IntConsumer, onClose: Runnable)`
+- `+show(port: PortMark, newestFirst: List<VesselMark>, selectedId: Integer, mapHeight: int): void`
+- `+setCollapsed(collapsed: boolean): void`, `+isCollapsed(): boolean`, `+portId(): int`, `+focusRows(): void`
+
 ## ChipLayout
 
 In `ui.map` (PR #23, no Swing, unit-tested). Places the zone label chips (FR-22) one after another so that none covers another chip or a fixed part of the map (legend, cursor readout, scale bar and north arrow, the chips of the top-left stack, the vessel card) and every chip stays inside the map. A chip is never dropped: with no free spot it takes the place that covers least.
@@ -861,6 +885,7 @@ Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular wit
 
 - nested records `Facts(helpRequested, insideActiveZone, lowFuel, blocked, atPort, atDestinationPort, voyageWaiting)` and `Marker(state: VesselState, anchor: boolean, droplet: boolean)`
 - `+marker(facts: Facts): Marker` (static)
+- `+urgency(state: VesselState): int` and `+mostUrgent(states: Collection<VesselState>): VesselState` (static; help requested, red, low fuel, waiting at port, normal; colours the border of a port's chip on the zoomed-out map)
 - `+state(facts: Facts): VesselState` (static)
 
 ## MeasureModel
@@ -1640,6 +1665,10 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - LiveMapPanel -> MapHitTester «use»
 - LiveMapPanel -> LabelLayout «use»
 - LiveMapPanel -> ChipLayout «use»
+- LiveMapPanel -> PortClusters «use»
+- LiveMapPanel -> PortVesselList «create»
+- PortClusters -> PortClusterLayout «use»
+- PortVesselList -> MapSnapshot «reads»
 - RoutingService -> MinExposureRouter «create»
 - MinExposureRouter -> RouteGeometry «use»
 - MinExposureRouter -> RouteGraphBuilder «use»

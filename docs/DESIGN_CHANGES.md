@@ -1102,3 +1102,32 @@ The start is the planned origin port before the voyage starts, otherwise the ves
 - `divertOptions` (FR-28) is unchanged; for a vessel inside a zone it is still empty. The planner of row 19 should show `recommendDiversion` instead.
 - The planner UI for the options (row 19).
 - `docs/SRS.md` is not changed. The proposed **FR-90** wording is in "Extensions beyond the SRS" above.
+
+---
+
+## Port cluster display (`feature/map-port-cluster`, approved extension, UI only)
+
+Several vessels at one port used to overlap, so only the top one could be seen or clicked. This is a **display-only change** in the shared `LiveMapPanel`: no table, no service rule, no SRS requirement. It is listed in `CLAUDE.md` under "Approved extensions beyond the SRS" as "Port cluster display".
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed.** `MapSnapshot.VesselMark` gains `positionUpdatedAt` (from the existing `vessels.position_updated_at`); `MapService` fills it from the vessel it already loads, so there is no extra database load per clock step.
+
+### What the map shows
+- **One vessel at a port** keeps today's look. **From two vessels** they stand on a ring of **38 px** around the port (a constant, `PortClusterLayout.RADIUS_PX`, the same at every zoom), a thin line to the port, starting at the top, clockwise, newest arrival first. The port square and the port name stay visible.
+- **At most 6** on the ring (`MAX_ON_RING`). From the 7th vessel on, one chip "+N" takes the next place, just outside the ring. Names are drawn for the first 3 only; the others show their name on hover (the existing tooltip) or when selected.
+- **Clicking the chip** opens `PortVesselList`: header "Port · N vessels" with a collapse arrow, fixed above a `JScrollPane` list, newest first, at most 8 rows or 60 percent of the map height; wheel, Up/Down and Enter work; the selected row stays visible; the scroll position survives clock updates because the rows are replaced in place. A row click selects the vessel as a click on the map does (ring, info card, voyage row). The chip toggles the list; Esc closes it first.
+- **Zoomed out:** when a ring would run into another port (a pixel threshold, `reach + 12 px`), the port is drawn as one chip with an anchor and the count. Its **border colour is the most urgent state** among its vessels, with the same priority as the marker colour (`MarkerRules.mostUrgent`: help requested, red, low fuel, waiting at port, normal). Clicking it opens the same list.
+- The ring moves inward at the map edge and turns in steps of 15 degrees away from the legend, scale bar, north arrow and other overlays. Port labels are never dropped (they move to another side of the port).
+
+### Selected vessel is always visible (the user's condition)
+A vessel selected from the voyage list, the fleet table or the port list that is in the overflow **takes a ring place, replacing the oldest vessel drawn** (which then shows only in the list). I chose this over opening the list scrolled to it because the map is then never centred on an empty spot: selecting centres the map on the port and the vessel is on the ring. At a collapsed (zoomed-out) port the selected vessel is drawn on the port, beside the chip. The list also highlights its row.
+
+### "Newest arrival" and how reliable it is
+There is no arrival column, so the order is `vessels.position_updated_at`, latest first (vessels without a time last, then by vessel id so the order is stable). It is stamped by the clock (`SimulationService`), by progress updates (`VoyageService`) and by `VesselService.updatePosition`, so for a vessel that sailed in it is its arrival time. **Not stamped:** the import, and the Administrator's edit-vessel dialog (`FleetTab` calls `setPosition`), so those vessels have no time (the TA data starts with none). `VesselService.updatePosition` stamps with the wall clock (`LocalDateTime.now()`), while the clock uses the injected `Clock`; if the two differ in a demo the order can look odd. Nothing was changed in the services; the demo script in `docs/demo/` sets the times itself.
+
+### Also fixed
+- The map title chip was cut to "Voyag..." beside a table: the counts are dropped when the toolbar leaves too little room, so the whole title stays.
+- Port names are never dropped: they move to another side of the port when their first place is taken (see the fourth round of row 19a).
+
+### Tests and demo
+Pure layout tests (0, 1, 6, 7 and 40 vessels: positions, chip, no touching markers, inside the map edges), order newest first, chip border priority, list scrolling, selection and keyboard, panel tests (ring, chip opens the list, Esc, selected vessel from outside, collapsed chip) and a 40-vessel paint-time test. `docs/demo/port_cluster_demo.sql` adds ten demo vessels at Bandar Abbas; `docs/demo/port_cluster_demo_undo.sql` removes them. Screenshots: `docs/screenshots/map-port-cluster-*.png`.

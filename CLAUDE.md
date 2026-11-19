@@ -85,6 +85,7 @@ The team decided to add these:
 - The **Measure tool** on the map: straight-line distance between clicked points, UI only, on the Dispatcher and Administrator screens, not the Vessel Operator screen (added on PR #23, branch `feature/ui-dispatcher-voyages`).
 
 - **Diversion rules for a vessel inside a restricted area** (extends **FR-90**, changes the text of **FR-27** and **FR-29**; PR #23): no "Hold position" at sea inside a zone ("Stay at <port>" at a port), up to five shelter ports always listed, "Exit the zone and hold outside" at the point with the least distance inside the zones, "Request exit route" (FR-68) never recommended, "Proceed through the restricted area" (the FR-29 override, least distance inside the zones) never recommended; recommended = least NM inside zones, then total NM, then a port.
+- **Port cluster display** (UI only, no SRS row, no table change; branch `feature/map-port-cluster`): on the shared map, vessels at one port stand on a ring around it (at most six, then a "+N" chip that opens a scrollable list; one chip per port when zoomed out). Display only.
 - **Rule for new requests that contradict the SRS:** do not stop to ask; build it as an approved extension, record it here and in `docs/DESIGN_CHANGES.md` with the FR it extends or changes, and list it in the summary. Exception: the FR-67 marker-colour decision stays, SRS wins.
 
 Everything else still follows the SRS only. All are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS").
