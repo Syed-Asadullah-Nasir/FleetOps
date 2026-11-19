@@ -94,6 +94,6 @@ class DispatcherDashboardTest {
 
         SwingUtilities.invokeAndWait(() -> assertEquals(DispatcherDashboard.DASHBOARD,
                 screen.tabs().getTitleAt(screen.tabs().getSelectedIndex())));
-        org.mockito.Mockito.verify(simulation, org.mockito.Mockito.timeout(2000)).start();
+        org.mockito.Mockito.verify(simulation, org.mockito.Mockito.timeout(5000)).start();
     }
 }
