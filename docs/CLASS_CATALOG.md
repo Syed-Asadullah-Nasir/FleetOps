@@ -10,6 +10,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 18 (Administrator screen):** `AdminPanel` is a set of tabs (`UsersTab`, `FleetTab`, `PortsTab`, `AreasTab`, `ImportTab`, `SettingsTab` with `AlertRulesPanel`, `SystemLimitsPanel` and `SnapshotsPanel`, `ReportsTab`) built from `AdminServices`; `MapHost` shares one `LiveMapPanel` between the map tabs and `ReportText` formats reports. FR-66 moved into the service: `RestrictedAreaService.createArea`, `update` and `setActive` take a `confirmed` flag and throw the new `VesselsInsideAreaException`. Also new: `VoyageService.listVoyages`, `SettingsService.setPositionToleranceNm`, `MapSnapshot.inactiveZones` (Administrator only). Helpers (`AdminKit`, `RowTableModel`) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
+> **Change in row 19a (Dispatcher screen: dashboard, clock, voyage planner):** `DispatcherDashboard` is a set of tabs (`DashboardTab` with `ClockPanel`, `VoyagePlannerPanel` with `VoyageListPanel`, `VoyageDetailPanel` and `NoRoutePanel`, and the Administrator's `ReportsTab`) built from `DispatcherServices`, with a `RecheckBanner` above them (FR-73). `DispatcherText` and `VoyageActions` format texts and enable buttons without Swing. `MapHost` moved to `ui.map` and is public, `MapListener` got `snapshotLoaded`, and `VoyageService.voyagesToRecheck` was added. Helpers (`UiKit`, `RowTableModel`, `EventReload`, `ReasonDialog`) are listed in `docs/DESIGN_CHANGES.md`, not here. Alerts, incidents and chat follow in row 19b.
+
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
 ## AdminBootstrap
@@ -253,6 +255,15 @@ The sender is the logged-in user. A Dispatcher may use the chat of any vessel, a
 - `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage`
 - `+history(vesselId: int): List<ChatMessage>` (oldest first)
 
+## ClockPanel
+
+The simulated clock controls on the Dispatcher dashboard (FR-57): Start (the clock is paused at start-up, FR-87), Pause, Resume, and the speed from 1 to 3600 times real time. It calls `SimulationService` in the background, because pausing waits for a running clock step.
+
+- `-simulation: SimulationService`
+- `+ClockPanel(simulation: SimulationService)`
+- `+reload(): void`
+- `+controlClock(): void` (start, pause or resume, depending on the state)
+
 ## ConfirmationRequiredException
 
 A progress update moves the vessel farther than its speed allows in the elapsed time (FR-80); nothing was saved.
@@ -284,6 +295,18 @@ The no-route alert ends with the recommended option and the fuel range from `Div
 - `+onEvent(fleetEvent: FleetEvent): void`
 - `~recommendationText(recommendation: DiversionRecommendation): String` (static; the end of the no-route alert)
 
+## DashboardTab
+
+The Dashboard tab of the Dispatcher screen, as in the dashboard mockup: the shared map in view mode (FR-53 to FR-55), the `ClockPanel` (FR-57), the active alerts, most severe first, reloaded when an alert is raised (FR-41, FR-43), and the fleet status table with vessel, destination, fuel, status and colour state (FR-56), filled from the map's own snapshot (`snapshotLoaded`). A double click opens an alert or a vessel in the planner.
+
+- `-fleetTable: JTable`
+- `-alertTable: JTable`
+- `+DashboardTab(alerts: AlertService, simulation: SimulationService, host: MapHost, events: FleetEventPublisher, openAlert: Consumer<Alert>, openVessel: IntConsumer)`
+- `+shown(): void`
+- `+reloadAlerts(): void`
+- `+snapshotLoaded(snapshot: MapSnapshot): void`
+- `+controlClock(): void`
+
 ## DatabaseManager
 
 - `-dataSource: DataSource`
@@ -291,6 +314,45 @@ The no-route alert ends with the recommended option and the fuel range from `Div
 - `+begin(): void`
 - `+commit(): void`
 - `+rollback(): void`
+
+## DispatcherDashboard
+
+The Dispatcher screen (FR-02, NFR-05): tabs Dashboard, Voyages and Reports (Alerts and Incidents follow in row 19b), and above them the `RecheckBanner` (FR-73). It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost` shared by the Dashboard and Voyages tabs; each tab is a `DispatcherTab` and is told when it is selected. The Reports tab is the Administrator's `ReportsTab` (FR-61). The Phase 1 field `fleetTable` moved into `DashboardTab`; `refreshFleet`, `openPlanner` and `controlClock` are kept and select their tab; `respondToIncident` comes with the Incidents tab in row 19b.
+
+- `-tabs: JTabbedPane`
+- `-host: MapHost`
+- `+DispatcherDashboard(services: DispatcherServices)`
+- `+showTab(title: String): void`
+- `+refreshFleet(): void`
+- `+openPlanner(): void`
+- `+controlClock(): void`
+- `+respondToIncident(): void` (row 19b)
+
+## DispatcherServices
+
+The services the Dispatcher screen gets from `Main` (record), so the screen never sees `AppContext`, a repository or Hibernate.
+
+- `-voyages: VoyageService`, `-vessels: VesselService`, `-ports: PortService`, `-alerts: AlertService`
+- `-simulation: SimulationService`, `-map: MapService`, `-reports: ReportService`, `-events: FleetEventPublisher`
+
+## «interface» DispatcherTab
+
+A tab of the Dispatcher screen; told when it is selected, so it reloads its data and takes the shared map.
+
+- `+shown(): void`
+
+## DispatcherText
+
+The texts of the Dispatcher screen, without Swing (unit-tested): voyage title, status, distance, arrival and fuel check (FR-25, FR-37), diversion categories (Needs override shown as "Dangerous"), options and fuel verdicts (FR-79, FR-90), the fuel on board, reserve and range with the assistance advice, the clock state (FR-57), alert headlines, the FR-73 banner text and recalculation results. It also reads the typed departure time and finds the port nearest to a map click (FR-23).
+
+- `+DEPARTURE_PATTERN: String = "yyyy-MM-dd HH:mm"`, `+NOT_AVAILABLE: String`, `+ASK_FOR_ASSISTANCE: String`
+- `+parseDeparture(text: String): LocalDateTime` (static; `ValidationException` with an example)
+- `+title(voyage)`, `+status(voyage)`, `+distance(voyage)`, `+eta(voyage)`, `+fuelCheck(voyage)`: `String` (static)
+- `+category(category: DiversionCategory)`, `+option(option: DiversionOption)`, `+fuelShortVerdict(fuel: FuelCheck)`, `+fuelVerdict(fuel: FuelCheck)`, `+fuelOnBoard(fuel: FuelCheck)`, `+fuelRange(rangeNm: double)`: `String` (static)
+- `+noOptionWithinFuelRange(recommendation: DiversionRecommendation): boolean` (static)
+- `+recalculated(voyage: Voyage): String`, `+recheck(voyages: Collection<Voyage>): String` (static)
+- `+clock(running: boolean, speed: double): String` (static)
+- `+nearestPort(ports: List<Port>, point: GeoPoint): Port` (static)
 
 ## DiversionAdvisor
 
@@ -346,14 +408,6 @@ A port a voyage can be diverted to (FR-28); a record in `service.voyage`.
 - `-route: RouteResult`
 - `-fuel: FuelCheck`
 - `+selectableWithoutOverride(): boolean` (false if the fuel cannot reach the port, FR-79)
-
-## DispatcherDashboard
-
-- `-fleetTable: JTable`
-- `+refreshFleet(): void`
-- `+openPlanner(): void`
-- `+controlClock(): void`
-- `+respondToIncident(): void`
 
 ## DistanceBasedFuelStrategy
 
@@ -694,11 +748,12 @@ What is under the mouse (no Swing, unit-tested).
 
 ## MapHost
 
-Package-private. Shares one `LiveMapPanel` between the Fleet, Ports and Restricted Areas tabs: only the selected tab holds it and gets its clicks, so one map subscribes to events (NFR-02).
+`ui.map`, public since row 19a (before: package-private in `ui.admin`). Shares one `LiveMapPanel` between the tabs of a role screen that need a map (the Administrator's Fleet, Ports and Restricted Areas tabs, the Dispatcher's Dashboard and Voyages tabs): only the selected tab holds it and gets its clicks, so one map subscribes to events (NFR-02).
 
 - `-map: LiveMapPanel`
 - `-listener: MapListener`
 - `+MapHost(map: LiveMapPanel)`
+- `+map(): LiveMapPanel`
 - `+showIn(slot: JPanel, tabListener: MapListener): void` (view mode, swaps the listener, moves the panel)
 
 ## MapLabel
@@ -725,6 +780,7 @@ What the user does on the map; the embedding screen implements what it needs. Ca
 - `+pointPicked(point: GeoPoint): void`
 - `+polygonChanged(corners: List<GeoPoint>): void`
 - `+polygonClosed(corners: List<GeoPoint>): void`
+- `+snapshotLoaded(snapshot: MapSnapshot): void` (row 19a: after each shown snapshot, so a screen can list the same data without loading it twice)
 
 ## «enumeration» MapMode
 
@@ -796,6 +852,15 @@ Projection, pan and zoom of the map (no Swing, unit-tested). Equirectangular wit
 - `+getDestination(): String`
 - `+getReason(): String`
 
+## NoRoutePanel
+
+The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75, FR-79, FR-90): the cause, and the options of `VoyageService.recommendDiversion` with category, total distance, distance inside zones, fuel needed and a short fuel verdict; the fuel on board, reserve and range above them; and the advice to ask the Operator to request assistance when no option is within range. Confirming calls `divert`, `hold` or `exitAndHold`; an option that needs an override asks for the reason first. It offers `requestExitRoute` when the exit route reaches the destination, and `overrideRoute` with a reason. The options are worked out again only when the voyage's version changes.
+
+- `+NoRoutePanel(voyages: VoyageService, onChanged: IntConsumer)`
+- `+show(voyage: Voyage, routeMessage: String): void`
+- `+confirmSelected(): void`
+- `+onOverride(): void`
+
 ## OperatorConsole
 
 - `-assignedVessel: Vessel`
@@ -836,6 +901,14 @@ The Ports tab: the list with names and coordinates (FR-16) and adding a port who
 - `-host: MapHost`
 - `+PortsTab(ports: PortService, host: MapHost)`
 - `+shown(): void`, `+reload(): void`
+
+## RecheckBanner
+
+The banner above the Dispatcher tabs (FR-73). It asks `VoyageService.voyagesToRecheck()` when the screen opens and after every restricted-area change, so it also covers changes made while no Dispatcher was logged in, and offers "Recalculate all", "Show in Voyages" and "Dismiss".
+
+- `+RecheckBanner(voyages: VoyageService, events: FleetEventPublisher, showInVoyages: Runnable, onRecalculated: Runnable)`
+- `+reload(): void`
+- `+recalculateAll(): void`
 
 ## Report
 
@@ -975,7 +1048,7 @@ FR-66: creating, editing (an active or an inactive area, any change) and activat
 
 ## «interface» RoleViews
 
-Decides which screen a role sees in `MainFrame` (FR-02, NFR-05). `placeholders()` gives every role a welcome page (`RoleHomePanel`). Since row 18, `Main.roleViews(context)` gives the Administrator the `AdminPanel`; the dispatcher and operator screens replace their placeholders in rows 19 and 20.
+Decides which screen a role sees in `MainFrame` (FR-02, NFR-05). `placeholders()` gives every role a welcome page (`RoleHomePanel`). `Main.roleViews(context)` gives the Administrator the `AdminPanel` (row 18) and the Dispatcher the `DispatcherDashboard` (row 19a); the operator screen replaces its placeholder in row 20.
 
 - `+create(role: Role, user: User): JComponent`
 - `+placeholders(): RoleViews` (static)
@@ -1323,6 +1396,22 @@ A restricted area that is created, edited or activated already contains vessels 
 - `+override(reason: String): void`
 - `+complete(): void`
 
+## VoyageActions
+
+Which voyage buttons the planner enables (record, no Swing, unit-tested). Display only: the service checks every action (NFR-11).
+
+- `-start`, `-hold`, `-resume`, `-recalculate`, `-edit`, `-cancel`: `boolean`
+- `+NONE: VoyageActions`
+- `+of(voyage: Voyage): VoyageActions` (static)
+
+## VoyageDetailPanel
+
+The selected voyage in the Voyages tab: status (FR-31), route, departure, distance, arrival and fuel check (FR-25, FR-37), the buttons Start, Hold, Resume, Recalculate (FR-30), Edit and Cancel (FR-32), and the `NoRoutePanel` for a voyage without a route. Resume and Recalculate call `recalculate`; a held voyage without a route stays held, and the cause is shown as a message, not as an error.
+
+- `+VoyageDetailPanel(voyages: VoyageService, onChanged: Consumer<Voyage>, onEdit: Consumer<Voyage>)`
+- `+show(voyage: Voyage, routeMessage: String): void`
+- `+onHold(): void`
+
 ## VoyageEvent
 
 - `-eventId: int`
@@ -1344,14 +1433,29 @@ A restricted area that is created, edited or activated already contains vessels 
 - `COMPLETED`
 - `CANCELLED`
 
+## VoyageListPanel
+
+The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, status, distance, arrival and fuel check, with the filters Active, Held or without a route (`voyagesToRecheck`, FR-73) and All. It reloads on voyage and area changes, keeps the selection, and shows only the newest of overlapping loads.
+
+- `+VoyageListPanel(voyages: VoyageService, events: FleetEventPublisher, onSelect: Consumer<Voyage>)`
+- `+reload(): void`
+- `+select(voyageId: int): void`
+- `+showVoyageOfVessel(vesselId: int): void`, `+showHeldAndBlocked(): void`, `+showActive(): void`
+
 ## VoyagePlannerPanel
+
+The Voyages tab (FR-23 to FR-37): the form to plan or edit a voyage (vessel, origin = the vessel's current position or a port, destination port, departure time; origin and destination can be picked by clicking near a port on the map, FR-23), the selected voyage (`VoyageDetailPanel`), the shared map and the voyage list (`VoyageListPanel`). Calculate calls `planVoyage` (or `editVoyage` while editing, FR-32), which saves the voyage with its route, distance, arrival and fuel check, or as No route with the cause. It keeps the last route message of each voyage it changed, because that message is transient in `Voyage`.
 
 - `-vesselCombo: JComboBox`
 - `-originCombo: JComboBox`
 - `-destCombo: JComboBox`
+- `-departureField: JTextField`
+- `+VoyagePlannerPanel(voyages: VoyageService, vessels: VesselService, ports: PortService, host: MapHost, events: FleetEventPublisher)`
+- `+shown(): void`
 - `+onCalculate(): void`
 - `+onHold(): void`
 - `+onOverride(): void`
+- `+openVessel(vesselId: int): void`, `+openVoyage(voyageId: int): void`, `+showHeldAndBlocked(): void`
 
 ## «interface» VoyageRepository
 
@@ -1363,6 +1467,7 @@ A restricted area that is created, edited or activated already contains vessels 
 Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-transit and diverted voyages (FR-30). `updateProgress` and FR-80 come with row 13 (simulated clock).
 
 - `+listVoyages(): List<Voyage>` (Administrator and Dispatcher, newest first; for the voyage report, FR-61)
+- `+voyagesToRecheck(): List<Voyage>` (Dispatcher; unfinished voyages that are Held or have the route status No route, oldest first, FR-73)
 - `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage` (originPortId 0 = the vessel's current position)
 - `+editVoyage(voyageId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`
 - `+start(voyageId: int): void`
@@ -1408,9 +1513,27 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MainFrame -> AdminPanel
 - MainFrame -> DispatcherDashboard
 - MainFrame -> OperatorConsole
-- DispatcherDashboard -> VoyagePlannerPanel
-- DispatcherDashboard -> LiveMapPanel
-- DispatcherDashboard -> AlertPanel
+- DispatcherDashboard -> VoyagePlannerPanel «create»
+- DispatcherDashboard -> LiveMapPanel «create, shared through MapHost»
+- DispatcherDashboard -> AlertPanel «row 19b»
+- DispatcherDashboard -> DispatcherServices
+- DispatcherDashboard -> MapHost «create»
+- DispatcherDashboard -> DashboardTab, ReportsTab, RecheckBanner «create»
+- DashboardTab, VoyagePlannerPanel -> DispatcherTab «implements»
+- DashboardTab, VoyagePlannerPanel -> MapListener «implements»
+- DashboardTab, VoyagePlannerPanel -> MapHost
+- DashboardTab -> ClockPanel «create»
+- DashboardTab -> AlertService «listAlerts»
+- ClockPanel -> SimulationService
+- VoyagePlannerPanel -> VoyageListPanel, VoyageDetailPanel «create»
+- VoyagePlannerPanel -> VesselService «searchVessels»
+- VoyagePlannerPanel -> PortService «listPorts»
+- VoyageDetailPanel -> NoRoutePanel «create»
+- VoyageDetailPanel -> VoyageActions «use»
+- VoyageListPanel, VoyageDetailPanel, NoRoutePanel, RecheckBanner -> VoyageService
+- NoRoutePanel -> DiversionRecommendation «shows»
+- DashboardTab, VoyagePlannerPanel, VoyageListPanel, VoyageDetailPanel, NoRoutePanel, RecheckBanner -> DispatcherText «use»
+- RoleViews -> DispatcherDashboard «Main.roleViews»
 - OperatorConsole -> ChatPanel
 - LoginFrame -> AuthService
 - AdminPanel -> AdminServices
@@ -1442,7 +1565,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - OperatorConsole -> IncidentService
 - AlertPanel -> AlertService
 - ChatPanel -> ChatService
-- DispatcherDashboard -> ReportService
+- DispatcherDashboard -> ReportService «through ReportsTab»
 - LiveMapPanel -> FleetEventListener
 - LiveMapPanel -> MapDataSource
 - LiveMapPanel -> FleetEventPublisher «subscribes while shown»
