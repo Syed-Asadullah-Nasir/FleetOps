@@ -47,13 +47,13 @@ import javax.swing.table.DefaultTableCellRenderer;
 public class NoRoutePanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int WIDTH = 400;
+    private static final int WIDTH = 460;
 
     private final transient VoyageService voyages;
     private final transient IntConsumer onChanged;
     private final WrappedLabel causeLabel = new WrappedLabel(" ", WIDTH - 30);
     private final WrappedLabel messageLabel = new WrappedLabel(" ", WIDTH - 30);
-    private final JLabel rangeLabel = new JLabel(" ");
+    private final WrappedLabel rangeLabel = new WrappedLabel(" ", WIDTH - 30);
     private final WrappedLabel assistanceLabel = new WrappedLabel(" ", WIDTH - 30);
     private final RowTableModel<DiversionOption> model;
     private final JTable optionTable;
@@ -84,10 +84,10 @@ public class NoRoutePanel extends JPanel {
                 new RowTableModel.Column<>("Total", o -> MapFormat.distance(o.totalNm())),
                 new RowTableModel.Column<>("In zones", o -> MapFormat.distance(o.insideZonesNm())),
                 new RowTableModel.Column<>("Fuel", o -> DispatcherText.fuelNeeded(o.fuel())),
-                new RowTableModel.Column<>("Fuel check", o -> DispatcherText.fuelVerdict(o.fuel()))));
+                new RowTableModel.Column<>("Check", o -> DispatcherText.fuelShortVerdict(o.fuel()))));
         optionTable = new JTable(model);
         optionTable.setAutoCreateRowSorter(false);
-        int[] widths = {90, 150, 60, 60, 60, 230};
+        int[] widths = {110, 145, 60, 60, 50, 60};
         for (int i = 0; i < widths.length; i++) {
             optionTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
@@ -166,9 +166,9 @@ public class NoRoutePanel extends JPanel {
      */
     public void show(Voyage shown, String routeMessage) {
         this.voyage = Objects.requireNonNull(shown, "shown");
-        causeLabel.setPlainText(routeMessage == null || routeMessage.isBlank()
-                ? "No route to " + shown.getDestination().getName() + " avoids the active restricted areas."
-                : routeMessage);
+        boolean hasCause = routeMessage != null && !routeMessage.isBlank();
+        causeLabel.setPlainText(hasCause ? routeMessage : " ");
+        causeLabel.getParent().setVisible(hasCause);
         load(false);
     }
 
@@ -192,7 +192,9 @@ public class NoRoutePanel extends JPanel {
         recommendation = result;
         model.setRows(result == null ? List.of() : result.options());
         messageLabel.setPlainText(result == null ? " " : result.message());
-        rangeLabel.setText(result == null ? " " : DispatcherText.fuelRange(result.fuelRangeNm()));
+        String onBoard = result == null || result.options().isEmpty() ? ""
+                : DispatcherText.fuelOnBoard(result.options().get(0).fuel()) + " ";
+        rangeLabel.setPlainText(result == null ? " " : onBoard + DispatcherText.fuelRange(result.fuelRangeNm()));
         boolean noFuelOption = result != null && DispatcherText.noOptionWithinFuelRange(result);
         assistanceLabel.setPlainText(noFuelOption ? DispatcherText.ASK_FOR_ASSISTANCE : " ");
         assistanceLabel.setVisible(noFuelOption);
@@ -217,7 +219,8 @@ public class NoRoutePanel extends JPanel {
             reasonLabel.setPlainText(" ");
             return;
         }
-        String text = option.reason();
+        String text = option.reason() + " Fuel: " + DispatcherText.fuelNeeded(option.fuel()) + " needed, "
+                + DispatcherText.fuelVerdict(option.fuel()) + ".";
         if (needsReason(option)) {
             text += " Confirming asks for a written override reason (FR-29).";
         }

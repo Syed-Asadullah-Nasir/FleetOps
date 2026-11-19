@@ -28,7 +28,7 @@ import javax.swing.JPanel;
 public class VoyageDetailPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final int WIDTH = 400;
+    private static final int WIDTH = 460;
 
     private final transient VoyageService voyages;
     private final transient Consumer<Voyage> onChanged;

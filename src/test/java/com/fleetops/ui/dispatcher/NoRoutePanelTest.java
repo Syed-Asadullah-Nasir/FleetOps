@@ -87,7 +87,8 @@ class NoRoutePanelTest {
             assertEquals("Hold", panel.optionTable().getValueAt(2, 0));
             assertEquals("Hold position", panel.optionTable().getValueAt(2, 1));
             assertEquals("57 t", panel.optionTable().getValueAt(0, 4));
-            assertTrue(String.valueOf(panel.optionTable().getValueAt(0, 5)).startsWith("OK"));
+            assertEquals("OK", panel.optionTable().getValueAt(0, 5));
+            assertEquals("Dangerous", panel.optionTable().getValueAt(1, 0));
             assertEquals(0, panel.optionTable().getSelectedRow(), "the recommended option is preselected");
             assertEquals("", panel.assistanceText());
             assertFalse(panel.exitRouteOffered());
