@@ -67,7 +67,7 @@ public class VoyageListPanel extends JPanel {
                 new RowTableModel.Column<>("ETA", DispatcherText::eta),
                 new RowTableModel.Column<>("Fuel check", DispatcherText::fuelCheck)));
         table = new JTable(model);
-        int[] widths = {50, 130, 120, 100, 130, 70, 130, 220};
+        int[] widths = {45, 120, 110, 90, 150, 70, 130, 210};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }

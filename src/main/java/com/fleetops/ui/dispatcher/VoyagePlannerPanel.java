@@ -20,6 +20,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Rectangle;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
@@ -38,6 +39,7 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 /**
@@ -56,7 +58,7 @@ import javax.swing.border.EmptyBorder;
 public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapListener {
 
     private static final long serialVersionUID = 1L;
-    private static final int LEFT_WIDTH = 440;
+    private static final int LEFT_WIDTH = 500;
     private static final String MAP_TITLE = "Voyage planner";
     private static final String CURRENT_POSITION = "Current position of the vessel";
 
@@ -79,6 +81,7 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private final VoyageListPanel list;
     private final VoyageDetailPanel detail;
     private final transient Map<Integer, String> routeMessages = new HashMap<>();
+    private JPanel voyageCard;
     private transient List<Port> portChoices = List.of();
     private transient Voyage editing;
     private Integer pendingVesselId;
@@ -164,8 +167,12 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         column.add(form);
         column.add(Box.createVerticalStrut(12));
         column.add(voyageCard);
-        column.add(Box.createVerticalGlue());
-        return column;
+        this.voyageCard = voyageCard;
+        // At the top of the scroll pane, so the cards keep their height when the column is shorter than the view.
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(column, BorderLayout.NORTH);
+        return top;
     }
 
     private static JPanel withButton(JComponent field, JButton button) {
@@ -306,6 +313,11 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
 
     private void voyageSelected(Voyage voyage) {
         detail.show(voyage, voyage == null ? null : routeMessages.get(voyage.getVoyageId()));
+        if (voyage != null) {
+            // Bring the selected voyage and its options into view below the form.
+            SwingUtilities.invokeLater(() -> voyageCard.scrollRectToVisible(
+                    new Rectangle(0, 0, voyageCard.getWidth(), voyageCard.getHeight())));
+        }
     }
 
     private void voyageChanged(Voyage voyage) {
