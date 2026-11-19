@@ -92,16 +92,39 @@ public final class MapFormat {
     }
 
     /**
-     * Says where a vessel is (FR-55): at a port, within the position tolerance, or at sea.
+     * Says where a vessel is (FR-55): at sea, at a port (within the position tolerance), at a port inside an
+     * active restricted area, or waiting at a port for a route to its destination.
      *
      * @param vessel the vessel, or {@code null}
-     * @return for example "At port Bandar Abbas" or "At sea"; "-" for {@code null}
+     * @return for example "At sea", "At port Sohar", "At port Bandar Abbas, inside restricted area Hormuz Red
+     *         Zone" or "At port Sohar - waiting for a route to Muscat"; "-" for {@code null}
      */
     public static String location(VesselMark vessel) {
         if (vessel == null) {
             return "-";
         }
-        return vessel.atPort() == null ? "At sea" : "At port " + vessel.atPort().name();
+        if (vessel.atPort() == null) {
+            return "At sea";
+        }
+        String port = "At port " + vessel.atPort().name();
+        if (vessel.atPortZone() != null) {
+            return port + ", inside restricted area " + vessel.atPortZone();
+        }
+        if (vessel.state() == com.fleetops.service.fleet.MapSnapshot.VesselState.SHELTERING) {
+            return port + " - waiting for a route" + (vessel.destination() == null ? "" : " to " + vessel.destination());
+        }
+        return port;
+    }
+
+    /**
+     * Tells whether the location is shown as a warning (amber): the vessel is at a port inside an active
+     * restricted area.
+     *
+     * @param vessel the vessel, or {@code null}
+     * @return {@code true} if the port lies inside an active area
+     */
+    public static boolean locationWarns(VesselMark vessel) {
+        return vessel != null && vessel.atPort() != null && vessel.atPortZone() != null;
     }
 
     /**

@@ -63,6 +63,10 @@ public final class MapStyle {
     public static final Color VESSEL_LOW_FUEL = new Color(0xF5, 0x9E, 0x0B);
     /** A vessel waiting at a port outside every active area for a route to its destination. */
     public static final Color VESSEL_SHELTERING = new Color(0x7B, 0x4B, 0xB7);
+    /** The anchor badge of a vessel at a port. */
+    public static final Color ANCHOR_BADGE = new Color(0x1E, 0x2A, 0x44);
+    /** Text that warns, for example a port inside a restricted area. */
+    public static final Color WARNING_TEXT = new Color(0xB2, 0x5E, 0x09);
     /** A vessel that asked for help. */
     public static final Color VESSEL_HELP = new Color(0x1E, 0x88, 0xE5);
 
@@ -98,8 +102,10 @@ public final class MapStyle {
         INACTIVE_ZONE,
         /** An alert badge. */
         BADGE,
-        /** A vessel inside a port ring: the vessel is at a port. */
-        PORT_RING
+        /** The anchor badge: the vessel is at a port. */
+        ANCHOR,
+        /** The droplet badge: the vessel is low on fuel. */
+        DROPLET
     }
 
     /**
@@ -118,10 +124,12 @@ public final class MapStyle {
             new LegendItem("Vessel - route blocked", Swatch.VESSEL, VESSEL_BLOCKED),
             new LegendItem("Vessel - low fuel", Swatch.VESSEL, VESSEL_LOW_FUEL),
             new LegendItem("Vessel - help requested", Swatch.VESSEL, VESSEL_HELP),
+            new LegendItem("Vessel - at port, waiting for a route", Swatch.VESSEL, VESSEL_SHELTERING),
+            new LegendItem("Vessel at port (anchor badge)", Swatch.ANCHOR, ANCHOR_BADGE),
+            new LegendItem("Low fuel (droplet badge)", Swatch.DROPLET, VESSEL_LOW_FUEL),
             new LegendItem("Planned route", Swatch.LINE, ROUTE),
             new LegendItem("Exit leg out of an area", Swatch.DASHED_LINE, EXIT_LEG),
             new LegendItem("Port", Swatch.PORT, PORT),
-            new LegendItem("Vessel at port", Swatch.PORT_RING, PORT),
             new LegendItem("Active restricted area", Swatch.ZONE, ZONE_EDGE),
             new LegendItem("Active alert", Swatch.BADGE, severity(AlertSeverity.CRITICAL)));
 

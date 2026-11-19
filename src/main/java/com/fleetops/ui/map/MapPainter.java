@@ -477,14 +477,11 @@ final class MapPainter {
     static void paintVessel(Graphics2D g, MapViewport vp, VesselMark vessel, boolean selected) {
         double x = vp.screenX(vessel.position().lng());
         double y = vp.screenY(vessel.position().lat());
-        if (vessel.atPort() != null) {
-            paintPortRing(g, x, y, PORT_RING_RADIUS);
-        }
         if (selected) {
+            // Tight: the marker's size (10 px from its centre) plus 3 px, a thin line, the same at every zoom.
             g.setColor(MapStyle.DESTINATION);
-            g.setStroke(new BasicStroke(2f));
-            double r = vessel.atPort() != null ? PORT_RING_RADIUS + 3 : 13;
-            g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+            g.setStroke(new BasicStroke(1.4f));
+            g.draw(new Ellipse2D.Double(x - SELECTION_RADIUS, y - SELECTION_RADIUS, 2 * SELECTION_RADIUS, 2 * SELECTION_RADIUS));
         }
         Shape triangle = triangle(x, y, vessel.heading(), 1.0);
         g.setColor(MapStyle.vessel(vessel.state()));
@@ -492,31 +489,61 @@ final class MapPainter {
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(triangle);
+        // Badges at fixed pixel offsets: alert top-left, low fuel top-right, at port bottom-right.
         AlertMark worst = vessel.worstAlert();
         if (worst != null) {
-            paintBadge(g, x + 9, y - 9, MapStyle.severity(worst.severity()));
+            paintBadge(g, x - 9, y - 9, MapStyle.severity(worst.severity()));
+        }
+        if (vessel.lowFuel()) {
+            paintDroplet(g, x + 9, y - 9);
+        }
+        if (vessel.atPort() != null) {
+            paintAnchor(g, x + 9, y + 8);
         }
     }
 
-    /** The small ring that shows a vessel is at a port: white halo, port-coloured line. */
-    private static void paintPortRing(Graphics2D g, double cx, double cy, double r) {
-        Ellipse2D ring = new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r);
+    /** Radius of the selection ring around a vessel marker. */
+    static final double SELECTION_RADIUS = 13;
+
+    /** The low-fuel droplet badge: a small orange drop with a white edge, centred at (cx, cy). */
+    static void paintDroplet(Graphics2D g, double cx, double cy) {
+        Path2D drop = new Path2D.Double();
+        drop.moveTo(cx, cy - 5);
+        drop.curveTo(cx + 1.5, cy - 2.5, cx + 4, cy - 0.5, cx + 4, cy + 1.5);
+        drop.curveTo(cx + 4, cy + 4, cx + 2.2, cy + 5, cx, cy + 5);
+        drop.curveTo(cx - 2.2, cy + 5, cx - 4, cy + 4, cx - 4, cy + 1.5);
+        drop.curveTo(cx - 4, cy - 0.5, cx - 1.5, cy - 2.5, cx, cy - 5);
+        drop.closePath();
+        g.setColor(MapStyle.VESSEL_LOW_FUEL);
+        g.fill(drop);
         g.setColor(Color.WHITE);
-        g.setStroke(new BasicStroke(3.5f));
-        g.draw(ring);
-        g.setColor(MapStyle.PORT);
-        g.setStroke(new BasicStroke(1.6f));
-        g.draw(ring);
+        g.setStroke(new BasicStroke(1.2f));
+        g.draw(drop);
+    }
+
+    /** The at-port anchor badge: a small dark square with a white anchor, centred at (cx, cy). */
+    static void paintAnchor(Graphics2D g, double cx, double cy) {
+        Rectangle2D square = new Rectangle2D.Double(cx - 4.5, cy - 4.5, 9, 9);
+        g.setColor(MapStyle.ANCHOR_BADGE);
+        g.fill(square);
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(square);
+        g.setStroke(new BasicStroke(0.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Ellipse2D.Double(cx - 1, cy - 3.4, 2, 2));
+        g.draw(new Line2D.Double(cx, cy - 1.4, cx, cy + 3));
+        g.draw(new Line2D.Double(cx - 1.8, cy - 0.6, cx + 1.8, cy - 0.6));
+        g.draw(new java.awt.geom.Arc2D.Double(cx - 2.8, cy - 0.2, 5.6, 4, 180, 180, java.awt.geom.Arc2D.OPEN));
     }
 
     private static void paintBadge(Graphics2D g, double cx, double cy, Color color) {
-        Ellipse2D circle = new Ellipse2D.Double(cx - 5.5, cy - 5.5, 11, 11);
+        Ellipse2D circle = new Ellipse2D.Double(cx - 4.5, cy - 4.5, 9, 9);
         g.setColor(Color.WHITE);
         g.fill(circle);
         g.setColor(color);
-        g.setStroke(new BasicStroke(1.5f));
+        g.setStroke(new BasicStroke(1.3f));
         g.draw(circle);
-        g.setFont(Theme.font(Font.BOLD, 9));
+        g.setFont(Theme.font(Font.BOLD, 8));
         FontMetrics fm = g.getFontMetrics();
         g.drawString("!", (float) (cx - fm.stringWidth("!") / 2.0), (float) (cy + fm.getAscent() / 2.0 - 1));
     }
@@ -645,11 +672,12 @@ final class MapPainter {
                     g.draw(new Rectangle2D.Double(x + 2, cy - 6, LEGEND_SWATCH - 8, 12));
                 }
                 case BADGE -> paintBadge(g, sx, cy, item.color());
-                case PORT_RING -> {
-                    paintPortRing(g, sx, cy, 8);
+                case ANCHOR -> {
                     g.setColor(MapStyle.VESSEL_NORMAL);
-                    g.fill(triangle(sx, cy, 0, 0.55));
+                    g.fill(triangle(sx - 3, cy, 0, 0.6));
+                    paintAnchor(g, sx + 4, cy + 3);
                 }
+                case DROPLET -> paintDroplet(g, sx, cy);
                 default -> {
                     // every swatch is handled above
                 }
@@ -750,8 +778,8 @@ final class MapPainter {
             y += CARD_ROW;
             g.setColor(Theme.TEXT_MUTED);
             g.drawString(CARD_LABELS[i], (float) x, (float) y);
-            g.setColor(Theme.TEXT);
-            g.drawString(values[i], (float) (x + 96), (float) y);
+            g.setColor(i == 1 && MapFormat.locationWarns(vessel) ? MapStyle.WARNING_TEXT : Theme.TEXT);
+            g.drawString(fit(g.getFontMetrics(), values[i], box.getMaxX() - x - 96 - 8), (float) (x + 96), (float) y);
         }
         if (!vessel.alerts().isEmpty()) {
             y += CARD_ROW + 10;
