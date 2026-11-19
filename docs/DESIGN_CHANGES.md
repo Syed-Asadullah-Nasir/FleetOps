@@ -11,7 +11,7 @@ Each row lists:
 
 Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
-**Covered so far:** rows 6 to 18 (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19 and row 17 is PR #20; rows 14 to 18 were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section. Work outside the plan rows, such as the diversion recommendation, gets its own section at the end too.
+**Covered so far:** rows 6 to 18 and 19a (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19, row 17 is PR #20 and row 18 is PR #22; rows 14 to 19a were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section. Work outside the plan rows, such as the diversion recommendation, gets its own section at the end too.
 
 ---
 
@@ -857,6 +857,84 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - Dispatcher and operator screens (rows 19 and 20); they keep the welcome page.
 - No audit log viewer (see above).
 - Corner dragging on the map.
+
+---
+
+## Row 19a: Dispatcher screen, dashboard, clock and voyage planner (`feature/ui-dispatcher-voyages`)
+
+Row 19 is split in two pull requests (agreed with the user): **19a** (this section) builds the Dispatcher screen with the Dashboard, Voyages and Reports tabs; **19b** (`feature/ui-dispatcher-alerts`) adds the Alerts and Incidents tabs and the chat, and ticks row 19 in the plan.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog updated in this row)
+
+| Class | Before | Now |
+|---|---|---|
+| `DispatcherDashboard` | `-fleetTable`, `refreshFleet`, `openPlanner`, `controlClock`, `respondToIncident` | a set of tabs built from `DispatcherServices`; `fleetTable` moved to `DashboardTab`; the first three methods are kept and select their tab; `respondToIncident` comes with the Incidents tab (19b) |
+| `VoyagePlannerPanel` | three combo boxes, `onCalculate`, `onHold`, `onOverride` | adds the departure field, a constructor that takes its services and the shared map, `shown`, `openVessel`, `openVoyage`, `showHeldAndBlocked`; the three methods are kept |
+| `MapHost` | package-private in `ui.admin` | public in `ui.map`, unchanged otherwise, because the Dispatcher screen shares its map the same way |
+| `MapListener` | four methods | adds the default method `snapshotLoaded(MapSnapshot)` |
+| `Main` | `roleViews`: `AdminPanel` or the welcome page | the Dispatcher gets the `DispatcherDashboard`; new package-private `dispatcherServices(AppContext)` (not in the catalog's `Main`, which has no section) |
+| `AdminKit` (not in the catalog) | package-private in `ui.admin` | `ui.common.UiKit`, public, unchanged in behaviour |
+| `RowTableModel` (not in the catalog) | `ui.admin` | `ui.common` |
+
+### New members (catalog updated in this row)
+- `VoyageService.voyagesToRecheck(): List<Voyage>`: Dispatcher only; the unfinished voyages that are Held or have the route status No route, oldest first (FR-73). It reads the database, so it also covers areas changed while no Dispatcher was logged in.
+- `MapListener.snapshotLoaded(snapshot)`: called after the map shows a snapshot; the fleet status table uses it, so a clock step loads the fleet once.
+
+### New classes
+
+| Class | Package | In the catalog | Purpose |
+|---|---|---|---|
+| `DispatcherServices`, `DispatcherTab` | `ui.dispatcher` | yes | The services the screen gets from `Main`; the "tab was selected" call. |
+| `DashboardTab`, `ClockPanel` | `ui.dispatcher` | yes | Map, clock controls, active alerts, fleet status table (FR-41, FR-43, FR-53 to FR-57). |
+| `VoyageListPanel`, `VoyageDetailPanel`, `NoRoutePanel` | `ui.dispatcher` | yes | The voyage list, the selected voyage with its actions, the "No route available" box with the options. |
+| `RecheckBanner` | `ui.dispatcher` | yes | The FR-73 banner above the tabs. |
+| `DispatcherText`, `VoyageActions` | `ui.dispatcher` | yes | Texts and enabled buttons, without Swing (unit-tested). |
+| `ReasonDialog` | `ui.dispatcher` | no | Asks for the written override reason (FR-29) and keeps asking while it is empty. |
+| `EventReload` | `ui.common` | no | Reloads part of a screen after events of chosen types while it is on screen (FR-43, NFR-02). |
+| Test support only | `src/test` | no | `DispatcherFixtures`; `Ui.waitFor` moved to the `ui.common` test package. |
+
+### Relationship arrows (catalog updated in this row)
+- Added: `DispatcherDashboard -> DispatcherServices`, `-> MapHost` «create», `-> DashboardTab`, `ReportsTab`, `RecheckBanner` «create»; `DashboardTab`, `VoyagePlannerPanel -> DispatcherTab` «implements», `-> MapListener` «implements», `-> MapHost`; `DashboardTab -> ClockPanel` «create», `-> AlertService`; `ClockPanel -> SimulationService`; `VoyagePlannerPanel -> VoyageListPanel`, `VoyageDetailPanel` «create», `-> VesselService`, `-> PortService`; `VoyageDetailPanel -> NoRoutePanel` «create», `-> VoyageActions`; `VoyageListPanel`, `VoyageDetailPanel`, `NoRoutePanel`, `RecheckBanner -> VoyageService`; `NoRoutePanel -> DiversionRecommendation` «shows»; the screen classes `-> DispatcherText` «use»; `RoleViews -> DispatcherDashboard` «Main.roleViews».
+- Changed: `DispatcherDashboard -> LiveMapPanel` is now «create, shared through MapHost»; `DispatcherDashboard -> ReportService` goes «through ReportsTab»; `DispatcherDashboard -> AlertPanel` is marked «row 19b».
+
+### Behaviour decisions
+- **Permissions (NFR-11).** Every rule is in the services. The screen only enables or disables buttons (`VoyageActions`) and hides retired vessels and inactive ports from the choices; the services refuse the same things with their own message.
+- **Thin Swing classes.** The screen classes call services and format results through `DispatcherText`; they decide nothing. Every service call runs in the background through `UiKit` and `Background` (NFR-03), and errors go through `ErrorDialogs` (NFR-06, NFR-28). Only `Main` touches `AppContext`.
+- **Planning (FR-23 to FR-25, FR-32 to FR-37).** "Calculate Route" calls `planVoyage`, which saves the voyage as Planned with its route, or with the route status No route and the cause. There is no unsaved preview; an unwanted plan is cancelled. The departure time is typed as `yyyy-MM-dd HH:mm` (it is not a coordinate) and defaults to the next full hour. Speed and fuel on board are shown read-only from the vessel. Edit loads a planned voyage into the form and saves it with `editVoyage`.
+- **Map clicks (FR-23).** "Pick on map" lets the next click choose the origin or destination: the nearest active port. A free point is never a destination, because FR-23 makes the destination a port; the origin can also be the vessel's current position. A click on a vessel in view mode selects it in the form and its active voyage in the list.
+- **Route messages.** `Voyage.routeMessage` is transient, so the planner keeps the last message of each voyage it changed and shows it under the details (for example the cause of No route, FR-75).
+- **Resume.** There is no separate resume method: Resume calls `recalculate`, which lets a held voyage continue when a route exists (row 10). A held voyage without a route **stays held**, and the result ("still no route, stays held" with the cause) is shown as a message under the details, not as an error.
+- **No route available (FR-26 to FR-29, FR-68, FR-69, FR-75, FR-79, FR-90).** The box uses `VoyageService.recommendDiversion`, not `divertOptions`. Each option shows its category (Recommended, Available, Needs override shown as **Dangerous**, Hold), total distance, distance inside restricted areas, fuel needed and a short fuel verdict. The fuel on board, the reserve and the fuel range are shown once above the table, and the full comparison under the selected option. The recommended option is selected first. When no option to move is within the fuel range, the box says: "No option is within the fuel range. Hold position and ask the Vessel Operator to request assistance (refuelling)."
+- **Confirming.** A port calls `divert`, Hold calls `hold`, and Exit and hold calls `exitAndHold`. An option that needs an override, or is Dangerous, asks for the written reason first (FR-29); the others ask for a plain confirmation. The Override button asks for a reason and calls `overrideRoute`. "Request exit route" (`requestExitRoute`) is shown when the advisor finds that the exit route reaches the destination (FR-68). Exit and hold is offered as an option for a started voyage (the advisor's rule).
+- **Cost of the options (NFR-01).** They are worked out in the background and only again when the voyage's version changes, so the list reloading after every clock step does not recalculate them.
+- **FR-73 banner.** `RecheckBanner` asks `voyagesToRecheck()` when the Dispatcher screen opens and after every restricted-area change. While it is shown it also follows voyage changes, so a voyage that got a route leaves it. "Recalculate all" calls `recalculate` for each listed voyage and shows a line per voyage; "Show in Voyages" opens the list filtered to held or route-less voyages; "Dismiss" hides it until the next area change. `VoyageService` already recalculates planned, in-transit and diverted voyages on a zone change (row 10), so in practice the banner mostly lists held voyages once a zone is deactivated (seen in the running application).
+- **Dashboard.** The fleet table shows each vessel with destination, fuel, vessel status and the map's colour state (FR-54, FR-56), from the map's snapshot. The active alerts are listed most severe first and reloaded when an alert is raised (FR-41, FR-43); a double click on an alert about a voyage opens it in the Voyages tab, and a double click on a vessel opens its voyage. The clock has one button (Start, then Pause or Resume) and a speed field from 1 to 3600 with "Set speed"; it is paused at start-up (FR-57, FR-87).
+- **Reports (FR-61).** The Reports tab is the Administrator's `ReportsTab`, unchanged; `ReportService` already lets Dispatchers generate, save, export and open reports.
+- **Live updates (FR-43, NFR-02).** `EventReload` subscribes a list to the publisher only while it is on screen and merges a burst of events into one reload after 200 ms. When two loads overlap (a tab switch and a filter change), only the newest result is shown.
+- **Found by running the application** (on H2 with the adjusted fleet file and a red zone over Hormuz): the list could show an older load under a newer filter; the plan form stretched when the column was taller than its content; the "No route available" box of a selected voyage was below the fold; the option columns were cut off. All four are fixed in this row.
+
+### Differences from the mockups (the SRS wins; agreed by the user)
+
+| Mockup | Code | Why |
+|---|---|---|
+| Destination picked anywhere on the map | A click picks the nearest port; origin can also be the current position | FR-23: the destination is a port. |
+| Speed and Fuel on board as fields | Read-only values from the vessel | `planVoyage` takes no speed; fuel is reported by the Vessel Operator (FR-58). |
+| Route preview before saving | "Calculate Route" saves the voyage as Planned | `planVoyage` saves; an unwanted plan is cancelled. |
+| "Route blocked here" cross and green "Suggested diversion" line | The options in a table; the route is drawn after the Dispatcher confirms | The map draws stored routes (row 17); FR-27 needs a confirmation first. |
+| "Straight-line distance" in the no-route box | Not shown | The SRS asks for the cause (FR-75); each option shows its own distances. |
+| Clock "08 Nov 2026 12:00" | "Running at 600× (1 s = 10 min)" or "Paused (600×)" | `SimulationService` has no simulated date; adding one would be a new feature. |
+| Hold, Divert, Override buttons on dashboard alert cards; a grouped "10 more voyages blocked" card | A read-only alert list; a double click opens the voyage in the Voyages tab | FR-44 alerts are per voyage; the actions live in one place (NFR-05, within three clicks). |
+| Fleet tab | No separate tab; the fleet table is on the dashboard | FR-56. |
+| Severity "High" on a help request | Help requests have no severity (row 19b shows "–") | The schema has no severity column for help requests. |
+| Footer "Database: connected", "Restricted areas active: 1" | Not built | Not in the SRS (as in rows 16 to 18). |
+| Chat history as FR-81 | Chat history is FR-48 (row 19b); FR-81 is alerts kept after an auto-resolve | SRS wording. |
+
+### Not in this row
+- Row 19b: the Alerts tab (filters, acknowledge and resolve with a comment, "please reload" on a stale copy; FR-41, FR-42, FR-81, FR-83), the Incidents tab (filters, respond, status, "Assign to me" with the assignee shown; FR-49, FR-50, FR-52), the FR-82 highlight of open help requests at login (with its known simplification), the chat (FR-48) and `DispatcherDashboard.respondToIncident`.
+- The map cannot select a vessel or highlight a route from code (row 17 left out `selectVessel`); selecting a voyage in the list does not move the map.
 
 ---
 
