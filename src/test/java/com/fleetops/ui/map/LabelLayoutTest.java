@@ -105,4 +105,66 @@ class LabelLayoutTest {
         assertEquals(new Box(-2, -2, 14, 14), a.grow(2));
         assertEquals(new Box(5, 15, 10, 10), Box.centred(10, 20, 10, 10));
     }
+
+    // --- names that are never dropped (port names) ---------------------------------------------------------
+
+    private static LabelLayout.Alternatives<String> port(String name, Box... options) {
+        return new LabelLayout.Alternatives<>(name, MapLabel.Kind.PORT, List.of(options));
+    }
+
+    @Test
+    void aPortNameTakesItsFirstPlaceWhenFree() {
+        Box first = new Box(100, 100, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeAlways(List.of(port("Doha", first, new Box(100, 120, 60, 12))),
+                List.of(), new Box(0, 0, 800, 600));
+
+        assertEquals(first, placed.get(0).box());
+    }
+
+    @Test
+    void aPortNameMovesToAnotherPlaceInsteadOfBeingDropped() {
+        Box blocked = new Box(100, 100, 60, 12);
+        Box free = new Box(100, 130, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeAlways(List.of(port("Doha", blocked, free)),
+                List.of(new Box(95, 95, 80, 25)), new Box(0, 0, 800, 600));
+
+        assertEquals(1, placed.size());
+        assertEquals(free, placed.get(0).box());
+    }
+
+    @Test
+    void twoPortNamesWantingTheSameSpotAreBothKeptAndDoNotOverlap() {
+        Box wish = new Box(100, 100, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeAlways(List.of(port("A", wish, new Box(100, 120, 60, 12)),
+                port("B", wish, new Box(100, 140, 60, 12))), List.of(), new Box(0, 0, 800, 600));
+
+        assertEquals(2, placed.size());
+        assertFalse(placed.get(0).box().intersects(placed.get(1).box()));
+    }
+
+    @Test
+    void aPortNameWithNoFreePlaceIsStillDrawnAtTheLeastCoveredOne() {
+        Box covered = new Box(100, 100, 60, 12);
+        Box lessCovered = new Box(100, 200, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeAlways(List.of(port("Doha", covered, lessCovered)),
+                List.of(new Box(90, 90, 100, 40), new Box(90, 195, 20, 40)), new Box(0, 0, 800, 600));
+
+        assertEquals(1, placed.size());
+        assertEquals(lessCovered, placed.get(0).box());
+    }
+
+    @Test
+    void aPortNameStaysInsideTheScreenWhenAnotherPlaceIsFree() {
+        Box offScreen = new Box(-30, 100, 60, 12);
+        Box inside = new Box(10, 100, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeAlways(List.of(port("Doha", offScreen, inside)), List.of(),
+                new Box(0, 0, 800, 600));
+
+        assertEquals(inside, placed.get(0).box());
+    }
 }

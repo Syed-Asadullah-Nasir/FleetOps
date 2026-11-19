@@ -112,6 +112,71 @@ public final class LabelLayout {
     }
 
     /**
+     * Places names that must never be dropped, for example port names: each name is tried at its
+     * alternative boxes in order and takes the first one that covers no obstacle and no name placed before
+     * it and lies inside the screen. If none is free it takes the alternative that covers least, so the name
+     * is still drawn.
+     *
+     * @param <K> what the names belong to
+     * @param names the names with their alternative boxes, most wanted first; each needs at least one
+     * @param obstacles areas no name should cover
+     * @param screen the drawing area
+     * @return one candidate per name, in the order of {@code names}, with the box it takes
+     */
+    public static <K> List<Candidate<K>> placeAlways(List<Alternatives<K>> names, List<Box> obstacles, Box screen) {
+        List<Box> taken = new ArrayList<>(obstacles);
+        List<Candidate<K>> placed = new ArrayList<>();
+        for (Alternatives<K> name : names) {
+            Box best = null;
+            double bestCost = Double.MAX_VALUE;
+            for (Box option : name.options()) {
+                double cost = coverage(option.grow(PADDING), taken) + outside(option, screen);
+                if (cost < bestCost - 1e-9) {
+                    best = option;
+                    bestCost = cost;
+                }
+                if (cost == 0) {
+                    break;
+                }
+            }
+            taken.add(best.grow(PADDING));
+            placed.add(new Candidate<>(name.key(), name.kind(), best, true));
+        }
+        return placed;
+    }
+
+    /**
+     * A name with the places it may be drawn at.
+     *
+     * @param <K> what the name belongs to
+     * @param key what the name belongs to
+     * @param kind the kind of name
+     * @param options the boxes to try in order, most wanted first
+     */
+    public record Alternatives<K>(K key, MapLabel.Kind kind, List<Box> options) {
+    }
+
+    private static double coverage(Box box, List<Box> others) {
+        double total = 0;
+        for (Box other : others) {
+            double w = Math.min(box.x() + box.width(), other.x() + other.width()) - Math.max(box.x(), other.x());
+            double h = Math.min(box.y() + box.height(), other.y() + other.height()) - Math.max(box.y(), other.y());
+            if (w > 0 && h > 0) {
+                total += w * h;
+            }
+        }
+        return total;
+    }
+
+    /** The area of a box that lies outside the screen. */
+    private static double outside(Box box, Box screen) {
+        double w = Math.min(box.x() + box.width(), screen.x() + screen.width()) - Math.max(box.x(), screen.x());
+        double h = Math.min(box.y() + box.height(), screen.y() + screen.height()) - Math.max(box.y(), screen.y());
+        double inside = Math.max(0, w) * Math.max(0, h);
+        return box.width() * box.height() - inside;
+    }
+
+    /**
      * Chooses the names to draw.
      *
      * @param <K> what the names belong to
