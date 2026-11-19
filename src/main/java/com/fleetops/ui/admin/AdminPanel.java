@@ -1,5 +1,6 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.map.LiveMapPanel;
 import java.awt.BorderLayout;

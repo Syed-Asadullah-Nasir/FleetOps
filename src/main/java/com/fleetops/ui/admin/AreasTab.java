@@ -1,5 +1,8 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.map.MapHost;
+import com.fleetops.ui.common.RowTableModel;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.RiskLevel;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.RestrictedArea;
@@ -72,24 +75,24 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private final RowTableModel<RestrictedArea> model;
     private final JTable areaTable;
 
-    private final JButton drawButton = AdminKit.primary("Draw New Area");
-    private final JButton editButton = AdminKit.secondary("Edit");
-    private final JButton activeButton = AdminKit.secondary("Deactivate");
-    private final JButton deleteButton = AdminKit.danger("Delete");
+    private final JButton drawButton = UiKit.primary("Draw New Area");
+    private final JButton editButton = UiKit.secondary("Edit");
+    private final JButton activeButton = UiKit.secondary("Deactivate");
+    private final JButton deleteButton = UiKit.danger("Delete");
 
-    private final JLabel detailsTitle = AdminKit.subheading("Area details");
+    private final JLabel detailsTitle = UiKit.subheading("Area details");
     private final JTextField nameField = new JTextField();
     private final JComboBox<RiskLevel> riskBox = new JComboBox<>(RiskLevel.values());
     private final JTextField descriptionField = new JTextField();
     private final JLabel cornersLabel = new JLabel("0");
-    private final JButton saveButton = AdminKit.primary("Save Area");
-    private final JButton cancelButton = AdminKit.secondary("Cancel");
+    private final JButton saveButton = UiKit.primary("Save Area");
+    private final JButton cancelButton = UiKit.secondary("Cancel");
 
     private final JPanel warning = new JPanel();
     private final JLabel warningTitle = new JLabel();
     private final WrappedLabel warningText = new WrappedLabel(" ", LEFT_WIDTH - 70);
     private final JButton confirmButton = new JButton("Confirm and save");
-    private final JButton warningCancel = AdminKit.secondary("Cancel");
+    private final JButton warningCancel = UiKit.secondary("Cancel");
 
     /** The area being edited, or {@code null} while a new one is drawn or nothing is edited. */
     private transient RestrictedArea editing;
@@ -124,7 +127,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
                 return super.getListCellRendererComponent(list, text, index, selected, focus);
             }
         });
-        add(AdminKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
+        add(UiKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
         add(mapSlot, BorderLayout.CENTER);
 
         areaTable.getSelectionModel().addListSelectionListener(e -> {
@@ -144,7 +147,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     }
 
     private JComponent leftColumn() {
-        JPanel card = AdminKit.card();
+        JPanel card = UiKit.card();
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -153,16 +156,16 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
             buttons.add(b);
             buttons.add(Box.createHorizontalStrut(8));
         }
-        JScrollPane tableScroll = AdminKit.scroll(areaTable);
+        JScrollPane tableScroll = UiKit.scroll(areaTable);
         tableScroll.setPreferredSize(new Dimension(LEFT_WIDTH, 170));
         tableScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
 
-        AdminKit.Form form = new AdminKit.Form()
+        UiKit.Form form = new UiKit.Form()
                 .add("Name", nameField)
                 .add("Risk level", riskBox)
                 .add("Description", descriptionField)
                 .add("Corners", cornersLabel);
-        form.wide(AdminKit.hint("Click the map to add a corner. Double-click to close the shape. Backspace removes "
+        form.wide(UiKit.hint("Click the map to add a corner. Double-click to close the shape. Backspace removes "
                 + "the last corner, Escape clears the drawing. Parts outside the navigable water are ignored and "
                 + "overlapping areas are allowed.", LEFT_WIDTH - 40));
 
@@ -172,8 +175,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         save.add(Box.createHorizontalStrut(8));
         save.add(cancelButton);
 
-        JComponent[] rows = {AdminKit.heading("Restricted Areas"), buttons, tableScroll, detailsTitle, form,
-            warningBox(), save, AdminKit.hint("Every change is checked against all planned and in-transit voyages "
+        JComponent[] rows = {UiKit.heading("Restricted Areas"), buttons, tableScroll, detailsTitle, form,
+            warningBox(), save, UiKit.hint("Every change is checked against all planned and in-transit voyages "
                     + "(FR-21).", LEFT_WIDTH - 40)};
         for (JComponent c : rows) {
             c.setAlignmentX(LEFT_ALIGNMENT);
@@ -217,7 +220,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     /** Loads all areas, active or not, in the background. */
     public void reload() {
         int keep = editing == null ? 0 : editing.getAreaId();
-        AdminKit.run(this, areas::listAreas, list -> {
+        UiKit.run(this, areas::listAreas, list -> {
             model.setRows(list);
             for (int i = 0; i < model.getRowCount(); i++) {
                 if (model.rowAt(i).getAreaId() == keep) {
@@ -232,7 +235,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     }
 
     private RestrictedArea selectedArea() {
-        return AdminKit.selected(areaTable, model);
+        return UiKit.selected(areaTable, model);
     }
 
     private void showSelected() {
@@ -370,13 +373,13 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
 
     private void deleteSelected() {
         RestrictedArea area = selectedArea();
-        if (area == null || !AdminKit.confirm(this, "Delete the restricted area " + area.getName()
+        if (area == null || !UiKit.confirm(this, "Delete the restricted area " + area.getName()
                 + "? Alerts that refer to it are kept in the history.", "Delete")) {
             return;
         }
         int id = area.getAreaId();
         editing = null;
-        AdminKit.call(this, () -> areas.delete(id), this::afterChange);
+        UiKit.call(this, () -> areas.delete(id), this::afterChange);
     }
 
     /**
@@ -427,7 +430,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
             return;
         }
         hideWarning();
-        AdminKit.call(this, () -> change.send(true), this::afterChange);
+        UiKit.call(this, () -> change.send(true), this::afterChange);
     }
 
     private void afterChange() {

@@ -1,5 +1,6 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.model.AlertRule;
@@ -41,7 +42,7 @@ class AlertRulesPanel extends JPanel {
 
     private final transient AlertService alerts;
     private final Map<AlertType, RuleRow> rows = new EnumMap<>(AlertType.class);
-    private final JButton saveButton = AdminKit.primary("Save alert rules");
+    private final JButton saveButton = UiKit.primary("Save alert rules");
     private final JLabel status = new JLabel(" ");
     private transient List<AlertRule> loaded = List.of();
 
@@ -54,7 +55,7 @@ class AlertRulesPanel extends JPanel {
         super(new BorderLayout(0, 10));
         this.alerts = Objects.requireNonNull(alerts, "alerts");
         setOpaque(false);
-        add(AdminKit.subheading("Alert rules"), BorderLayout.NORTH);
+        add(UiKit.subheading("Alert rules"), BorderLayout.NORTH);
         add(grid(), BorderLayout.CENTER);
         JPanel south = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         south.setOpaque(false);
@@ -133,7 +134,7 @@ class AlertRulesPanel extends JPanel {
 
     /** Loads the rules in the background. */
     void reload() {
-        AdminKit.run(this, alerts::listRules, this::show);
+        UiKit.run(this, alerts::listRules, this::show);
     }
 
     private void show(List<AlertRule> rules) {
@@ -143,7 +144,7 @@ class AlertRulesPanel extends JPanel {
             row.enabled().setSelected(rule.isEnabled());
             row.severity().setSelectedItem(rule.getSeverity());
             if (row.threshold() != null) {
-                row.threshold().setText(AdminKit.plain(rule.getThreshold()));
+                row.threshold().setText(UiKit.plain(rule.getThreshold()));
             }
         }
     }
@@ -160,11 +161,11 @@ class AlertRulesPanel extends JPanel {
                     (AlertSeverity) row.severity().getSelectedItem(),
                     row.threshold() == null ? null : row.threshold().getText(), rule));
         }
-        AdminKit.run(this, () -> {
+        UiKit.run(this, () -> {
             int changed = 0;
             for (Edit edit : edits) {
                 Double threshold = edit.threshold() == null ? null
-                        : AdminKit.optionalNumber(edit.threshold(), "The threshold of " + MapFormat.words(edit.type()));
+                        : UiKit.optionalNumber(edit.threshold(), "The threshold of " + MapFormat.words(edit.type()));
                 AlertRule before = edit.before();
                 boolean same = before.isEnabled() == edit.enabled() && before.getSeverity() == edit.severity()
                         && Objects.equals(before.getThreshold(), threshold);

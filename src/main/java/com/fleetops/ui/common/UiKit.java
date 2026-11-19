@@ -1,10 +1,6 @@
-package com.fleetops.ui.admin;
+package com.fleetops.ui.common;
 
 import com.fleetops.exception.ValidationException;
-import com.fleetops.ui.common.Background;
-import com.fleetops.ui.common.ErrorDialogs;
-import com.fleetops.ui.common.Theme;
-import com.fleetops.ui.common.WrappedLabel;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
@@ -29,18 +25,18 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
 /**
- * Small building blocks shared by the Administrator tabs: buttons, headings, form rows, tables, the
+ * Small building blocks shared by the role screens: buttons, headings, form rows, tables, the
  * confirmation dialog, number fields and background calls. It holds no business rule; every check is done
  * by the services, and their messages are shown as they are (NFR-06).
  */
-final class AdminKit {
+public final class UiKit {
 
     /** Width of the text in dialogs and hints. */
-    static final int TEXT_WIDTH = 380;
+    public static final int TEXT_WIDTH = 380;
 
     private static final String TITLE = "FleetOps";
 
-    private AdminKit() {
+    private UiKit() {
     }
 
     /**
@@ -52,7 +48,7 @@ final class AdminKit {
      * @param work the service call
      * @param onSuccess receives the result on the Swing thread
      */
-    static <T> void run(Component owner, Supplier<T> work, Consumer<T> onSuccess) {
+    public static <T> void run(Component owner, Supplier<T> work, Consumer<T> onSuccess) {
         run(owner, work, onSuccess, () -> { });
     }
 
@@ -66,7 +62,7 @@ final class AdminKit {
      * @param onSuccess receives the result on the Swing thread
      * @param always runs after success or error
      */
-    static <T> void run(Component owner, Supplier<T> work, Consumer<T> onSuccess, Runnable always) {
+    public static <T> void run(Component owner, Supplier<T> work, Consumer<T> onSuccess, Runnable always) {
         Background.run(work, result -> {
             always.run();
             onSuccess.accept(result);
@@ -83,7 +79,7 @@ final class AdminKit {
      * @param work the service call
      * @param onSuccess runs on the Swing thread when the call succeeded
      */
-    static void call(Component owner, Runnable work, Runnable onSuccess) {
+    public static void call(Component owner, Runnable work, Runnable onSuccess) {
         run(owner, () -> {
             work.run();
             return Boolean.TRUE;
@@ -91,7 +87,7 @@ final class AdminKit {
     }
 
     /** @return a filled button for the main action of a panel */
-    static JButton primary(String text) {
+    public static JButton primary(String text) {
         JButton button = new JButton(text);
         button.setBackground(Theme.PRIMARY);
         button.setForeground(Color.WHITE);
@@ -100,21 +96,21 @@ final class AdminKit {
     }
 
     /** @return a plain button */
-    static JButton secondary(String text) {
+    public static JButton secondary(String text) {
         JButton button = new JButton(text);
         button.setForeground(Theme.PRIMARY);
         return button;
     }
 
     /** @return a button for an action that removes or switches something off */
-    static JButton danger(String text) {
+    public static JButton danger(String text) {
         JButton button = new JButton(text);
         button.setForeground(Theme.ERROR);
         return button;
     }
 
     /** @return a section heading as in the mockups */
-    static JLabel heading(String text) {
+    public static JLabel heading(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.BOLD, 17));
         label.setForeground(Theme.PRIMARY);
@@ -122,7 +118,7 @@ final class AdminKit {
     }
 
     /** @return a small heading inside a section */
-    static JLabel subheading(String text) {
+    public static JLabel subheading(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.BOLD, 14));
         label.setForeground(Theme.PRIMARY);
@@ -130,14 +126,14 @@ final class AdminKit {
     }
 
     /** @return a muted hint that wraps at {@code width} */
-    static WrappedLabel hint(String text, int width) {
+    public static WrappedLabel hint(String text, int width) {
         WrappedLabel label = new WrappedLabel(text, width);
         label.setForeground(Theme.TEXT_MUTED);
         return label;
     }
 
     /** @return the white card with a border that holds a tab's controls */
-    static JPanel card() {
+    public static JPanel card() {
         JPanel card = new JPanel();
         card.setBackground(Theme.SURFACE);
         card.setBorder(new CompoundBorder(new LineBorder(Theme.BORDER), new EmptyBorder(14, 16, 14, 16)));
@@ -145,7 +141,7 @@ final class AdminKit {
     }
 
     /** @return a table for a list, one row selectable at a time, in a scroll pane */
-    static JScrollPane scroll(JTable table) {
+    public static JScrollPane scroll(JTable table) {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         table.setRowHeight(26);
@@ -164,7 +160,7 @@ final class AdminKit {
      * @param model its model
      * @return the selected row, or {@code null}
      */
-    static <T> T selected(JTable table, RowTableModel<T> model) {
+    public static <T> T selected(JTable table, RowTableModel<T> model) {
         int view = table.getSelectedRow();
         return view < 0 ? null : model.rowAt(table.convertRowIndexToModel(view));
     }
@@ -177,7 +173,7 @@ final class AdminKit {
      * @param width the width of the column
      * @return the scroll pane
      */
-    static JScrollPane column(JComponent content, int width) {
+    public static JScrollPane column(JComponent content, int width) {
         JPanel track = new TrackingPanel();
         track.add(content, java.awt.BorderLayout.CENTER);
         JScrollPane scroll = new JScrollPane(track, javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
@@ -229,12 +225,12 @@ final class AdminKit {
     }
 
     /** A form of label and field rows in two columns. */
-    static final class Form extends JPanel {
+    public static final class Form extends JPanel {
 
         private static final long serialVersionUID = 1L;
         private int row;
 
-        Form() {
+        public Form() {
             super(new GridBagLayout());
             setOpaque(false);
         }
@@ -252,7 +248,7 @@ final class AdminKit {
          * @param field the field
          * @return this form
          */
-        Form add(String label, JComponent field) {
+        public Form add(String label, JComponent field) {
             GridBagConstraints c = new GridBagConstraints();
             c.gridx = 0;
             c.gridy = row;
@@ -277,7 +273,7 @@ final class AdminKit {
          * @param component the component
          * @return this form
          */
-        Form wide(JComponent component) {
+        public Form wide(JComponent component) {
             GridBagConstraints c = new GridBagConstraints();
             c.gridx = 0;
             c.gridy = row++;
@@ -298,7 +294,7 @@ final class AdminKit {
      * @param yes the text of the button that goes ahead
      * @return {@code true} if the user chose {@code yes}
      */
-    static boolean confirm(Component owner, String message, String yes) {
+    public static boolean confirm(Component owner, String message, String yes) {
         Object[] options = {yes, "Cancel"};
         int answer = JOptionPane.showOptionDialog(owner, new WrappedLabel(message, TEXT_WIDTH), TITLE,
                 JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
@@ -311,7 +307,7 @@ final class AdminKit {
      * @param owner the component the dialog belongs to
      * @param message the message
      */
-    static void info(Component owner, String message) {
+    public static void info(Component owner, String message) {
         JOptionPane.showMessageDialog(owner, new WrappedLabel(message, TEXT_WIDTH), TITLE, JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -323,7 +319,7 @@ final class AdminKit {
      * @return the number
      * @throws ValidationException if the text is empty or not a number
      */
-    static double number(String text, String label) {
+    public static double number(String text, String label) {
         Double value = optionalNumber(text, label);
         if (value == null) {
             throw new ValidationException(label, label + " is required.");
@@ -339,7 +335,7 @@ final class AdminKit {
      * @return the number, or {@code null} if the field is empty
      * @throws ValidationException if the text is not a number
      */
-    static Double optionalNumber(String text, String label) {
+    public static Double optionalNumber(String text, String label) {
         if (text == null || text.isBlank()) {
             return null;
         }
@@ -360,7 +356,7 @@ final class AdminKit {
      * @param value the number, or {@code null}
      * @return for example {@code 12.5}, or an empty text for {@code null}
      */
-    static String plain(Double value) {
+    public static String plain(Double value) {
         if (value == null || !Double.isFinite(value)) {
             return "";
         }
@@ -373,7 +369,7 @@ final class AdminKit {
      * @param value the number, or {@code null}
      * @return for example {@code 12.5}, or an empty text for {@code null}
      */
-    static String oneDecimal(Double value) {
+    public static String oneDecimal(Double value) {
         return value == null ? "" : String.format(Locale.ROOT, "%.1f", value);
     }
 }

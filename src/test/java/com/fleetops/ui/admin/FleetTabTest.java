@@ -1,5 +1,7 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.common.Ui;
+import com.fleetops.ui.map.MapHost;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;

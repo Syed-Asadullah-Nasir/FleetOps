@@ -1,5 +1,7 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.common.RowTableModel;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.model.Report;
 import com.fleetops.domain.model.ReportData;
 import com.fleetops.domain.model.Voyage;
@@ -66,18 +68,18 @@ public class ReportsTab extends JPanel implements AdminTab {
     private final JComboBox<Voyage> voyageBox = new JComboBox<>();
     private final JSpinner fromSpinner = dateSpinner();
     private final JSpinner toSpinner = dateSpinner();
-    private final JButton generateButton = AdminKit.primary("Generate");
+    private final JButton generateButton = UiKit.primary("Generate");
 
     private final RowTableModel<Report> model;
     private final JTable reportTable;
-    private final JButton openButton = AdminKit.secondary("Open");
-    private final JButton exportSavedButton = AdminKit.secondary("Export...");
-    private final JButton openFileButton = AdminKit.secondary("Open file...");
+    private final JButton openButton = UiKit.secondary("Open");
+    private final JButton exportSavedButton = UiKit.secondary("Export...");
+    private final JButton openFileButton = UiKit.secondary("Open file...");
 
-    private final JLabel reportTitle = AdminKit.subheading("Report");
+    private final JLabel reportTitle = UiKit.subheading("Report");
     private final JTextArea reportArea = new JTextArea();
-    private final JButton saveButton = AdminKit.primary("Save in database");
-    private final JButton exportButton = AdminKit.secondary("Export to file...");
+    private final JButton saveButton = UiKit.primary("Save in database");
+    private final JButton exportButton = UiKit.secondary("Export to file...");
 
     /** The generated report that is shown and not saved yet, or {@code null}. */
     private transient Report current;
@@ -148,7 +150,7 @@ public class ReportsTab extends JPanel implements AdminTab {
         column.setOpaque(false);
         column.setPreferredSize(new Dimension(LEFT_WIDTH, 10));
 
-        JPanel create = AdminKit.card();
+        JPanel create = UiKit.card();
         create.setLayout(new BoxLayout(create, BoxLayout.Y_AXIS));
         voyageChoice.setOpaque(false);
         periodChoice.setOpaque(false);
@@ -161,8 +163,8 @@ public class ReportsTab extends JPanel implements AdminTab {
         JPanel generate = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         generate.setOpaque(false);
         generate.add(generateButton);
-        JComponent[] rows = {AdminKit.heading("Reports"), voyageChoice, voyageBox, periodChoice, period,
-            AdminKit.hint("A period report holds the voyages that departed on one of the days, both days included.",
+        JComponent[] rows = {UiKit.heading("Reports"), voyageChoice, voyageBox, periodChoice, period,
+            UiKit.hint("A period report holds the voyages that departed on one of the days, both days included.",
                     LEFT_WIDTH - 40), generate};
         for (JComponent c : rows) {
             c.setAlignmentX(LEFT_ALIGNMENT);
@@ -171,10 +173,10 @@ public class ReportsTab extends JPanel implements AdminTab {
         }
         voyageBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, voyageBox.getPreferredSize().height));
 
-        JPanel saved = AdminKit.card();
+        JPanel saved = UiKit.card();
         saved.setLayout(new BorderLayout(0, 8));
-        saved.add(AdminKit.subheading("Saved reports"), BorderLayout.NORTH);
-        JScrollPane scroll = AdminKit.scroll(reportTable);
+        saved.add(UiKit.subheading("Saved reports"), BorderLayout.NORTH);
+        JScrollPane scroll = UiKit.scroll(reportTable);
         scroll.setPreferredSize(new Dimension(LEFT_WIDTH, 220));
         saved.add(scroll, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -193,7 +195,7 @@ public class ReportsTab extends JPanel implements AdminTab {
     }
 
     private JComponent reportCard() {
-        JPanel card = AdminKit.card();
+        JPanel card = UiKit.card();
         card.setLayout(new BorderLayout(0, 8));
         card.add(reportTitle, BorderLayout.NORTH);
         reportArea.setEditable(false);
@@ -233,7 +235,7 @@ public class ReportsTab extends JPanel implements AdminTab {
 
     /** Loads the voyages and the saved reports in the background. */
     public void reload() {
-        AdminKit.run(this, () -> new Loaded(voyages.listVoyages(), reports.listReports()), loaded -> {
+        UiKit.run(this, () -> new Loaded(voyages.listVoyages(), reports.listReports()), loaded -> {
             Object keep = voyageBox.getSelectedItem();
             voyageBox.removeAllItems();
             for (Voyage v : loaded.voyages()) {
@@ -261,7 +263,7 @@ public class ReportsTab extends JPanel implements AdminTab {
             parameters = Map.of(ReportService.PARAM_FROM, day(fromSpinner), ReportService.PARAM_TO, day(toSpinner));
         }
         generateButton.setEnabled(false);
-        AdminKit.run(this, () -> {
+        UiKit.run(this, () -> {
             Report report = reports.generate(type, parameters);
             return new Shown(report, reports.open(report));
         }, shown -> {
@@ -291,7 +293,7 @@ public class ReportsTab extends JPanel implements AdminTab {
         if (report == null) {
             return;
         }
-        AdminKit.call(this, () -> reports.saveReport(report), () -> {
+        UiKit.call(this, () -> reports.saveReport(report), () -> {
             current = null;
             reportTitle.setText(reportTitle.getText().replace("Not saved yet", "Saved in the database"));
             reload();
@@ -305,18 +307,18 @@ public class ReportsTab extends JPanel implements AdminTab {
     }
 
     private void openSelected() {
-        Report report = AdminKit.selected(reportTable, model);
+        Report report = UiKit.selected(reportTable, model);
         if (report == null) {
             return;
         }
-        AdminKit.run(this, () -> reports.open(report), data -> {
+        UiKit.run(this, () -> reports.open(report), data -> {
             current = null;
             show(data, "Saved report");
         });
     }
 
     private void exportSelected() {
-        Report report = AdminKit.selected(reportTable, model);
+        Report report = UiKit.selected(reportTable, model);
         if (report != null) {
             export(report);
         }
@@ -328,8 +330,8 @@ public class ReportsTab extends JPanel implements AdminTab {
             return;
         }
         Path target = withExtension(file);
-        AdminKit.call(this, () -> reports.exportReport(report, target),
-                () -> AdminKit.info(this, "The report was exported to " + target + "."));
+        UiKit.call(this, () -> reports.exportReport(report, target),
+                () -> UiKit.info(this, "The report was exported to " + target + "."));
     }
 
     /** Opens an exported report file and shows it; nothing is stored (FR-62, FR-65). */
@@ -338,7 +340,7 @@ public class ReportsTab extends JPanel implements AdminTab {
         if (file == null) {
             return;
         }
-        AdminKit.run(this, () -> reports.importReport(file), data -> {
+        UiKit.run(this, () -> reports.importReport(file), data -> {
             current = null;
             show(data, "From file " + file.getFileName());
         });

@@ -1,5 +1,6 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.common.Ui;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;

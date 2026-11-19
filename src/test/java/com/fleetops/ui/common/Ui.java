@@ -1,4 +1,4 @@
-package com.fleetops.ui.admin;
+package com.fleetops.ui.common;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -7,14 +7,14 @@ import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
 
 /** Test helper: waits until a condition checked on the Swing thread holds, as background loads finish later. */
-final class Ui {
+public final class Ui {
 
     private static final long TIMEOUT_MS = 5000;
 
     private Ui() {
     }
 
-    static void waitFor(BooleanSupplier condition) throws Exception {
+    public static void waitFor(BooleanSupplier condition) throws Exception {
         long end = System.currentTimeMillis() + TIMEOUT_MS;
         AtomicBoolean ok = new AtomicBoolean();
         while (System.currentTimeMillis() < end) {

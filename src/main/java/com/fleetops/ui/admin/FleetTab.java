@@ -1,5 +1,8 @@
 package com.fleetops.ui.admin;
 
+import com.fleetops.ui.map.MapHost;
+import com.fleetops.ui.common.RowTableModel;
+import com.fleetops.ui.common.UiKit;
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Vessel;
@@ -56,9 +59,9 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     private final JComboBox<Object> statusFilter = new JComboBox<>();
     private final JTextField cargoFilter = new JTextField(10);
     private final WrappedLabel invalidNote = new WrappedLabel(" ", LEFT_WIDTH - 40);
-    private final JButton correctButton = AdminKit.secondary("Correct position on map");
+    private final JButton correctButton = UiKit.secondary("Correct position on map");
 
-    private final JLabel formTitle = AdminKit.subheading("New vessel");
+    private final JLabel formTitle = UiKit.subheading("New vessel");
     private final JTextField codeField = new JTextField();
     private final JTextField nameField = new JTextField();
     private final JTextField cargoField = new JTextField();
@@ -70,10 +73,10 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     private final JComboBox<VesselStatus> newStatusBox = new JComboBox<>(new VesselStatus[] {VesselStatus.IDLE,
         VesselStatus.RETIRED});
     private final JLabel positionLabel = new JLabel("Not chosen yet");
-    private final JButton pickButton = AdminKit.secondary("Pick on map");
-    private final JButton saveButton = AdminKit.primary("Add vessel");
-    private final JButton newButton = AdminKit.secondary("New vessel");
-    private final JButton retireButton = AdminKit.danger("Retire");
+    private final JButton pickButton = UiKit.secondary("Pick on map");
+    private final JButton saveButton = UiKit.primary("Add vessel");
+    private final JButton newButton = UiKit.secondary("New vessel");
+    private final JButton retireButton = UiKit.danger("Retire");
 
     private transient Vessel editing;
     private transient GeoPoint position;
@@ -96,7 +99,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
                 new RowTableModel.Column<>("Name", Vessel::getName),
                 new RowTableModel.Column<>("Cargo", Vessel::getCargoType),
                 new RowTableModel.Column<>("Status", v -> MapFormat.words(v.getStatus())),
-                new RowTableModel.Column<>("Fuel (t)", v -> AdminKit.oneDecimal(v.getFuelCurrentT()))));
+                new RowTableModel.Column<>("Fuel (t)", v -> UiKit.oneDecimal(v.getFuelCurrentT()))));
         vesselTable = new JTable(model);
         statusFilter.addItem(ANY_STATUS);
         for (VesselStatus status : VesselStatus.values()) {
@@ -104,7 +107,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         }
         statusFilter.setRenderer(statusRenderer());
         newStatusBox.setRenderer(statusRenderer());
-        add(AdminKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
+        add(UiKit.column(leftColumn(), LEFT_WIDTH), BorderLayout.WEST);
         add(mapSlot, BorderLayout.CENTER);
 
         vesselTable.getSelectionModel().addListSelectionListener(e -> {
@@ -139,11 +142,11 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
         column.setOpaque(false);
 
-        JPanel list = AdminKit.card();
+        JPanel list = UiKit.card();
         list.setLayout(new BorderLayout(0, 8));
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(AdminKit.heading("Fleet"), BorderLayout.WEST);
+        top.add(UiKit.heading("Fleet"), BorderLayout.WEST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(newButton);
@@ -161,7 +164,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         secondRow.setOpaque(false);
         secondRow.add(new JLabel("Status"));
         secondRow.add(statusFilter);
-        JButton search = AdminKit.secondary("Search");
+        JButton search = UiKit.secondary("Search");
         search.addActionListener(e -> reload());
         nameFilter.addActionListener(e -> reload());
         cargoFilter.addActionListener(e -> reload());
@@ -173,7 +176,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         north.add(top, BorderLayout.NORTH);
         north.add(filters, BorderLayout.CENTER);
         list.add(north, BorderLayout.NORTH);
-        JScrollPane tableScroll = AdminKit.scroll(vesselTable);
+        JScrollPane tableScroll = UiKit.scroll(vesselTable);
         tableScroll.setPreferredSize(new Dimension(LEFT_WIDTH, 230));
         list.add(tableScroll, BorderLayout.CENTER);
         JPanel invalid = new JPanel(new BorderLayout(0, 4));
@@ -186,14 +189,14 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         invalid.add(correct, BorderLayout.SOUTH);
         list.add(invalid, BorderLayout.SOUTH);
 
-        JPanel form = AdminKit.card();
+        JPanel form = UiKit.card();
         form.setLayout(new BorderLayout(0, 6));
         form.add(formTitle, BorderLayout.NORTH);
         JPanel positionRow = new JPanel(new BorderLayout(8, 0));
         positionRow.setOpaque(false);
         positionRow.add(positionLabel, BorderLayout.CENTER);
         positionRow.add(pickButton, BorderLayout.EAST);
-        AdminKit.Form fields = new AdminKit.Form()
+        UiKit.Form fields = new UiKit.Form()
                 .add("Vessel ID", codeField)
                 .add("Name", nameField)
                 .add("Cargo type", cargoField)
@@ -208,7 +211,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         save.setOpaque(false);
         save.add(saveButton);
         fields.wide(save);
-        fields.wide(AdminKit.hint("Tank capacity and own burn rate may be left empty; without its own burn rate "
+        fields.wide(UiKit.hint("Tank capacity and own burn rate may be left empty; without its own burn rate "
                 + "the vessel uses the default burn rate from the settings. The destination comes from the "
                 + "vessel's voyage.", LEFT_WIDTH - 40));
         form.add(fields, BorderLayout.CENTER);
@@ -235,7 +238,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         VesselStatus status = statusFilter.getSelectedItem() instanceof VesselStatus s ? s : null;
         String cargo = cargoFilter.getText();
         int keep = editing == null ? 0 : editing.getVesselId();
-        AdminKit.run(this, () -> new Loaded(vessels.searchVessels(name, status, cargo),
+        UiKit.run(this, () -> new Loaded(vessels.searchVessels(name, status, cargo),
                 vessels.searchVessels(null, VesselStatus.POSITION_INVALID, null).size()), loaded -> {
                     model.setRows(loaded.vessels());
                     showInvalidCount(loaded.invalid());
@@ -272,7 +275,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     }
 
     private void showSelected() {
-        Vessel vessel = AdminKit.selected(vesselTable, model);
+        Vessel vessel = UiKit.selected(vesselTable, model);
         if (vessel == null) {
             return;
         }
@@ -281,11 +284,11 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         codeField.setText(vessel.getCode());
         nameField.setText(vessel.getName());
         cargoField.setText(vessel.getCargoType());
-        speedField.setText(AdminKit.plain(vessel.getSpeedKnots()));
-        fuelField.setText(AdminKit.plain(vessel.getFuelCurrentT()));
-        capacityField.setText(AdminKit.plain(vessel.getFuelCapacityT()));
-        burnField.setText(AdminKit.plain(vessel.getFuelBurnPerNm()));
-        headingField.setText(AdminKit.plain(vessel.getHeading()));
+        speedField.setText(UiKit.plain(vessel.getSpeedKnots()));
+        fuelField.setText(UiKit.plain(vessel.getFuelCurrentT()));
+        capacityField.setText(UiKit.plain(vessel.getFuelCapacityT()));
+        burnField.setText(UiKit.plain(vessel.getFuelBurnPerNm()));
+        headingField.setText(UiKit.plain(vessel.getHeading()));
         setPosition(vessel.getPosition());
         updateButtons();
     }
@@ -339,7 +342,7 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
             setPosition(point);
         } else if (what == Picking.CORRECTION && editing != null) {
             int id = editing.getVesselId();
-            AdminKit.call(this, () -> vessels.updatePosition(id, point), () -> {
+            UiKit.call(this, () -> vessels.updatePosition(id, point), () -> {
                 reload();
                 host.map().refresh();
             });
@@ -360,16 +363,16 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         VesselStatus status = (VesselStatus) newStatusBox.getSelectedItem();
         GeoPoint at = position;
         Vessel before = editing;
-        AdminKit.run(this, () -> {
+        UiKit.run(this, () -> {
             Vessel v = new Vessel();
             v.setCode(text[0]);
             v.setName(text[1]);
             v.setCargoType(text[2]);
-            v.setSpeedKnots(AdminKit.number(text[3], "The speed"));
-            v.setFuelCurrentT(AdminKit.number(text[4], "The fuel on board"));
-            v.setFuelCapacityT(AdminKit.optionalNumber(text[5], "The tank capacity"));
-            v.setFuelBurnPerNm(AdminKit.optionalNumber(text[6], "The own burn rate"));
-            v.setHeading(AdminKit.number(text[7], "The heading"));
+            v.setSpeedKnots(UiKit.number(text[3], "The speed"));
+            v.setFuelCurrentT(UiKit.number(text[4], "The fuel on board"));
+            v.setFuelCapacityT(UiKit.optionalNumber(text[5], "The tank capacity"));
+            v.setFuelBurnPerNm(UiKit.optionalNumber(text[6], "The own burn rate"));
+            v.setHeading(UiKit.number(text[7], "The heading"));
             v.setPosition(at);
             if (before == null) {
                 v.setStatus(status);
@@ -384,12 +387,12 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     }
 
     private void retire() {
-        if (editing == null || !AdminKit.confirm(this, "Retire " + editing.getCode() + " " + editing.getName()
+        if (editing == null || !UiKit.confirm(this, "Retire " + editing.getCode() + " " + editing.getName()
                 + "? A retired vessel is kept for the history but cannot be assigned to new voyages.", "Retire")) {
             return;
         }
         int id = editing.getVesselId();
-        AdminKit.call(this, () -> vessels.retire(id), () -> {
+        UiKit.call(this, () -> vessels.retire(id), () -> {
             reload();
             host.map().refresh();
         });
