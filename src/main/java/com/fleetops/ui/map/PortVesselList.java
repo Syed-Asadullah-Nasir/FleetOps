@@ -49,7 +49,7 @@ public final class PortVesselList extends JPanel {
     /** The share of the map's height the list may use. */
     static final double MAX_HEIGHT_SHARE = 0.6;
     private static final int HEADER_HEIGHT = 34;
-    private static final int WIDTH = 360;
+    private static final int WIDTH = 330;
 
     private final transient IntConsumer onSelect;
     private final transient Runnable onClose;
@@ -326,7 +326,7 @@ public final class PortVesselList extends JPanel {
                 g2.drawString(name, 34, baseline);
                 g2.setFont(MapPainter.BOX_FONT.deriveFont(Font.PLAIN));
                 g2.setColor(Theme.TEXT_MUTED);
-                g2.drawString(statusText(vessel), 168, baseline);
+                g2.drawString(statusText(vessel), 160, baseline);
             } finally {
                 g2.dispose();
             }

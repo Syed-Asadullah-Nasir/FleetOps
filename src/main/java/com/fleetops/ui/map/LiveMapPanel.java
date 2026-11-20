@@ -1851,13 +1851,28 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         portList.show(cluster.port(), cluster.vessels(), selectedVesselId, getHeight());
         int w = portList.getWidth();
         int h = portList.getHeight();
-        double reach = PortClusterLayout.RADIUS_PX + PortClusterLayout.OVERFLOW_OFFSET_PX + 60;
-        double x = cluster.x() + reach;
-        if (x + w > getWidth() - MapPainter.MARGIN) {
-            x = cluster.x() - reach - w;
+        // Beside the ring and its "+N" chip: right, left, below or above, whichever covers least of them once kept
+        // inside the map.
+        double reach = PortClusterLayout.RADIUS_PX + PortClusterLayout.OVERFLOW_OFFSET_PX + 40;
+        Box ring = Box.centred(cluster.x(), cluster.y(), 2 * reach, 2 * reach);
+        double[][] wishes = {
+            {cluster.x() + reach + 8, cluster.y() - h / 2.0},
+            {cluster.x() - reach - 8 - w, cluster.y() - h / 2.0},
+            {cluster.x() - w / 2.0, cluster.y() + reach + 8},
+            {cluster.x() - w / 2.0, cluster.y() - reach - 8 - h}};
+        double x = 0;
+        double y = 0;
+        double least = Double.MAX_VALUE;
+        for (double[] wish : wishes) {
+            double cx = clamp(wish[0], MapPainter.MARGIN, getWidth() - MapPainter.MARGIN - w);
+            double cy = clamp(wish[1], HEADER_HEIGHT + 4.0, getHeight() - MapPainter.MARGIN - h);
+            double covered = ChipLayout.overlap(new Box(cx, cy, w, h), List.of(ring));
+            if (covered < least - 1e-9) {
+                least = covered;
+                x = cx;
+                y = cy;
+            }
         }
-        x = clamp(x, MapPainter.MARGIN, getWidth() - MapPainter.MARGIN - w);
-        double y = clamp(cluster.y() - h / 2.0, HEADER_HEIGHT + 4.0, getHeight() - MapPainter.MARGIN - h);
         listHost.setBounds(0, HEADER_HEIGHT, getWidth(), Math.max(0, getHeight() - HEADER_HEIGHT));
         portList.setLocation((int) x, (int) (y - HEADER_HEIGHT));
         portList.setVisible(true);
