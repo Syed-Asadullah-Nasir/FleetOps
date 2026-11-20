@@ -681,27 +681,27 @@ Decides which names the map shows at the current zoom (no Swing, unit-tested). E
 
 ## PortClusterLayout
 
-In `ui.map` (approved extension "Port cluster display", UI only; no Swing, unit-tested). Where the vessels at one port are drawn. One vessel keeps today's look (on the port); from two on they stand on a ring of `RADIUS_PX` pixels (the same at every zoom), from the top, clockwise, newest arrival first. At most `MAX_ON_RING` are drawn; the next place on the ring is a "+N" chip, set `OVERFLOW_OFFSET_PX` outside the ring. The selected vessel is always drawn: if it was in the overflow it takes the place of the oldest on the ring. Only the first `NAMED` vessels get a name. The ring moves inward at the map edge and turns in steps to avoid overlays; next to another port the port becomes one chip.
+In `ui.map` (approved extension "Port cluster display", UI only; no Swing, unit-tested). Where the vessels at one port are drawn. Nothing is drawn for a port whose square is off the screen (more than `EDGE_MARGIN_PX` outside). **Tile mode** (the scale bar shows more than 1 NM): one tile "anchor N" beside the square, also for one vessel, no vessel marker. **Ring mode** (1 NM or less): the vessels stand on a ring of `RADIUS_PX` pixels (the same at every zoom), from the top, clockwise, newest arrival first; one vessel stands at the top, next to the square. At most `MAX_ON_RING` are drawn; the next place is a "+N" chip, `OVERFLOW_OFFSET_PX` outside the ring. The selected vessel is always drawn on the ring (it takes the oldest place). Only the first `NAMED` vessels get a name. A ring at the edge moves inward by at most `RADIUS_PX` and turns in steps to avoid overlays.
 
-- `+RADIUS_PX: double = 38`, `+MAX_ON_RING: int = 6`, `+NAMED: int = 3`, `+FOOTPRINT_PX: double = 30`, `+OVERFLOW_OFFSET_PX: double = 22`, `+STEP_DEGREES: int = 15`
-- `+layout(cx, cy, newestFirst, selectedId, screen, obstacles, otherPorts, overflowSize, portChipSize): Cluster` (static)
-- nested records `Slot(vesselId, x, y, named)` and `Cluster(slots, overflowChip, hidden, collapsed, portChip, ring)`
+- `+RADIUS_PX: double = 38`, `+MAX_ON_RING: int = 6`, `+NAMED: int = 3`, `+FOOTPRINT_PX: double = 30`, `+OVERFLOW_OFFSET_PX: double = 22`, `+STEP_DEGREES: int = 15`, `+TILE_GAP_PX: double = 8`, `+EDGE_MARGIN_PX: double = 4`
+- `+layout(cx, cy, newestFirst, selectedId, screen, obstacles, ringMode: boolean, overflowSize, tileSize): Cluster` (static)
+- nested records `Slot(vesselId, x, y, named)` and `Cluster(slots, overflowChip, hidden, collapsed, portChip, ring, visible)`
 
 ## PortClusters
 
 In `ui.map` (same extension, no Swing). Groups the vessels of a snapshot by the port they are at and works out where each is drawn.
 
 - `+NEWEST_FIRST: Comparator<VesselMark>` (latest position change first, vessels without one last, then by vessel id)
-- `+place(snapshot, viewport, selectedId, screen, obstacles, overflowSize, portChipSize): Placement` (static)
+- `+place(snapshot, viewport, selectedId, screen, obstacles, ringMode: boolean, overflowSize, portChipSize): Placement` (static; every port with vessels gets a cluster; a docked vessel is drawn only on a visible ring)
 - nested records `PortCluster(port, x, y, vessels, layout)` and `Placement(clusters, positions)` with `cluster(portId)`
 
 ## PortVesselList
 
-In `ui.map` (same extension). The list of all vessels at one port, opened from the "+N" chip or the port chip: a fixed header "Port · N vessels" with a collapse arrow above a `JScrollPane` (vertical scrollbar; at most 8 rows or 60 percent of the map's height), rows with the state marker, name and the state in words (the Condition column of the fleet table). Click or Enter selects the vessel, Esc closes. The rows are replaced in place, so the scroll position survives clock updates.
+In `ui.map` (same extension). The list of all vessels at one port, opened from the "+N" chip or the port's tile: a fixed header "Port · N vessels" with a "Zoom to port" button and a close button (a cross drawn with Java2D) above a `JScrollPane` (vertical scrollbar; at most 8 rows or 60 percent of the map's height), rows with the state marker, name and the state in words (the Condition column of the fleet table). Click or Enter selects the vessel, Esc closes. The rows are replaced in place, so the scroll position survives clock updates.
 
-- `+PortVesselList(onSelect: IntConsumer, onClose: Runnable)`
+- `+PortVesselList(onSelect: IntConsumer, onClose: Runnable, onZoom: Runnable)`
 - `+show(port: PortMark, newestFirst: List<VesselMark>, selectedId: Integer, mapHeight: int): void`
-- `+setCollapsed(collapsed: boolean): void`, `+isCollapsed(): boolean`, `+portId(): int`, `+focusRows(): void`
+- `+portId(): int`, `+focusRows(): void` (a click or Esc outside it closes it through the map; clicks on it never reach the map)
 
 ## ChipLayout
 
