@@ -58,13 +58,17 @@ class RestrictedAreaIntegrationTest {
         when(auth.currentUser()).thenReturn(admin);
         FleetEventPublisher publisher = new FleetEventPublisher();
         publisher.subscribe(events::add);
-        service = new RestrictedAreaService(areas, new HibernateVesselRepository(db.sessionFactory()), auth, publisher);
+        service = new RestrictedAreaService(areas, new HibernateVesselRepository(db.sessionFactory()), auth, publisher,
+                new com.fleetops.service.admin.AuditService(
+                        new com.fleetops.repository.hibernate.HibernateAuditLogRepository(db.sessionFactory()), auth),
+                new com.fleetops.repository.hibernate.HibernateUnitOfWork(db.sessionFactory()));
     }
 
     @Test
     void anAreaIsStoredWithItsCornersInOrderAndOnlyActiveOnesAreListedAsActive() {
         RestrictedArea reef = service.createArea("Reef", "Shallow reef", RiskLevel.HIGH, SQUARE, false);
-        RestrictedArea bank = service.createArea("Bank", null, RiskLevel.LOW, SQUARE, false);
+        RestrictedArea bank = service.createArea("Bank", null, RiskLevel.LOW,
+                SQUARE.stream().map(p -> new GeoPoint(p.lat(), p.lng() + 2)).toList(), false);
         service.setActive(bank.getAreaId(), false, false);
 
         RestrictedArea loaded = service.getArea(reef.getAreaId());

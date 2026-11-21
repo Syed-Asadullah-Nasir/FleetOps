@@ -728,8 +728,16 @@ final class MapPainter {
         return t.createTransformedShape(p);
     }
 
-    /** The polygon being drawn: dashed edges and hollow corners, closed or not. */
-    static void paintDraft(Graphics2D g, MapViewport vp, List<GeoPoint> corners, boolean closed) {
+    /** Colour of a polygon being drawn that cannot be saved (crossing edges). */
+    static final Color INVALID_DRAFT = new Color(0xE6, 0x51, 0x00);
+
+    /**
+     * The polygon being drawn: dashed edges and hollow corners, closed or not. A closed polygon also gets a small
+     * handle on the middle of each edge (drag it to insert a corner). An invalid polygon is drawn in the warning
+     * colour.
+     */
+    static void paintDraft(Graphics2D g, MapViewport vp, List<GeoPoint> corners, boolean closed, boolean valid) {
+        Color colour = valid ? MapStyle.DRAFT : INVALID_DRAFT;
         if (corners.isEmpty()) {
             return;
         }
@@ -745,10 +753,10 @@ final class MapPainter {
         }
         if (closed) {
             path.closePath();
-            g.setColor(new Color(MapStyle.DRAFT.getRed(), MapStyle.DRAFT.getGreen(), MapStyle.DRAFT.getBlue(), 50));
+            g.setColor(new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), 50));
             g.fill(path);
         }
-        g.setColor(MapStyle.DRAFT);
+        g.setColor(colour);
         g.setStroke(MapStyle.DRAFT_STROKE);
         g.draw(path);
         g.setStroke(new BasicStroke(2f));
@@ -756,8 +764,22 @@ final class MapPainter {
             Ellipse2D dot = new Ellipse2D.Double(vp.screenX(corner.lng()) - 5, vp.screenY(corner.lat()) - 5, 10, 10);
             g.setColor(Color.WHITE);
             g.fill(dot);
-            g.setColor(MapStyle.DRAFT);
+            g.setColor(colour);
             g.draw(dot);
+        }
+        if (closed && corners.size() >= 3) {
+            g.setStroke(new BasicStroke(1.5f));
+            for (int i = 0; i < corners.size(); i++) {
+                GeoPoint a = corners.get(i);
+                GeoPoint b = corners.get((i + 1) % corners.size());
+                double x = (vp.screenX(a.lng()) + vp.screenX(b.lng())) / 2;
+                double y = (vp.screenY(a.lat()) + vp.screenY(b.lat())) / 2;
+                Rectangle2D handle = new Rectangle2D.Double(x - 3.5, y - 3.5, 7, 7);
+                g.setColor(Color.WHITE);
+                g.fill(handle);
+                g.setColor(colour);
+                g.draw(handle);
+            }
         }
     }
 

@@ -98,4 +98,130 @@ class AreasTabTest {
         assertFalse(tab.isWarningShown());
         verify(areas, never()).setActive(anyInt(), eq(false), eq(true));
     }
+
+    @Test
+    void anInvalidShapeShowsTheReasonAndCannotBeSavedUntilItIsFixed() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        when(areas.listAreas()).thenReturn(List.of());
+        open(areas);
+        List<GeoPoint> bowTie = List.of(new GeoPoint(25, 55), new GeoPoint(26, 56), new GeoPoint(25, 56), new GeoPoint(26, 55));
+
+        SwingUtilities.invokeAndWait(() -> {
+            tab.drawRestrictedArea();
+            host.map().setDraftPolygon(bowTie, true);
+            tab.polygonChanged(bowTie);
+            assertFalse(tab.canSave());
+            assertFalse(tab.shapeProblemText().isBlank(), "the reason is shown");
+            host.map().setDraftPolygon(SQUARE, true);
+            tab.polygonChanged(SQUARE);
+            assertTrue(tab.canSave());
+            assertTrue(tab.shapeProblemText().isBlank());
+        });
+    }
+
+    @Test
+    void theHintExplainsTheMouseAndTheOverlapRule() {
+        assertTrue(AreasTab.SHAPE_HINT.contains("drag a corner"));
+        assertTrue(AreasTab.SHAPE_HINT.contains("merge"));
+        assertFalse(AreasTab.SHAPE_HINT.contains("overlapping areas are allowed"));
+    }
+
+    private static List<GeoPoint> box(double south, double west, double north, double east) {
+        return List.of(new GeoPoint(south, west), new GeoPoint(south, east), new GeoPoint(north, east),
+                new GeoPoint(north, west));
+    }
+
+    private static RestrictedArea area(int id, String name, RiskLevel risk, List<GeoPoint> shape) {
+        RestrictedArea a = new RestrictedArea(name, null, risk, null, shape);
+        a.setAreaId(id);
+        return a;
+    }
+
+    @Test
+    void savingAnOverlappingAreaOffersTheMergeAndMergesWithTheChosenName() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        RestrictedArea reef = area(1, "Reef", RiskLevel.HIGH, box(25, 55, 26, 56));
+        List<GeoPoint> drawn = box(25.5, 55.5, 26.5, 56.5);
+        when(areas.listAreas()).thenReturn(List.of(reef));
+        when(areas.createArea(any(), any(), any(), any(), eq(false)))
+                .thenThrow(new com.fleetops.exception.OverlappingZoneException("Bank", List.of("Reef")));
+        when(areas.proposeMerge(eq(0), eq("Bank"), any(), eq(RiskLevel.MEDIUM), eq(drawn))).thenReturn(
+                new RestrictedAreaService.MergeProposal(List.of(reef), "Reef", RiskLevel.HIGH, null, box(25, 55, 26.5, 56.5)));
+        List<RestrictedAreaService.MergeProposal> shown = new java.util.ArrayList<>();
+        open(areas);
+
+        SwingUtilities.invokeAndWait(() -> {
+            tab.setMergeDialogForTest(proposal -> {
+                shown.add(proposal);
+                return "Reef and Bank";
+            });
+            tab.drawRestrictedArea();
+            host.map().setDraftPolygon(drawn, true);
+            tab.setAreaName("Bank");
+            tab.saveArea();
+        });
+
+        verify(areas, timeout(5000)).mergeArea(eq(0), eq(0), eq("Bank"), any(), eq(RiskLevel.MEDIUM), eq(drawn),
+                eq("Reef and Bank"), eq(false));
+        assertEquals(1, shown.size());
+        assertEquals(RiskLevel.HIGH, shown.get(0).riskLevel());
+    }
+
+    @Test
+    void cancellingTheMergeKeepsTheDrawingForAdjusting() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        RestrictedArea reef = area(1, "Reef", RiskLevel.HIGH, box(25, 55, 26, 56));
+        when(areas.listAreas()).thenReturn(List.of(reef));
+        when(areas.createArea(any(), any(), any(), any(), eq(false)))
+                .thenThrow(new com.fleetops.exception.OverlappingZoneException("Bank", List.of("Reef")));
+        when(areas.proposeMerge(any(Integer.class), any(), any(), any(), any())).thenReturn(
+                new RestrictedAreaService.MergeProposal(List.of(reef), "Reef", RiskLevel.HIGH, null, box(25, 55, 26.5, 56.5)));
+        java.util.concurrent.atomic.AtomicBoolean asked = new java.util.concurrent.atomic.AtomicBoolean();
+        open(areas);
+
+        SwingUtilities.invokeAndWait(() -> {
+            tab.setMergeDialogForTest(proposal -> {
+                asked.set(true);
+                return null;
+            });
+            tab.drawRestrictedArea();
+            host.map().setDraftPolygon(box(25.5, 55.5, 26.5, 56.5), true);
+            tab.setAreaName("Bank");
+            tab.saveArea();
+        });
+
+        Ui.waitFor(asked::get);
+        Thread.sleep(300);
+        verify(areas, never()).mergeArea(any(Integer.class), any(Integer.class), any(), any(), any(), any(), any(),
+                any(Boolean.class));
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(MapMode.DRAW_POLYGON, host.map().getMode(), "still drawing");
+            assertEquals(4, host.map().getDraftPolygon().size());
+        });
+    }
+
+    @Test
+    void areasThatAlreadyOverlapAreMarkedAndCanBeMergedFromTheList() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        RestrictedArea reef = area(1, "Reef", RiskLevel.HIGH, box(25, 55, 26, 56));
+        RestrictedArea bank = area(2, "Bank", RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5));
+        when(areas.listAreas()).thenReturn(List.of(bank, reef));
+        when(areas.overlapsBetweenActiveAreas()).thenReturn(java.util.Map.of(1, List.of("Bank"), 2, List.of("Reef")));
+        when(areas.proposeMerge(eq(1), eq("Reef"), any(), eq(RiskLevel.HIGH), any())).thenReturn(
+                new RestrictedAreaService.MergeProposal(List.of(bank), "Reef", RiskLevel.HIGH, null, box(25, 55, 26.5, 56.5)));
+        open(areas);
+        Ui.waitFor(() -> tab.table().getRowCount() == 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Active · Overlaps Reef", tab.table().getValueAt(0, 2));
+            assertEquals("Active · Overlaps Bank", tab.table().getValueAt(1, 2));
+            tab.table().setRowSelectionInterval(1, 1);
+            assertTrue(tab.canMergeOverlapping());
+            tab.setMergeDialogForTest(proposal -> proposal.name());
+            tab.mergeOverlappingForTest();
+        });
+
+        verify(areas, timeout(5000)).mergeArea(eq(1), eq(0), eq("Reef"), any(), eq(RiskLevel.HIGH), any(), eq("Reef"),
+                eq(false));
+    }
 }

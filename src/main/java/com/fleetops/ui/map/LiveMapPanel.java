@@ -745,7 +745,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         paintClusterChips(g);
         MapPainter.paintNames(g, new ArrayList<>(vesselNames.values()));
-        MapPainter.paintDraft(g, viewport, draft, draftClosed);
+        MapPainter.paintDraft(g, viewport, draft, draftClosed, draft.size() < 3 || new ZoneEditModel(draft).isValid());
         if (mode == MapMode.MEASURE) {
             MapPainter.paintMeasureLine(g, viewport, measure);
         }
@@ -1626,6 +1626,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                     pressPoint = null;
                     return;
                 }
+                if (shapePress(e.getX(), e.getY(), SwingUtilities.isRightMouseButton(e))) {
+                    pressPoint = null;
+                    return;
+                }
                 pressPoint = e.getPoint();
                 lastDrag = e.getPoint();
                 dragging = false;
@@ -1633,6 +1637,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
             @Override
             public void mouseDragged(MouseEvent e) {
+                if (shapeDrag != ShapeDrag.NONE) {
+                    shapeDrag(e.getX(), e.getY());
+                    return;
+                }
                 if (pressPoint == null) {
                     return;
                 }
@@ -1651,6 +1659,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
             @Override
             public void mouseReleased(MouseEvent e) {
+                if (shapeDrag != ShapeDrag.NONE) {
+                    shapeRelease();
+                    return;
+                }
                 if (pressOnOverlay) {
                     pressOnOverlay = false;
                     if (SwingUtilities.isLeftMouseButton(e)) {
@@ -1689,6 +1701,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 } else if (mode == MapMode.VIEW) {
                     setCursor(vesselAt(e.getX(), e.getY()) != null || chipAt(e.getX(), e.getY()) != null
                             ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
+                } else if (mode == MapMode.DRAW_POLYGON && draftClosed) {
+                    setCursor(Cursor.getPredefinedCursor(shapeCursor(e.getX(), e.getY())));
                 }
             }
 
@@ -1703,6 +1717,125 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
         addMouseWheelListener(mouse);
+    }
+
+    /** What a drag on the closed polygon being edited does. */
+    private enum ShapeDrag { NONE, CORNER, ALL }
+
+    /** How far from a corner or an edge handle a press still grabs it, in pixels. */
+    static final double HANDLE_TOLERANCE_PX = 8;
+
+    private ShapeDrag shapeDrag = ShapeDrag.NONE;
+    private int shapeCorner = -1;
+    private transient GeoPoint shapeLast;
+
+    /** The corners of the polygon being drawn, on the screen. */
+    private List<double[]> draftOnScreen() {
+        viewport.setSize(getWidth(), getHeight());
+        List<double[]> screen = new ArrayList<>();
+        for (GeoPoint p : draft) {
+            screen.add(new double[] {viewport.screenX(p.lng()), viewport.screenY(p.lat())});
+        }
+        return screen;
+    }
+
+    /**
+     * A press on the closed polygon being drawn or edited (approved extension "Edit a zone with the mouse"): on a
+     * corner it starts moving that corner, on an edge's midpoint handle it inserts a corner there and moves it, inside
+     * the shape it starts moving the whole shape; a right press on a corner deletes it (never below 3 corners). A
+     * press anywhere else pans the map as usual. The geometry is {@link ZoneEditModel}'s.
+     *
+     * @param x the x in panel coordinates
+     * @param y the y in panel coordinates
+     * @param right whether it is the right button
+     * @return {@code true} if the press was taken by the shape
+     */
+    boolean shapePress(double x, double y, boolean right) {
+        if (mode != MapMode.DRAW_POLYGON || !draftClosed || draft.size() < 3) {
+            return false;
+        }
+        List<double[]> screen = draftOnScreen();
+        int corner = ZoneEditModel.cornerAt(screen, x, y, HANDLE_TOLERANCE_PX);
+        if (right) {
+            if (corner >= 0) {
+                setDraft(new ZoneEditModel(draft).deleteCorner(corner).corners());
+                return true;
+            }
+            return false;
+        }
+        if (corner >= 0) {
+            shapeDrag = ShapeDrag.CORNER;
+            shapeCorner = corner;
+            return true;
+        }
+        int edge = ZoneEditModel.edgeMidpointAt(screen, x, y, HANDLE_TOLERANCE_PX);
+        if (edge >= 0) {
+            ZoneEditModel model = new ZoneEditModel(draft);
+            setDraft(model.insertCorner(edge, model.edgeMidpoint(edge)).corners());
+            shapeDrag = ShapeDrag.CORNER;
+            shapeCorner = edge + 1;
+            return true;
+        }
+        if (ZoneEditModel.inside(screen, x, y)) {
+            shapeDrag = ShapeDrag.ALL;
+            shapeLast = viewport.toGeo(x, y);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Moves the grabbed corner or the whole shape while the mouse is dragged; the listeners hear each change, so the
+     * screen can show at once whether the shape is valid.
+     *
+     * @param x the x in panel coordinates
+     * @param y the y in panel coordinates
+     */
+    void shapeDrag(double x, double y) {
+        viewport.setSize(getWidth(), getHeight());
+        GeoPoint at = viewport.toGeo(x, y);
+        ZoneEditModel model = new ZoneEditModel(draft);
+        if (shapeDrag == ShapeDrag.CORNER) {
+            setDraft(model.moveCorner(shapeCorner, at).corners());
+        } else if (shapeDrag == ShapeDrag.ALL) {
+            setDraft(model.moveAll(at.lat() - shapeLast.lat(), at.lng() - shapeLast.lng()).corners());
+            shapeLast = at;
+        }
+    }
+
+    /** Ends a drag on the shape. */
+    void shapeRelease() {
+        shapeDrag = ShapeDrag.NONE;
+        shapeCorner = -1;
+        shapeLast = null;
+    }
+
+    private void setDraft(List<GeoPoint> corners) {
+        draft.clear();
+        draft.addAll(corners);
+        List<GeoPoint> copy = List.copyOf(draft);
+        listeners.forEach(l -> l.polygonChanged(copy));
+        repaint();
+    }
+
+    /** The cursor over the closed polygon: a hand on a handle, a move cross inside, the crosshair elsewhere. */
+    private int shapeCursor(double x, double y) {
+        List<double[]> screen = draftOnScreen();
+        if (draft.size() >= 3 && (ZoneEditModel.cornerAt(screen, x, y, HANDLE_TOLERANCE_PX) >= 0
+                || ZoneEditModel.edgeMidpointAt(screen, x, y, HANDLE_TOLERANCE_PX) >= 0)) {
+            return Cursor.HAND_CURSOR;
+        }
+        return draft.size() >= 3 && ZoneEditModel.inside(screen, x, y) ? Cursor.MOVE_CURSOR : Cursor.CROSSHAIR_CURSOR;
+    }
+
+    /** @return whether the polygon being drawn can be saved (at least 3 corners, no crossing edges) */
+    public boolean isDraftValid() {
+        return new ZoneEditModel(draft).isValid();
+    }
+
+    /** @return why the polygon being drawn cannot be saved, or {@code null} */
+    public String draftProblem() {
+        return new ZoneEditModel(draft).problem();
     }
 
     private void moveCursor(Point p) {
