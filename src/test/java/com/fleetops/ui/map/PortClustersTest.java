@@ -188,4 +188,66 @@ class PortClustersTest {
         assertEquals(first.clusters(), second.clusters(), "the clusters alone cannot tell that a vessel at sea moved");
         assertTrue(first.positions().get(20)[0] != second.positions().get(20)[0], "so the new placement must be used");
     }
+
+    @Test
+    void tilesOfPortsCloseTogetherAreMovedApartKeepTheirCountsAndStayNearTheirPorts() {
+        // Dammam and Manama, and Kuwait City and Bushehr: a few pixels apart at a 200 NM scale bar.
+        PortMark dammam = new PortMark(3, "DMM-1", "Dammam", new GeoPoint(26.56, 50.30));
+        PortMark manama = new PortMark(4, "BAH-1", "Manama", new GeoPoint(26.50, 50.55));
+        PortMark kuwait = new PortMark(5, "KWT-1", "Kuwait City", new GeoPoint(29.48, 48.34));
+        PortMark bushehr = new PortMark(6, "BUS-1", "Bushehr", new GeoPoint(28.83, 50.73));
+        List<PortMark> ports = List.of(dammam, manama, kuwait, bushehr);
+        List<VesselMark> vessels = new ArrayList<>();
+        int id = 1;
+        for (PortMark port : ports) {
+            for (int k = 0; k <= port.portId() % 3; k++) {
+                vessels.add(at(id++, port, VesselState.NORMAL, NOON.plusMinutes(id)));
+            }
+        }
+        viewport = new MapViewport();
+        viewport.setSize(700, 450);
+        viewport.fitTo(MapViewport.Bounds.of(List.of(new GeoPoint(20, 44), new GeoPoint(31, 62))), 20);
+
+        Placement placement = PortClusters.place(new MapSnapshot(List.of(), ports, vessels, List.of(), List.of()), viewport,
+                null, new Box(0, 0, 700, 450), List.of(), false, CHIP, n -> new double[] {22 + 7 * String.valueOf(n).length(), 21});
+
+        List<Box> tiles = placement.clusters().stream().map(c -> c.layout().portChip()).toList();
+        assertEquals(4, tiles.size(), "no count is hidden");
+        for (int i = 0; i < tiles.size(); i++) {
+            for (int j = i + 1; j < tiles.size(); j++) {
+                assertFalse(tiles.get(i).intersects(tiles.get(j)), "tiles " + i + " and " + j + " overlap");
+            }
+            PortCluster c = placement.clusters().get(i);
+            for (PortMark port : ports) {
+                Box square = Box.centred(viewport.screenX(port.location().lng()), viewport.screenY(port.location().lat()), 8, 8);
+                assertFalse(tiles.get(i).intersects(square), c.port().name() + "'s tile covers the square of " + port.name());
+            }
+            double cx = tiles.get(i).x() + tiles.get(i).width() / 2;
+            double cy = tiles.get(i).y() + tiles.get(i).height() / 2;
+            assertTrue(Math.hypot(cx - c.x(), cy - c.y()) < 60, c.port().name() + "'s tile stays near its port");
+        }
+        long moved = placement.clusters().stream()
+                .filter(c -> MapPainter.tileIsAway(c.x(), c.y(), c.layout().portChip())).count();
+        assertTrue(moved >= 1, "at least one tile had to move and gets a line to its port");
+        PortCluster kuwaitTile = placement.cluster(5);
+        assertFalse(MapPainter.tileIsAway(kuwaitTile.x(), kuwaitTile.y(), kuwaitTile.layout().portChip()),
+                "a tile whose place is free keeps it beside its port");
+        PortCluster dammamTile = placement.cluster(3);
+        assertTrue(MapPainter.tileIsAway(dammamTile.x(), dammamTile.y(), dammamTile.layout().portChip()),
+                "Dammam's place beside its square covers Manama's square, so it moves");
+    }
+
+    @Test
+    void aTileAloneStaysBesideItsPort() {
+        viewport = new MapViewport();
+        viewport.setSize(1000, 700);
+        viewport.fitTo(MapViewport.Bounds.of(List.of(new GeoPoint(22, 50), new GeoPoint(29, 60))), 40);
+
+        Placement placement = PortClusters.place(new MapSnapshot(List.of(), List.of(BANDAR, MUSCAT), atBandar(2), List.of(),
+                List.of()), viewport, null, new Box(0, 0, 1000, 700), List.of(), false, CHIP, PORT_CHIP);
+
+        Box tile = placement.cluster(1).layout().portChip();
+        assertEquals(viewport.screenX(BANDAR.location().lng()) + PortClusterLayout.TILE_GAP_PX, tile.x(), 1e-9);
+        assertFalse(MapPainter.tileIsAway(placement.cluster(1).x(), placement.cluster(1).y(), tile));
+    }
 }

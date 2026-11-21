@@ -598,6 +598,29 @@ final class MapPainter {
         if (chip != null) {
             g.draw(new Line2D.Double(cluster.x(), cluster.y(), chip.x() + chip.width() / 2, chip.y() + chip.height() / 2));
         }
+        Box tile = cluster.layout().portChip();
+        if (tile != null && tileIsAway(cluster.x(), cluster.y(), tile)) {
+            double[] near = nearestPoint(tile, cluster.x(), cluster.y());
+            g.draw(new Line2D.Double(cluster.x(), cluster.y(), near[0], near[1]));
+        }
+    }
+
+    /**
+     * Whether a tile was moved away from its port (to keep it off another tile), so a thin line joins them.
+     *
+     * @param px the port's x
+     * @param py the port's y
+     * @param tile the tile
+     * @return {@code true} when the tile is farther from the port than its normal place beside the square
+     */
+    static boolean tileIsAway(double px, double py, Box tile) {
+        double[] near = nearestPoint(tile, px, py);
+        return Math.hypot(near[0] - px, near[1] - py) > PortClusterLayout.TILE_GAP_PX + 2;
+    }
+
+    private static double[] nearestPoint(Box box, double x, double y) {
+        return new double[] {Math.max(box.x(), Math.min(x, box.x() + box.width())),
+            Math.max(box.y(), Math.min(y, box.y() + box.height()))};
     }
 
     /** The "+N" chip of a port with more vessels than the ring shows; its arrow points down, up when the list is open. */
