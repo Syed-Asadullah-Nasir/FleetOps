@@ -46,6 +46,9 @@ public class UserService {
     /** Audit action for an activated account. */
     static final String ACTION_ACTIVATE = "ACTIVATE";
 
+    /** Audit action of a password set by the Administrator; the entry never contains the password. */
+    static final String ACTION_PASSWORD_SET = "PASSWORD_SET";
+
     private static final String STATE_ACTIVE = "ACTIVE";
     private static final String STATE_INACTIVE = "INACTIVE";
 
@@ -217,6 +220,38 @@ public class UserService {
         work.inTransaction(() -> {
             users.save(target);
             audit.record(actor, AuditEntityType.USER, userId, ACTION_ACTIVATE, STATE_INACTIVE, STATE_ACTIVE);
+            return null;
+        });
+    }
+
+    /**
+     * Sets a new password for an account (FR-04: editing an account), for example when its owner forgot it. The
+     * same rule and the same salted hashing as for a new account apply (NFR-10); the password is stored only as its
+     * hash. A blocked account is unblocked (the failed attempts start again, NFR-27), so its owner can log in with
+     * the new password. The audit entry records who set it, for which account and when, never the password.
+     *
+     * @param userId the id of the account
+     * @param password the new password
+     * @param confirmation the same password again
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator (NFR-11)
+     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws ValidationException if the account does not exist, the password is missing or blank, or the two
+     *         passwords differ
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
+     */
+    public void setPassword(int userId, String password, String confirmation) {
+        User actor = requireAdministrator();
+        User target = load(userId);
+        AccountRules.requirePassword(password);
+        if (!password.equals(confirmation)) {
+            throw new ValidationException("confirmation", "The two passwords are not the same.");
+        }
+        target.setPasswordHash(hasher.hash(password));
+        target.setFailedAttempts(0);
+        target.setLockedUntil(null);
+        work.inTransaction(() -> {
+            users.save(target);
+            audit.record(actor, AuditEntityType.USER, userId, ACTION_PASSWORD_SET, null, null);
             return null;
         });
     }

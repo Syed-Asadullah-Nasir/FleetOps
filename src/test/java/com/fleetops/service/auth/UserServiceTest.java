@@ -64,6 +64,9 @@ class UserServiceTest {
         assertThrows(expected, () -> service.deactivate(dina.getUserId()));
         assertThrows(expected, () -> service.activate(dina.getUserId()));
         assertThrows(expected, () -> service.listUsers());
+        String hashBefore = users.stored(dina.getUserId()).getPasswordHash();
+        assertThrows(expected, () -> service.setPassword(dina.getUserId(), "new-pw", "new-pw"));
+        assertEquals(hashBefore, users.stored(dina.getUserId()).getPasswordHash(), "the password is unchanged");
         assertEquals(3, users.findAll().size(), "nothing was created");
         assertEquals(Role.DISPATCHER, users.stored(dina.getUserId()).getRole());
         assertTrue(users.stored(dina.getUserId()).isActive());
@@ -362,5 +365,66 @@ class UserServiceTest {
     private static void assertField(String field, org.junit.jupiter.api.function.Executable action) {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(field, e.getField(), e.getMessage());
+    }
+
+    // ----- setPassword (FR-04, NFR-10, NFR-11, NFR-13) -----
+
+    @Test
+    void anAdministratorSetsAPasswordThatIsStoredOnlyAsASaltedHash() {
+        service.setPassword(dina.getUserId(), "Fresh-Pa55", "Fresh-Pa55");
+
+        String hash = users.stored(dina.getUserId()).getPasswordHash();
+        assertNotEquals("Fresh-Pa55", hash);
+        assertFalse(hash.contains("Fresh-Pa55"));
+        assertTrue(hasher.verify("Fresh-Pa55", hash));
+        auth.logout();
+        assertEquals(dina.getUserId(), auth.login("dina", "Fresh-Pa55").getUserId(), "the owner logs in with it");
+        assertThrows(AuthenticationException.class, () -> auth.login("dina", "dina-pw"), "the old password no longer works");
+    }
+
+    @Test
+    void theAuditEntryRecordsWhoAndForWhomButNeverThePassword() {
+        service.setPassword(dina.getUserId(), "Secret-123", "Secret-123");
+
+        org.mockito.ArgumentCaptor<String> oldValue = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> newValue = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(audit).record(org.mockito.ArgumentMatchers.eq(ada),
+                org.mockito.ArgumentMatchers.eq(com.fleetops.domain.enums.AuditEntityType.USER),
+                org.mockito.ArgumentMatchers.eq(dina.getUserId()), org.mockito.ArgumentMatchers.eq(UserService.ACTION_PASSWORD_SET),
+                oldValue.capture(), newValue.capture());
+        for (String value : new String[] {oldValue.getValue(), newValue.getValue(), UserService.ACTION_PASSWORD_SET}) {
+            assertFalse(value != null && value.contains("Secret-123"), "no password in the audit entry");
+        }
+    }
+
+    @Test
+    void theSameRuleAsForANewAccountAppliesAndBothPasswordsMustMatch() {
+        String hashBefore = users.stored(dina.getUserId()).getPasswordHash();
+
+        assertEquals("password", assertThrows(ValidationException.class,
+                () -> service.setPassword(dina.getUserId(), "  ", "  ")).getField());
+        assertEquals("password", assertThrows(ValidationException.class,
+                () -> service.setPassword(dina.getUserId(), null, null)).getField());
+        assertEquals("confirmation", assertThrows(ValidationException.class,
+                () -> service.setPassword(dina.getUserId(), "one-pw", "two-pw")).getField());
+        assertEquals("userId", assertThrows(ValidationException.class,
+                () -> service.setPassword(999, "one-pw", "one-pw")).getField());
+        assertEquals(hashBefore, users.stored(dina.getUserId()).getPasswordHash());
+        org.mockito.Mockito.verify(audit, org.mockito.Mockito.never()).record(any(), any(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.eq(UserService.ACTION_PASSWORD_SET), any(), any());
+    }
+
+    @Test
+    void aNewPasswordUnblocksALockedAccount() {
+        User stored = users.stored(dina.getUserId());
+        stored.setFailedAttempts(5);
+        stored.setLockedUntil(java.time.LocalDateTime.now().plusMinutes(5));
+
+        service.setPassword(dina.getUserId(), "Fresh-Pa55", "Fresh-Pa55");
+
+        assertEquals(0, users.stored(dina.getUserId()).getFailedAttempts());
+        assertEquals(null, users.stored(dina.getUserId()).getLockedUntil());
+        auth.logout();
+        assertEquals(dina.getUserId(), auth.login("dina", "Fresh-Pa55").getUserId());
     }
 }
