@@ -30,11 +30,13 @@ public class DispatcherDashboard extends JPanel {
     /** The tab titles. */
     static final String DASHBOARD = "Dashboard";
     static final String VOYAGES = "Voyages";
+    static final String ALERTS = "Alerts";
     static final String REPORTS = "Reports";
 
     private final JTabbedPane tabs = new JTabbedPane();
     private final DashboardTab dashboard;
     private final VoyagePlannerPanel planner;
+    private final AlertPanel alertPanel;
     private final ReportsTab reports;
     private final RecheckBanner recheck;
     private final transient MapHost host;
@@ -53,12 +55,14 @@ public class DispatcherDashboard extends JPanel {
         dashboard = new DashboardTab(services.alerts(), services.simulation(), host, services.events(),
                 this::openAlert, this::openVessel);
         planner = new VoyagePlannerPanel(services.voyages(), services.vessels(), services.ports(), host, services.events());
+        alertPanel = new AlertPanel(services.alerts(), services.vessels(), host, services.events());
         reports = new ReportsTab(services.reports(), services.voyages());
         recheck = new RecheckBanner(services.voyages(), services.events(), this::showHeldAndBlocked, this::refreshFleet);
 
         tabs.setFont(Theme.font(Font.PLAIN, 14));
         tabs.addTab(DASHBOARD, dashboard);
         tabs.addTab(VOYAGES, planner);
+        tabs.addTab(ALERTS, alertPanel);
         tabs.addTab(REPORTS, reports);
         add(recheck, BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
@@ -145,6 +149,11 @@ public class DispatcherDashboard extends JPanel {
     }
 
     /** @return the shared map, for tests */
+    /** @return the Alerts tab, for tests */
+    AlertPanel alertPanel() {
+        return alertPanel;
+    }
+
     LiveMapPanel map() {
         return host.map();
     }
