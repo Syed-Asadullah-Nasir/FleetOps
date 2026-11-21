@@ -587,8 +587,15 @@ class LiveMapPanelTest {
         paint();
 
         List<LiveMapPanel.ZoneName> names = panel.zoneNames();
-        assertEquals(1, names.size(), "the tiny area is too small on the screen for its name");
+        assertEquals(2, names.size(), "the tiny area keeps its name too");
+        LiveMapPanel.ZoneName small = names.get(1);
+        assertEquals(2, small.zone().areaId());
+        assertFalse(small.label().inside(), "centred on the area, reaching past its edge");
+        assertEquals(ZoneLabelLayout.FALLBACK_FONT, small.label().fontSize());
+        MapViewport view = panel.viewport();
+        assertEquals((view.screenX(52.0) + view.screenX(52.05)) / 2, small.label().x(), 1.0);
         LiveMapPanel.ZoneName name = names.get(0);
+        assertTrue(name.label().inside());
         assertEquals(1, name.zone().areaId());
         LabelLayout.Box box = name.label().box();
         MapViewport vp = panel.viewport();
@@ -597,6 +604,22 @@ class LiveMapPanelTest {
         assertTrue(name.label().fontSize() >= ZoneLabelLayout.MIN_FONT && name.label().fontSize() <= ZoneLabelLayout.MAX_FONT);
         assertTrue(panel.overlayHits().stream().noneMatch(h -> h.overlay() == OverlayState.Overlay.ZONE_LABELS),
                 "a zone name is not a clickable chip");
+    }
+
+    @Test
+    void zoneNamesAreShownUpToAHundredMileScaleBarAndHiddenBeyond() throws Exception {
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4))));
+        onEdt(() -> panel.viewport().centreOn(new GeoPoint(26.25, 56.5)));
+        for (double nm : new double[] {1, 20, 50, 100}) {
+            zoomToBar(nm);
+            onEdt(() -> panel.viewport().centreOn(new GeoPoint(26.25, 56.5)));
+            assertEquals(1, panel.zoneNames().size(), "shown at " + nm + " NM");
+        }
+        zoomToBar(200);
+        assertTrue(panel.zoneNames().isEmpty(), "hidden at 200 NM");
+        Point inside = screen(new GeoPoint(26.25, 56.5));
+        MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
+        assertTrue(panel.getToolTipText(hover).contains("Hormuz Red Zone · High risk"), "the tooltip stays");
     }
 
     @Test
@@ -615,7 +638,8 @@ class LiveMapPanelTest {
 
         onEdt(() -> panel.viewport().zoom(1 / 40.0));
         paint();
-        assertTrue(panel.zoneNames().isEmpty(), "zoomed far out the area is too small for its name");
+        assertTrue(panel.viewport().scaleBarNm(130) > ZoneLabelLayout.MAX_BAR_NM);
+        assertTrue(panel.zoneNames().isEmpty(), "beyond a 100 NM scale bar the names are hidden");
 
         onEdt(() -> {
             panel.viewport().zoom(40);

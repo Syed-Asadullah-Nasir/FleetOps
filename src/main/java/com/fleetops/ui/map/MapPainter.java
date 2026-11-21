@@ -221,7 +221,8 @@ final class MapPainter {
 
     /**
      * Writes a restricted area's name inside the area, where {@link ZoneLabelLayout} placed it, with a thin white
-     * halo so it can be read over the hatching. No chip, no frame.
+     * halo so it can be read over the hatching and, for a name centred on an area too small for it, over the water
+     * and land around it. No chip, no frame.
      *
      * @param g the graphics
      * @param label where and how large the name is written

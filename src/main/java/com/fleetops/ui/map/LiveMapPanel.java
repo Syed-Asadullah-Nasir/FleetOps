@@ -1129,12 +1129,13 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
     /**
      * The names of the restricted areas written inside them, like the sea names (FR-22): at a point inside each
-     * polygon, in a font scaled to its width on the screen, and left out when the polygon is too small
-     * ({@link ZoneLabelLayout}). Below the header, never as a chip over the map; the full "name · risk" text is
+     * polygon, in a font scaled to its width on the screen, or centred on a polygon too small for it in a small
+     * fixed font ({@link ZoneLabelLayout}); only while the scale bar shows {@link ZoneLabelLayout#MAX_BAR_NM} or
+     * less. Below the header, never as a chip over the map; the full "name · risk" text is
      * the tooltip. Empty while the zone labels are switched off in Layers or all overlays are hidden.
      */
     private List<ZoneName> layoutZoneNames() {
-        if (!overlays.isOpen(Overlay.ZONE_LABELS)) {
+        if (!overlays.isOpen(Overlay.ZONE_LABELS) || !ZoneLabelLayout.showNames(viewport.scaleBarNm(SCALE_BAR_PX))) {
             return List.of();
         }
         Box area = new Box(0, HEADER_HEIGHT, getWidth(), Math.max(0, getHeight() - HEADER_HEIGHT));
@@ -1150,7 +1151,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             double widthPerPoint = fm.stringWidth(zone.name()) / (double) ZONE_MEASURE_POINTS;
             double heightPerPoint = (fm.getAscent() + fm.getDescent()) / (double) ZONE_MEASURE_POINTS;
             boolean active = snapshot.zones().contains(zone);
-            ZoneLabelLayout.place(corners, widthPerPoint, heightPerPoint, area).ifPresent(label -> names.add(
+            ZoneLabelLayout.placeOrCentre(corners, widthPerPoint, heightPerPoint, area).ifPresent(label -> names.add(
                     new ZoneName(zone, active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE, label)));
         }
         return names;

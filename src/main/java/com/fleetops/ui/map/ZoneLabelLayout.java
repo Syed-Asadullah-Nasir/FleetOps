@@ -16,6 +16,10 @@ import java.util.Optional;
  * largest first, the label takes the widest free stretch inside the polygon whose lines at the top, middle and
  * bottom of the text all have room for the text with a margin ({@link #FILL}). The first size that fits wins, so
  * a wide area gets the largest font and a narrow one a smaller font, never smaller than {@link #MIN_FONT}.
+ *
+ * <p>Names are shown while the scale bar shows {@link #MAX_BAR_NM} or less ({@link #showNames}). An area too small
+ * on the screen for the text gets its name centred on the area in {@link #FALLBACK_FONT}, reaching past its edge
+ * ({@link #placeOrCentre}); the tooltip with the full text stays at every zoom.
  */
 public final class ZoneLabelLayout {
 
@@ -25,6 +29,10 @@ public final class ZoneLabelLayout {
     public static final float MAX_FONT = 14f;
     /** The share of the free width inside the area that the text may take. */
     public static final double FILL = 0.85;
+    /** The longest scale bar, in nautical miles, at which the zone names are shown; zoomed out further they are hidden. */
+    public static final double MAX_BAR_NM = 100;
+    /** The small fixed font size of a name centred on an area that is too small for it, in points. */
+    public static final float FALLBACK_FONT = 8f;
     /** Steps between the font sizes tried, in points. */
     static final float FONT_STEP = 0.5f;
     /** How many horizontal lines are tried through the area. */
@@ -40,8 +48,74 @@ public final class ZoneLabelLayout {
      * @param y the vertical middle of the text
      * @param fontSize the font size in points
      * @param box the box the text takes
+     * @param inside {@code true} when the text lies inside the area, {@code false} when it is centred on an area
+     *        too small for it and may reach past its edge
      */
-    public record Label(double x, double y, float fontSize, Box box) {
+    public record Label(double x, double y, float fontSize, Box box, boolean inside) {
+    }
+
+    /**
+     * Tells whether the zone names are shown at a zoom.
+     *
+     * @param scaleBarNm the length the scale bar shows, in nautical miles
+     * @return {@code true} up to {@link #MAX_BAR_NM}, {@code false} for a longer bar
+     */
+    public static boolean showNames(double scaleBarNm) {
+        return scaleBarNm <= MAX_BAR_NM;
+    }
+
+    /**
+     * Places a label inside a polygon as {@link #place} does or, when the polygon is too small for the smallest
+     * font, centres it on the polygon in {@link #FALLBACK_FONT}; the text may then reach past the edge.
+     *
+     * @param corners the polygon's corners on the screen as {x, y}
+     * @param widthPerPoint the width of the text per point of font size, in pixels
+     * @param heightPerPoint the height of the text per point of font size, in pixels
+     * @param screen the visible area
+     * @return the label, or empty when the polygon has fewer than three corners or its middle is off the screen
+     */
+    public static Optional<Label> placeOrCentre(List<double[]> corners, double widthPerPoint, double heightPerPoint,
+            Box screen) {
+        Optional<Label> inside = place(corners, widthPerPoint, heightPerPoint, screen);
+        if (inside.isPresent() || corners.size() < 3 || widthPerPoint <= 0 || heightPerPoint <= 0) {
+            return inside;
+        }
+        double[] middle = centroid(corners);
+        Box box = Box.centred(middle[0], middle[1], widthPerPoint * FALLBACK_FONT, heightPerPoint * FALLBACK_FONT);
+        if (!box.intersects(screen)) {
+            return Optional.empty();
+        }
+        return Optional.of(new Label(middle[0], middle[1], FALLBACK_FONT, box, false));
+    }
+
+    /** The area centroid of a polygon, or the middle of its bounds when it has no area. */
+    static double[] centroid(List<double[]> corners) {
+        double area = 0;
+        double cx = 0;
+        double cy = 0;
+        int n = corners.size();
+        for (int i = 0; i < n; i++) {
+            double[] p = corners.get(i);
+            double[] q = corners.get((i + 1) % n);
+            double cross = p[0] * q[1] - q[0] * p[1];
+            area += cross;
+            cx += (p[0] + q[0]) * cross;
+            cy += (p[1] + q[1]) * cross;
+        }
+        if (Math.abs(area) < 1e-9) {
+            double minX = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE;
+            double minY = Double.MAX_VALUE;
+            double maxY = -Double.MAX_VALUE;
+            for (double[] c : corners) {
+                minX = Math.min(minX, c[0]);
+                maxX = Math.max(maxX, c[0]);
+                minY = Math.min(minY, c[1]);
+                maxY = Math.max(maxY, c[1]);
+            }
+            return new double[] {(minX + maxX) / 2, (minY + maxY) / 2};
+        }
+        return new double[] {cx / (3 * area), cy / (3 * area)};
     }
 
     /**
@@ -86,7 +160,7 @@ public final class ZoneLabelLayout {
                             && Math.abs(y - middle) < Math.abs(best.y() - middle));
                     if (room * FILL >= w && better) {
                         bestRoom = room;
-                        best = new Label(cx, y, size, Box.centred(cx, y, w, h));
+                        best = new Label(cx, y, size, Box.centred(cx, y, w, h), true);
                     }
                 }
             }

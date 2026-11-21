@@ -1,6 +1,7 @@
 package com.fleetops.ui.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.ui.map.LabelLayout.Box;
@@ -89,5 +90,48 @@ class ZoneLabelLayoutTest {
         assertEquals(30, stretches.get(0)[1], 1e-9);
         assertEquals(70, stretches.get(1)[0], 1e-9);
         assertEquals(1, ZoneLabelLayout.intervals(u, 85, SCREEN).size());
+    }
+
+    @Test
+    void zoneNamesAreShownUpToAHundredMileScaleBar() {
+        assertTrue(ZoneLabelLayout.showNames(50));
+        assertTrue(ZoneLabelLayout.showNames(100));
+        assertFalse(ZoneLabelLayout.showNames(101));
+        assertEquals(100, ZoneLabelLayout.MAX_BAR_NM, 1e-9);
+    }
+
+    @Test
+    void anAreaTooSmallForItsNameGetsItCentredInTheSmallFixedFont() {
+        Label label = ZoneLabelLayout.placeOrCentre(rectangle(100, 100, 40, 20), WIDTH_PER_POINT, HEIGHT_PER_POINT, SCREEN)
+                .orElseThrow();
+
+        assertFalse(label.inside());
+        assertEquals(ZoneLabelLayout.FALLBACK_FONT, label.fontSize());
+        assertEquals(120, label.x(), 1e-9);
+        assertEquals(110, label.y(), 1e-9);
+        assertTrue(label.box().width() > 40, "the text reaches past the edge of the area");
+    }
+
+    @Test
+    void anAreaWideEnoughKeepsItsNameInside() {
+        Label label = ZoneLabelLayout.placeOrCentre(rectangle(100, 100, 600, 300), WIDTH_PER_POINT, HEIGHT_PER_POINT, SCREEN)
+                .orElseThrow();
+
+        assertTrue(label.inside());
+        assertEquals(ZoneLabelLayout.MAX_FONT, label.fontSize());
+    }
+
+    @Test
+    void aSmallAreaOffTheScreenGetsNoName() {
+        assertTrue(ZoneLabelLayout.placeOrCentre(rectangle(-300, 100, 40, 20), WIDTH_PER_POINT, HEIGHT_PER_POINT, SCREEN)
+                .isEmpty());
+    }
+
+    @Test
+    void theCentreOfATriangleIsItsCentroid() {
+        double[] c = ZoneLabelLayout.centroid(List.of(new double[] {0, 0}, new double[] {30, 0}, new double[] {0, 30}));
+
+        assertEquals(10, c[0], 1e-9);
+        assertEquals(10, c[1], 1e-9);
     }
 }
