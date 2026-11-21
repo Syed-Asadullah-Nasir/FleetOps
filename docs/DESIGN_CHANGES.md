@@ -1413,3 +1413,72 @@ The Vessel Operator screen (row 20) does not exist yet, so `docs/demo/dispatcher
 
 ### Not in this row
 - The Vessel Operator side of incidents, help requests and chat (row 20).
+
+---
+
+## Row 20a: shared change poller for separate windows (`feature/change-poller`)
+
+The first half of row 20 (the Operator screen follows as row 20b). The Operator screen and the Dispatcher screen run in **separate windows, that is, separate programs on one MySQL database**. The `FleetEventPublisher` works inside one program, so a Dispatcher window did not see what an Operator window saved (help requests, incidents, chat messages, vessel updates) until it reloaded. 20a closes that gap and adds no screen.
+
+### SRS check (before building)
+- **NFR-02:** "Map changes caused by a simulation step, a progress update or a new alert shall be visible within 1 second." Inside one program this already holds (events are immediate). Across windows it needs a poll interval of at most 1 second, so `ChangePoller.INTERVAL_MS` is **1000**, one constant (the first idea of 3 to 5 seconds would break NFR-02 across windows).
+- **FR-43:** "New alerts shall appear on the dashboard and on the map without the user having to reload the screen." No number; met by the same events.
+- **NFR-03:** the poller runs on its own daemon thread, never on the Swing thread. **NFR-08:** a lost database connection is logged once and the poller recovers silently.
+- **NFR-12:** the probe is a `PreparedStatement` (it has no parameters). **NFR-23:** JDBC next to Hibernate, as for reports.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**; `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged. Every watched table already has a primary key; the sum of the `version` column (raised by every save) finds changes. The `ports` table has no `version`, so the sum of its latitude, longitude, active flag and name and country lengths is used.
+
+### How it works
+- `JdbcChangeStampRepository.read()`: **one statement per second**, a row of 24 numbers: for alerts, incidents, help requests, chat messages, vessels, voyages, restricted areas and ports the row count, the highest id and the change sum. Each table is read once.
+- `ChangeDetector` compares two stamps and names the changed groups (`ChangeSource`); each group maps to the event type the screens already listen to (`ALERTS` to `ALERT_RAISED`, `INCIDENTS` and `REQUESTS` to `INCIDENT_REPORTED`, `CHAT` to `CHAT_MESSAGE`, `VESSELS` to `VESSEL_MOVED`, `VOYAGES` to `VOYAGE_CHANGED`, `ZONES` to `ZONE_CHANGED`, `PORTS` to `PORT_CHANGED`).
+- `ChangePoller` publishes those events through the same publisher, so `EventReload`, `LiveMapPanel` and the chat panels reload as they always did. The first reading of a session is only the baseline.
+- **External events.** A polled event is `FleetEvent.external(...)` (`isExternal()`), with a `ChangeNotice` as payload; **`CHAT_MESSAGE` carries the new `ChatMessage`**, loaded by `ChatService.messagesAfter`, which applies the user's permissions (a Dispatcher sees every vessel, an operator only the assigned one, an Administrator is refused and simply gets no chat events). `FleetEventType` documents the payload rule.
+- **The window that made a change hears about it once more** through the poller. The screens merge bursts into one reload (`EventReload`, 200 ms), so this is harmless.
+- **Life cycle.** `AppContext.startChangePolling()` is called by `Main` after login; `AppContext.logout()` and `close()` stop it first. One poller per logged-in session, for every role.
+- **Robustness (NFR-08).** A cycle is skipped if the previous probe is still running (the schedule is a fixed delay and there is a guard); the probe has a 5 s query timeout. A failing probe is logged **once per outage** (WARNING), the poller keeps trying, and when the database is back it goes on without a message to the user (one INFO line in the log). The baseline is kept during an outage, so changes made meanwhile are announced after it.
+
+### Every listener of `FleetEvent` (audit for 20a)
+
+| Listener | Events | What it does with an internal event | With an external (polled) event |
+|---|---|---|---|
+| `VoyageService` (subscribed in `AppContext`) | `ZONE_CHANGED`, `PORT_CHANGED` | Recalculates the affected voyages in a transaction; writes voyage history and audit entries; publishes `VOYAGE_CHANGED` | **Ignored** (`isExternal()`), so no second recalculation, no duplicate history or audit entries |
+| `ConflictDetectionService` (subscribed in `AppContext`) | `VOYAGE_CHANGED`, `VESSEL_MOVED`, `ZONE_CHANGED` | Checks conflicts and raises or auto-resolves alerts through `AlertService` | **Ignored**, so no competing checks and no duplicate alerts |
+| `EventReload` (six uses: Alerts tab, Dashboard, Incidents tab, recheck banner twice, voyage list) | per screen | Reloads the list through a background call | Reloads, as wanted; read-only |
+| `ChatPanel` (Dispatcher) | `CHAT_MESSAGE` | Reloads when the message is about its vessel | Same; the payload is a real `ChatMessage` |
+| `LiveMapPanel` | the map events | Refreshes the snapshot in the background | Same; read-only |
+
+These are all the classes that implement `FleetEventListener` or subscribe to the publisher. Nothing else, including the audit hooks, the alert reminders and the simulation, listens to events: audit entries are written inside the service call that a user starts, never from an event. `ExternalEventsTest` shows that an external event makes neither service touch anything, and `TwoWindowsTest` shows it end to end on two contexts: no duplicate alert, no audit entry.
+
+### Background jobs of a session, with two windows open (audit for 20a)
+
+| Job | Where it runs | Finding | Action |
+|---|---|---|---|
+| Reminder heartbeat (`SimulationService.checkReminders`, every 30 s, FR-82) | In **every** window as soon as somebody is logged in | Before 20a it needed only a login, so an Operator or Administrator window raised and auto-resolved reminders too: Dispatcher work in a window that has no Dispatcher | **Fixed in 20a:** it runs only while a **Dispatcher** is logged in (`checkReminders` returns for other roles). Test: `SimulationControlTest.onlyADispatchersWindowRunsTheReminderCheck` |
+| Simulated clock (FR-57) | Starts only through `SimulationService.start()`, which requires the Dispatcher role (NFR-11) | Only a Dispatcher window can run the clock, as wanted; it starts paused (FR-87); logout and close pause a Dispatcher's clock | None |
+| Escalation | There is no separate job: the "escalation" of an unanswered help request is the reminder above | | None |
+| Conflict checks | Run by `ConflictDetectionService` for events of **its own program** only (own clock steps, own progress updates, own zone changes) | An Operator's progress update is checked once, in the Operator window, as the operator's consequence; the Dispatcher window no longer repeats it (external events are ignored) | None |
+| Change poller (new) | Every window, from login to logout | Read-only, one query a second | n/a |
+
+**Known limits, not fixed in 20a** (they need a database-wide lock or a unique constraint, that is a table change, which was not asked for):
+- **Two Dispatcher windows that both run the clock** would move every vessel twice per beat. Optimistic locking (FR-83) prevents corrupt data but not the doubled speed. Run the clock in one Dispatcher window only.
+- **FR-44 across programs** is a check followed by an insert inside one transaction in each program. Two programs raising the very same alert within the same few milliseconds could still both insert it. With the 20a fixes the only remaining writers of the same alert are two Dispatcher windows (reminders every 30 s, offset by chance) or a Dispatcher's clock step and an Operator's update of the same vessel at the same instant. A unique key on the open condition would close it.
+
+### Changed signatures and new members (catalog updated in this row)
+
+| Class | Before | Now |
+|---|---|---|
+| `FleetEvent` | `new FleetEvent(type, payload)` | unchanged, plus `FleetEvent.external(type, payload)` and `isExternal()` |
+| `VoyageService.onEvent`, `ConflictDetectionService.onEvent` | acted on every event | ignore external events |
+| `SimulationService.checkReminders` | any logged-in user | Dispatcher only |
+| `ChatRepository` | `findByVessel` | adds `findAfter(messageId)` |
+| `ChatService` | `send`, `history` | adds `messagesAfter(messageId)` |
+| `AppContext` | `start`, `logout`, `close` | adds `startChangePolling()` and `isPollingChanges()`; `logout` and `close` stop the poller |
+
+New classes: `ChangeSource` (`domain.enums`), `ChangeStamp`, `ChangeStampRepository`, `JdbcChangeStampRepository` (`repository`, `repository.jdbc`), `ChangeNotice` (`observer`), `ChangeDetector`, `ChangePoller` (`service.sync`, new package).
+
+### Tests
+`FleetEventTest`, `ExternalEventsTest`, `SimulationControlTest` (reminders), `ChangeStampTest`, `JdbcChangeStampRepositoryTest` (H2), `ChatServiceTest` and `HibernateChatAndAuditRepositoryTest` (messages after), `ChangeDetectorTest`, `ChangePollerTest` (baseline, events, skipped cycle, one log line per outage, silent recovery, start and stop), `TwoWindowsTest` (two contexts on one database, the poller running for real). The probe SQL is tested on H2 in MySQL mode only; it uses plain aggregates, `COALESCE`, `CASE` and `CHAR_LENGTH`, which MySQL 8 also has.
+
+### Not in this row
+- The Vessel Operator screen (row 20b).

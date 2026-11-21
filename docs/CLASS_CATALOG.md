@@ -161,8 +161,9 @@ The composition root, in package `com.fleetops` next to `Main`. It builds every 
 - `+AppContext(db: DatabaseManager, sessionFactory: SessionFactory, clock: Clock)`
 - `+AppContext(db: DatabaseManager, sessionFactory: SessionFactory, clock: Clock, events: FleetEventPublisher)`
 - `+start(): void` (starts the heartbeat)
-- `+logout(): void` (pauses a Dispatcher's running clock, then logs out)
-- `+close(): void` (idempotent: pauses the clock if allowed, stops the heartbeat, closes the session factory it created)
+- `+startChangePolling(): void` and `+isPollingChanges(): boolean` (row 20a: the `ChangePoller` runs from login to logout)
+- `+logout(): void` (stops the change poller, pauses a Dispatcher's running clock, then logs out)
+- `+close(): void` (idempotent: stops the change poller, pauses the clock if allowed, stops the heartbeat, closes the session factory it created)
 - `+events()`, `+auth()`, `+bootstrap()`, `+users()`, `+vessels()`, `+ports()`, `+areas()`, `+imports()`, `+map()`, `+routing()`, `+fuel()`, `+voyages()`, `+conflicts()`, `+simulation()`, `+alerts()`, `+incidents()`, `+chat()`, `+reports()`, `+settings()`, `+audit()`: one getter for each service
 
 ## AreasTab
@@ -247,6 +248,47 @@ Writes the audit entries of NFR-13. The other services call `record` inside thei
 - `+currentUser(): User`
 - `-registerFailure(user: User): void`
 
+## ChangeDetector
+
+`service.sync`, row 20a. Pure logic: what changed between two stamps, and the event type the screens listen to for it (FR-43).
+
+- `+changed(before: ChangeStamp, after: ChangeStamp): List<ChangeSource>` (static; in enum order)
+- `+eventTypeOf(source: ChangeSource): FleetEventType` (static; INCIDENTS and REQUESTS both give `INCIDENT_REPORTED`)
+
+## ChangeNotice
+
+Record in `observer`, row 20a. The payload of an external event: which group of records changed in another window, not which record. A new chat message is the exception and carries the `ChatMessage`.
+
+- `+source: ChangeSource`
+
+## ChangePoller
+
+`service.sync`, row 20a. Lets several windows (programs) on one database see each other's changes (FR-43, NFR-02): about once a second, on its own daemon thread, it reads a `ChangeStamp`, compares it with the previous one and publishes an external `FleetEvent` for each changed group. The first reading is only the baseline; a cycle is skipped while the previous probe runs; a database outage is logged once per outage and ends silently (NFR-08). Runs from login to logout.
+
+- `+INTERVAL_MS: long = 1000`
+- `+ChangePoller(probe: ChangeStampRepository, messages: NewMessages, events: FleetEventPublisher)`
+- `+start(): void` (idempotent), `+stop(): void` (idempotent, waits up to 3 s), `+isRunning(): boolean`
+- `~pollOnce(): void` (one cycle; package-private, for tests)
+- Nested `«interface» NewMessages`: `+after(lastMessageId: int): List<ChatMessage>` (`ChatService::messagesAfter`)
+
+## «enumeration» ChangeSource
+
+`domain.enums`, row 20a. The groups of records the poller watches: `ALERTS`, `INCIDENTS`, `REQUESTS`, `CHAT`, `VESSELS`, `VOYAGES`, `ZONES`, `PORTS`.
+
+## ChangeStamp
+
+`repository`, row 20a. A cheap fingerprint of the watched tables: for each `ChangeSource` a `Mark(count, maxId, changes)`, where `changes` is the sum of the `version` column (for ports: of their fields). Equal stamps mean nothing was added, removed or changed.
+
+- `+ChangeStamp(marks: Map<ChangeSource, Mark>)` (a missing group is empty)
+- `+mark(source: ChangeSource): ChangeStamp.Mark`
+- Nested record `Mark`: `+count: long`, `+maxId: long`, `+changes: String`, `+EMPTY`
+
+## «interface» ChangeStampRepository
+
+Row 20a. Read-only; does not extend `Repository`.
+
+- `+read(): ChangeStamp` (one query)
+
 ## ChatMessage
 
 - `-messageId: int`
@@ -297,6 +339,7 @@ The chat with the vessel of the selected incident or help request (FR-48), in th
 ## «interface» ChatRepository
 
 - `+findByVessel(vesselId: int): List<ChatMessage>`
+- `+findAfter(messageId: int): List<ChatMessage>` (row 20a: messages of all vessels saved after one, in saved order; for the change poller)
 
 ## ChatService
 
@@ -305,6 +348,7 @@ The sender is the logged-in user. A Dispatcher may use the chat of any vessel, a
 - `+MAX_MESSAGE_LENGTH: int = 2000`
 - `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage`
 - `+history(vesselId: int): List<ChatMessage>` (oldest first)
+- `+messagesAfter(messageId: int): List<ChatMessage>` (row 20a, for the change poller: the newer messages the current user may see: every vessel for a Dispatcher, the assigned vessel for an operator; others are refused)
 
 ## ChatThread
 
@@ -503,8 +547,11 @@ Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only
 - `-type: FleetEventType`
 - `-payload: Object`
 - `-timestamp: LocalDateTime`
+- `-external: boolean` (row 20a: `true` for an event the change poller published after another window changed something; services ignore it)
+- `+external(type: FleetEventType, payload: Object): FleetEvent` (static)
 - `+getType(): FleetEventType`
 - `+getPayload(): Object`
+- `+isExternal(): boolean`
 
 ## «interface» FleetEventListener
 
@@ -754,6 +801,13 @@ Texts of the Alerts and Incidents tabs and the chat, without Swing (row 19b): se
 - `-db: DatabaseManager`
 - `+JdbcAuditLogRepository(db: DatabaseManager)`
 - `+findByEntity(type: AuditEntityType, id: int): List<AuditLog>` (oldest first)
+
+## JdbcChangeStampRepository
+
+Row 20a. `ChangeStampRepository` with one parameterless statement (a derived table per watched table, each read once), a 5 s query timeout, and `PreparedStatement` as always (NFR-12).
+
+- `+JdbcChangeStampRepository(db: DatabaseManager)`
+- `+read(): ChangeStamp`
 
 ## JdbcReportRepository
 
@@ -2138,3 +2192,10 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - AppContext -> VoyageService «subscribes»
 - AppContext -> ConflictDetectionService «subscribes»
 - AppContext -> SimulationService «starts the heartbeat, stops it on close»
+- AppContext -> ChangePoller «create; starts after login, stops at logout and close» (row 20a)
+- ChangePoller -> ChangeStampRepository, ChangeDetector, FleetEventPublisher, ChatService «via NewMessages»
+- ChangePoller -> FleetEvent «publishes external events with a ChangeNotice»
+- JdbcChangeStampRepository -> ChangeStampRepository «implements», -> DatabaseManager
+- ChangeStampRepository -> ChangeStamp
+- ChangeStamp -> ChangeSource
+- VoyageService, ConflictDetectionService -> FleetEvent «ignore external events»
