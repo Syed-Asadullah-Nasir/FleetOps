@@ -76,6 +76,9 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
     private final JTextField commentField = new JTextField();
     private final JButton acknowledgeButton = UiKit.primary("Acknowledge");
     private final JButton resolveButton = UiKit.secondary("Resolve");
+    private final JSplitPane split;
+    private final JComponent left;
+    private boolean dividerPlaced;
     private boolean updating;
     private boolean busy;
 
@@ -125,14 +128,16 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
         resolveButton.addActionListener(e -> onResolve());
         commentField.setToolTipText("Optional comment, kept with the alert");
 
-        JComponent left = UiKit.column(leftColumn(), LEFT_WIDTH);
+        left = UiKit.column(leftColumn(), LEFT_WIDTH);
         left.setMinimumSize(new Dimension(0, 0));
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, mapSlot);
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, mapSlot);
         split.setResizeWeight(0);
         split.setOneTouchExpandable(true);
         split.setBorder(null);
         split.setOpaque(false);
         split.setDividerSize(10);
+        // The map's own minimum width would otherwise push the divider to the left edge.
+        mapSlot.setMinimumSize(new Dimension(200, 150));
         add(split, BorderLayout.CENTER);
         updateButtons();
         EventReload.attach(this, events, this::reload, FleetEventType.ALERT_RAISED);
@@ -157,7 +162,7 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
         filters.add(labelled("Vessel", vesselBox));
         filters.add(labelled("Status", statusBox));
         JScrollPane scroll = UiKit.scroll(alertTable);
-        scroll.setPreferredSize(new Dimension(LEFT_WIDTH, 300));
+        scroll.setPreferredSize(new Dimension(LEFT_WIDTH, 190));
         JPanel body = new JPanel(new BorderLayout(0, 8));
         body.setOpaque(false);
         body.add(filters, BorderLayout.NORTH);
@@ -172,7 +177,10 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
         JPanel actionBody = new JPanel(new BorderLayout(0, 8));
         actionBody.setOpaque(false);
         actionBody.add(detail, BorderLayout.NORTH);
-        actionBody.add(labelled("Comment (optional)", commentField), BorderLayout.CENTER);
+        JPanel comment = new JPanel(new BorderLayout());
+        comment.setOpaque(false);
+        comment.add(labelled("Comment (optional)", commentField), BorderLayout.NORTH);
+        actionBody.add(comment, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttons.setOpaque(false);
         buttons.add(acknowledgeButton);
@@ -203,6 +211,10 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
 
     @Override
     public void shown() {
+        if (!dividerPlaced) {
+            dividerPlaced = true;
+            split.setDividerLocation(left.getPreferredSize().width);
+        }
         host.showIn(mapSlot, this);
         host.map().setTitle(MAP_TITLE);
         loadVessels();

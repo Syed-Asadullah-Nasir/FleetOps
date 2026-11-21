@@ -50,7 +50,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
 
     private static final long serialVersionUID = 1L;
-    private static final int LEFT_WIDTH = 600;
+    private static final int LEFT_WIDTH = 640;
     private static final String MAP_TITLE = "Live fleet map";
     /** The background of a help request that waits for an answer (FR-82). */
     static final Color WAITING = new Color(0xFF, 0xF1, 0xD6);
@@ -71,6 +71,9 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
     private final IncidentDetailPanel detail;
     private final ChatPanel chatPanel;
     private transient CaseRow chatRow;
+    private final JSplitPane split;
+    private final JComponent left;
+    private boolean dividerPlaced;
     private boolean updating;
 
     /**
@@ -101,7 +104,7 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
                 new RowTableModel.Column<>("Reported", r -> DispatcherText.shortTime(r.created()))));
         table = new JTable(model);
         table.setDefaultRenderer(Object.class, new WaitingRenderer());
-        int[] widths = {110, 120, 95, 65, 85, 95, 95};
+        int[] widths = {122, 106, 84, 62, 88, 86, 108};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
@@ -122,7 +125,7 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
         detail = new IncidentDetailPanel(incidents, LEFT_WIDTH - 40, this::changed, this::reload);
         chatPanel = new ChatPanel(chat, events);
 
-        JComponent left = UiKit.column(leftColumn(), LEFT_WIDTH);
+        left = UiKit.column(leftColumn(), LEFT_WIDTH);
         left.setMinimumSize(new Dimension(0, 0));
         JSplitPane mapChat = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapSlot, chatPanel);
         mapChat.setResizeWeight(0.6);
@@ -130,12 +133,15 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
         mapChat.setBorder(null);
         mapChat.setOpaque(false);
         mapChat.setDividerSize(10);
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, mapChat);
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, mapChat);
         split.setResizeWeight(0);
         split.setOneTouchExpandable(true);
         split.setBorder(null);
         split.setOpaque(false);
         split.setDividerSize(10);
+        // The map's own minimum width would otherwise push the divider to the left edge.
+        mapSlot.setMinimumSize(new Dimension(200, 150));
+        chatPanel.setMinimumSize(new Dimension(200, 120));
         add(split, BorderLayout.CENTER);
         EventReload.attach(this, events, this::reload, FleetEventType.INCIDENT_REPORTED, FleetEventType.ALERT_RAISED);
     }
@@ -155,7 +161,7 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
         filters.add(labelled("Severity (incidents only)", severityBox));
         filters.add(labelled("Vessel", vesselBox));
         JScrollPane scroll = UiKit.scroll(table);
-        scroll.setPreferredSize(new Dimension(LEFT_WIDTH, 230));
+        scroll.setPreferredSize(new Dimension(LEFT_WIDTH, 165));
         JPanel body = new JPanel(new BorderLayout(0, 8));
         body.setOpaque(false);
         body.add(filters, BorderLayout.NORTH);
@@ -190,6 +196,10 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
 
     @Override
     public void shown() {
+        if (!dividerPlaced) {
+            dividerPlaced = true;
+            split.setDividerLocation(left.getPreferredSize().width);
+        }
         host.showIn(mapSlot, this);
         host.map().setTitle(MAP_TITLE);
         loadVessels();

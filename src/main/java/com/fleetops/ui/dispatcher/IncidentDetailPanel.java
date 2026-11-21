@@ -36,7 +36,7 @@ public class IncidentDetailPanel extends JPanel {
     private final transient Runnable reload;
     private final JLabel title = UiKit.subheading("Details");
     private final WrappedLabel facts;
-    private final JTextArea responseArea = new JTextArea(3, 30);
+    private final JTextArea responseArea = new JTextArea(2, 30);
     private final JButton respondButton = UiKit.primary("Respond");
     private final JButton assignButton = UiKit.secondary("Assign to me");
     private final Map<IncidentStatus, JButton> statusButtons = new EnumMap<>(IncidentStatus.class);
