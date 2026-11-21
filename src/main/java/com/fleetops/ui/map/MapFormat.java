@@ -117,6 +117,39 @@ public final class MapFormat {
     }
 
     /**
+     * Says why a vessel is docked, for the voyage details and the map's info card (display only; the colour rules
+     * of FR-67 are unchanged). The first that applies: the port lies in an active restricted area, the vessel
+     * shelters there waiting for a route, it is low on fuel, it has no active voyage; otherwise it is just docked.
+     * Nothing is said for a vessel at sea or at its own destination port (that has its own "already at port" box).
+     *
+     * @param vessel the vessel, or {@code null}
+     * @return the sentence, or {@code null} when there is nothing to say
+     */
+    public static String docked(VesselMark vessel) {
+        if (vessel == null || vessel.atPort() == null) {
+            return null;
+        }
+        if (vessel.destinationPortId() != null && vessel.destinationPortId() == vessel.atPort().portId()) {
+            return null;
+        }
+        String at = vessel.name() + " is docked at " + vessel.atPort().name();
+        if (vessel.atPortZone() != null) {
+            return at + ", which lies inside the restricted area " + vessel.atPortZone() + ".";
+        }
+        if (vessel.state() == com.fleetops.service.fleet.MapSnapshot.VesselState.SHELTERING) {
+            return at + " for shelter, waiting for a route" + (vessel.destination() == null ? "" : " to " + vessel.destination())
+                    + ".";
+        }
+        if (vessel.lowFuel()) {
+            return at + " with low fuel.";
+        }
+        if (vessel.voyageStatus() == null) {
+            return at + "; no active voyage.";
+        }
+        return at + ".";
+    }
+
+    /**
      * Tells whether the location is shown as a warning (amber): the vessel is at a port inside an active
      * restricted area.
      *

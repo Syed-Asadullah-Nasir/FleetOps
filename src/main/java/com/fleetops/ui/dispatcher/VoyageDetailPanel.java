@@ -47,6 +47,10 @@ public class VoyageDetailPanel extends JPanel {
     private final JLabel etaValue = new JLabel();
     private final JLabel fuelValue = new JLabel();
     private final WrappedLabel messageLabel = new WrappedLabel(" ", WIDTH - 10);
+    /** The blue box that says why the vessel is docked (not the red no-route box). */
+    private final WrappedLabel dockedLabel = new WrappedLabel(" ", WIDTH - 40);
+    private final JPanel dockedBox = new JPanel(new BorderLayout());
+    private String dockedText;
     private final JButton startButton = UiKit.primary("Start");
     private final JButton holdButton = UiKit.secondary("Hold");
     private final JButton resumeButton = UiKit.secondary("Resume");
@@ -54,6 +58,7 @@ public class VoyageDetailPanel extends JPanel {
     private final JButton editButton = UiKit.secondary("Edit");
     private final JButton cancelButton = UiKit.danger("Cancel voyage");
     private final JPanel details = new JPanel();
+    private static final java.awt.Color DOCKED_BACKGROUND = new java.awt.Color(0xE8, 0xF0, 0xFB);
     private final NoRoutePanel noRoute;
     private transient Voyage voyage;
     private String message = "";
@@ -109,7 +114,17 @@ public class VoyageDetailPanel extends JPanel {
             buttons.add(button);
         }
         buttons.setAlignmentX(LEFT_ALIGNMENT);
+        dockedLabel.setForeground(Theme.TEXT);
+        dockedBox.setBackground(DOCKED_BACKGROUND);
+        dockedBox.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                javax.swing.BorderFactory.createLineBorder(Theme.PRIMARY, 2),
+                javax.swing.BorderFactory.createEmptyBorder(6, 10, 6, 10)));
+        dockedBox.add(dockedLabel, BorderLayout.CENTER);
+        dockedBox.setAlignmentX(LEFT_ALIGNMENT);
+        dockedBox.setVisible(false);
         details.add(form);
+        details.add(javax.swing.Box.createVerticalStrut(4));
+        details.add(dockedBox);
         details.add(messageLabel);
         details.add(javax.swing.Box.createVerticalStrut(6));
         details.add(buttons);
@@ -185,6 +200,10 @@ public class VoyageDetailPanel extends JPanel {
         statusValue.setForeground(DispatcherText.statusIsProblem(shown, mark) ? Theme.ERROR : Theme.TEXT);
         locationValue.setText(MapFormat.location(mark));
         locationValue.setForeground(MapFormat.locationWarns(mark) ? MapStyle.WARNING_TEXT : Theme.TEXT);
+        String docked = DispatcherText.finished(shown) ? null : MapFormat.docked(mark);
+        dockedText = docked;
+        dockedLabel.setPlainText(docked == null ? " " : docked);
+        dockedBox.setVisible(docked != null);
     }
 
     /** Shows the vessel's status and location again, for example when the map shows a new snapshot. */
@@ -192,6 +211,11 @@ public class VoyageDetailPanel extends JPanel {
         if (voyage != null) {
             showVesselTexts(voyage);
         }
+    }
+
+    /** @return the text of the blue "docked" box, or {@code null} when it is hidden, for tests */
+    String dockedText() {
+        return dockedBox.isVisible() ? dockedText : null;
     }
 
     /** @return the status shown, for tests */

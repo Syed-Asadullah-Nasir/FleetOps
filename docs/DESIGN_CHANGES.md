@@ -1102,3 +1102,42 @@ The start is the planned origin port before the voyage starts, otherwise the ves
 - `divertOptions` (FR-28) is unchanged; for a vessel inside a zone it is still empty. The planner of row 19 should show `recommendDiversion` instead.
 - The planner UI for the options (row 19).
 - `docs/SRS.md` is not changed. The proposed **FR-90** wording is in "Extensions beyond the SRS" above.
+
+---
+
+## Port cluster display (`feature/map-port-cluster`, approved extension, UI only)
+
+Several vessels at one port used to overlap, so only the top one could be seen or clicked. This is a **display-only change** in the shared `LiveMapPanel`: no table, no service rule, no SRS requirement. It is listed in `CLAUDE.md` under "Approved extensions beyond the SRS" as "Port cluster display".
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed.** `MapSnapshot.VesselMark` gains `positionUpdatedAt` (from the existing `vessels.position_updated_at`); `MapService` fills it from the vessel it already loads, so there is no extra database load per clock step.
+
+### What the map shows
+- **One vessel at a port** keeps today's look. **From two vessels** they stand on a ring of **38 px** around the port (a constant, `PortClusterLayout.RADIUS_PX`, the same at every zoom), a thin line to the port, starting at the top, clockwise, newest arrival first. The port square and the port name stay visible.
+- **At most 6** on the ring (`MAX_ON_RING`). From the 7th vessel on, one chip "+N" takes the next place, just outside the ring. Names are drawn for the first 3 only; the others show their name on hover (the existing tooltip) or when selected.
+- **Clicking the chip** opens `PortVesselList`: header "Port · N vessels" with a collapse arrow, fixed above a `JScrollPane` list, newest first, at most 8 rows or 60 percent of the map height; wheel, Up/Down and Enter work; the selected row stays visible; the scroll position survives clock updates because the rows are replaced in place. A row click selects the vessel as a click on the map does (ring, info card, voyage row). The chip toggles the list; Esc closes it first.
+- **Zoomed out:** when a ring would run into another port (a pixel threshold, `reach + 12 px`), the port is drawn as one chip with an anchor and the count. Its **border colour is the most urgent state** among its vessels, with the same priority as the marker colour (`MarkerRules.mostUrgent`: help requested, red, low fuel, waiting at port, normal). Clicking it opens the same list.
+- The ring moves inward at the map edge and turns in steps of 15 degrees away from the legend, scale bar, north arrow and other overlays. Port labels are never dropped (they move to another side of the port).
+
+### Selected vessel is always visible (the user's condition)
+A vessel selected from the voyage list, the fleet table or the port list that is in the overflow **takes a ring place, replacing the oldest vessel drawn** (which then shows only in the list). I chose this over opening the list scrolled to it because the map is then never centred on an empty spot: selecting centres the map on the port and the vessel is on the ring. At a collapsed (zoomed-out) port the selected vessel is drawn on the port, beside the chip. The list also highlights its row.
+
+### "Newest arrival" and how reliable it is
+There is no arrival column, so the order is `vessels.position_updated_at`, latest first (vessels without a time last, then by vessel id so the order is stable). It is stamped by the clock (`SimulationService`), by progress updates (`VoyageService`) and by `VesselService.updatePosition`, so for a vessel that sailed in it is its arrival time. **Not stamped:** the import, and the Administrator's edit-vessel dialog (`FleetTab` calls `setPosition`), so those vessels have no time (the TA data starts with none). `VesselService.updatePosition` stamps with the wall clock (`LocalDateTime.now()`), while the clock uses the injected `Clock`; if the two differ in a demo the order can look odd. Nothing was changed in the services; the demo script in `docs/demo/` sets the times itself.
+
+### Also fixed
+- The map title chip was cut to "Voyag..." beside a table: the counts are dropped when the toolbar leaves too little room, so the whole title stays.
+- Port names are never dropped: they move to another side of the port when their first place is taken (see the fourth round of row 19a).
+
+### Tests and demo
+Pure layout tests (0, 1, 6, 7 and 40 vessels: positions, chip, no touching markers, inside the map edges), order newest first, chip border priority, list scrolling, selection and keyboard, panel tests (ring, chip opens the list, Esc, selected vessel from outside, collapsed chip) and a 40-vessel paint-time test. `docs/demo/port_cluster_demo.sql` adds ten demo vessels at Bandar Abbas; `docs/demo/port_cluster_demo_undo.sql` removes them. Screenshots: `docs/screenshots/map-port-*.png` (retaken on PR #24: tiles at 50 NM, single-vessel tile, ring at 1 NM, list open and closed).
+
+### Changes after testing (on PR #24)
+
+1. **The map did not move while the clock ran (fixed; not on main).** Since this branch the vessels were drawn at the positions of the cluster placement, and `apply()` kept the old placement when a clock step only moved vessels at sea (the cheap repaint path). The placement was rebuilt only on a view change, so the vessels jumped when the map was dragged or resized. On `main` (PR #23) `paintOverlay` drew each vessel from its live position, so the bug came with this branch. Now every new snapshot replaces the placement (`apply()` and a guard before painting and hit testing). Tests: a new snapshot moves the vessel without a view change; a moved vessel at sea gets its new position while the clusters stay equal. Checked in the app with the clock at 600x: MV-6 moved from 54.39 E to 53.85 E without touching the map.
+2. **Tile or ring by the scale bar.** Ring mode only when the scale bar (the same `MapViewport.scaleBarNm` that draws it) shows `LiveMapPanel.RING_MAX_BAR_NM` = 1 NM or less; at any other zoom each port with docked vessels shows only its tile "anchor N" with the `MarkerRules.mostUrgent` border, also for one vessel, and no vessel marker on top of the port. In ring mode one vessel stands next to the port, a ring from two, "+N" from the 7th. Clicking a tile opens the list (one vessel: selects it); double-clicking a tile and "Zoom to port" in the list header zoom to the 1 NM scale centred on the port (`LiveMapPanel.zoomToPort`). A selected docked vessel in tile mode outlines its tile and opens the info card; no marker is drawn. This replaces the earlier "collapse next to another port" rule.
+3. **Nothing away from the port.** A port whose square is off the screen (beyond a 4 px margin) draws nothing: no ring, no tile, no lines. A visible port's ring moves inward by at most one ring radius. Tested.
+4. **Port squares** are 8 px again at every zoom for every port; tiles and rings are drawn beside them, the ring lines under them.
+5. **Why a vessel is docked.** `MapFormat.docked` (pure, tested per case) builds the sentence: port inside a zone ("... which lies inside the restricted area Z."), shelter ("... for shelter, waiting for a route to D."), low fuel ("... with low fuel."), no voyage ("...; no active voyage."), else "docked at P.". Nothing for a vessel at sea or at its own destination (that has the "Vessel already at port" box). The voyage details show it in a blue info box (not the red no-route box); the map's info card adds it as a line. FR-67 colours unchanged.
+6. **The port list closes.** A click on the map outside it, Esc and its close button close it completely; the tile or "+N" chip toggles it; selecting a row keeps it open. The collapse arrow is gone. Clicks on the list never reach the map (no pan, no close). It is placed beside the ring where it covers least of the ring and its chip.
+

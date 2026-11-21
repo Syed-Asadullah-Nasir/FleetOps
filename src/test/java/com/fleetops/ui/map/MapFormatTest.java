@@ -93,4 +93,59 @@ class MapFormatTest {
         assertEquals("U . A . E .", MapFormat.spaced("U.A.E."));
         assertEquals("S A U D I   A R A B I A", MapFormat.spaced("SAUDI ARABIA"));
     }
+
+    // --- why a vessel is docked ----------------------------------------------------------------------
+
+    private static final com.fleetops.service.fleet.MapSnapshot.PortMark SOHAR =
+            new com.fleetops.service.fleet.MapSnapshot.PortMark(4, "SOH-1", "Sohar", new GeoPoint(24.4, 56.7));
+
+    private static com.fleetops.service.fleet.MapSnapshot.VesselMark docked(
+            com.fleetops.service.fleet.MapSnapshot.VesselState state, Integer destinationId, String destination,
+            VoyageStatus voyage, boolean lowFuel, String zone) {
+        return new com.fleetops.service.fleet.MapSnapshot.VesselMark(1, "MV-1", "Aurora", SOHAR.location(), 0, 0, 500,
+                com.fleetops.domain.enums.VesselStatus.IDLE, state, destinationId, destination, voyage, java.util.List.of(),
+                SOHAR, lowFuel, zone);
+    }
+
+    @Test
+    void aShelteringVesselIsDockedForShelterWaitingForARoute() {
+        assertEquals("Aurora is docked at Sohar for shelter, waiting for a route to Muscat.", MapFormat.docked(docked(
+                com.fleetops.service.fleet.MapSnapshot.VesselState.SHELTERING, 7, "Muscat", VoyageStatus.HELD, false, null)));
+    }
+
+    @Test
+    void aPortInsideAZoneIsNamedFirst() {
+        assertEquals("Aurora is docked at Sohar, which lies inside the restricted area Hormuz Red Zone.",
+                MapFormat.docked(docked(com.fleetops.service.fleet.MapSnapshot.VesselState.ROUTE_BLOCKED, 7, "Muscat",
+                        VoyageStatus.PLANNED, true, "Hormuz Red Zone")));
+    }
+
+    @Test
+    void aDockedVesselLowOnFuelSaysSo() {
+        assertEquals("Aurora is docked at Sohar with low fuel.", MapFormat.docked(docked(
+                com.fleetops.service.fleet.MapSnapshot.VesselState.LOW_FUEL, null, null, null, true, null)));
+    }
+
+    @Test
+    void aDockedVesselWithoutAVoyageSaysSo() {
+        assertEquals("Aurora is docked at Sohar; no active voyage.", MapFormat.docked(docked(
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, null, null, null, false, null)));
+    }
+
+    @Test
+    void aDockedVesselWithAVoyageThatDoesNotWaitIsJustDocked() {
+        assertEquals("Aurora is docked at Sohar.", MapFormat.docked(docked(
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, 7, "Muscat", VoyageStatus.PLANNED, false, null)));
+    }
+
+    @Test
+    void nothingIsSaidAtSeaOrAtTheOwnDestination() {
+        assertEquals(null, MapFormat.docked(null));
+        assertEquals(null, MapFormat.docked(docked(com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, 4, "Sohar",
+                VoyageStatus.IN_TRANSIT, false, null)), "at its destination the blue \"already at port\" box speaks");
+        assertEquals(null, MapFormat.docked(new com.fleetops.service.fleet.MapSnapshot.VesselMark(1, "MV-1", "Aurora",
+                new GeoPoint(25, 55), 12, 90, 500, com.fleetops.domain.enums.VesselStatus.ON_VOYAGE,
+                com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, 7, "Muscat", VoyageStatus.IN_TRANSIT,
+                java.util.List.of())));
+    }
 }

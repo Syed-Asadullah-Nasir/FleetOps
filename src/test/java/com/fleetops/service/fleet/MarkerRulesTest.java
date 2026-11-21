@@ -67,4 +67,18 @@ class MarkerRulesTest {
     void aVesselAtAPortWhoseVoyageIsReadyToGoIsNormal() {
         assertEquals(VesselState.NORMAL, marker(false, false, false, false, true, false, false).state());
     }
+
+    @Test
+    void theMostUrgentStateFollowsTheMarkerPriority() {
+        assertEquals(VesselState.HELP_REQUESTED, MarkerRules.mostUrgent(java.util.List.of(VesselState.NORMAL,
+                VesselState.LOW_FUEL, VesselState.HELP_REQUESTED, VesselState.ROUTE_BLOCKED)));
+        assertEquals(VesselState.ROUTE_BLOCKED, MarkerRules.mostUrgent(java.util.List.of(VesselState.SHELTERING,
+                VesselState.LOW_FUEL, VesselState.ROUTE_BLOCKED)));
+        assertEquals(VesselState.LOW_FUEL, MarkerRules.mostUrgent(java.util.List.of(VesselState.SHELTERING,
+                VesselState.NORMAL, VesselState.LOW_FUEL)));
+        assertEquals(VesselState.SHELTERING, MarkerRules.mostUrgent(java.util.List.of(VesselState.NORMAL,
+                VesselState.SHELTERING)));
+        assertEquals(VesselState.NORMAL, MarkerRules.mostUrgent(java.util.List.of(VesselState.NORMAL)));
+        assertEquals(VesselState.NORMAL, MarkerRules.mostUrgent(java.util.List.of()));
+    }
 }

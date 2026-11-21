@@ -6,6 +6,7 @@ import com.fleetops.observer.FleetEventListener;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.service.fleet.MapSnapshot;
+import com.fleetops.service.fleet.MarkerRules;
 import com.fleetops.service.fleet.MapSnapshot.PortMark;
 import com.fleetops.service.fleet.MapSnapshot.RouteLine;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
@@ -14,9 +15,11 @@ import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.ErrorMessages;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.map.LabelLayout.Box;
+import com.fleetops.ui.map.PortClusterLayout.Cluster;
 import com.fleetops.ui.map.LabelLayout.Candidate;
 import com.fleetops.ui.map.OverlayState.Overlay;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -103,12 +106,19 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private static final int HEADER_HEIGHT = 46;
     private static final double SCALE_BAR_PX = 130;
 
+    /**
+     * The longest scale bar, in nautical miles, at which the vessels at a port stand on a ring around it; with a
+     * longer bar (zoomed out further) each port with vessels shows one tile "anchor N" instead.
+     */
+    public static final double RING_MAX_BAR_NM = 1.0;
+
     private final transient MapDataSource source;
     private final transient FleetEventPublisher publisher;
     private final transient MapViewport viewport = new MapViewport();
     private final transient List<MapListener> listeners = new CopyOnWriteArrayList<>();
     private final Timer refreshTimer;
     private final JLabel titleLabel = new JLabel();
+    private JPanel toolbar;
     private final transient OverlayState overlays = new OverlayState();
     private final transient MeasureModel measure = new MeasureModel();
     private final javax.swing.JToggleButton measureButton = new javax.swing.JToggleButton("Measure");
@@ -138,7 +148,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private long layoutVersion = -1;
     private transient List<Candidate<String>> staticNames = List.of();
     private transient List<Candidate<String>> portNames = List.of();
-    private transient Set<Integer> occupiedPortIds = Set.of();
+    private transient PortClusters.Placement placement = new PortClusters.Placement(List.of(), Map.of());
+    /** The snapshot {@link #placement} was worked out for; a different snapshot means it is out of date. */
+    private transient MapSnapshot placementFor;
+    private transient Integer openListPortId;
+    private final PortVesselList portList = new PortVesselList(this::selectFromList, this::closeList, this::zoomToOpenPort);
+    private final JPanel listHost = new JPanel(null);
     private transient List<Box> zoneLabelBoxes = List.of();
     private transient Map<Integer, Candidate<String>> vesselNames = Map.of();
 
@@ -164,6 +179,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         setFocusable(true);
         setPreferredSize(new Dimension(800, 600));
         add(header(), BorderLayout.NORTH);
+        listHost.setOpaque(false);
+        portList.setVisible(false);
+        listHost.add(portList);
+        add(listHost, BorderLayout.CENTER);
         installMouse();
         installKeys();
         ToolTipManager.sharedInstance().registerComponent(this);
@@ -302,7 +321,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         if (!Objects.equals(selectedVesselId, vesselId)) {
             selectedVesselId = vesselId;
-            layoutVesselNames();
+            selectionChanged();
         }
         repaint();
         return true;
@@ -446,6 +465,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
      */
     void apply(MapSnapshot next, List<MapLabel> labels) {
         viewport.setSize(getWidth(), getHeight());
+        if (getWidth() > 1 && layoutVersion != viewport.version()) {
+            ensureLayout();
+        }
+        PortClusters.Placement placementBefore = placement;
         MapSnapshot before = snapshot;
         MapSnapshotDiff diff = MapSnapshotDiff.between(before, next);
         boolean labelsChanged = !labels.equals(placeLabels);
@@ -470,8 +493,18 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             layoutVersion = -1;
             repaint();
         } else if (!diff.changedVessels().isEmpty()) {
-            repaintVessels(before, diff.changedVessels());
+            PortClusters.Placement after = computePlacement();
+            if (samePlacement(placementBefore, after)) {
+                // Vessels at sea moved: their drawn positions come from the new placement (the bug of PR #24:
+                // the old placement was kept, so they were drawn where they had been until the map was dragged).
+                setPlacement(after);
+                repaintVessels(before, diff.changedVessels());
+            } else {
+                layoutVersion = -1;
+                repaint();
+            }
         }
+        refreshList();
         listeners.forEach(l -> l.snapshotLoaded(next));
     }
 
@@ -569,6 +602,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     }
 
     private void paintOverlay(Graphics2D g) {
+        ensurePlacement();
         paintZoneLabels(g);
         VesselMark selected = getSelectedVessel();
         if (selected != null) {
@@ -578,17 +612,24 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                             .orElse(null);
             MapPainter.paintSelectedRoute(g, viewport, route, destination);
         }
-        // Ports go after the zones, their labels and the routes and before the vessels, so a port is always seen.
-        MapPainter.paintPorts(g, viewport, snapshot.ports(), occupiedPortIds);
+        // The ring lines go under the ports; ports go after the zones, their labels and the routes and before the
+        // vessels, so a port is always seen.
+        placement.clusters().forEach(c -> MapPainter.paintClusterLines(g, c));
+        MapPainter.paintPorts(g, viewport, snapshot.ports());
         MapPainter.paintNames(g, portNames);
         for (VesselMark vessel : snapshot.vessels()) {
-            if (selected == null || vessel.vesselId() != selected.vesselId()) {
-                MapPainter.paintVessel(g, viewport, vessel, false);
+            double[] at = placement.positions().get(vessel.vesselId());
+            if (at != null && (selected == null || vessel.vesselId() != selected.vesselId())) {
+                MapPainter.paintVesselAt(g, at[0], at[1], vessel, false);
             }
         }
         if (selected != null) {
-            MapPainter.paintVessel(g, viewport, selected, true);
+            double[] at = placement.positions().get(selected.vesselId());
+            if (at != null) {
+                MapPainter.paintVesselAt(g, at[0], at[1], selected, true);
+            }
         }
+        paintClusterChips(g);
         MapPainter.paintNames(g, new ArrayList<>(vesselNames.values()));
         MapPainter.paintDraft(g, viewport, draft, draftClosed);
         if (mode == MapMode.MEASURE) {
@@ -625,6 +666,23 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         if (message != null) {
             MapPainter.paintMessage(g, getWidth(), getHeight(), message);
+        }
+    }
+
+    private void paintClusterChips(Graphics2D g) {
+        for (PortClusters.PortCluster cluster : placement.clusters()) {
+            Cluster layout = cluster.layout();
+            if (layout.overflowChip() != null) {
+                MapPainter.paintOverflowChip(g, layout.overflowChip(), layout.hidden(),
+                        Objects.equals(openListPortId, cluster.port().portId()));
+            }
+            if (layout.collapsed()) {
+                Color border = MapStyle.vessel(MarkerRules.mostUrgent(
+                        cluster.vessels().stream().map(VesselMark::state).toList()));
+                boolean selected = selectedVesselId != null
+                        && cluster.vessels().stream().anyMatch(v -> v.vesselId() == selectedVesselId);
+                MapPainter.paintPortChip(g, layout.portChip(), cluster.vessels().size(), border, selected);
+            }
         }
     }
 
@@ -676,6 +734,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         layoutVesselNames();
         layoutVersion = viewport.version();
         backgroundStale = true;
+        refreshList();
     }
 
     private void layoutStaticNames() {
@@ -690,22 +749,30 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         List<Box> obstacles = reservedBoxes();
         zoneLabelBoxes = zoneLabelBoxes();
         obstacles.addAll(zoneLabelBoxes);
-        occupiedPortIds = occupiedPorts(snapshot);
+        setPlacement(computePlacement());
         double half = MapPainter.VESSEL_OBSTACLE_HALF;
-        for (VesselMark vessel : snapshot.vessels()) {
-            obstacles.add(Box.centred(viewport.screenX(vessel.position().lng()), viewport.screenY(vessel.position().lat()),
-                    2 * half, 2 * half));
+        for (double[] at : placement.positions().values()) {
+            obstacles.add(Box.centred(at[0], at[1], 2 * half, 2 * half));
+        }
+        for (PortClusters.PortCluster cluster : placement.clusters()) {
+            Cluster layout = cluster.layout();
+            if (layout.overflowChip() != null) {
+                obstacles.add(layout.overflowChip());
+            }
+            if (layout.portChip() != null) {
+                obstacles.add(layout.portChip());
+            }
         }
         List<Box> squares = new ArrayList<>();
         List<LabelLayout.Alternatives<String>> ports = new ArrayList<>();
         for (PortMark port : snapshot.ports()) {
             double x = viewport.screenX(port.location().lng());
             double y = viewport.screenY(port.location().lat());
-            boolean withVessel = occupiedPortIds.contains(port.portId());
-            double square = withVessel ? MapPainter.PORT_SQUARE_WITH_VESSEL : MapPainter.PORT_SQUARE;
-            squares.add(Box.centred(x, y, square, square));
+            squares.add(Box.centred(x, y, MapPainter.PORT_SQUARE, MapPainter.PORT_SQUARE));
+            PortClusters.PortCluster cluster = placement.cluster(port.portId());
+            double ring = cluster != null && cluster.layout().ring() ? PortClusterLayout.RADIUS_PX : 0;
             ports.add(new LabelLayout.Alternatives<>(port.name(), MapLabel.Kind.PORT,
-                    MapPainter.portNameOptions(portFm, port.name(), x, y, withVessel)));
+                    MapPainter.portNameOptions(portFm, port.name(), x, y, false, ring)));
         }
         List<Box> portObstacles = new ArrayList<>(obstacles);
         portObstacles.addAll(squares);
@@ -716,6 +783,104 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         staticNames = LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox());
     }
 
+    private void setPlacement(PortClusters.Placement next) {
+        placement = next;
+        placementFor = snapshot;
+    }
+
+    /**
+     * Makes sure the drawn positions belong to the snapshot on screen. Called before painting and hit testing,
+     * so a new snapshot always moves the vessels, even when nothing else of the layout changed.
+     */
+    private void ensurePlacement() {
+        if (placementFor != snapshot) {
+            setPlacement(computePlacement());
+        }
+    }
+
+    /** @return whether the drawn positions belong to the snapshot on screen, for tests */
+    boolean placementIsCurrent() {
+        return placementFor == snapshot;
+    }
+
+    /** Works out where each vessel is drawn: on its own position, or on the ring of the port it is at. */
+    private PortClusters.Placement computePlacement() {
+        FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
+        List<Box> obstacles = reservedBoxes();
+        obstacles.addAll(zoneLabelBoxes);
+        return PortClusters.place(snapshot, viewport, selectedVesselId, screenBox(), obstacles, ringMode(),
+                MapPainter.overflowChipSize(fm, 999), MapPainter.portChipSize(fm, 999));
+    }
+
+    /**
+     * Whether the vessels at ports stand on rings: the scale bar, with the same function that draws it, shows
+     * {@link #RING_MAX_BAR_NM} or less.
+     *
+     * @return {@code true} in ring mode, {@code false} in tile mode
+     */
+    boolean ringMode() {
+        return viewport.scaleBarNm(SCALE_BAR_PX) <= RING_MAX_BAR_NM;
+    }
+
+    /**
+     * The zoom at which the scale bar first shows {@link #RING_MAX_BAR_NM}: the bar is the longest round length
+     * that fits {@code SCALE_BAR_PX}, so it shows 1 NM once {@code SCALE_BAR_PX} pixels are less than 2 NM.
+     */
+    private static double ringScale() {
+        double scale = SCALE_BAR_PX * MapViewport.NM_PER_DEGREE / (2 * RING_MAX_BAR_NM) * 1.05;
+        return Math.min(MapViewport.MAX_SCALE, scale);
+    }
+
+    /**
+     * Zooms in on a port so far that its vessels stand on a ring (the scale bar shows 1 NM), with the port in the
+     * middle. A map that is zoomed in further keeps its zoom.
+     *
+     * @param portId the port
+     * @return {@code true} if the map shows that port
+     */
+    public boolean zoomToPort(int portId) {
+        PortMark port = snapshot.ports().stream().filter(p -> p.portId() == portId).findFirst().orElse(null);
+        if (port == null) {
+            return false;
+        }
+        viewport.setSize(getWidth(), getHeight());
+        if (viewport.getScale() < ringScale()) {
+            viewport.zoom(ringScale() / viewport.getScale());
+        }
+        viewport.centreOn(port.location());
+        repaint();
+        return true;
+    }
+
+    private void zoomToOpenPort() {
+        if (openListPortId != null) {
+            zoomToPort(openListPortId);
+        }
+    }
+
+    /**
+     * Whether two placements draw the vessels at ports and their chips in the same places. Vessels at sea
+     * move every clock step and do not count.
+     */
+    private static boolean samePlacement(PortClusters.Placement a, PortClusters.Placement b) {
+        return a.clusters().equals(b.clusters());
+    }
+
+    /**
+     * Called after the selection changed: when the selected vessel moves a ring (it was in the overflow) the
+     * whole layout is redone, otherwise only the vessel names.
+     */
+    private void selectionChanged() {
+        PortClusters.Placement next = computePlacement();
+        if (samePlacement(placement, next)) {
+            layoutVesselNames();
+        } else {
+            layoutVersion = -1;
+        }
+        refreshList();
+        repaint();
+    }
+
     private void layoutVesselNames() {
         FontMetrics fm = getFontMetrics(MapPainter.VESSEL_FONT);
         List<Box> obstacles = reservedBoxes();
@@ -724,13 +889,35 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         portNames.forEach(n -> obstacles.add(n.box()));
         List<Candidate<String>> candidates = new ArrayList<>();
         Map<Candidate<String>, Integer> idOf = new IdentityHashMap<>();
+        Set<Integer> unnamed = new HashSet<>();
+        Set<Integer> noName = new HashSet<>();
+        for (PortClusters.PortCluster cluster : placement.clusters()) {
+            for (PortClusterLayout.Slot slot : cluster.layout().slots()) {
+                if (!slot.named()) {
+                    unnamed.add(slot.vesselId());
+                }
+            }
+            if (cluster.layout().collapsed()) {
+                cluster.vessels().forEach(v -> {
+                    unnamed.add(v.vesselId());
+                    noName.add(v.vesselId());
+                });
+            }
+        }
         for (VesselMark vessel : snapshot.vessels()) {
-            double x = viewport.screenX(vessel.position().lng());
-            double y = viewport.screenY(vessel.position().lat());
+            double[] at = placement.positions().get(vessel.vesselId());
+            if (at == null) {
+                continue;
+            }
+            double x = at[0];
+            double y = at[1];
             double half = MapPainter.VESSEL_OBSTACLE_HALF;
             obstacles.add(Box.centred(x, y, 2 * half, 2 * half));
-            String text = vessel.code() == null || vessel.code().isBlank() ? vessel.name() : vessel.code();
             boolean selected = Objects.equals(selectedVesselId, vessel.vesselId());
+            if (noName.contains(vessel.vesselId()) || (unnamed.contains(vessel.vesselId()) && !selected)) {
+                continue;
+            }
+            String text = vessel.code() == null || vessel.code().isBlank() ? vessel.name() : vessel.code();
             Candidate<String> candidate = new Candidate<>(text, MapLabel.Kind.VESSEL,
                     MapPainter.nameBox(fm, MapLabel.Kind.VESSEL, text, x, y), selected);
             candidates.add(candidate);
@@ -756,6 +943,21 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
     /** A zone label chip where it is drawn. */
     private record ZoneLabel(String text, java.awt.Color color, Box box) {
+    }
+
+    /** @return where the vessels are drawn, for tests */
+    PortClusters.Placement placement() {
+        return placement;
+    }
+
+    /** @return the id of the port whose list is open, or {@code null}, for tests */
+    Integer openListPortId() {
+        return openListPortId;
+    }
+
+    /** @return the list of vessels at a port, for tests */
+    PortVesselList portList() {
+        return portList;
     }
 
     /** @return where the zone label chips are drawn, for tests */
@@ -1200,6 +1402,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         left.add(javax.swing.Box.createHorizontalGlue());
         bar.add(left, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        toolbar = buttons;
         buttons.setOpaque(false);
         measureButton.setToolTipText("Measure straight-line distances (ignores restricted areas); click again to stop");
         measureButton.setFocusable(false);
@@ -1264,13 +1467,40 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
+    /**
+     * Lays out the map and then makes the title chip fit: the counts are dropped when the toolbar leaves too
+     * little room (a map beside a table), so the title is never cut to "Voyag...".
+     */
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        updateTitle();
+    }
+
+    /** The room the title chip has: the map's width less the toolbar, the margins and a gap. */
+    private int titleRoom() {
+        int buttons = toolbar == null ? 0 : toolbar.getPreferredSize().width;
+        return getWidth() - 20 - buttons - 8;
+    }
+
     private void updateTitle() {
         boolean open = overlays.isOpen(Overlay.TITLE);
         titleLabel.setVisible(!overlays.isHidden());
-        titleLabel.setText(open ? title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
-                + count(snapshot.ports().size(), "port") : title);
+        String withCounts = title + "  ·  " + count(snapshot.vessels().size(), "vessel") + "  ·  "
+                + count(snapshot.ports().size(), "port");
+        String text = open ? withCounts : title;
+        if (open && getWidth() > 1 && textWidth(withCounts) > titleRoom()) {
+            text = title;
+        }
+        titleLabel.setMinimumSize(new Dimension(Math.min(textWidth(title), Math.max(60, titleRoom())), 10));
+        titleLabel.setText(text);
         titleLabel.setIcon(new ArrowIcon(open));
         titleLabel.setToolTipText(open ? "Click to collapse the title" : "Click to show the vessel and port counts");
+    }
+
+    /** The width the title chip needs for a text: the text, the arrow, the gap and the padding. */
+    private int textWidth(String text) {
+        return getFontMetrics(titleLabel.getFont()).stringWidth(text) + 10 + 8 + 22;
     }
 
     /** @return the text of the title chip, for tests */
@@ -1371,8 +1601,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                     setCursor(hit.header().contains(e.getX(), e.getY()) ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
                             : Cursor.getDefaultCursor());
                 } else if (mode == MapMode.VIEW) {
-                    setCursor(vesselAt(e.getX(), e.getY()) != null ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-                            : Cursor.getDefaultCursor());
+                    setCursor(vesselAt(e.getX(), e.getY()) != null || chipAt(e.getX(), e.getY()) != null
+                            ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
                 }
             }
 
@@ -1421,8 +1651,24 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
      */
     void clickAt(double x, double y, int clickCount) {
         viewport.setSize(getWidth(), getHeight());
+        if (mode != MapMode.VIEW) {
+            closeListIfOpen();
+        }
         switch (mode) {
-            case VIEW -> select(vesselAt(x, y));
+            case VIEW -> {
+                PortClusters.PortCluster chip = chipAt(x, y);
+                if (chip != null && chip.layout().collapsed() && clickCount >= 2) {
+                    zoomToPort(chip.port().portId());
+                } else if (chip != null && chip.layout().collapsed() && chip.vessels().size() == 1) {
+                    closeListIfOpen();
+                    select(chip.vessels().get(0));
+                } else if (chip != null) {
+                    toggleList(chip);
+                } else {
+                    closeListIfOpen();
+                    select(vesselAt(x, y));
+                }
+            }
             case PICK_POINT -> {
                 if (clickCount == 1) {
                     picked = viewport.toGeo(x, y);
@@ -1477,6 +1723,8 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             List<GeoPoint> corners = List.copyOf(draft);
             listeners.forEach(l -> l.polygonChanged(corners));
             repaint();
+        } else if (keyCode == KeyEvent.VK_ESCAPE && openListPortId != null) {
+            closeList();
         } else if (keyCode == KeyEvent.VK_ESCAPE) {
             switch (mode) {
                 case DRAW_POLYGON -> clearDraft();
@@ -1494,13 +1742,144 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
             return;
         }
         selectedVesselId = id;
-        layoutVesselNames();
+        selectionChanged();
         listeners.forEach(l -> l.vesselSelected(vessel));
         repaint();
     }
 
+    /** A row of the port list was clicked: the same as clicking that vessel on the map. */
+    private void selectFromList(int vesselId) {
+        select(snapshot.vessel(vesselId));
+    }
+
     private VesselMark vesselAt(double x, double y) {
-        return MapHitTester.nearest(snapshot.vessels(), VesselMark::position, viewport, x, y, CLICK_TOLERANCE_PX);
+        ensureLayout();
+        ensurePlacement();
+        VesselMark best = null;
+        double bestDistance = CLICK_TOLERANCE_PX * CLICK_TOLERANCE_PX;
+        for (VesselMark vessel : snapshot.vessels()) {
+            double[] at = placement.positions().get(vessel.vesselId());
+            if (at == null) {
+                continue;
+            }
+            double d = (at[0] - x) * (at[0] - x) + (at[1] - y) * (at[1] - y);
+            if (d <= bestDistance) {
+                best = vessel;
+                bestDistance = d;
+            }
+        }
+        return best;
+    }
+
+    /** @return the port whose "+N" chip or collapsed chip is at the position, or {@code null} */
+    private PortClusters.PortCluster chipAt(double x, double y) {
+        ensureLayout();
+        ensurePlacement();
+        for (PortClusters.PortCluster cluster : placement.clusters()) {
+            Box chip = cluster.layout().overflowChip() != null ? cluster.layout().overflowChip() : cluster.layout().portChip();
+            if (chip != null && x >= chip.x() && x <= chip.x() + chip.width() && y >= chip.y()
+                    && y <= chip.y() + chip.height()) {
+                return cluster;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Opens the list of the vessels at a port, as clicking its chip does. Nothing happens if fewer than two
+     * vessels are at the port.
+     *
+     * @param portId the port
+     * @return {@code true} if the list is open now
+     */
+    public boolean openPortList(int portId) {
+        viewport.setSize(getWidth(), getHeight());
+        ensureLayout();
+        PortClusters.PortCluster cluster = placement.cluster(portId);
+        if (cluster == null) {
+            return false;
+        }
+        openListPortId = portId;
+        refreshList();
+        repaint();
+        return true;
+    }
+
+    /** Closes the list of vessels at a port, if one is open. */
+    public void closePortList() {
+        closeList();
+    }
+
+    /** Opens the list of the port, or closes it when it is open already. */
+    private void toggleList(PortClusters.PortCluster cluster) {
+        if (Objects.equals(openListPortId, cluster.port().portId())) {
+            closeList();
+        } else {
+            openListPortId = cluster.port().portId();
+            refreshList();
+            portList.focusRows();
+        }
+        repaint();
+    }
+
+    /** A click on the map outside the list closes it. */
+    private void closeListIfOpen() {
+        if (openListPortId != null) {
+            closeList();
+        }
+    }
+
+    private void closeList() {
+        openListPortId = null;
+        portList.setVisible(false);
+        requestFocusInWindow();
+        repaint();
+    }
+
+    /** Shows the open list again with the latest vessels, beside its port, inside the map. */
+    private void refreshList() {
+        if (openListPortId == null) {
+            portList.setVisible(false);
+            return;
+        }
+        PortClusters.PortCluster cluster = placement.cluster(openListPortId);
+        if (cluster == null) {
+            openListPortId = null;
+            portList.setVisible(false);
+            return;
+        }
+        portList.show(cluster.port(), cluster.vessels(), selectedVesselId, getHeight());
+        int w = portList.getWidth();
+        int h = portList.getHeight();
+        // Beside the ring and its "+N" chip: right, left, below or above, whichever covers least of them once kept
+        // inside the map.
+        double reach = PortClusterLayout.RADIUS_PX + PortClusterLayout.OVERFLOW_OFFSET_PX + 40;
+        Box ring = Box.centred(cluster.x(), cluster.y(), 2 * reach, 2 * reach);
+        double[][] wishes = {
+            {cluster.x() + reach + 8, cluster.y() - h / 2.0},
+            {cluster.x() - reach - 8 - w, cluster.y() - h / 2.0},
+            {cluster.x() - w / 2.0, cluster.y() + reach + 8},
+            {cluster.x() - w / 2.0, cluster.y() - reach - 8 - h}};
+        double x = 0;
+        double y = 0;
+        double least = Double.MAX_VALUE;
+        for (double[] wish : wishes) {
+            double cx = clamp(wish[0], MapPainter.MARGIN, getWidth() - MapPainter.MARGIN - w);
+            double cy = clamp(wish[1], HEADER_HEIGHT + 4.0, getHeight() - MapPainter.MARGIN - h);
+            double covered = ChipLayout.overlap(new Box(cx, cy, w, h), List.of(ring));
+            if (covered < least - 1e-9) {
+                least = covered;
+                x = cx;
+                y = cy;
+            }
+        }
+        listHost.setBounds(0, HEADER_HEIGHT, getWidth(), Math.max(0, getHeight() - HEADER_HEIGHT));
+        portList.setLocation((int) x, (int) (y - HEADER_HEIGHT));
+        portList.setVisible(true);
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return max < min ? min : Math.max(min, Math.min(max, value));
     }
 
     /**
@@ -1520,6 +1899,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 return null;
             }
             return overlays.isOpen(hit.overlay()) ? "Click to collapse the " + name : "Click to show the " + name;
+        }
+        PortClusters.PortCluster chip = chipAt(e.getX(), e.getY());
+        if (chip != null) {
+            int count = chip.vessels().size();
+            return chip.port().name() + ": " + count + " vessels. Click to " + (Objects.equals(openListPortId,
+                    chip.port().portId()) ? "close" : "open") + " the list";
         }
         VesselMark vessel = vesselAt(e.getX(), e.getY());
         if (vessel != null) {

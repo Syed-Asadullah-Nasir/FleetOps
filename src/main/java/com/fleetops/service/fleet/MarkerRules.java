@@ -85,4 +85,39 @@ public final class MarkerRules {
         }
         return VesselState.NORMAL;
     }
+
+    /**
+     * How urgent a colour state is for the Dispatcher; higher is more urgent. Help requested, then red (inside
+     * an active area or blocked), low fuel, waiting at a port, then normal. This is the order of
+     * {@link #state(Facts)}, applied to finished states, and it colours the border of a port's chip on the
+     * zoomed-out map.
+     *
+     * @param state a colour state
+     * @return the urgency, 0 for normal
+     */
+    public static int urgency(VesselState state) {
+        return switch (state) {
+            case HELP_REQUESTED -> 4;
+            case ROUTE_BLOCKED -> 3;
+            case LOW_FUEL -> 2;
+            case SHELTERING -> 1;
+            case NORMAL -> 0;
+        };
+    }
+
+    /**
+     * The most urgent of several colour states, for example the states of all vessels at one port.
+     *
+     * @param states the states
+     * @return the most urgent state; {@link VesselState#NORMAL} for none
+     */
+    public static VesselState mostUrgent(java.util.Collection<VesselState> states) {
+        VesselState best = VesselState.NORMAL;
+        for (VesselState state : states) {
+            if (urgency(state) > urgency(best)) {
+                best = state;
+            }
+        }
+        return best;
+    }
 }

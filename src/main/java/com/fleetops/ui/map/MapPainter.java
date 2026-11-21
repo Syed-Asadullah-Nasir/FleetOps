@@ -366,23 +366,19 @@ final class MapPainter {
     /** Side of the black port square, in pixels. */
     static final double PORT_SQUARE = 8;
 
-    /** Side of the port square under a vessel marker: larger, so the square still shows around the marker. */
-    static final double PORT_SQUARE_WITH_VESSEL = 15;
-
     /**
-     * Draws every port as a black square, always, also with a vessel at it and inside a restricted area.
-     * The square is larger where a vessel is at the port, so it shows around the vessel marker.
+     * Draws every port as a black square of the same size at every zoom, also with vessels at it and inside a
+     * restricted area. Tiles and rings are drawn beside it and never change it.
      *
      * @param g the graphics
      * @param vp the projection
      * @param ports the ports
-     * @param occupied the ids of the ports that have a vessel at them
      */
-    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports, java.util.Set<Integer> occupied) {
+    static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports) {
         for (PortMark port : ports) {
             double x = vp.screenX(port.location().lng());
             double y = vp.screenY(port.location().lat());
-            double side = occupied.contains(port.portId()) ? PORT_SQUARE_WITH_VESSEL : PORT_SQUARE;
+            double side = PORT_SQUARE;
             Rectangle2D square = new Rectangle2D.Double(x - side / 2, y - side / 2, side, side);
             g.setColor(MapStyle.PORT);
             g.fill(square);
@@ -397,12 +393,15 @@ final class MapPainter {
      * the left when a vessel is at it (the vessel's own name stays on the right), then above, below and
      * the corners, then the same one step further out.
      */
-    static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel) {
+    static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel, double ringRadius) {
         double w = fm.stringWidth(text);
         double h = fm.getAscent() + fm.getDescent();
         double near = withVessel ? PORT_RING_RADIUS + 4 : NAME_GAP;
+        double beyond = ringRadius + PortClusterLayout.FOOTPRINT_PX / 2 + 4;
+        double[] distances = ringRadius > 0 ? new double[] {near, near + h + 4, beyond, beyond + h + 4}
+                : new double[] {near, near + h + 4};
         List<Box> options = new java.util.ArrayList<>();
-        for (double d : new double[] {near, near + h + 4}) {
+        for (double d : distances) {
             Box right = new Box(x + d, y - h / 2, w, h);
             Box left = new Box(x - d - w, y - h / 2, w, h);
             options.add(withVessel ? left : right);
@@ -506,8 +505,11 @@ final class MapPainter {
 
     /** A vessel triangle turned to its heading (FR-53), coloured by state (FR-54), with alert badge. */
     static void paintVessel(Graphics2D g, MapViewport vp, VesselMark vessel, boolean selected) {
-        double x = vp.screenX(vessel.position().lng());
-        double y = vp.screenY(vessel.position().lat());
+        paintVesselAt(g, vp.screenX(vessel.position().lng()), vp.screenY(vessel.position().lat()), vessel, selected);
+    }
+
+    /** Draws a vessel marker with its badges at a screen position (a ring place at a port, or its own position). */
+    static void paintVesselAt(Graphics2D g, double x, double y, VesselMark vessel, boolean selected) {
         if (selected) {
             // Tight: the marker's size (10 px from its centre) plus 3 px, a thin line, the same at every zoom.
             g.setColor(MapStyle.DESTINATION);
@@ -531,6 +533,79 @@ final class MapPainter {
         if (vessel.atPort() != null) {
             paintAnchor(g, x + 9, y + 8);
         }
+    }
+
+    // --- port clusters (approved extension "Port cluster display") -------------------------------------
+
+    /** Height of the "+N" and port chips on the map. */
+    static final double CLUSTER_CHIP_HEIGHT = 20;
+
+    /** @return the size of the "+N" chip */
+    static double[] overflowChipSize(FontMetrics fm, int hidden) {
+        return new double[] {fm.stringWidth("+" + hidden) + 24, CLUSTER_CHIP_HEIGHT};
+    }
+
+    /** @return the size of the collapsed port chip */
+    static double[] portChipSize(FontMetrics fm, int count) {
+        return new double[] {fm.stringWidth(String.valueOf(count)) + 32, CLUSTER_CHIP_HEIGHT};
+    }
+
+    /** Thin lines from the port to the markers on its ring (and to the "+N" chip), drawn under the markers. */
+    static void paintClusterLines(Graphics2D g, PortClusters.PortCluster cluster) {
+        g.setColor(MapStyle.CLUSTER_LINE);
+        g.setStroke(new BasicStroke(1f));
+        for (PortClusterLayout.Slot slot : cluster.layout().slots()) {
+            g.draw(new Line2D.Double(cluster.x(), cluster.y(), slot.x(), slot.y()));
+        }
+        Box chip = cluster.layout().overflowChip();
+        if (chip != null) {
+            g.draw(new Line2D.Double(cluster.x(), cluster.y(), chip.x() + chip.width() / 2, chip.y() + chip.height() / 2));
+        }
+    }
+
+    /** The "+N" chip of a port with more vessels than the ring shows; its arrow points down, up when the list is open. */
+    static void paintOverflowChip(Graphics2D g, Box box, int hidden, boolean open) {
+        RoundRectangle2D shape = new RoundRectangle2D.Double(box.x(), box.y(), box.width(), box.height(), 10, 10);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.setColor(Theme.TEXT);
+        g.setStroke(new BasicStroke(1.4f));
+        g.draw(shape);
+        g.setFont(BOX_BOLD_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString("+" + hidden, (float) (box.x() + 7), (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
+        double ax = box.x() + box.width() - 9;
+        double ay = box.y() + box.height() / 2;
+        Path2D arrow = new Path2D.Double();
+        double d = open ? -1 : 1;
+        arrow.moveTo(ax - 3.5, ay - 1.5 * d);
+        arrow.lineTo(ax + 3.5, ay - 1.5 * d);
+        arrow.lineTo(ax, ay + 2.5 * d);
+        arrow.closePath();
+        g.fill(arrow);
+    }
+
+    /**
+     * The tile of a port with vessels at it when zoomed out: an anchor, the count and a border in the most urgent
+     * colour; with the selection outline when the selected vessel is at that port.
+     */
+    static void paintPortChip(Graphics2D g, Box box, int count, Color border, boolean selected) {
+        if (selected) {
+            g.setColor(MapStyle.DESTINATION);
+            g.setStroke(new BasicStroke(1.6f));
+            g.draw(new RoundRectangle2D.Double(box.x() - 4, box.y() - 4, box.width() + 8, box.height() + 8, 14, 14));
+        }
+        RoundRectangle2D shape = new RoundRectangle2D.Double(box.x(), box.y(), box.width(), box.height(), 10, 10);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.setColor(border);
+        g.setStroke(new BasicStroke(2.4f));
+        g.draw(shape);
+        paintAnchor(g, box.x() + 13, box.y() + box.height() / 2);
+        g.setColor(Theme.TEXT);
+        g.setFont(BOX_BOLD_FONT);
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(String.valueOf(count), (float) (box.x() + 24), (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
     }
 
     /** Radius of the selection ring around a vessel marker. */
@@ -782,7 +857,8 @@ final class MapPainter {
     /** @return the height of the details card of a vessel */
     static int cardHeight(VesselMark vessel) {
         int alerts = Math.min(vessel.alerts().size(), CARD_MAX_ALERTS) + (vessel.alerts().size() > CARD_MAX_ALERTS ? 1 : 0);
-        return 46 + CARD_LABELS.length * CARD_ROW + (alerts == 0 ? 0 : 10 + (alerts + 1) * CARD_ROW) + 8;
+        int docked = MapFormat.docked(vessel) == null ? 0 : 6 + 2 * CARD_ROW;
+        return 46 + CARD_LABELS.length * CARD_ROW + docked + (alerts == 0 ? 0 : 10 + (alerts + 1) * CARD_ROW) + 8;
     }
 
     /** The details of the selected vessel (FR-55). */
@@ -811,6 +887,15 @@ final class MapPainter {
             g.drawString(CARD_LABELS[i], (float) x, (float) y);
             g.setColor(i == 1 && MapFormat.locationWarns(vessel) ? MapStyle.WARNING_TEXT : Theme.TEXT);
             g.drawString(fit(g.getFontMetrics(), values[i], box.getMaxX() - x - 96 - 8), (float) (x + 96), (float) y);
+        }
+        String docked = MapFormat.docked(vessel);
+        if (docked != null) {
+            y += 6;
+            g.setColor(Theme.PRIMARY);
+            for (String line : wrap(g.getFontMetrics(), docked, box.getWidth() - 24, 2)) {
+                y += CARD_ROW;
+                g.drawString(line, (float) x, (float) y);
+            }
         }
         if (!vessel.alerts().isEmpty()) {
             y += CARD_ROW + 10;
@@ -873,6 +958,32 @@ final class MapPainter {
         g.setColor(MapStyle.PANEL_BORDER);
         g.setStroke(new BasicStroke(1f));
         g.draw(shape);
+    }
+
+    /** Breaks a text into at most {@code maxLines} lines that fit the width; the last line ends with "..." if cut. */
+    static List<String> wrap(FontMetrics fm, String text, double maxWidth, int maxLines) {
+        List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        String[] words = text.split(" ");
+        for (int i = 0; i < words.length; i++) {
+            String next = line.length() == 0 ? words[i] : line + " " + words[i];
+            if (fm.stringWidth(next) <= maxWidth || line.length() == 0) {
+                line = new StringBuilder(next);
+                continue;
+            }
+            if (lines.size() == maxLines - 1) {
+                StringBuilder rest = new StringBuilder(line);
+                for (int k = i; k < words.length; k++) {
+                    rest.append(' ').append(words[k]);
+                }
+                lines.add(fit(fm, rest.toString(), maxWidth));
+                return lines;
+            }
+            lines.add(line.toString());
+            line = new StringBuilder(words[i]);
+        }
+        lines.add(fit(fm, line.toString(), maxWidth));
+        return lines;
     }
 
     private static String fit(FontMetrics fm, String text, double maxWidth) {
