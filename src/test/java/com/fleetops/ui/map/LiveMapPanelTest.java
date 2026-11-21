@@ -97,6 +97,16 @@ class LiveMapPanelTest {
         public void snapshotLoaded(MapSnapshot snapshot) {
             loadedSnapshots.add(snapshot);
         }
+
+        @Override
+        public void portSelected(PortMark port) {
+            events.add("port " + port.portId());
+        }
+
+        @Override
+        public void zoneSelected(ZoneShape zone) {
+            events.add("zone " + zone.areaId());
+        }
     };
 
     static VesselMark vessel(int id, double lat, double lng, VesselState state, AlertMark... alerts) {
@@ -280,6 +290,223 @@ class LiveMapPanelTest {
                 VesselState.NORMAL, null, null, null, List.of(), port, false, null);
     }
 
+    // --- fixed pixel sizes at every zoom and map size -------------------------------------------------
+
+    /** The box, in pixels, of the pixels of one colour in a window around a point; {@code null} if none. */
+    private static int[] extent(BufferedImage image, Point at, int colour, int half) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int x = Math.max(0, at.x - half); x <= Math.min(image.getWidth() - 1, at.x + half); x++) {
+            for (int y = Math.max(0, at.y - half); y <= Math.min(image.getHeight() - 1, at.y + half); y++) {
+                if (image.getRGB(x, y) == colour) {
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        return minX > maxX ? null : new int[] {maxX - minX + 1, maxY - minY + 1};
+    }
+
+    private BufferedImage paintAt(int width, int height) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        onEdt(() -> {
+            panel.setSize(width, height);
+            panel.doLayout();
+            Graphics2D g = image.createGraphics();
+            try {
+                panel.paint(g);
+            } finally {
+                g.dispose();
+            }
+        });
+        return image;
+    }
+
+    /** Zooms until the scale bar shows the given length. */
+    private void zoomToBar(double nm) throws Exception {
+        onEdt(() -> {
+            for (int i = 0; i < 400 && panel.viewport().scaleBarNm(130) != nm; i++) {
+                panel.viewport().zoom(panel.viewport().scaleBarNm(130) > nm ? 1.07 : 1 / 1.07);
+            }
+        });
+        assertEquals(nm, panel.viewport().scaleBarNm(130), 1e-9, "could not zoom to a " + nm + " NM bar");
+    }
+
+    /** The scale bars of the size checks, in NM, from ring mode to far out. */
+    static final double[] BARS_NM = {1, 5, 20, 50, 100, 200, 500};
+
+    @Test
+    void markersSquaresTilesBadgesAndTheSelectionRingKeepTheirPixelSizeAtEveryScaleAndWindowSize() throws Exception {
+        PortMark port = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(27.1, 56.3));
+        VesselMark atSea = new VesselMark(1, "MV-1", "Vessel 1", new GeoPoint(26.0, 53.0), 12, 90, 5000,
+                VesselStatus.ON_VOYAGE, VesselState.NORMAL, 7, "Muscat", VoyageStatus.IN_TRANSIT, List.of(), null, true, null);
+        show(new MapSnapshot(WATER, List.of(port), List.of(atSea, vesselAtPort(2, port), vesselAtPort(3, port)),
+                List.of(), List.of()));
+        StringBuilder seen = new StringBuilder();
+        int[][] first = null;
+        double[] tile = null;
+        for (int[] size : new int[][] {{WIDTH, HEIGHT}, {700, 450}}) {
+            onEdt(() -> {
+                panel.setSize(size[0], size[1]);
+                panel.doLayout();
+            });
+            for (double nm : BARS_NM) {
+                zoomToBar(nm);
+                String where = size[0] + "x" + size[1] + " at " + nm + " NM";
+                onEdt(() -> {
+                    panel.viewport().centreOn(atSea.position());
+                    panel.selectVessel(1, false);
+                });
+                BufferedImage image = paintAt(size[0], size[1]);
+                Point at = screen(atSea.position());
+                int[] marker = extent(image, at, MapStyle.VESSEL_NORMAL.getRGB(), 14);
+                int[] ring = extent(image, at, MapStyle.DESTINATION.getRGB(), 20);
+                int[] droplet = extent(image, new Point(at.x + 9, at.y - 9), MapStyle.VESSEL_LOW_FUEL.getRGB(), 6);
+                onEdt(() -> {
+                    panel.selectVessel(2, false);
+                    panel.viewport().centreOn(port.location());
+                });
+                image = paintAt(size[0], size[1]);
+                int[] square = extent(image, screen(port.location()), MapStyle.PORT.getRGB(), 6);
+                LabelLayout.Box chip = panel.placement().clusters().get(0).layout().portChip();
+                int[][] now = {marker, ring, droplet, square};
+                seen.append(where).append(": marker ").append(marker[0]).append('x').append(marker[1])
+                        .append(", ring ").append(ring[0]).append(", droplet ").append(droplet[0]).append('x')
+                        .append(droplet[1]).append(", square ").append(square[0]).append('x').append(square[1])
+                        .append(chip == null ? "" : ", tile " + chip.width() + "x" + chip.height()).append('\n');
+                if (first == null) {
+                    first = now;
+                }
+                String[] names = {"marker", "selection ring", "droplet badge", "port square"};
+                for (int i = 0; i < now.length; i++) {
+                    assertNotNull(now[i], where + ": no " + names[i]);
+                    assertTrue(Math.abs(now[i][0] - first[i][0]) <= 1 && Math.abs(now[i][1] - first[i][1]) <= 1,
+                            where + ": " + names[i] + " " + now[i][0] + "x" + now[i][1] + " instead of " + first[i][0]
+                            + "x" + first[i][1] + "\n" + seen);
+                }
+                assertTrue(marker[0] <= 20 && marker[1] <= 20, where + ": the marker never grows past 20 px");
+                if (chip != null) {
+                    if (tile == null) {
+                        tile = new double[] {chip.width(), chip.height()};
+                    }
+                    assertEquals(tile[0], chip.width(), 1e-9, where + ": tile width");
+                    assertEquals(tile[1], chip.height(), 1e-9, where + ": tile height");
+                } else {
+                    assertTrue(panel.ringMode(), where + ": only ring mode has no tile");
+                }
+            }
+        }
+    }
+
+    // --- selecting ports and restricted areas from the screen (Administrator) ----------------------------
+
+    @Test
+    void selectingAPortCentresOnItRingsItAndAlwaysDrawsItsName() throws Exception {
+        List<PortMark> ports = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));
+        }
+        show(new MapSnapshot(WATER, ports, List.of(), List.of(), List.of()));
+        onEdt(() -> panel.viewport().zoom(1 / 4.0));
+        paint();
+        assertTrue(panel.declutteredPortNames());
+
+        assertTrue(panel.selectPort(27));
+        BufferedImage image = paint();
+
+        assertEquals(27, panel.getSelectedPortId());
+        Point at = screen(ports.get(7).location());
+        assertEquals(WIDTH / 2.0, at.x, 1.0, "centred");
+        assertEquals(HEIGHT / 2.0, at.y, 1.0, "centred");
+        assertTrue(close(MapStyle.DESTINATION.getRGB(), image.getRGB(at.x + (int) MapPainter.PORT_HIGHLIGHT_RADIUS, at.y)),
+                "the ring around the square");
+        assertTrue(panel.portNameTexts().contains("Harbour number 7"), "its name is drawn although the names are decluttered");
+        assertTrue(events.isEmpty(), "the screen asked, so the listeners are not told");
+        assertFalse(panel.selectPort(999), "a port the map does not show");
+    }
+
+    @Test
+    void selectingAZoneZoomsToFitItAndDropsThePortHighlight() throws Exception {
+        show(snapshot(List.of()));
+        panel.selectPort(MUSCAT.portId());
+
+        assertTrue(panel.selectZone(ZONE.areaId()));
+        paint();
+
+        assertEquals(ZONE.areaId(), panel.getSelectedZoneId());
+        assertNull(panel.getSelectedPortId());
+        MapViewport vp = panel.viewport();
+        double left = vp.screenX(56.0);
+        double right = vp.screenX(56.8);
+        double top = vp.screenY(26.8);
+        double bottom = vp.screenY(26.0);
+        assertTrue(left >= 0 && right <= WIDTH && top >= 0 && bottom <= HEIGHT, "the whole area is on the screen");
+        assertTrue(right - left > WIDTH / 2.0 || bottom - top > HEIGHT / 2.0, "and it fills the map");
+        assertFalse(panel.selectZone(999));
+    }
+
+    @Test
+    void aTinyZoneIsNotZoomedInFurtherThanTheLimit() throws Exception {
+        show(new MapSnapshot(WATER, List.of(), List.of(), List.of(), List.of(zone(5, "Buoy", 26.0, 56.0, 26.001, 56.001))));
+
+        assertTrue(panel.selectZone(5));
+
+        assertTrue(panel.viewport().getScale() <= LiveMapPanel.ZONE_FIT_MAX_SCALE + 1e-6);
+    }
+
+    @Test
+    void selectingAZoneKeepsADrawingInProgress() throws Exception {
+        show(snapshot(List.of()));
+        List<GeoPoint> corners = List.of(new GeoPoint(25, 55), new GeoPoint(25, 56), new GeoPoint(26, 56));
+        onEdt(() -> {
+            panel.setMode(MapMode.DRAW_POLYGON);
+            panel.setDraftPolygon(corners, false);
+            panel.selectZone(ZONE.areaId());
+        });
+
+        assertEquals(MapMode.DRAW_POLYGON, panel.getMode());
+        assertEquals(corners, panel.getDraftPolygon());
+    }
+
+    @Test
+    void withPlaceSelectionOnAClickOnAPortOrZoneSelectsItWithoutMovingTheMap() throws Exception {
+        show(snapshot(List.of()));
+        paint();
+        onEdt(() -> panel.setPlaceSelectionEnabled(true));
+        GeoPoint centre = panel.viewport().getCenter();
+
+        Point port = screen(MUSCAT.location());
+        onEdt(() -> panel.clickAt(port.x + 2, port.y + 1, 1));
+        assertEquals(MUSCAT.portId(), panel.getSelectedPortId());
+
+        Point inside = screen(new GeoPoint(26.2, 56.2));
+        onEdt(() -> panel.clickAt(inside.x, inside.y, 1));
+        assertEquals(ZONE.areaId(), panel.getSelectedZoneId());
+        assertNull(panel.getSelectedPortId());
+
+        onEdt(() -> panel.clickAt(5, HEIGHT / 2.0, 1));
+        assertNull(panel.getSelectedZoneId(), "a click on nothing clears the highlight");
+
+        assertEquals(List.of("port 7", "zone 1"), events);
+        assertEquals(centre, panel.viewport().getCenter(), "the map did not move");
+    }
+
+    @Test
+    void withoutPlaceSelectionAClickOnAZoneSelectsNothing() throws Exception {
+        show(snapshot(List.of()));
+        paint();
+
+        Point inside = screen(new GeoPoint(26.2, 56.2));
+        onEdt(() -> panel.clickAt(inside.x, inside.y, 1));
+
+        assertNull(panel.getSelectedZoneId());
+        assertTrue(events.isEmpty());
+    }
+
     private static ZoneShape zone(int id, String name, double south, double west, double north, double east) {
         return new ZoneShape(id, name, "closed", RiskLevel.HIGH, List.of(new GeoPoint(south, west),
                 new GeoPoint(south, east), new GeoPoint(north, east), new GeoPoint(north, west)));
@@ -323,35 +550,114 @@ class LiveMapPanelTest {
     }
 
     @Test
-    void theZoneChipsNeverOverlapEachOtherOrTheLegendReadoutScaleBarAndNorthArrow() throws Exception {
-        for (int[] size : new int[][] {{WIDTH, HEIGHT}, {900, 520}}) {
-            onEdt(() -> {
-                panel.setSize(size[0], size[1]);
-                panel.doLayout();
-            });
-            show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(),
-                    List.of(zone(1, "Hormuz Red Zone", 26.0, 55.8, 26.9, 56.6), zone(2, "Oman Red Zone", 25.8, 56.0, 26.7, 56.9),
-                            zone(3, "Gulf Red Zone", 24.5, 52.0, 25.5, 53.0), zone(4, "South Red Zone", 22.8, 58.0, 23.5, 59.5))));
-            paint();
+    void zoomedOutBeyondAHundredMileScaleBarCollidingPortNamesAreHiddenAndShownOnHover() throws Exception {
+        List<PortMark> ports = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));
+        }
+        show(new MapSnapshot(WATER, ports, List.of(), List.of(), List.of()));
+        paint();
+        assertFalse(panel.declutteredPortNames(), "the whole water fits at a 50 NM scale bar");
 
-            List<LabelLayout.Box> chips = panel.zoneChipBoxes();
-            List<LabelLayout.Box> fixed = new ArrayList<>();
-            fixed.add(box(panel.legendBoxForTest()));
-            fixed.add(box(panel.readoutBoxForTest()));
-            fixed.add(panel.scaleAndArrowBox());
-            String where = size[0] + "x" + size[1];
-            assertEquals(4, chips.size(), where);
-            for (int i = 0; i < chips.size(); i++) {
-                LabelLayout.Box chip = chips.get(i);
-                assertTrue(chip.x() >= 0 && chip.y() >= 0 && chip.x() + chip.width() <= size[0]
-                        && chip.y() + chip.height() <= size[1], where + ": chip inside the map " + chip);
-                for (LabelLayout.Box other : fixed) {
-                    assertFalse(chip.intersects(other), where + ": chip " + i + " covers a fixed box " + other);
-                }
-                for (int j = i + 1; j < chips.size(); j++) {
-                    assertFalse(chip.intersects(chips.get(j)), where + ": chips " + i + " and " + j + " overlap");
-                }
+        onEdt(() -> panel.viewport().zoom(1 / 4.0));
+        paint();
+
+        assertTrue(panel.declutteredPortNames());
+        List<LabelLayout.Box> names = panel.portNameBoxes();
+        assertTrue(names.size() < 8 && !names.isEmpty(), "only the names that fit: " + names.size());
+        for (int i = 0; i < names.size(); i++) {
+            for (int j = i + 1; j < names.size(); j++) {
+                assertFalse(names.get(i).intersects(names.get(j)), "names " + i + " and " + j + " overlap");
             }
+        }
+        Point at = screen(ports.get(7).location());
+        MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, at.x, at.y, 0, false);
+        assertTrue(panel.getToolTipText(hover).startsWith("Harbour number"), "a hidden name is shown on hover");
+
+        onEdt(() -> panel.viewport().zoom(4));
+        paint();
+        assertEquals(8, panel.portNameBoxes().size(), "closer in every name is drawn again");
+    }
+
+    @Test
+    void zoneNamesAreWrittenInsideTheirAreasAndNeverAsChips() throws Exception {
+        ZoneShape big = zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4);
+        ZoneShape tiny = zone(2, "Tiny Zone", 24.00, 52.00, 24.05, 52.05);
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(big, tiny)));
+        paint();
+
+        List<LiveMapPanel.ZoneName> names = panel.zoneNames();
+        assertEquals(2, names.size(), "the tiny area keeps its name too");
+        LiveMapPanel.ZoneName small = names.get(1);
+        assertEquals(2, small.zone().areaId());
+        assertFalse(small.label().inside(), "centred on the area, reaching past its edge");
+        assertEquals(ZoneLabelLayout.FALLBACK_FONT, small.label().fontSize());
+        MapViewport view = panel.viewport();
+        assertEquals((view.screenX(52.0) + view.screenX(52.05)) / 2, small.label().x(), 1.0);
+        LiveMapPanel.ZoneName name = names.get(0);
+        assertTrue(name.label().inside());
+        assertEquals(1, name.zone().areaId());
+        LabelLayout.Box box = name.label().box();
+        MapViewport vp = panel.viewport();
+        assertTrue(box.x() >= vp.screenX(55.6) && box.x() + box.width() <= vp.screenX(57.4), "inside left to right " + box);
+        assertTrue(box.y() >= vp.screenY(26.9) && box.y() + box.height() <= vp.screenY(25.6), "inside top to bottom " + box);
+        assertTrue(name.label().fontSize() >= ZoneLabelLayout.MIN_FONT && name.label().fontSize() <= ZoneLabelLayout.MAX_FONT);
+        assertTrue(panel.overlayHits().stream().noneMatch(h -> h.overlay() == OverlayState.Overlay.ZONE_LABELS),
+                "a zone name is not a clickable chip");
+    }
+
+    @Test
+    void zoneNamesAreShownUpToAHundredMileScaleBarAndHiddenBeyond() throws Exception {
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4))));
+        onEdt(() -> panel.viewport().centreOn(new GeoPoint(26.25, 56.5)));
+        for (double nm : new double[] {1, 20, 50, 100}) {
+            zoomToBar(nm);
+            onEdt(() -> panel.viewport().centreOn(new GeoPoint(26.25, 56.5)));
+            assertEquals(1, panel.zoneNames().size(), "shown at " + nm + " NM");
+        }
+        zoomToBar(200);
+        assertTrue(panel.zoneNames().isEmpty(), "hidden at 200 NM");
+        Point inside = screen(new GeoPoint(26.25, 56.5));
+        MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
+        assertTrue(panel.getToolTipText(hover).contains("Hormuz Red Zone · High risk"), "the tooltip stays");
+    }
+
+    @Test
+    void zoneNamesKeepWithinTheirLimitsWhenZoomingAndCanBeSwitchedOffInLayers() throws Exception {
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4))));
+        paint();
+        float before = panel.zoneNames().get(0).label().fontSize();
+
+        onEdt(() -> {
+            panel.viewport().centreOn(new GeoPoint(26.25, 56.5));
+            panel.viewport().zoom(4);
+        });
+        paint();
+        assertEquals(ZoneLabelLayout.MAX_FONT, panel.zoneNames().get(0).label().fontSize(), "capped when zoomed in");
+        assertTrue(before <= ZoneLabelLayout.MAX_FONT);
+
+        onEdt(() -> panel.viewport().zoom(1 / 40.0));
+        paint();
+        assertTrue(panel.viewport().scaleBarNm(130) > ZoneLabelLayout.MAX_BAR_NM);
+        assertTrue(panel.zoneNames().isEmpty(), "beyond a 100 NM scale bar the names are hidden");
+
+        onEdt(() -> {
+            panel.viewport().zoom(40);
+            panel.setZoneLabelsShown(false);
+        });
+        assertTrue(panel.zoneNames().isEmpty(), "switched off in Layers");
+        onEdt(() -> panel.setZoneLabelsShown(true));
+        assertEquals(1, panel.zoneNames().size());
+    }
+
+    @Test
+    void theAreaTooltipIsShownAtEveryZoom() throws Exception {
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(ZONE)));
+        for (double factor : new double[] {1, 1 / 8.0, 64}) {
+            onEdt(() -> panel.viewport().zoom(factor));
+            Point inside = screen(new GeoPoint(26.4, 56.4));
+            MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
+            assertTrue(panel.getToolTipText(hover).contains("Red Zone · High risk"), "zoom " + panel.viewport().getScale());
         }
     }
 
@@ -612,7 +918,7 @@ class LiveMapPanelTest {
         Point inside = screen(new GeoPoint(26.4, 56.4));
         MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
 
-        assertEquals("Red Zone · High risk: Strait closed", panel.getToolTipText(hover));
+        assertEquals("<html><div><b>Red Zone · High risk</b><br>Strait closed</div></html>", panel.getToolTipText(hover));
     }
 
     @Test
@@ -623,10 +929,11 @@ class LiveMapPanelTest {
 
         BufferedImage image = paint();
 
-        Point inside = screen(new GeoPoint(25.2, 55.8));
+        // Near a corner: the middle has the area's name written in it.
+        Point inside = screen(new GeoPoint(24.98, 55.58));
         assertEquals(MapStyle.WATER.getRGB(), image.getRGB(inside.x, inside.y), "no fill: it does not block routes");
         MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
-        assertEquals("Patrol · inactive (Medium risk)", panel.getToolTipText(hover));
+        assertEquals("<html><div><b>Patrol · inactive</b><br>Medium risk</div></html>", panel.getToolTipText(hover));
     }
 
     @Test

@@ -125,8 +125,8 @@ final class MapPainter {
     }
 
     /**
-     * Draws the active restricted areas, hatched (FR-22). Their "name · risk" labels are drawn on top by
-     * {@link #paintZoneLabel}, because they can be collapsed and must stay inside the map.
+     * Draws the active restricted areas, hatched (FR-22). Their names are written inside them by
+     * {@link #paintZoneName}; the full "name · risk" text is the tooltip.
      */
     static void paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
@@ -153,7 +153,7 @@ final class MapPainter {
 
     /**
      * Draws the inactive restricted areas the Administrator gets (never another role): a dashed grey
-     * outline without fill; the "name · inactive" label is drawn on top. They do not block routes.
+     * outline without fill; the name is written inside in grey. They do not block routes.
      */
     static void paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
@@ -168,36 +168,86 @@ final class MapPainter {
     }
 
     /**
-     * Returns the size of a zone label chip with its collapse arrow.
+     * Draws the outline of the selected restricted area thicker, over the cached background (Administrator's
+     * Restricted Areas tab).
      *
-     * @param fm the metrics of {@link #BOX_BOLD_FONT}
-     * @param text the label
-     * @return the width and height
+     * @param g the graphics
+     * @param vp the projection
+     * @param zone the area
+     * @param active whether it is active (red) or inactive (grey)
      */
-    static java.awt.Dimension zoneLabelSize(FontMetrics fm, String text) {
-        return new java.awt.Dimension(fm.stringWidth(text) + 12 + ARROW_SPACE, fm.getHeight() + 4);
+    static void paintZoneHighlight(Graphics2D g, MapViewport vp, ZoneShape zone, boolean active) {
+        if (zone.corners().size() < 3) {
+            return;
+        }
+        Path2D shape = polygon(vp, zone.corners());
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(ZONE_HIGHLIGHT_WIDTH + 3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(shape);
+        g.setColor(active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE);
+        g.setStroke(new BasicStroke(ZONE_HIGHLIGHT_WIDTH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(shape);
+    }
+
+    /** Width of the selected restricted area's outline, in pixels (the normal outline is 2 px). */
+    static final float ZONE_HIGHLIGHT_WIDTH = 4.5f;
+    /** Radius of the ring around a selected port, in pixels, the same at every zoom. */
+    static final double PORT_HIGHLIGHT_RADIUS = 10;
+
+    /**
+     * Draws the ring around the selected port's square (Administrator's Ports tab).
+     *
+     * @param g the graphics
+     * @param x the port's x on the screen
+     * @param y the port's y on the screen
+     */
+    static void paintPortHighlight(Graphics2D g, double x, double y) {
+        double r = PORT_HIGHLIGHT_RADIUS;
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(4.5f));
+        g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+        g.setColor(MapStyle.DESTINATION);
+        g.setStroke(new BasicStroke(2.5f));
+        g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
     }
 
     /**
-     * Draws a zone label chip ("name · risk") with a small arrow that collapses all zone labels.
+     * @param size the font size in points
+     * @return the font of the restricted-area names written inside the areas: italic, like the sea names
+     */
+    static Font zoneFont(float size) {
+        return SEA_FONT.deriveFont(Font.ITALIC, size);
+    }
+
+    /**
+     * Writes a restricted area's name inside the area, where {@link ZoneLabelLayout} placed it, with a thin white
+     * halo so it can be read over the hatching and, for a name centred on an area too small for it, over the water
+     * and land around it. No chip, no frame.
      *
      * @param g the graphics
-     * @param box where the chip goes (already kept inside the map)
-     * @param text the label
-     * @param color the colour of the frame and text
+     * @param label where and how large the name is written
+     * @param text the area's name
+     * @param color the colour: the zone edge colour, or grey for an inactive area
      */
-    static void paintZoneLabel(Graphics2D g, Box box, String text, Color color) {
-        g.setFont(BOX_BOLD_FONT);
+    static void paintZoneName(Graphics2D g, ZoneLabelLayout.Label label, String text, Color color) {
+        g.setFont(zoneFont(label.fontSize()));
         FontMetrics fm = g.getFontMetrics();
-        Rectangle2D r = new Rectangle2D.Double(box.x(), box.y(), box.width(), box.height());
-        g.setColor(Color.WHITE);
-        g.fill(r);
+        float x = (float) (label.x() - fm.stringWidth(text) / 2.0);
+        float y = (float) (label.y() - (fm.getAscent() + fm.getDescent()) / 2.0 + fm.getAscent());
+        g.setColor(ZONE_NAME_HALO);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0) {
+                    g.drawString(text, x + dx, y + dy);
+                }
+            }
+        }
         g.setColor(color);
-        g.setStroke(new BasicStroke(1.2f));
-        g.draw(r);
-        g.drawString(text, (float) (box.x() + 6), (float) (box.y() + 2 + fm.getAscent()));
-        paintArrow(g, box.x() + box.width() - ARROW_SPACE / 2.0 - 2, box.y() + box.height() / 2.0, true, color);
+        g.drawString(text, x, y);
     }
+
+    /** The halo behind the zone names. */
+    private static final Color ZONE_NAME_HALO = new Color(255, 255, 255, 190);
 
     /** Room on the right of a header for its arrow. */
     static final int ARROW_SPACE = 16;
@@ -330,22 +380,6 @@ final class MapPainter {
         paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, box.getCenterY(), false, Theme.TEXT_MUTED);
     }
 
-    /**
-     * @param zone an active restricted area
-     * @return its label, for example {@code Hormuz Red Zone · High risk}
-     */
-    static String zoneLabel(ZoneShape zone) {
-        return zone.name() + " · " + MapFormat.words(zone.riskLevel()) + " risk";
-    }
-
-    /**
-     * @param zone an inactive restricted area
-     * @return its label, for example {@code Northern Patrol · inactive}
-     */
-    static String inactiveZoneLabel(ZoneShape zone) {
-        return zone.name() + " · inactive";
-    }
-
     /** Routes of the active voyages; exit legs dashed in their own colour (FR-53, FR-68). */
     static void paintRoutes(Graphics2D g, MapViewport vp, List<RouteLine> routes) {
         for (RouteLine route : routes) {
@@ -363,8 +397,8 @@ final class MapPainter {
         }
     }
 
-    /** Side of the black port square, in pixels. */
-    static final double PORT_SQUARE = 8;
+    /** Side of the black port square, in pixels ({@link MapSizes#PORT_SQUARE_PX}). */
+    static final double PORT_SQUARE = MapSizes.PORT_SQUARE_PX;
 
     /**
      * Draws every port as a black square of the same size at every zoom, also with vessels at it and inside a
@@ -545,9 +579,13 @@ final class MapPainter {
         return new double[] {fm.stringWidth("+" + hidden) + 24, CLUSTER_CHIP_HEIGHT};
     }
 
-    /** @return the size of the collapsed port chip */
+    /**
+     * @param fm the metrics of {@link #BOX_BOLD_FONT}
+     * @param count the number of vessels at the port
+     * @return the size of the port's tile: icon, count and a small padding ({@link MapSizes#tileSize})
+     */
     static double[] portChipSize(FontMetrics fm, int count) {
-        return new double[] {fm.stringWidth(String.valueOf(count)) + 32, CLUSTER_CHIP_HEIGHT};
+        return MapSizes.tileSize(fm.stringWidth(String.valueOf(count)), fm.getAscent() + fm.getDescent());
     }
 
     /** Thin lines from the port to the markers on its ring (and to the "+N" chip), drawn under the markers. */
@@ -561,6 +599,29 @@ final class MapPainter {
         if (chip != null) {
             g.draw(new Line2D.Double(cluster.x(), cluster.y(), chip.x() + chip.width() / 2, chip.y() + chip.height() / 2));
         }
+        Box tile = cluster.layout().portChip();
+        if (tile != null && tileIsAway(cluster.x(), cluster.y(), tile)) {
+            double[] near = nearestPoint(tile, cluster.x(), cluster.y());
+            g.draw(new Line2D.Double(cluster.x(), cluster.y(), near[0], near[1]));
+        }
+    }
+
+    /**
+     * Whether a tile was moved away from its port (to keep it off another tile), so a thin line joins them.
+     *
+     * @param px the port's x
+     * @param py the port's y
+     * @param tile the tile
+     * @return {@code true} when the tile is farther from the port than its normal place beside the square
+     */
+    static boolean tileIsAway(double px, double py, Box tile) {
+        double[] near = nearestPoint(tile, px, py);
+        return Math.hypot(near[0] - px, near[1] - py) > PortClusterLayout.TILE_GAP_PX + 2;
+    }
+
+    private static double[] nearestPoint(Box box, double x, double y) {
+        return new double[] {Math.max(box.x(), Math.min(x, box.x() + box.width())),
+            Math.max(box.y(), Math.min(y, box.y() + box.height()))};
     }
 
     /** The "+N" chip of a port with more vessels than the ring shows; its arrow points down, up when the list is open. */
@@ -601,15 +662,16 @@ final class MapPainter {
         g.setColor(border);
         g.setStroke(new BasicStroke(2.4f));
         g.draw(shape);
-        paintAnchor(g, box.x() + 13, box.y() + box.height() / 2);
+        paintAnchor(g, MapSizes.tileIconCentreX(box.x()), box.y() + box.height() / 2);
         g.setColor(Theme.TEXT);
         g.setFont(BOX_BOLD_FONT);
         FontMetrics fm = g.getFontMetrics();
-        g.drawString(String.valueOf(count), (float) (box.x() + 24), (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
+        g.drawString(String.valueOf(count), (float) MapSizes.tileTextX(box.x()),
+                (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
     }
 
-    /** Radius of the selection ring around a vessel marker. */
-    static final double SELECTION_RADIUS = 13;
+    /** Radius of the selection ring around a vessel marker ({@link MapSizes#SELECTION_RADIUS_PX}). */
+    static final double SELECTION_RADIUS = MapSizes.SELECTION_RADIUS_PX;
 
     /** The low-fuel droplet badge: a small orange drop with a white edge, centred at (cx, cy). */
     static void paintDroplet(Graphics2D g, double cx, double cy) {

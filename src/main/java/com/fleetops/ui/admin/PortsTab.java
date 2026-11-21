@@ -50,6 +50,8 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
     private final JButton addButton = UiKit.primary("Add port");
     private transient GeoPoint position;
     private boolean picking;
+    /** True while a click on the map selects the row, so the map is not moved again. */
+    private boolean fromMap;
 
     /**
      * Creates the tab.
@@ -83,6 +85,45 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
             host.map().requestFocusInWindow();
         });
         addButton.addActionListener(e -> addPort());
+        portTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                showSelectedOnMap();
+            }
+        });
+    }
+
+    /**
+     * Highlights the port of the selected row on the map (a ring) and centres the map on it; not while a
+     * position is picked or when a click on the map selected the row.
+     */
+    private void showSelectedOnMap() {
+        Port port = UiKit.selected(portTable, model);
+        if (fromMap || host.map().getMode() != MapMode.VIEW) {
+            return;
+        }
+        if (port == null) {
+            host.map().clearPlaceSelection();
+        } else {
+            host.map().selectPort(port.getPortId());
+        }
+    }
+
+    /** A port was clicked on the map: its row is selected, the map stays where it is. */
+    @Override
+    public void portSelected(com.fleetops.service.fleet.MapSnapshot.PortMark port) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (model.rowAt(i).getPortId() == port.portId()) {
+                int view = portTable.convertRowIndexToView(i);
+                fromMap = true;
+                try {
+                    portTable.setRowSelectionInterval(view, view);
+                    portTable.scrollRectToVisible(portTable.getCellRect(view, 0, true));
+                } finally {
+                    fromMap = false;
+                }
+                return;
+            }
+        }
     }
 
     private JComponent leftColumn() {

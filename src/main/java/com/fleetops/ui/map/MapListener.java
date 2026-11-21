@@ -2,7 +2,9 @@ package com.fleetops.ui.map;
 
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.service.fleet.MapSnapshot;
+import com.fleetops.service.fleet.MapSnapshot.PortMark;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
 import java.util.List;
 
 /**
@@ -59,6 +61,26 @@ public interface MapListener {
      * @param snapshot the snapshot now shown
      */
     default void snapshotLoaded(MapSnapshot snapshot) {
+        // optional
+    }
+
+    /**
+     * A port was clicked on the map while clicks on places are enabled
+     * ({@link LiveMapPanel#setPlaceSelectionEnabled}); the map highlights it but does not move.
+     *
+     * @param port the port
+     */
+    default void portSelected(PortMark port) {
+        // optional
+    }
+
+    /**
+     * A restricted area was clicked on the map while clicks on places are enabled
+     * ({@link LiveMapPanel#setPlaceSelectionEnabled}); the map highlights it but does not move.
+     *
+     * @param zone the area, active or inactive
+     */
+    default void zoneSelected(ZoneShape zone) {
         // optional
     }
 }
