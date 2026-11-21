@@ -1325,3 +1325,79 @@ None. **No `ALTER TABLE` is needed.** The merge audit entry uses the existing ty
 
 ### Screenshots
 `docs/screenshots/zone-drag-corner.png`, `zone-move-whole.png`, `zone-invalid-shape.png`, `zone-merge-dialog.png`, `zone-merged.png`, `zones-overlaps-in-list.png`.
+
+---
+
+## Row 19b: Dispatcher alerts, incidents and chat (`feature/ui-dispatcher-alerts`)
+
+The second half of row 19 (see "Row 19a"): the Alerts tab, the Incidents tab with the chat, and the help-request notice at Dispatcher login. Row 19 is ticked in the plan with this branch.
+
+### SRS check (before building)
+- **FR-50 and FR-52 name no assignment.** FR-50: "respond to an incident or help request by entering a response text and updating its status: Open, Acknowledged, In Progress or Resolved". FR-52: "a history of every status change ... (old status, new status, user and time) in the audit log". Only `assistance_requests` has an `assigned_to` column, so "Assign to me" is offered for help requests only; incidents show "-" as assignee. No table change (no M005).
+- **Incident types are not in the SRS.** FR-45 says "a type and severity"; the values come from `DATABASE_SCHEMA.md`: incident types MECHANICAL, MEDICAL, COLLISION_RISK, SECURITY, OTHER; incident severity LOW, MEDIUM, HIGH, CRITICAL (not the alert scale INFORMATION, WARNING, CRITICAL); kinds of help TOWING, MEDICAL, FUEL_SUPPLY, ESCORT, OTHER; statuses (FR-50) Open, Acknowledged, In Progress, Resolved; alert statuses (FR-39) Open, Acknowledged, Resolved.
+- **FR-83 gives no wording** ("ask the user to reload the record"), so the tabs say "This alert / incident / help request was changed by someone else. Please reload." and reload the list after OK. `ConcurrentUpdateException` keeps its own text for the other screens.
+- **Chat history is FR-48**; FR-81 is the alerts kept in the history after an auto-resolve.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog updated in this row)
+
+| Class | Before | Now |
+|---|---|---|
+| `DispatcherServices` | voyages, vessels, ports, alerts, simulation, map, reports, events | adds `incidents: IncidentService` and `chat: ChatService` after `alerts` |
+| `DispatcherDashboard` | tabs Dashboard, Voyages, Reports; `respondToIncident` planned | adds the Alerts and Incidents tabs and the `HelpRequestBanner`; `respondToIncident()` opens the Incidents tab with the cursor in the response field of the selected record (the Phase 1 method had no record to work on) |
+| `AlertPanel` | `-alertTable`, `onAcknowledge`, `onEvent` | adds the constructor, `shown`, `reload`, `onResolve`; `onEvent` is realised by `EventReload` (`ALERT_RAISED`) |
+| `ChatPanel` | `-messageList`, `-inputField`, `onSend`, `onEvent` | adds the constructor, `showRecord(CaseRow)`, `reload`; `onEvent` is kept (it implements `FleetEventListener` and subscribes only while on screen) |
+
+### New members (catalog updated in this row)
+- `IncidentService.assignToMe(requestId, expectedVersion)`: assigns a help request to the logged-in Dispatcher (wraps `assign`, so the screen never handles user ids).
+- `IncidentService.countWaitingHelpRequests()`: Dispatcher only; the help requests still Open (FR-82 notice).
+- `AlertService.acknowledgeFor` and `resolveFor` (package-private, used by `IncidentService`): see "Alert follow-up" below.
+
+### New classes
+
+| Class | Package | In the catalog | Purpose |
+|---|---|---|---|
+| `AlertPanel` | `ui.dispatcher` | yes | The Alerts tab (FR-41 to FR-43, FR-81, FR-83). |
+| `IncidentsTab`, `IncidentDetailPanel` | `ui.dispatcher` | yes | The Incidents tab: list, filters, highlight; detail with Respond, statuses, Assign to me (FR-49, FR-50, FR-52, FR-82). |
+| `ChatPanel` | `ui.dispatcher` | yes (Phase 1) | The chat with the record's vessel (FR-48). |
+| `HelpRequestBanner` | `ui.dispatcher` | yes | The FR-82 notice at login. |
+| `CaseRow`, `CaseFilter`, `CaseActions`, `ChatThread`, `IncidentText` | `ui.dispatcher` | yes | Rows, Type filter, button rules, chat selection and texts without Swing (unit-tested). |
+| `Choice` | `ui.dispatcher` | no | One entry of a filter combo box ("All ..." is `null`). |
+| `RecordAction` | `ui.dispatcher` | no | Runs an action in the background; a stale copy (FR-83) gets the plain message and a reload, other errors go to `ErrorDialogs`. |
+| Test support only | `src/test` | no | `CaseFixtures` (incidents, help requests, chat messages for the UI tests). |
+
+### Relationship arrows (catalog updated in this row)
+- Added: `DispatcherDashboard -> AlertPanel, IncidentsTab, HelpRequestBanner` «create»; `AlertPanel, IncidentsTab -> DispatcherTab` «implements», `-> MapListener` «implements», `-> MapHost`, `-> VesselService` «vessel filter»; `IncidentsTab -> IncidentDetailPanel, ChatPanel` «create»; `IncidentsTab, IncidentDetailPanel, HelpRequestBanner -> IncidentService`; the screen classes `-> CaseFilter, CaseRow, CaseActions, ChatThread, IncidentText` «use».
+- Changed: `DispatcherDashboard -> AlertPanel` is no longer «row 19b»; `DispatcherDashboard -> ChatPanel` goes «through IncidentsTab»; `DispatcherDashboard -> IncidentService` «through DispatcherServices»; `AlertPanel -> FleetEventListener` «through EventReload».
+
+### Alert follow-up (service change, approved by the user)
+Before this row, resolving an incident or help request auto-resolved its alert, but answering it left the alert Open, and the reminder for an unanswered help request (FR-82) was resolved only by the 30-second heartbeat, so the blue "help requested" marker could stay up to 30 seconds after the last request was resolved. Now the alert of a record follows the record's status, after the record is saved:
+- **Acknowledged or In Progress** (also through Respond on an Open record): the record's open alert is acknowledged as that Dispatcher, audited `ACKNOWLEDGE OPEN -> ACKNOWLEDGED` (FR-42, NFR-13).
+- **Resolved:** the record's alert is resolved as that Dispatcher with the note "auto-resolved" (its condition no longer holds, FR-81), audited `RESOLVE`.
+- **Help requests:** when the vessel has no help request left in status Open, its reminder (`HELP_REQUEST_REMINDER`) is resolved the same way. So the marker clears as soon as the last request of the vessel is resolved (the map shows help requested while a request is not resolved or a help alert is open, FR-54), and a reminder ends as soon as the requests are answered.
+- **Back to Open:** the alert is left as it is.
+- Each alert is changed in its own transaction after the record's commit, as `autoResolve` already did; an alert that someone else changed at the same time is skipped and the status change stands. Tests: `IncidentServiceAlertFollowUpTest`.
+
+### Behaviour decisions
+- **Alerts tab (FR-41, FR-42, FR-81).** Filters: type, severity, vessel and status, where the status "Active (open and acknowledged)" is the default and "Resolved (history)" lists the history, so the auto-resolved alerts show "System" as handler and "auto-resolved" as note. Acknowledge is offered for open alerts, Resolve for open and acknowledged ones, each with the optional comment. The read-only alert list on the Dashboard and its double-click stay as in row 19a.
+- **Incidents tab (FR-49).** One list of incidents and help requests, newest first. Filters: Type (All, All incidents, each incident type, All help requests, each kind of help), Status, Severity and Vessel. Severity applies to incidents only: choosing one hides the help requests, which show "-" in that column. Status, severity and vessel are filtered by `IncidentService`; the type in memory (`CaseFilter`).
+- **Detail (FR-50, FR-52).** Respond sends the response text; an Open record becomes Acknowledged (service, row 12). **One response per record:** when a response exists, the Dispatcher is asked "This replaces your earlier response. Continue?" and pointed to the chat for follow-up messages. The four status buttons offer every status except the current one; a Resolved record offers nothing (the service refuses it too). The service writes each status change to the audit log.
+- **Assign to me.** Help requests only (see "SRS check"); the assignee is shown in the list and the detail ("Not assigned" if none, "-" for incidents).
+- **Chat (FR-48).** By default the messages of the selected record; "Show all messages of this vessel" shows the whole history with the record of each message ("Incident #3", "Help request #2", "General"). A new message is linked to the selected record. Messages of the Dispatcher have a light blue background. The chat reloads on `CHAT_MESSAGE` events about its vessel.
+- **Map selection.** Selecting a row in the Alerts or Incidents list selects its vessel on the shared map and centres on it (`LiveMapPanel.selectVessel(id, true)`), also when its voyage has no route. After an action the tab reloads its list and calls `map.refresh()`; the services publish `ALERT_RAISED` or `INCIDENT_REPORTED` as well, which the map already follows.
+- **FR-83.** Every action sends the version the Dispatcher saw. A stale copy gets the message above and the list reloads after OK, so the Dispatcher sees the other change before trying again.
+- **FR-82, known simplification.** At Dispatcher login, `HelpRequestBanner` says "N help requests are waiting for an answer." with "Show them" (Incidents tab, All help requests, status Open) and a close button; rows of help requests still Open are highlighted while they stay Open. **The strict reading of FR-82** ("help requests created while no Dispatcher is logged in") would need the time the last Dispatcher logged out, which no table records; every request still Open at login is shown instead. The critical reminder after the configured time (default 15 minutes) is unchanged (row 13).
+- **Thin Swing classes and permissions (NFR-11).** The tabs call only the services in `DispatcherServices`, in the background (`UiKit`, `RecordAction`, NFR-03); the services check every rule and role. `CaseActions` only keeps buttons that would be refused from being offered.
+
+### Demo data
+The Vessel Operator screen (row 20) does not exist yet, so `docs/demo/dispatcher_alerts_demo.sql` adds three inactive demo operators and, for MV-9 Iris, MV-4 Dragon and MV-12 Lotus, incidents, help requests, chat messages and their alerts in the service's message format; `docs/demo/dispatcher_alerts_demo_undo.sql` removes them again (also the alerts and audit entries created while testing). The user runs them; the build does not.
+
+### Tests and screenshots
+- Service: `IncidentServiceAlertFollowUpTest` (alert follow-up, reminder, stale alert skipped, Assign to me, waiting count).
+- UI: `CaseFilterTest`, `IncidentTextTest`, `CaseActionsTest`, `AlertPanelTest`, `IncidentsTabTest`, `DispatcherDashboardTest`.
+- Screenshots in `docs/screenshots/`: `dispatcher-alerts.png`, `dispatcher-alerts-history.png`, `dispatcher-incidents.png`, `dispatcher-chat.png`, `dispatcher-help-notice.png`, `dispatcher-stale-copy.png`.
+
+### Not in this row
+- The Vessel Operator side of incidents, help requests and chat (row 20).

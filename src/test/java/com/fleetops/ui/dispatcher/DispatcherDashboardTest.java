@@ -18,6 +18,8 @@ import com.fleetops.domain.model.Voyage;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.service.admin.ReportService;
 import com.fleetops.service.alert.AlertService;
+import com.fleetops.service.alert.ChatService;
+import com.fleetops.service.alert.IncidentService;
 import com.fleetops.service.fleet.MapService;
 import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.fleet.PortService;
@@ -39,6 +41,8 @@ class DispatcherDashboardTest {
     private final SimulationService simulation = mock(SimulationService.class);
     private final MapService map = mock(MapService.class);
     private final ReportService reports = mock(ReportService.class);
+    private final IncidentService incidents = mock(IncidentService.class);
+    private final ChatService chat = mock(ChatService.class);
     private final Voyage held = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.NO_ROUTE);
 
     private MapSnapshot snapshot = MapSnapshot.empty();
@@ -50,7 +54,7 @@ class DispatcherDashboardTest {
         when(voyages.voyagesToRecheck()).thenReturn(List.of(held));
         when(voyages.recommendDiversion(anyInt())).thenReturn(new DiversionRecommendation(
                 DiversionRecommendation.Situation.NOTHING_REACHABLE, List.of(), 0, "Only hold."));
-        DispatcherServices services = new DispatcherServices(voyages, vessels, ports, alerts, simulation, map, reports,
+        DispatcherServices services = new DispatcherServices(voyages, vessels, ports, alerts, incidents, chat, simulation, map, reports,
                 new FleetEventPublisher());
         DispatcherDashboard[] screen = new DispatcherDashboard[1];
         SwingUtilities.invokeAndWait(() -> screen[0] = new DispatcherDashboard(services));
@@ -58,14 +62,16 @@ class DispatcherDashboardTest {
     }
 
     @Test
-    void theScreenHasTheDashboardVoyagesAndReportsTabs() throws Exception {
+    void theScreenHasTheDashboardVoyagesAlertsIncidentsAndReportsTabs() throws Exception {
         DispatcherDashboard screen = create();
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(3, screen.tabs().getTabCount());
+            assertEquals(5, screen.tabs().getTabCount());
             assertEquals(DispatcherDashboard.DASHBOARD, screen.tabs().getTitleAt(0));
             assertEquals(DispatcherDashboard.VOYAGES, screen.tabs().getTitleAt(1));
-            assertEquals(DispatcherDashboard.REPORTS, screen.tabs().getTitleAt(2));
+            assertEquals(DispatcherDashboard.ALERTS, screen.tabs().getTitleAt(2));
+            assertEquals(DispatcherDashboard.INCIDENTS, screen.tabs().getTitleAt(3));
+            assertEquals(DispatcherDashboard.REPORTS, screen.tabs().getTitleAt(4));
         });
     }
 
@@ -151,5 +157,15 @@ class DispatcherDashboardTest {
         SwingUtilities.invokeAndWait(() -> assertEquals(DispatcherDashboard.DASHBOARD,
                 screen.tabs().getTitleAt(screen.tabs().getSelectedIndex())));
         org.mockito.Mockito.verify(simulation, org.mockito.Mockito.timeout(5000)).start();
+    }
+
+    @Test
+    void respondToIncidentOpensTheIncidentsTab() throws Exception {
+        DispatcherDashboard screen = create();
+
+        SwingUtilities.invokeAndWait(screen::respondToIncident);
+
+        SwingUtilities.invokeAndWait(() -> assertEquals(DispatcherDashboard.INCIDENTS,
+                screen.tabs().getTitleAt(screen.tabs().getSelectedIndex())));
     }
 }

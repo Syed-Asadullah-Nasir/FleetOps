@@ -13,14 +13,14 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
 /**
- * The Dispatcher screen (FR-02, NFR-05): the tabs Dashboard, Voyages and Reports, as in the Dispatcher
- * mockups, and above them the banner that offers a recalculation of held or route-less voyages (FR-73). The
- * Alerts and Incidents tabs follow in row 19b. Each main task is at most three clicks away: the tab, the item,
+ * The Dispatcher screen (FR-02, NFR-05): the tabs Dashboard, Voyages, Alerts, Incidents and Reports, and above
+ * them the banner that offers a recalculation of held or route-less voyages (FR-73) and, at login, the notice of
+ * help requests waiting for an answer (FR-82). Each main task is at most three clicks away: the tab, the item,
  * the action.
  *
  * <p>The tabs only call the services in {@link DispatcherServices}; slow calls run in the background (NFR-03)
- * and errors are shown in plain words (NFR-06, NFR-28). The Dashboard and Voyages tabs share one live map,
- * which moves into the selected tab. The Reports tab is the Administrator's {@link ReportsTab}, because
+ * and errors are shown in plain words (NFR-06, NFR-28). The Dashboard, Voyages, Alerts and Incidents tabs
+ * share one live map, which moves into the selected tab. The Reports tab is the Administrator's {@link ReportsTab}, because
  * Dispatchers generate the same voyage reports (FR-61).
  */
 public class DispatcherDashboard extends JPanel {
@@ -30,13 +30,18 @@ public class DispatcherDashboard extends JPanel {
     /** The tab titles. */
     static final String DASHBOARD = "Dashboard";
     static final String VOYAGES = "Voyages";
+    static final String ALERTS = "Alerts";
+    static final String INCIDENTS = "Incidents";
     static final String REPORTS = "Reports";
 
     private final JTabbedPane tabs = new JTabbedPane();
     private final DashboardTab dashboard;
     private final VoyagePlannerPanel planner;
+    private final AlertPanel alertPanel;
+    private final IncidentsTab incidentsTab;
     private final ReportsTab reports;
     private final RecheckBanner recheck;
+    private final HelpRequestBanner helpBanner;
     private final transient MapHost host;
 
     /**
@@ -53,18 +58,29 @@ public class DispatcherDashboard extends JPanel {
         dashboard = new DashboardTab(services.alerts(), services.simulation(), host, services.events(),
                 this::openAlert, this::openVessel);
         planner = new VoyagePlannerPanel(services.voyages(), services.vessels(), services.ports(), host, services.events());
+        alertPanel = new AlertPanel(services.alerts(), services.vessels(), host, services.events());
+        incidentsTab = new IncidentsTab(services.incidents(), services.chat(), services.vessels(), host, services.events());
         reports = new ReportsTab(services.reports(), services.voyages());
         recheck = new RecheckBanner(services.voyages(), services.events(), this::showHeldAndBlocked, this::refreshFleet);
+        helpBanner = new HelpRequestBanner(services.incidents(), this::showWaitingHelpRequests);
 
         tabs.setFont(Theme.font(Font.PLAIN, 14));
         tabs.addTab(DASHBOARD, dashboard);
         tabs.addTab(VOYAGES, planner);
+        tabs.addTab(ALERTS, alertPanel);
+        tabs.addTab(INCIDENTS, incidentsTab);
         tabs.addTab(REPORTS, reports);
-        add(recheck, BorderLayout.NORTH);
+        JPanel banners = new JPanel();
+        banners.setLayout(new javax.swing.BoxLayout(banners, javax.swing.BoxLayout.Y_AXIS));
+        banners.setOpaque(false);
+        banners.add(helpBanner);
+        banners.add(recheck);
+        add(banners, BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
         tabs.addChangeListener(e -> notifyShown());
         notifyShown();
         recheck.reload();
+        helpBanner.reload();
     }
 
     private void notifyShown() {
@@ -103,6 +119,21 @@ public class DispatcherDashboard extends JPanel {
     public void controlClock() {
         showTab(DASHBOARD);
         dashboard.controlClock();
+    }
+
+    /**
+     * Opens the Incidents tab and puts the cursor in the response field of the selected incident or help request
+     * (FR-50). Replaces the Phase 1 {@code respondToIncident()} that worked on a fixed incident.
+     */
+    public void respondToIncident() {
+        showTab(INCIDENTS);
+        incidentsTab.focusResponse();
+    }
+
+    /** Opens the Incidents tab with the help requests that wait for an answer (FR-82). */
+    void showWaitingHelpRequests() {
+        showTab(INCIDENTS);
+        incidentsTab.showWaitingHelpRequests();
     }
 
     /**
@@ -145,6 +176,21 @@ public class DispatcherDashboard extends JPanel {
     }
 
     /** @return the shared map, for tests */
+    /** @return the Incidents tab, for tests */
+    IncidentsTab incidentsTab() {
+        return incidentsTab;
+    }
+
+    /** @return the help request notice, for tests */
+    HelpRequestBanner helpBanner() {
+        return helpBanner;
+    }
+
+    /** @return the Alerts tab, for tests */
+    AlertPanel alertPanel() {
+        return alertPanel;
+    }
+
     LiveMapPanel map() {
         return host.map();
     }
