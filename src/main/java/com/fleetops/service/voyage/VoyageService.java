@@ -735,7 +735,14 @@ public class VoyageService implements FleetEventListener {
     @Override
     public void onEvent(FleetEvent fleetEvent) {
         User user = auth.currentUser();
-        if (fleetEvent.getType() != FleetEventType.ZONE_CHANGED || user == null) {
+        if (user == null) {
+            return;
+        }
+        if (fleetEvent.getType() == FleetEventType.PORT_CHANGED && fleetEvent.getPayload() instanceof Port port) {
+            recalculateVoyagesOf(port, user);
+            return;
+        }
+        if (fleetEvent.getType() != FleetEventType.ZONE_CHANGED) {
             return;
         }
         for (Voyage candidate : voyages.findActive()) {
@@ -745,6 +752,30 @@ public class VoyageService implements FleetEventListener {
             try {
                 published(work.inTransaction(() ->
                         recalculate(loadVoyage(candidate.getVoyageId()), user, "Recalculated after a restricted area changed. ")));
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "Voyage " + candidate.getVoyageId() + " could not be recalculated", e);
+            }
+        }
+    }
+
+    /**
+     * A port was moved (approved extension "Edit ports"): the Planned, In Transit and Diverted voyages that end at it,
+     * or that start at it and have not left yet, get a route to or from the new position, as after a zone change
+     * (FR-30). Held and overridden voyages are left for the Dispatcher, as there. A voyage that cannot be saved is
+     * logged and skipped.
+     */
+    private void recalculateVoyagesOf(Port port, User user) {
+        for (Voyage candidate : voyages.findActive()) {
+            boolean ends = candidate.getDestination().getPortId() == port.getPortId();
+            boolean starts = candidate.getOrigin() != null && candidate.getOrigin().getPortId() == port.getPortId()
+                    && !started(candidate);
+            if (!(ends || starts) || !AUTO_RECALCULATED.contains(candidate.getStatus())
+                    || candidate.getRouteStatus() == RouteStatus.OVERRIDDEN) {
+                continue;
+            }
+            try {
+                published(work.inTransaction(() -> recalculate(loadVoyage(candidate.getVoyageId()), user,
+                        "Recalculated after the port " + port.getName() + " was moved. ")));
             } catch (RuntimeException e) {
                 LOGGER.log(Level.WARNING, "Voyage " + candidate.getVoyageId() + " could not be recalculated", e);
             }
