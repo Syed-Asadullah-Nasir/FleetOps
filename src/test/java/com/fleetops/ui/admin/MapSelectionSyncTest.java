@@ -186,4 +186,38 @@ class MapSelectionSyncTest {
             assertNear(before, centre());
         });
     }
+
+    @Test
+    void afterAChangeTheAreaIsFittedAgainWithItsSavedShape() throws Exception {
+        List<GeoPoint> moved = List.of(new GeoPoint(24.0, 58.0), new GeoPoint(24.0, 58.8), new GeoPoint(24.8, 58.8),
+                new GeoPoint(24.8, 58.0));
+        java.util.concurrent.atomic.AtomicReference<MapSnapshot> data = new java.util.concurrent.atomic.AtomicReference<>(
+                new MapSnapshot(WATER, List.of(), List.of(), List.of(), List.of(RED)));
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        RestrictedArea red = new RestrictedArea("Red Zone", "closed", RiskLevel.HIGH, null, SQUARE);
+        red.setAreaId(4);
+        when(areas.listAreas()).thenReturn(List.of(red));
+        LiveMapPanel[] own = new LiveMapPanel[1];
+        AreasTab[] tab = new AreasTab[1];
+        SwingUtilities.invokeAndWait(() -> {
+            own[0] = new LiveMapPanel(data::get, null);
+            own[0].setSize(900, 600);
+            tab[0] = new AreasTab(areas, new MapHost(own[0]));
+            tab[0].shown();
+            own[0].refresh();
+        });
+        Ui.waitFor(() -> own[0].getSnapshot().zones().size() == 1 && tab[0].table().getRowCount() == 1);
+        SwingUtilities.invokeAndWait(() -> tab[0].table().setRowSelectionInterval(0, 0));
+        SwingUtilities.invokeAndWait(() -> assertNear(new GeoPoint(26.4, 56.4), own[0].toGeoPoint(new Point(450, 300))));
+
+        // The area was saved with another shape (for example merged): the map loads it and fits it again.
+        data.set(new MapSnapshot(WATER, List.of(), List.of(), List.of(),
+                List.of(new ZoneShape(4, "Red Zone", "closed", RiskLevel.HIGH, moved))));
+        SwingUtilities.invokeAndWait(() -> tab[0].afterChangeForTest());
+
+        Ui.waitFor(() -> {
+            GeoPoint centre = own[0].toGeoPoint(new Point(450, 300));
+            return Math.abs(centre.lat() - 24.4) < 0.05 && Math.abs(centre.lng() - 58.4) < 0.05;
+        });
+    }
 }

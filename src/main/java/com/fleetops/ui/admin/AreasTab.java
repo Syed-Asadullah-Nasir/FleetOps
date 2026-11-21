@@ -593,8 +593,28 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         host.map().setMode(MapMode.VIEW);
         host.map().setTitle(MAP_TITLE);
         detailsTitle.setText("Area details");
+        // The map and the list load again in the background; once the map has the saved shape, it is fitted again
+        // (otherwise it would be fitted to the shape from before the change, for example after a merge).
+        refitAfterLoad = true;
         host.map().refresh();
         reload();
+    }
+
+    /** Set after a change, until the map has loaded the saved shapes. */
+    private boolean refitAfterLoad;
+
+    /** The map shows a new snapshot: after a change, the selected area is fitted again with its saved shape. */
+    @Override
+    public void snapshotLoaded(com.fleetops.service.fleet.MapSnapshot snapshot) {
+        if (refitAfterLoad) {
+            refitAfterLoad = false;
+            showOnMap(selectedArea());
+        }
+    }
+
+    /** Ends a change as after a save, for tests. */
+    void afterChangeForTest() {
+        afterChange();
     }
 
     /** @return why the drawn shape cannot be saved, or a blank text, for tests */
