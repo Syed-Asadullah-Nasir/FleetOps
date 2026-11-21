@@ -88,6 +88,7 @@ class VoyageListPanelTest {
             assertEquals("Cancelled (1)", panel.statusLabel(Status.CANCELLED));
             assertEquals("Planned (0)", panel.statusLabel(Status.PLANNED));
             assertEquals(11, panel.filter().getItemCount(), "every status entry");
+            assertEquals(11, panel.filter().getMaximumRowCount(), "all entries are shown without scrolling");
             panel.filter().setSelectedItem(Status.HELD);
             panel.searchField().setText("x");
         });
@@ -206,21 +207,23 @@ class VoyageListPanelTest {
 
     @Test
     void whenLoadsOverlapOnlyTheNewestIsShown() throws Exception {
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
         when(voyages.listVoyages()).thenAnswer(call -> {
             if (calls.incrementAndGet() == 1) {
-                Thread.sleep(400);
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
                 return List.of(underWay, held, cancelled);
             }
             return List.of(held);
         });
 
-        SwingUtilities.invokeAndWait(() -> {
-            panel.reload();
-            panel.reload();
-        });
-        Ui.waitFor(() -> calls.get() == 2);
-        Thread.sleep(1200);
+        // The first load is inside the service before the second one starts, so it is the older one.
+        SwingUtilities.invokeAndWait(panel::reload);
+        Ui.waitFor(() -> calls.get() == 1);
+        SwingUtilities.invokeAndWait(panel::reload);
+        Ui.waitFor(() -> calls.get() == 2 && panel.table().getRowCount() == 1);
+        release.countDown();
+        Thread.sleep(500);
 
         SwingUtilities.invokeAndWait(() -> assertEquals(1, panel.table().getRowCount(), "the older, slower load is ignored"));
     }

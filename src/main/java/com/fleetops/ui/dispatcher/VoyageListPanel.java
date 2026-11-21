@@ -150,6 +150,8 @@ public class VoyageListPanel extends JPanel {
         });
 
         statusBox.setRenderer(new StatusEntryRenderer());
+        // All eleven entries at once, without a scroll bar.
+        statusBox.setMaximumRowCount(Status.values().length);
         statusBox.setToolTipText("Show the voyages with this status; the number is how many there are");
         vesselBox.setRenderer(new VesselRenderer());
         vesselBox.setToolTipText("Show the voyages of one vessel");
