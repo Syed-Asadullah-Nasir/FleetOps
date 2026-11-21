@@ -106,17 +106,21 @@ public class DispatcherDashboard extends JPanel {
     }
 
     /**
-     * Opens an alert where it can be handled: an alert about a voyage opens the voyage in the planner, an
-     * alert about a vessel opens the vessel's voyage.
+     * Opens an alert where it can be handled: the Voyages tab with the alert's voyage selected, or the vessel's
+     * active voyage for an alert about a vessel. The alert's vessel is always selected on the map and the map
+     * centres on it, also when the voyage has no route or the vessel has no voyage at all.
      *
      * @param alert the alert
      */
     void openAlert(Alert alert) {
+        showTab(VOYAGES);
         if (alert.getVoyage() != null) {
-            showTab(VOYAGES);
             planner.openVoyage(alert.getVoyage().getVoyageId());
         } else if (alert.getVessel() != null) {
-            openVessel(alert.getVessel().getVesselId());
+            planner.openVessel(alert.getVessel().getVesselId());
+        }
+        if (alert.getVessel() != null) {
+            host.map().selectVessel(alert.getVessel().getVesselId(), true);
         }
     }
 
@@ -138,6 +142,11 @@ public class DispatcherDashboard extends JPanel {
     /** @return the tabs, for tests */
     JTabbedPane tabs() {
         return tabs;
+    }
+
+    /** @return the shared map, for tests */
+    LiveMapPanel map() {
+        return host.map();
     }
 
     /** @return the recalculation banner, for tests */
