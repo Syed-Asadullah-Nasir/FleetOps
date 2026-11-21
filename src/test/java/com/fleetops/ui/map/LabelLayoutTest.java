@@ -167,4 +167,38 @@ class LabelLayoutTest {
 
         assertEquals(inside, placed.get(0).box());
     }
+
+    // --- declutter of port names when zoomed out ------------------------------------------------------
+
+    @Test
+    void portNamesAreDeclutteredFromAHundredMileScaleBarOn() {
+        assertFalse(LabelLayout.declutterPortNames(50));
+        assertTrue(LabelLayout.declutterPortNames(LabelLayout.PORT_DECLUTTER_BAR_NM));
+        assertTrue(LabelLayout.declutterPortNames(200));
+    }
+
+    @Test
+    void whenDeclutteredAPortNameThatWouldCollideIsLeftOut() {
+        Box wish = new Box(100, 100, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeIfFree(List.of(port("A", wish),
+                port("B", new Box(110, 104, 60, 12)), port("C", new Box(300, 100, 60, 12))), List.of(),
+                new Box(0, 0, 800, 600));
+
+        assertEquals(List.of("A", "C"), placed.stream().map(Candidate::key).toList(), "B would cover A");
+        assertEquals(wish, placed.get(0).box());
+    }
+
+    @Test
+    void whenDeclutteredANameStillMovesToAFreeAlternativeAndAvoidsObstaclesAndTheEdge() {
+        Box blocked = new Box(100, 100, 60, 12);
+        Box free = new Box(100, 130, 60, 12);
+
+        List<Candidate<String>> placed = LabelLayout.placeIfFree(List.of(port("Doha", blocked, free),
+                port("Edge", new Box(790, 10, 60, 12)), port("Hidden", new Box(400, 400, 60, 12))),
+                List.of(new Box(95, 95, 80, 25), new Box(390, 390, 100, 40)), new Box(0, 0, 800, 600));
+
+        assertEquals(1, placed.size(), "the name past the edge and the one under an obstacle are left out");
+        assertEquals(free, placed.get(0).box());
+    }
 }
