@@ -98,4 +98,31 @@ class AreasTabTest {
         assertFalse(tab.isWarningShown());
         verify(areas, never()).setActive(anyInt(), eq(false), eq(true));
     }
+
+    @Test
+    void anInvalidShapeShowsTheReasonAndCannotBeSavedUntilItIsFixed() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        when(areas.listAreas()).thenReturn(List.of());
+        open(areas);
+        List<GeoPoint> bowTie = List.of(new GeoPoint(25, 55), new GeoPoint(26, 56), new GeoPoint(25, 56), new GeoPoint(26, 55));
+
+        SwingUtilities.invokeAndWait(() -> {
+            tab.drawRestrictedArea();
+            host.map().setDraftPolygon(bowTie, true);
+            tab.polygonChanged(bowTie);
+            assertFalse(tab.canSave());
+            assertFalse(tab.shapeProblemText().isBlank(), "the reason is shown");
+            host.map().setDraftPolygon(SQUARE, true);
+            tab.polygonChanged(SQUARE);
+            assertTrue(tab.canSave());
+            assertTrue(tab.shapeProblemText().isBlank());
+        });
+    }
+
+    @Test
+    void theHintExplainsTheMouseAndTheOverlapRule() {
+        assertTrue(AreasTab.SHAPE_HINT.contains("drag a corner"));
+        assertTrue(AreasTab.SHAPE_HINT.contains("merge"));
+        assertFalse(AreasTab.SHAPE_HINT.contains("overlapping areas are allowed"));
+    }
 }

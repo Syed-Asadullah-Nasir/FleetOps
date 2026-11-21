@@ -85,6 +85,9 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private final JComboBox<RiskLevel> riskBox = new JComboBox<>(RiskLevel.values());
     private final JTextField descriptionField = new JTextField();
     private final JLabel cornersLabel = new JLabel("0");
+    /** Why the drawn shape cannot be saved, in the warning colour; empty while it can. */
+    private final WrappedLabel shapeProblem = new WrappedLabel(" ", LEFT_WIDTH - 40);
+    private String shapeProblemPlain = "";
     private final JButton saveButton = UiKit.primary("Save Area");
     private final JButton cancelButton = UiKit.secondary("Cancel");
 
@@ -167,9 +170,9 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
                 .add("Risk level", riskBox)
                 .add("Description", descriptionField)
                 .add("Corners", cornersLabel);
-        form.wide(UiKit.hint("Click the map to add a corner. Double-click to close the shape. Backspace removes "
-                + "the last corner, Escape clears the drawing. Parts outside the navigable water are ignored and "
-                + "overlapping areas are allowed.", LEFT_WIDTH - 40));
+        shapeProblem.setForeground(Theme.ERROR);
+        form.wide(shapeProblem);
+        form.wide(UiKit.hint(SHAPE_HINT, LEFT_WIDTH - 40));
 
         JPanel save = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         save.setOpaque(false);
@@ -300,6 +303,21 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         cornersLabel.setText("0");
     }
 
+    /** How the shape is drawn and edited with the mouse, and the overlap rule (approved extensions). */
+    static final String SHAPE_HINT = "Click the map to add a corner. Double-click to close the shape. On a closed shape: "
+            + "drag a corner to move it, drag the small square in the middle of an edge to add a corner, drag inside "
+            + "to move the whole area, right-click a corner to delete it. Backspace removes the last corner, Escape "
+            + "clears the drawing. Parts outside the navigable water are ignored. An area may not overlap another "
+            + "active area: you are offered to merge them into one.";
+
+    /** Shows why the drawn shape cannot be saved and enables Save only for a valid shape. */
+    private void showShapeState() {
+        String problem = drawing ? host.map().draftProblem() : null;
+        shapeProblemPlain = problem == null ? "" : problem;
+        shapeProblem.setPlainText(problem == null ? " " : problem);
+        saveButton.setEnabled(drawing && problem == null);
+    }
+
     private void updateButtons() {
         RestrictedArea area = selectedArea();
         boolean selected = area != null && !drawing;
@@ -312,6 +330,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
             c.setEnabled(drawing);
         }
         saveButton.setText(editing == null ? "Save Area" : "Save Changes");
+        showShapeState();
     }
 
     /** Starts drawing a new area on the map (FR-17). */
@@ -365,6 +384,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     public void polygonChanged(List<GeoPoint> corners) {
         if (drawing) {
             cornersLabel.setText(corners.size() + (corners.isEmpty() ? "" : " (drawn on the map)"));
+            showShapeState();
         }
     }
 
@@ -372,6 +392,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     public void polygonClosed(List<GeoPoint> corners) {
         if (drawing) {
             cornersLabel.setText(corners.size() + " (closed)");
+            showShapeState();
         }
     }
 
@@ -482,6 +503,16 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         detailsTitle.setText("Area details");
         host.map().refresh();
         reload();
+    }
+
+    /** @return why the drawn shape cannot be saved, or a blank text, for tests */
+    String shapeProblemText() {
+        return shapeProblemPlain;
+    }
+
+    /** @return whether Save is enabled, for tests */
+    boolean canSave() {
+        return saveButton.isEnabled();
     }
 
     /** @return the table of areas, for tests */
