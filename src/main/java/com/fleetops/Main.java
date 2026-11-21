@@ -13,6 +13,8 @@ import com.fleetops.ui.frame.LoginFrame;
 import com.fleetops.ui.frame.MainFrame;
 import com.fleetops.ui.frame.RoleViews;
 import com.fleetops.ui.frame.StartupWindow;
+import com.fleetops.ui.operator.OperatorConsole;
+import com.fleetops.ui.operator.OperatorServices;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -121,16 +123,20 @@ public final class Main {
 
     /**
      * The screens of the roles: the Administrator screen for Administrators, the Dispatcher screen for
-     * Dispatchers, the welcome page for Vessel Operators until their screen comes (row 20). The screens get
-     * services, never the context itself.
+     * Dispatchers, the Vessel Operator console for Vessel Operators (row 20). The screens get services, never
+     * the context itself.
      */
     static RoleViews roleViews(AppContext app) {
-        RoleViews placeholders = RoleViews.placeholders();
         return (role, user) -> switch (role) {
             case ADMINISTRATOR -> new AdminPanel(adminServices(app));
             case DISPATCHER -> new DispatcherDashboard(dispatcherServices(app));
-            default -> placeholders.create(role, user);
+            case VESSEL_OPERATOR -> new OperatorConsole(operatorServices(app), user);
         };
+    }
+
+    /** Hands the Vessel Operator screen the services it uses. */
+    static OperatorServices operatorServices(AppContext app) {
+        return new OperatorServices(app.vessels(), app.voyages(), app.incidents(), app.chat(), app.map(), app.events());
     }
 
     /** Hands the Administrator screen the services it uses. */

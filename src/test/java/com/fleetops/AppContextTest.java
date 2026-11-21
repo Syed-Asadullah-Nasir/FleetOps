@@ -183,6 +183,30 @@ class AppContextTest {
     }
 
     @Test
+    void theOperatorScreenGetsTheServicesOfTheContext() {
+        com.fleetops.ui.operator.OperatorServices services = Main.operatorServices(context);
+
+        assertSame(context.vessels(), services.vessels());
+        assertSame(context.voyages(), services.voyages());
+        assertSame(context.incidents(), services.incidents());
+        assertSame(context.chat(), services.chat());
+        assertSame(context.map(), services.map());
+        assertSame(context.events(), services.events());
+    }
+
+    @Test
+    void aVesselOperatorGetsTheOperatorConsoleNotTheWelcomePage() throws Exception {
+        new HibernateUserRepository(db.sessionFactory())
+                .save(new User("omar", hasher.hash("omar-pw"), "Omar Operator", Role.VESSEL_OPERATOR));
+        User operator = context.auth().login("omar", "omar-pw");
+        javax.swing.JComponent[] screen = new javax.swing.JComponent[1];
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> screen[0] = Main.roleViews(context).create(Role.VESSEL_OPERATOR, operator));
+
+        assertTrue(screen[0] instanceof com.fleetops.ui.operator.OperatorConsole);
+    }
+
+    @Test
     void theDispatcherScreenGetsTheServicesOfTheContext() {
         com.fleetops.ui.dispatcher.DispatcherServices services = Main.dispatcherServices(context);
 

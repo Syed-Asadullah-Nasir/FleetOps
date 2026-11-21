@@ -1140,10 +1140,30 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 
 ## OperatorConsole
 
-- `-assignedVessel: Vessel`
-- `+reportIncident(): void`
-- `+requestAssistance(): void`
-- `+updateProgress(): void`
+`ui.operator`, row 20b. The Vessel Operator screen, laid out as the mockup: the assigned vessel (`StatusPanel`) and the map on the left (shows only the own vessel, FR-60), the progress form and the incident form on top right, "My reports" and the chat below. An account without a usable vessel sees only an explanation and no action (FR-85). It reloads on events (also those the change poller announces for other windows). The Phase 1 methods `reportIncident()`, `requestAssistance()` and `updateProgress()` are realised by `IncidentForm`, `AssistanceForm` and `ProgressPanel`, which the console contains; the console keeps the vessel as `-vessel`.
+
+- `+OperatorConsole(services: OperatorServices, user: User)`
+- `-vessel: Vessel` (was `-assignedVessel`), `-voyage: Voyage`
+- `+reload(): void` (loads the vessel and the active voyage in the background)
+- `~onSnapshot(snapshot: MapSnapshot): void`, `~onPointPicked(point: GeoPoint): void`, `~openAssistance(): void`
+
+### Operator screen classes (row 20b, all in `ui.operator`)
+
+| Class | Purpose |
+|---|---|
+| `OperatorServices` (record) | The services the screen uses: `vessels`, `voyages`, `incidents`, `chat`, `map`, `events`. `Main.operatorServices(context)` fills it. |
+| `OperatorState` (record) | Pure. `of(vessel)` gives `READY`, `NOT_LINKED` or `RETIRED` with the explanation of FR-85. |
+| `OperatorStatus` (record) | Pure. `of(vessel, voyage, mark)` builds the texts of the status card with the Dispatcher's docked wording (`DispatcherText`, `MapFormat`). |
+| `OperatorText` | Pure. `reportId` (INC-n, HELP-n), `type`, `status`, `response`, `incidentChoice`, `incidentSent`, `requestSent`, `progressSent`, `submitted`. |
+| `ProgressRequest` (record) | Pure. `parse(position, speedText, fuelText, choice)` reads the progress form; nested enum `StatusChoice` = Keep as it is, In transit, Held. |
+| `ReportDrafts` | Pure. `incident(type, severity, description)` and `request(type, linkedIncident)`: the drafts `IncidentService` reads. |
+| `AssistanceFlow` | No Swing. `submit(incidents, chat, type, linked, note)`: saves the help request, then sends the note as the first chat message linked to it (the table has no description column). |
+| `StatusPanel` | The "Assigned vessel" card. |
+| `ProgressPanel` | "Update voyage progress" (FR-58): position (current or clicked on the map), speed, fuel, voyage status; asks to confirm an implausible jump (FR-80). |
+| `IncidentForm` | "Report incident" (FR-45) with the "Request assistance" button. |
+| `AssistanceForm`, `AssistanceDialog` | "Request assistance" (FR-46): kind of help, optional unresolved incident of the vessel, optional note; the dialog is its modal window. |
+| `MyReportsPanel` | "My reports" (FR-51): own incidents and help requests, newest first, status and the Dispatcher's response; `merge` is pure. |
+| `OperatorChatPanel` | "Messages with the Dispatcher" (FR-48): the own vessel's chat, by selected report or as a whole. |
 
 ## OverlayState
 
@@ -1828,6 +1848,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+exitAndHold(voyageId: int, overrideReason: String): Voyage` (exit leg alone, route status stays No route; reason needed if the fuel cannot cover it; since PR #23 a voyage not started yet and planned from the current position is started for the exit leg only, one planned from a port is refused)
 - `+overrideRoute(voyageId: int, reason: String): void`
 - `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel` (the operator's own vessel; status In Transit, Held or null)
+- `+myActiveVoyage(): Optional<Voyage>` (row 20b; Vessel Operator only: the active voyage of the own vessel, for the status card; an unlinked or retired vessel gives the FR-85 message)
 - `+completeArrival(voyageId: int): Voyage` (for the clock; needs only a login)
 - `+holdOutOfFuel(voyageId: int): Voyage` (for the clock; needs only a login)
 - `+holdAtSafePoint(voyageId: int): Voyage` (for the clock at the end of an exit-and-hold leg; needs only a login)
@@ -1896,7 +1917,14 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - NoRoutePanel -> DiversionRecommendation «shows»
 - DashboardTab, VoyagePlannerPanel, VoyageListPanel, VoyageDetailPanel, NoRoutePanel, RecheckBanner -> DispatcherText «use»
 - RoleViews -> DispatcherDashboard «Main.roleViews»
-- OperatorConsole -> ChatPanel
+- OperatorConsole -> OperatorChatPanel «create» (replaces the Phase 1 `ChatPanel` arrow: `ChatPanel` is built for the Dispatcher's records)
+- OperatorConsole -> StatusPanel, ProgressPanel, IncidentForm, MyReportsPanel, OperatorChatPanel «create»
+- IncidentForm -> AssistanceDialog «Request assistance»; AssistanceDialog -> AssistanceForm «create»
+- AssistanceForm -> AssistanceFlow «use»; AssistanceFlow -> IncidentService, ChatService
+- ProgressPanel -> VoyageService, ProgressRequest «use»; IncidentForm -> IncidentService, ReportDrafts «use»
+- MyReportsPanel -> IncidentService, CaseRow «reuse from ui.dispatcher»; OperatorChatPanel -> ChatService, ChatThread, IncidentText «reuse from ui.dispatcher»
+- StatusPanel -> OperatorStatus «shows»; OperatorStatus -> DispatcherText, MapFormat «use»; OperatorConsole -> OperatorState, OperatorStatus, OperatorText «use»
+- OperatorServices -> VesselService, VoyageService, IncidentService, ChatService, MapService, FleetEventPublisher
 - LoginFrame -> AuthService
 - AdminPanel -> AdminServices
 - AdminPanel -> MapHost «create»
@@ -2180,7 +2208,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MainFrame -> RoleViews
 - RoleViews -> AdminPanel «Main.roleViews»
 - RoleViews -> DispatcherDashboard «from row 19»
-- RoleViews -> OperatorConsole «from row 20»
+- RoleViews -> OperatorConsole «Main.roleViews, row 20b»
 - FirstAdministratorDialog -> AdminBootstrap
 - AdminBootstrap -> UserRepository
 - AdminBootstrap -> PasswordHasher «use»

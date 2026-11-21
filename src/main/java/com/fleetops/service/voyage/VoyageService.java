@@ -862,6 +862,23 @@ public class VoyageService implements FleetEventListener {
     }
 
     /**
+     * Returns the active voyage of the Vessel Operator's own vessel (FR-51, FR-60), so the operator can see the
+     * destination, the voyage status and the estimated arrival. A vessel has at most one active voyage (FR-24);
+     * a Completed or Cancelled voyage is not active.
+     *
+     * @return the voyage, or empty if the vessel has none
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Vessel Operator
+     * @throws ValidationException if the account is not linked to a vessel or the vessel is retired (FR-85)
+     */
+    public Optional<Voyage> myActiveVoyage() {
+        User operator = AccessControl.requireRole(auth.currentUser(), Role.VESSEL_OPERATOR);
+        Vessel vessel = operatorsVessel(operator);
+        return voyages.findByVessel(vessel.getVesselId()).stream()
+                .filter(v -> v.getStatus() != VoyageStatus.COMPLETED && v.getStatus() != VoyageStatus.CANCELLED)
+                .findFirst();
+    }
+
+    /**
      * Completes a voyage whose vessel has reached its destination port, for the simulated clock (FR-59).
      * The voyage becomes Completed and the vessel Idle (unless it is under assistance).
      *

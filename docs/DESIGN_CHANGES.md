@@ -1482,3 +1482,62 @@ New classes: `ChangeSource` (`domain.enums`), `ChangeStamp`, `ChangeStampReposit
 
 ### Not in this row
 - The Vessel Operator screen (row 20b).
+
+---
+
+## Row 20b: Vessel Operator console (`feature/ui-operator-console`)
+
+The second half of row 20 (see "Row 20a"): the Vessel Operator screen, on top of the change poller. Row 20 is ticked in the plan with this branch; the plan's branch cell says `feature/ui-operator-console` (it said `feature/ui-operator`).
+
+### SRS check (before building)
+- **FR-45:** "The Vessel Operator shall be able to report an incident for the assigned vessel by choosing a type and severity and entering a description. The system shall add the vessel's position and the time automatically."
+- **FR-46:** "The Vessel Operator shall be able to send a help request for the assigned vessel, optionally linked to an incident." **The SRS names no description for a help request, and the table `assistance_requests` has none** (only `assistance_type`, `status`, `response_text`, `assigned_to`, ...). Decision (approved by the user): the form has the kind of help, the optional incident and an **optional note, sent as the first chat message linked to the request** (FR-48 allows messages "in the context of an incident or help request"). No table change.
+- **FR-48:** messages are stored with sender and time; "an operator shall only see messages for the assigned vessel": `ChatService` already refuses another vessel's chat. **The Dispatcher's chat shows the note when the request is selected:** `ChatThread.select` picks the messages whose `assistanceRequest` is the selected row; tested in `ReportDraftsAndAssistanceFlowTest.theDispatchersChatShowsTheNoteWhenTheRequestIsSelected` and end to end in `OperatorFlowIntegrationTest`.
+- **FR-51:** "view their own reports, current status and the Dispatcher's responses". "Own reports" are the incidents and help requests of FR-45 and FR-46 (row 14 decided that generated reports are not for operators), served by `IncidentService.myIncidents` and `myRequests`.
+- **FR-58, FR-71, FR-80:** the form sends position, speed, remaining fuel and voyage status through `VoyageService.updateProgress`; ranges, the water check, "no active voyage" and the confirmation of an implausible jump stay in the service.
+- **FR-60:** "only the assigned vessel and its voyage on the map": `MapService.snapshot` filters by role; the console adds nothing.
+- **FR-85:** an account without a vessel, or with a retired one, logs in, sees an explanation and is offered no action.
+- **NFR-02 and FR-43:** the screen reloads on events, so what a Dispatcher window does (answers, a clock step moving the vessel) appears within about a second through the 20a poller; what the operator does appears in the Dispatcher window the same way.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**; `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Use case rename (diagram not edited here)
+The use case "View own reports and dispatcher responses" of `docs/diagrams/FleetOps_UseCase.drawio` is renamed **"View own incidents, help requests and responses"**, so it is not mistaken for the generated reports of FR-61 (which Operators do not get). The user updates the `.drawio` label in the final document pass; the diagram file is not touched in this row.
+
+### Changed signatures and new members (catalog updated in this row)
+
+| Class | Before | Now |
+|---|---|---|
+| `VoyageService` | `updateProgress` for the operator's own vessel; no way to read the own voyage | adds `myActiveVoyage(): Optional<Voyage>` (Vessel Operator only, own vessel only; FR-85 message for an unlinked or retired vessel) |
+| `OperatorConsole` | Phase 1: `-assignedVessel`, `reportIncident()`, `requestAssistance()`, `updateProgress()` | `OperatorConsole(OperatorServices, User)`, `-vessel`, `-voyage`, `reload()`; the three actions are realised by `IncidentForm`, `AssistanceForm`, `ProgressPanel`, which the console contains |
+| `Main.roleViews` | the welcome page for Vessel Operators | `new OperatorConsole(operatorServices(app), user)`; `Main.operatorServices(app)` is new |
+| `MainFrame -> OperatorConsole`, `RoleViews -> OperatorConsole` | drawn | realised through `Main.roleViews` |
+| `OperatorConsole -> ChatPanel` | drawn | `OperatorConsole -> OperatorChatPanel`: the Dispatcher's `ChatPanel` is built for a selected `CaseRow` and has no general chat, which the operator needs |
+
+### New classes
+All in `ui.operator`, listed in the catalog: `OperatorServices`, `OperatorState`, `OperatorStatus`, `OperatorText`, `ProgressRequest`, `ReportDrafts`, `AssistanceFlow`, `StatusPanel`, `ProgressPanel`, `IncidentForm`, `AssistanceForm`, `AssistanceDialog`, `MyReportsPanel`, `OperatorChatPanel`, `OperatorConsole`. Reused from the Dispatcher screen (public): `CaseRow`, `ChatThread`, `Choice`, `IncidentText`, `DispatcherText`, `MapFormat`, so the wording of statuses, the docked sentences and the marker colours is the same on both sides.
+
+### Behaviour decisions
+- **Layout.** One screen as in the mockup (the mockup's tab strip is decoration): status card and map left; progress form and incident form top right; "My reports" and the chat below, in a split pane the operator can drag. The Request assistance form is a dialog (the mockup has only the button). After a first look at the screenshots: the reports and the chat start with half of the space each (the operator can drag the divider), speed and heading share one row of the status card, and the map's vessel card starts as its small chip because the status card already says the same (the operator can open it). Chat lines name a report as the list does (INC-3, HELP-1).
+- **Status card (FR-51, FR-55).** Position, speed, heading, location ("At sea", "At port ...", inside a restricted area in amber), destination, voyage status as the Dispatcher sees it ("At destination - Muscat", "At port · waiting for a route", "Held · no route" in red), ETA, marker colour, fuel with a bar, and the blue docked sentence. It re-reads the vessel and voyage on `VESSEL_MOVED`, `VOYAGE_CHANGED`, `ALERT_RAISED`, `INCIDENT_REPORTED`, `ZONE_CHANGED` and `PORT_CHANGED`, and follows the map's snapshot for the marker.
+- **Progress form (FR-58).** The position is never typed (CLAUDE.md): "Use current position", or "Pick on map" and a click on the map (the map goes into pick mode, the title says so, a click ends it). Speed and fuel start with the vessel's values and are not overwritten by a reload while the operator is typing. The voyage status offers Keep as it is, In transit and Held (what the service accepts). A jump the vessel could hardly have made (FR-80) is put to the operator with the service's own sentence and sent again confirmed. A vessel without an active voyage gets the service's message.
+- **Incident form (FR-45).** The first entry of each choice only asks to choose, so nothing is chosen silently; the service says what is missing. Types MECHANICAL, MEDICAL, COLLISION_RISK, SECURITY, OTHER; severities LOW, MEDIUM, HIGH, CRITICAL (the schema's, not the alert scale). The vessel, position, time and voyage come from the account.
+- **Help request (FR-46, FR-48).** Kinds TOWING, MEDICAL, FUEL_SUPPLY, ESCORT, OTHER. Only incidents that are not resolved can be linked. The request is saved with its alert in one transaction (row 12, NFR-07); the note is a second step. If the note is longer than a chat message, nothing is sent; if only the note fails, the operator is told the request was sent and to write the note in the chat.
+- **My reports (FR-51).** Incidents and help requests of the own vessel in one list, newest first: number (INC-14, HELP-6), type, severity, submitted, status (coloured), and the Dispatcher's response ("Waiting for the Dispatcher" while Open and unanswered). It loads only when the operator has a usable vessel, so an unlinked account never gets an error dialog (FR-85), and reloads on `INCIDENT_REPORTED` events.
+- **Chat (FR-48).** With a report selected it shows that report's messages (a help request's note first) and a new message is linked to it; with "Show all messages", or nothing selected, the vessel's whole history and a general message. Dispatcher messages have a light blue background. It reloads on `CHAT_MESSAGE` events, also those the poller announces for other windows.
+- **FR-85.** Not linked: "No vessel assigned" and the explanation; retired: "Your vessel is retired" and the explanation. Every form is disabled, the chat is closed and nothing is loaded. The screen checks again on every event; linking a vessel changes the vessel table, which the poller reports, so the screen shows the dashboard without a new login.
+- **Thin Swing classes and permissions (NFR-11).** The panels call only the services in `OperatorServices`, in the background (`Background`, `UiKit.run`, NFR-03); errors go through `ErrorDialogs` (NFR-06, NFR-28). An operator can read and change only the vessel linked to the account because the services decide that, not the screen: `vesselOfOperator`, `myActiveVoyage`, `myIncidents`, `myRequests`, `reportIncident`, `requestAssistance`, `ChatService.send` and `history`, `updateProgress`, and the role filter of `MapService`.
+
+### Tests
+- Service: `VoyageServiceMyVoyageTest`.
+- UI, pure: `OperatorStateTest`, `OperatorStatusTest`, `OperatorTextTest`, `ProgressRequestTest`, `ReportDraftsAndAssistanceFlowTest`.
+- UI, panels: `StatusPanelTest`, `ProgressPanelTest`, `IncidentFormTest`, `AssistanceFormTest`, `MyReportsPanelTest`, `OperatorChatPanelTest`, `OperatorConsoleTest`; `AppContextTest` (the services and the operator view).
+- End to end on the real services and H2: `OperatorFlowIntegrationTest` (see below).
+
+### Screenshots
+`docs/screenshots/operator-dashboard.png`, `operator-incident-form.png`, `operator-request-form.png`, `operator-reports-response.png`, `operator-chat.png`, `operator-no-vessel.png`.
+
+### Not in this row
+- Reminders and escalation, the clock and simulation controls stay with the Dispatcher; the operator has none of them.
+- Test coverage gaps and the edge-case suite are row 21.
