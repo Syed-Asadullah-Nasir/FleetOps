@@ -62,15 +62,16 @@ class DispatcherDashboardTest {
     }
 
     @Test
-    void theScreenHasTheDashboardVoyagesAlertsAndReportsTabs() throws Exception {
+    void theScreenHasTheDashboardVoyagesAlertsIncidentsAndReportsTabs() throws Exception {
         DispatcherDashboard screen = create();
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals(4, screen.tabs().getTabCount());
+            assertEquals(5, screen.tabs().getTabCount());
             assertEquals(DispatcherDashboard.DASHBOARD, screen.tabs().getTitleAt(0));
             assertEquals(DispatcherDashboard.VOYAGES, screen.tabs().getTitleAt(1));
             assertEquals(DispatcherDashboard.ALERTS, screen.tabs().getTitleAt(2));
-            assertEquals(DispatcherDashboard.REPORTS, screen.tabs().getTitleAt(3));
+            assertEquals(DispatcherDashboard.INCIDENTS, screen.tabs().getTitleAt(3));
+            assertEquals(DispatcherDashboard.REPORTS, screen.tabs().getTitleAt(4));
         });
     }
 
@@ -156,5 +157,15 @@ class DispatcherDashboardTest {
         SwingUtilities.invokeAndWait(() -> assertEquals(DispatcherDashboard.DASHBOARD,
                 screen.tabs().getTitleAt(screen.tabs().getSelectedIndex())));
         org.mockito.Mockito.verify(simulation, org.mockito.Mockito.timeout(5000)).start();
+    }
+
+    @Test
+    void respondToIncidentOpensTheIncidentsTab() throws Exception {
+        DispatcherDashboard screen = create();
+
+        SwingUtilities.invokeAndWait(screen::respondToIncident);
+
+        SwingUtilities.invokeAndWait(() -> assertEquals(DispatcherDashboard.INCIDENTS,
+                screen.tabs().getTitleAt(screen.tabs().getSelectedIndex())));
     }
 }
