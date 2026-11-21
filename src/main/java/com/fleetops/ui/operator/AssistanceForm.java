@@ -19,8 +19,10 @@ import java.util.Objects;
 import java.util.Vector;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -30,21 +32,26 @@ import javax.swing.JTextArea;
  * and a note for the Dispatcher (optional). The help request has no description column, so the note is sent as
  * the first chat message linked to the request (FR-48, see {@link AssistanceFlow}); the Dispatcher reads it in the
  * chat when the request is selected. The kinds of help are the ones of the database schema. The vessel and the
- * operator come from the account, never from the form (NFR-11). The call runs in the background (NFR-03).
+ * operator come from the account, never from the form (NFR-11). The call runs in the background (NFR-03). It is a
+ * tab of {@link ActionsPanel}; the incidents it offers are refreshed each time the tab is opened.
  */
 public class AssistanceForm extends JPanel {
 
     private static final long serialVersionUID = 1L;
+    private static final String NO_INCIDENT = "No incident";
 
     private final transient IncidentService incidents;
     private final transient ChatService chat;
     private final transient Consumer<AssistanceRequest> onSent;
+    private final transient Runnable onClear;
+    private final JLabel heading = UiKit.heading("Request assistance");
     private final JComboBox<Choice<AssistanceType>> typeBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("Choose the kind of help", AssistanceType.values())));
-    private final JComboBox<Choice<Incident>> incidentBox;
-    private final JTextArea note = new JTextArea(4, 28);
+    private final JComboBox<Choice<Incident>> incidentBox = new JComboBox<>();
+    private final JTextArea note = new JTextArea(3, 28);
     private final JButton sendButton = UiKit.danger("Send request");
-    private final JButton cancelButton = UiKit.secondary("Cancel");
+    private final JButton clearButton = UiKit.secondary("Clear");
+    private final JLabel result = new JLabel(" ");
 
     /**
      * Creates the form. Called on the Swing thread.
@@ -53,47 +60,92 @@ public class AssistanceForm extends JPanel {
      * @param chat the chat service, for the note
      * @param ownIncidents the incidents of the operator's vessel; the ones not resolved can be linked
      * @param onSent called on the Swing thread with the saved request
-     * @param onCancel called when the operator cancels
+     * @param onClear called after the operator cleared the form
      */
     public AssistanceForm(IncidentService incidents, ChatService chat, List<Incident> ownIncidents,
-            Consumer<AssistanceRequest> onSent, Runnable onCancel) {
+            Consumer<AssistanceRequest> onSent, Runnable onClear) {
         super(new BorderLayout(0, 8));
         this.incidents = Objects.requireNonNull(incidents, "incidents");
         this.chat = Objects.requireNonNull(chat, "chat");
         this.onSent = Objects.requireNonNull(onSent, "onSent");
-        Objects.requireNonNull(onCancel, "onCancel");
+        this.onClear = Objects.requireNonNull(onClear, "onClear");
         setBackground(Theme.SURFACE);
         setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-
-        List<Choice<Incident>> linkable = new ArrayList<>();
-        linkable.add(new Choice<>("No incident", null));
-        for (Incident incident : ownIncidents) {
-            if (incident.getStatus() != IncidentStatus.RESOLVED) {
-                linkable.add(new Choice<>(OperatorText.incidentChoice(incident), incident));
-            }
-        }
-        incidentBox = new JComboBox<>(new Vector<>(linkable));
+        setOwnIncidents(ownIncidents);
         note.setLineWrap(true);
         note.setWrapStyleWord(true);
         JScrollPane noteScroll = new JScrollPane(note);
         noteScroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        // three lines, also when the card is short (a compact row would otherwise squeeze it to one)
+        noteScroll.setMinimumSize(new java.awt.Dimension(200, 62));
+        noteScroll.setPreferredSize(new java.awt.Dimension(300, 62));
 
-        UiKit.Form form = new UiKit.Form()
-                .add("Kind of help", typeBox)
-                .add("Related incident", incidentBox)
-                .add("Note (optional)", noteScroll)
+        FieldRows form = new FieldRows()
+                .row("Kind of help", typeBox, "Related incident", incidentBox)
+                .row("Note (optional)", noteScroll)
                 .wide(UiKit.hint("The note is sent to the Dispatcher as the first message of your request, in the chat.",
-                        UiKit.TEXT_WIDTH));
+                        2 * UiKit.TEXT_WIDTH));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
-        buttons.add(cancelButton);
+        buttons.add(clearButton);
         buttons.add(sendButton);
-        add(UiKit.heading("Request assistance"), BorderLayout.NORTH);
-        add(form, BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
+        JPanel south = new JPanel(new BorderLayout(8, 0));
+        south.setOpaque(false);
+        south.add(result, BorderLayout.CENTER);
+        south.add(buttons, BorderLayout.EAST);
+        add(heading, BorderLayout.NORTH);
+        add(form.atTop(), BorderLayout.CENTER);
+        add(south, BorderLayout.SOUTH);
 
         sendButton.addActionListener(e -> send());
-        cancelButton.addActionListener(e -> onCancel.run());
+        clearButton.addActionListener(e -> {
+            clearFields();
+            result.setText(" ");
+            this.onClear.run();
+        });
+    }
+
+    /**
+     * Shows the form as a tab: without its own heading and frame, because the tab already names it.
+     */
+    void embed() {
+        heading.setVisible(false);
+        setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+    }
+
+    /**
+     * Offers the incidents of the operator's vessel that are not resolved, keeping the chosen one if it is still
+     * there.
+     *
+     * @param ownIncidents the incidents of the vessel
+     */
+    public void setOwnIncidents(List<Incident> ownIncidents) {
+        Choice<?> before = (Choice<?>) incidentBox.getSelectedItem();
+        Integer keep = before == null || before.value() == null ? null : ((Incident) before.value()).getIncidentId();
+        List<Choice<Incident>> linkable = new ArrayList<>();
+        linkable.add(new Choice<>(NO_INCIDENT, null));
+        int selected = 0;
+        for (Incident incident : ownIncidents) {
+            if (incident.getStatus() != IncidentStatus.RESOLVED) {
+                if (keep != null && keep == incident.getIncidentId()) {
+                    selected = linkable.size();
+                }
+                linkable.add(new Choice<>(OperatorText.incidentChoice(incident), incident));
+            }
+        }
+        incidentBox.setModel(new DefaultComboBoxModel<>(new Vector<>(linkable)));
+        incidentBox.setSelectedIndex(selected);
+    }
+
+    /**
+     * Turns the form on or off: it is off while the operator has no usable vessel (FR-85).
+     *
+     * @param enabled whether the form can be used
+     */
+    public void setActionsEnabled(boolean enabled) {
+        for (java.awt.Component component : List.of(typeBox, incidentBox, note, sendButton, clearButton)) {
+            component.setEnabled(enabled);
+        }
     }
 
     /** Sends the request and its note (FR-46, FR-48). */
@@ -104,13 +156,25 @@ public class AssistanceForm extends JPanel {
         Incident incident = linked == null ? null : linked.value();
         String text = note.getText();
         sendButton.setEnabled(false);
+        result.setText(" ");
         Background.run(() -> AssistanceFlow.submit(incidents, chat, kind, incident, text), saved -> {
             sendButton.setEnabled(true);
+            clearFields();
+            result.setText(OperatorText.requestSent(saved));
+            result.setForeground(Theme.TEXT_MUTED);
             onSent.accept(saved);
         }, error -> {
             sendButton.setEnabled(true);
             showError(error);
         });
+    }
+
+    private void clearFields() {
+        typeBox.setSelectedIndex(0);
+        if (incidentBox.getItemCount() > 0) {
+            incidentBox.setSelectedIndex(0);
+        }
+        note.setText("");
     }
 
     /**
@@ -142,8 +206,13 @@ public class AssistanceForm extends JPanel {
         return sendButton;
     }
 
-    /** @return the cancel button, for tests */
+    /** @return the clear button, for tests */
     JButton cancelButton() {
-        return cancelButton;
+        return clearButton;
+    }
+
+    /** @return the text next to the buttons, for tests */
+    String resultText() {
+        return result.getText();
     }
 }
