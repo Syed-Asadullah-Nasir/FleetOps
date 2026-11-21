@@ -99,7 +99,9 @@ class AlertsIntegrationTest {
             ports.put(record.code(), portRepository.save(new Port(record.code(), record.name(), null, record.position())));
         }
         FleetFile.VesselRecord mv1 = file.vessels().get(0);
-        Vessel candidate = new Vessel(mv1.code(), mv1.name(), mv1.cargoType(), 10_000, mv1.fuelT(), 0.5, mv1.speedKnots(), mv1.position());
+        // At Doha, where every voyage of these tests starts: a voyage starts where the vessel is (origin rule).
+        Vessel candidate = new Vessel(mv1.code(), mv1.name(), mv1.cargoType(), 10_000, mv1.fuelT(), 0.5, mv1.speedKnots(),
+                ports.get("DOH-1").getLocation());
         candidate.setFuelBurnPerNm(null);
         vessel = vesselRepository.save(candidate);
 

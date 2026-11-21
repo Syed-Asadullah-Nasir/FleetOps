@@ -123,7 +123,7 @@ class VoyageServiceExitAndHoldTest extends VoyageServiceFixture {
                 () -> service.exitAndHold(voyage.getVoyageId(), null)).getField());
 
         service.cancel(voyage.getVoyageId());
-        Voyage planned = service.planVoyage(vessel.getVesselId(), southWest.getPortId(), west.getPortId(), DEPARTURE);
+        Voyage planned = planFrom(southWest, west);
         assertEquals("status", assertThrows(ValidationException.class,
                 () -> service.exitAndHold(planned.getVoyageId(), null)).getField());
     }
