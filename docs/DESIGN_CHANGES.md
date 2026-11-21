@@ -1037,6 +1037,7 @@ The team decided to add these features, which the SRS does not ask for. `docs/SR
 | Measure tool on the map (straight-line distance, UI only; Dispatcher and Administrator screens, not the Vessel Operator) | Implemented on PR #23 (row 19a, "Changes after testing", item 5) | `feature/ui-dispatcher-voyages` | None: a UI aid, not a system function; no database, no audit |
 | Voyage list filters (status entries with counts, vessel, search, sort, Clear filters; UI only) | Implemented on PR #25 (section "Voyage list filters") | `feature/map-declutter-selection` | None: no SRS row asks for voyage filters; nothing in the SRS is changed |
 | Origin rule: a voyage starts where the vessel is (its current position, or the port it is at) | Implemented on PR #25 (section "Origin rule for voyages") | `feature/map-declutter-selection` | **FR-23**, narrowed: "an origin (the vessel's current position, or the port the vessel is at)" |
+| No overlapping active zones: merge or adjust (union, highest risk, one transaction) | Implemented (section "Zone editing with the mouse and the overlap rule") | `feature/zone-edit-merge` | **FR-72**, changed: overlaps no longer allowed; proposed wording in that section |
 | Recalculate all (every unfinished voyage on request, Voyages tab) | Implemented (section "Recalculate all, Set password, Edit ports") | `feature/admin-ports-passwords-recalc` | None needed: reuses FR-30/FR-73 on request |
 | Edit ports (name, country, location; voyages recalculated after a confirmed move) | Implemented (same section); migration M004 | `feature/admin-ports-passwords-recalc` | New row after FR-16: "The Administrator shall be able to edit a port's name, country and location; moving a port that unfinished voyages use shall require confirmation and recalculate their routes." |
 
@@ -1286,3 +1287,41 @@ Service: `VoyageServiceRecalculateAllTest` (blocked voyages get a route and held
 
 ### Screenshots
 `docs/screenshots/voyages-recalculate-all-button.png`, `voyages-recalculate-all-summary.png`, `users-set-password-dialog.png`, `ports-edit-form.png`, `ports-move-confirmation.png`.
+
+---
+
+## Zone editing with the mouse and the overlap rule (`feature/zone-edit-merge`)
+
+### SRS check
+- **FR-17, FR-18:** create a restricted area by drawing a polygon; edit its shape and details. Mouse editing is a way to do FR-18; nothing in the SRS changes.
+- **FR-72** says the system "shall allow overlapping restricted areas, treating them together as one blocked region". The new rule (merge or not allowed) **contradicts FR-72**, so it is an **approved extension that changes FR-72** (`CLAUDE.md`). Proposed wording: "When an Administrator draws or edits a restricted area, the system shall require at least three points and no self-crossing edges and shall ignore any part outside the navigable water. An active restricted area shall not overlap another active restricted area: the system shall offer to merge them into one area with the highest risk level, or the Administrator adjusts the shape."
+- **FR-19 to FR-21, FR-66** are unchanged: only active areas count, deleted areas keep their alerts, every change re-checks the voyages, vessels inside a new shape are confirmed.
+- **Data Import:** imports cannot create restricted areas (the fleet file has none, `ImportService` and `FleetFileReader` never touch areas, settings snapshots do not contain them). Nothing changed there.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed.** The merge audit entry uses the existing type `RESTRICTED_AREA` with the action `MERGE`.
+
+### Editing with the mouse (FR-18)
+- On a **closed** polygon in draw mode (a new area after the double-click, or an area being edited): **drag a corner** to move it; **drag the small square on an edge's middle** to insert a corner there and move it; **drag inside** to move the whole area; **right-click a corner** to delete it (never below 3 corners). A drag elsewhere still pans the map; Backspace and Escape work as before.
+- Live preview while dragging. An **invalid** shape (crossing edges, fewer than 3 corners) is drawn in a warning colour, the tab shows the reason, and **Save is disabled**. Parts outside the navigable water are ignored, as at creation. Save keeps FR-66 and FR-21; Cancel restores the original.
+- The geometry is the pure `ZoneEditModel` (move, insert, delete, hit tests, validity with the service's `PolygonValidator`); `LiveMapPanel` only turns mouse events into its operations.
+
+### The overlap rule (approved extension, changes FR-72)
+- Two areas **overlap** when their insides meet (`ZoneGeometry`, JTS); areas that only touch along an edge or at a corner do not. **Deactivated areas are ignored.**
+- **Refused in the service:** creating an area, editing an **active** area, or activating an area that overlaps another active area throws `OverlappingZoneException` listing the overlapped areas (an inactive area may be edited freely; the rule applies when it is activated).
+- **Merge:** `proposeMerge` joins the shape with every active area it overlaps, again with the areas the joined shape then overlaps, until nothing more is overlapped. The **risk level** is the highest of the areas involved and cannot be lowered; the **name** is that of the highest-risk area (ties: the area being edited or drawn) and can be changed in the dialog (not to the name of an area that stays); the **description** is the distinct descriptions joined with "; " and cut to 255 characters. A union that is **not one polygon without holes** (areas around a gap) is refused with a clear message, because an area has only one outline.
+- `mergeArea` works the merge out again in the service (the screen only chooses the name), checks FR-66 on the joined shape, then in **one transaction**: deletes the overlapped areas (their alerts stay in the history, FR-20), changes the edited area (it keeps its id) or saves the new one with the joined shape, and writes **one audit entry** `RESTRICTED_AREA`/`MERGE` with the old ids ("merged 3, 1, 2"). **One `ZONE_CHANGED`** is published after the commit, so the voyages are re-checked **once** (FR-21). A failure rolls everything back and publishes nothing.
+- **FR-21 stays after the commit** (decided with the user): the re-check runs on the zone-change event, as for every zone change, so a voyage that cannot be recalculated never blocks the Administrator's change.
+- **Areas that already overlap** in the stored data are kept (grandfathered): the list's Status shows "Active · Overlaps <area>", "Merge overlapping" merges the selected one, and the rule applies when such an area is next saved.
+- **Merge dialog:** the overlapped areas, the risk level (read-only), the name (editable), the merged description; "Merge" or "Cancel (adjust the shape)" (the drawing stays for adjusting).
+
+### Found while testing
+- **Hibernate writes inserts before deletes** at the end of a transaction, so a merged area could not take the name of an area deleted in the same transaction (unique name). `HibernateRepository.delete` now writes the delete at once (as `save` already flushes after an update); the merge also deletes before it renames. Found by the H2 integration test.
+- **"Merge overlapping"** wrapped onto a cut-off second button row; it now has its own row under the list.
+- **After a save the map was fitted to the old shape** (the tab fitted before the map had reloaded; after a merge it showed empty water). The area is now fitted again once the new snapshot is loaded.
+
+### Tests
+`ZoneEditModelTest` (move, move all, insert, delete never below 3, invalid with the reason, hit tests); `MapZoneEditTest` (mouse events: corner drag with live preview, move all without panning, edge handle inserts, right-click deletes, crossing shape invalid, a drag outside pans, an open polygon is not dragged); `AreasTabTest` (reason and Save, hint, merge dialog then merge with the chosen name, cancel keeps the drawing, existing overlaps marked and merged from the list); `ZoneGeometryTest` (overlap, union area, touching, containment, pieces and holes refused); `RestrictedAreaServiceTest` (refusal, touching allowed, deactivated ignored then refused on activation, active/inactive edits, two rectangles merge with the union area and the higher risk, ties, a chain of overlaps, holes refused, merged name, FR-66 on the union, grandfathered areas, no-overlap merge, roles); `RestrictedAreaMergeIntegrationTest` on H2 (one area, audit entry, one event; alerts kept; **rollback** of the deletes when the save fails, no event); `MapSelectionSyncTest` (fitted again after a change). Existing tests that created two identical squares now use separate shapes.
+
+### Screenshots
+`docs/screenshots/zone-drag-corner.png`, `zone-move-whole.png`, `zone-invalid-shape.png`, `zone-merge-dialog.png`, `zone-merged.png`, `zones-overlaps-in-list.png`.
