@@ -1035,6 +1035,7 @@ The team decided to add these features, which the SRS does not ask for. `docs/SR
 | Diversion rules for a vessel inside a restricted area (no Hold position at sea inside a zone, Stay at port, shelter ports always, Request exit route, Proceed through, least-exposure override route) | Implemented on PR #23 (row 19a, "Changes after testing, fourth round") | `feature/ui-dispatcher-voyages` | **FR-90**, revised: changes the text of **FR-27** (hold position) and **FR-29** (override route) |
 | Refuelling ship | Planned, only after rows 18 to 21 | `feature/refuel-ship` | Not written yet; to be proposed and approved before the branch starts |
 | Measure tool on the map (straight-line distance, UI only; Dispatcher and Administrator screens, not the Vessel Operator) | Implemented on PR #23 (row 19a, "Changes after testing", item 5) | `feature/ui-dispatcher-voyages` | None: a UI aid, not a system function; no database, no audit |
+| Origin rule: a voyage starts where the vessel is (its current position, or the port it is at) | Implemented on PR #25 (section "Origin rule for voyages") | `feature/map-declutter-selection` | **FR-23**, narrowed: "an origin (the vessel's current position, or the port the vessel is at)" |
 
 **Proposed FR-90** (System), in the "unusual situations" group; the traceability line "FR-66 to FR-89" would become "FR-66 to FR-90":
 
@@ -1180,4 +1181,39 @@ Port squares (8 px), vessel markers (20 px), badges (9 px), the selection ring (
 `DispatcherDashboard.openAlert` selected the vessel on the map only through the voyage list: an alert without a voyage (or a vessel without an active voyage) opened the planner with no voyage selected, so the map was never told; with a voyage the selection came only after the list had loaded in the background. Now it opens the Voyages tab, selects the voyage if there is one, and **always** calls `selectVessel(vesselId, true)` for the alert's vessel. Checked in the real app (H2, TA data, a Hormuz zone): the "No route" alert of MV-7 selects MV-7 and centres the map on it (26.50 N, 53.49 E); the low-fuel alert of MV-5, which has no voyage, selects MV-5 and centres on it.
 
 ### Tests and screenshots
-Pure tests: `ZoneLabelLayoutTest` (placement, font limits, too small, concave, off screen), `LabelLayoutTest` (declutter rule), `OverlayStateTest` (`setOpen`), `MapFormatTest` (tooltip). Panel tests: zone names inside and never chips, limits when zooming, Layers switch, tooltip at every zoom, fixed pixel sizes, declutter and hover, `selectPort`, `selectZone` (fit, limit, drawing kept), place clicks on and off. `MapHostTest` (highlight per tab), `MapSelectionSyncTest` (Fleet, Ports, Areas), `DispatcherDashboardTest` (alert without route, alert without voyage). Screenshots: `docs/screenshots/map-declutter-200nm.png`, `map-zone-inside-label.png`, `map-zone-tooltip.png`, `map-select-zone-row.png`, `map-select-port-row.png`, `map-select-docked-vessel-row.png`, `dispatcher-alert-no-route-selects-vessel.png`, `dispatcher-alert-no-voyage-selects-vessel.png`.
+Pure tests: `ZoneLabelLayoutTest` (placement, font limits, too small, concave, off screen), `LabelLayoutTest` (declutter rule), `OverlayStateTest` (`setOpen`), `MapFormatTest` (tooltip). Panel tests: zone names inside and never chips, limits when zooming, Layers switch, tooltip at every zoom, fixed pixel sizes, declutter and hover, `selectPort`, `selectZone` (fit, limit, drawing kept), place clicks on and off. `MapHostTest` (highlight per tab), `MapSelectionSyncTest` (Fleet, Ports, Areas), `DispatcherDashboardTest` (alert without route, alert without voyage). Screenshots (first round): `docs/screenshots/map-declutter-200nm.png`, `map-zone-inside-label.png`, `map-zone-tooltip.png`, `map-select-zone-row.png`, `map-select-port-row.png`, `map-select-docked-vessel-row.png`, `dispatcher-alert-no-route-selects-vessel.png`, `dispatcher-alert-no-voyage-selects-vessel.png`.
+
+### Changes after testing (on PR #25)
+
+1. **Sizes measured at every scale.** The port square, vessel marker, low-fuel badge and selection ring were measured by the panel test at a 1, 5, 20, 50, 100, 200 and 500 NM scale bar in a 1280x800 and a 700x450 map, and on the real screen (125 percent display scaling) at the same bars: the same pixels everywhere (the display scaling enlarges the whole window alike). Nothing took the zoom or the map size. What looked larger: the port tile was laid out for a three-digit count (50 px wide for "anchor 2"), and at 200 NM tiles and squares of nearby ports ran into each other. The sizes now live in `MapSizes` (pure); `MapSizes.tileSize` takes only the count's text.
+2. **Compact tile.** Width = 5 px + anchor icon (9 px) + 3 px + count + 5 px; height = the count's height + 3 px above and below. One digit: about 29 x 21 px; two digits one digit wider. The border keeps the `MarkerRules.mostUrgent` colour.
+3. **Tiles never stack.** In tile mode a tile that would cover another tile or another port's square moves to the nearest free spot with `ChipLayout` (above, below or beside, in the order of the ports), keeps its count and gets a thin line to its port (`PortClusters.spreadTiles`, `MapPainter.tileIsAway`). A tile whose place is free stays beside its square. Dammam/Manama and Kuwait City/Bushehr no longer overlap at 200 NM.
+4. **Zone names up to 100 NM.** Shown while the scale bar shows 100 NM or less (`ZoneLabelLayout.MAX_BAR_NM`, `showNames`), hidden beyond. An area too small on the screen for its name gets it centred on the area (its centroid) in a fixed 8 pt font with the light halo, reaching past its edge (`ZoneLabelLayout.placeOrCentre`, `Label.inside` = false), instead of no name. The tooltip with the full text stays at every zoom. This replaces "an area too small gets no name" above.
+5. **Origin rule** (approved extension, narrows **FR-23**; see the next section).
+6. **Screenshots (second round):** `docs/screenshots/map-scale-20nm.png`, `map-scale-100nm.png`, `map-scale-200nm.png` (H2, TA data, three demo areas including a small "Qatar Buoy Field", six docked vessels), `dispatcher-origin-at-sea.png`, `dispatcher-origin-at-port.png`. On the real screen the Bandar Abbas square measured 8 x 8 device pixels at 1 to 50 NM; from 100 NM on MV-1, 6 NM away, is drawn over it (an overlap, not a size change).
+
+---
+
+## Origin rule for voyages (`feature/map-declutter-selection`, approved extension)
+
+**FR-23** says the Dispatcher chooses "an origin (the vessel's current position or a port)", so any port was allowed: MV-12 at sea could be planned from a port far away, and the route was drawn from that port while the vessel's position was ignored. The team narrowed it: **a voyage starts where the vessel is.** `docs/SRS.md` is not changed; proposed wording for FR-23: "... an origin (the vessel's current position, or the port the vessel is at), ...".
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed.** No data is changed: voyages that already have another origin keep it.
+
+### The rule
+- **Vessel at a port** (its position within the position tolerance of the port, FR-14, `PortProximity`): the origin is its current position or that port. Both give the same start, because the vessel is at the port.
+- **Vessel at sea:** the only origin is its current position.
+- The destination stays any port (FR-23).
+- **Service (NFR-11 unchanged):** `VoyageService.planVoyage` and `editVoyage` refuse another origin with a `ValidationException` on `originPortId`: "MV-1 Aurora is at sea; a voyage can only start from its current position." or "MV-4 Dragon is at Bandar Abbas; a voyage can only start from its current position or from Bandar Abbas." The check comes before FR-74 (same place).
+- `VoyageService.originPortOf(vesselId): Optional<Port>` (Dispatcher only) gives the port the vessel is at, for the form.
+- Only new and edited voyages are checked. Recalculation, divert, hold, override, start and the clock never check the origin, so an existing voyage with an old origin is still recalculated (tested).
+
+### The planner form
+- The origin "Pick on map" button is gone (the destination keeps its own).
+- Vessel at sea: a read-only line "Current position, at sea".
+- Vessel at a port: a choice of "Current position, at port <name>" and that port, nothing else.
+- The choices load in the background whenever the selected vessel changes, in Plan Voyage and in Edit; while editing, the voyage's origin port stays selected if the vessel is still at it, otherwise the current position.
+
+### Tests
+Service: at sea with a port origin refused (message, nothing saved); at a port with the same port accepted, starting where the vessel is and as long as from the current position; at a port with another port refused; an edit is checked too; `originPortOf` at sea is empty and only for Dispatchers; an existing voyage whose origin is no longer where the vessel is still recalculates. The test fixtures now put the vessel at the origin port while planning (`VoyageServiceFixture.planFrom`; MV-1 at Doha or Kuwait City in the integration tests). Form: a vessel at sea shows the read-only line; a vessel at a port lists exactly the current position and that port; the list follows the selected vessel; editing keeps the allowed origin port.
