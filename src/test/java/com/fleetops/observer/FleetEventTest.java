@@ -57,6 +57,25 @@ class FleetEventTest {
     }
 
     @Test
+    void anEventIsInternalUnlessThePollerCreatedIt() {
+        FleetEvent internal = new FleetEvent(FleetEventType.ALERT_RAISED, alert());
+        FleetEvent polled = FleetEvent.external(FleetEventType.ALERT_RAISED,
+                new ChangeNotice(com.fleetops.domain.enums.ChangeSource.ALERTS));
+
+        assertFalse(internal.isExternal());
+        assertTrue(polled.isExternal());
+        assertEquals(FleetEventType.ALERT_RAISED, polled.getType());
+        assertTrue(polled.toString().contains("external"), polled.toString());
+    }
+
+    @Test
+    void anExternalEventNeedsATypeAndAPayloadToo() {
+        assertThrows(NullPointerException.class, () -> FleetEvent.external(null, "payload"));
+        assertThrows(NullPointerException.class, () -> FleetEvent.external(FleetEventType.ZONE_CHANGED, null));
+        assertThrows(NullPointerException.class, () -> new ChangeNotice(null));
+    }
+
+    @Test
     void toStringNamesTheTypeAndPayloadClassButNotThePayloadContent() {
         FleetEvent event = new FleetEvent(FleetEventType.ALERT_RAISED, alert());
 

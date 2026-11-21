@@ -734,12 +734,14 @@ public class VoyageService implements FleetEventListener {
      * the route the Dispatcher accepted. The change is recorded for the user who changed the area. A
      * voyage that cannot be saved is logged and skipped, so the others are still updated.
      *
-     * @param fleetEvent the event; only {@link FleetEventType#ZONE_CHANGED} is handled
+     * @param fleetEvent the event; only {@link FleetEventType#ZONE_CHANGED} and {@link FleetEventType#PORT_CHANGED}
+     *        are handled, and never an external one (see {@link FleetEvent#isExternal()}): the window that changed
+     *        the area or port has already recalculated, and doing it again would repeat the history entries
      */
     @Override
     public void onEvent(FleetEvent fleetEvent) {
         User user = auth.currentUser();
-        if (user == null) {
+        if (user == null || fleetEvent.isExternal()) {
             return;
         }
         if (fleetEvent.getType() == FleetEventType.PORT_CHANGED && fleetEvent.getPayload() instanceof Port port) {
