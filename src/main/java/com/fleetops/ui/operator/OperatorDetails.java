@@ -77,8 +77,10 @@ public record OperatorDetails(String vesselStatus, String positionUpdated, Strin
         String destination = shown.getDestination() == null ? NONE : shown.getDestination().getName();
         boolean noRoute = shown.getRouteStatus() == RouteStatus.NO_ROUTE;
         VoyageProgress progress = noRoute || route == null ? null : VoyageProgress.of(route.points(), vessel.getPosition());
+        // a voyage from sea is "Current position → port": the position itself is on its own line of the card
+        String origin = shown.getOrigin() != null ? shown.getOrigin().getName() : "Current position";
         return new OperatorDetails(MapFormat.words(vessel.getStatus()), updated,
-                DispatcherText.origin(shown) + " → " + destination, DispatcherText.dateTime(shown.getDepartureTime()),
+                origin + " → " + destination, DispatcherText.dateTime(shown.getDepartureTime()),
                 DispatcherText.distance(shown),
                 progress == null ? DispatcherText.NOT_AVAILABLE : MapFormat.distance(progress.remainingNm()),
                 progress == null ? -1 : progress.fraction(), DispatcherText.fuelCheck(shown),

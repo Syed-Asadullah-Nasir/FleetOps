@@ -121,6 +121,14 @@ class OperatorDetailsTest {
     }
 
     @Test
+    void aVoyageFromSeaStartsAtTheCurrentPositionWithoutRepeatingTheCoordinates() {
+        Voyage fromSea = voyage(vessel, VoyageStatus.IN_TRANSIT, RouteStatus.ROUTED);
+        fromSea.setOrigin(null);
+
+        assertEquals("Current position → Muscat", OperatorDetails.of(vessel, fromSea, null, null).route());
+    }
+
+    @Test
     void aFinishedVoyageCountsAsNone() {
         Voyage done = voyage(vessel, VoyageStatus.COMPLETED, RouteStatus.ROUTED);
 
