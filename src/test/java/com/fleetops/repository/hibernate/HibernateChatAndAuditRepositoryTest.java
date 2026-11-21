@@ -66,6 +66,19 @@ class HibernateChatAndAuditRepositoryTest {
     }
 
     @Test
+    void findAfterReturnsTheNewerMessagesOfAllVesselsInTheOrderTheyWereSaved() {
+        LocalDateTime t = LocalDateTime.of(2026, 11, 20, 10, 0);
+        ChatMessage first = message(aurora, operator, "one", t.plusMinutes(9));
+        message(borealis, operator, "two", t);
+        message(aurora, dispatcher, "three", t.plusMinutes(3));
+
+        assertEquals(List.of("one", "two", "three"), chat.findAfter(0).stream().map(ChatMessage::getBody).toList());
+        assertEquals(List.of("two", "three"),
+                chat.findAfter(first.getMessageId()).stream().map(ChatMessage::getBody).toList());
+        assertTrue(chat.findAfter(first.getMessageId() + 2).isEmpty());
+    }
+
+    @Test
     void chatMessagesKeepTheirIncidentAndRequestContext() {
         Incident incident = new HibernateIncidentRepository(db.sessionFactory()).save(new Incident(aurora, null,
                 operator, IncidentType.MEDICAL, "Injury", TestData.point(25, 55), IncidentSeverity.CRITICAL));
