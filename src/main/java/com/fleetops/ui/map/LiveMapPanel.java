@@ -293,6 +293,25 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
+    /**
+     * Shows some points as large as fits, with the usual margin, for example a vessel and its route (the Operator
+     * screen's "Show my voyage"). Display only. Does nothing while the panel has no size yet or without points.
+     *
+     * @param points the positions to show
+     * @return {@code true} if the map moved
+     */
+    public boolean fitTo(java.util.Collection<GeoPoint> points) {
+        MapViewport.Bounds bounds = MapViewport.Bounds.of(points);
+        if (bounds == null || getWidth() <= 1 || getHeight() <= 1) {
+            return false;
+        }
+        viewport.setSize(getWidth(), getHeight());
+        viewport.fitTo(bounds, FIT_MARGIN_PX);
+        fitted = true;
+        repaint();
+        return true;
+    }
+
     /** @return what the map shows now */
     public MapSnapshot getSnapshot() {
         return snapshot;
