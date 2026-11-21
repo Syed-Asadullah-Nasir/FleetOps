@@ -126,6 +126,7 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
 
     @Test
     void originAndDestinationMustNotBeTheSamePort() {
+        vessel.setPosition(west.getLocation());
         assertField("destinationId", () -> service.planVoyage(1, west.getPortId(), west.getPortId(), DEPARTURE));
     }
 
@@ -168,6 +169,7 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
 
     @Test
     void missingOrUnusableInputIsRejected() {
+        vessel.setPosition(west.getLocation());
         assertField("departureTime", () -> service.planVoyage(1, west.getPortId(), east.getPortId(), null));
         assertField("vesselId", () -> service.planVoyage(99, west.getPortId(), east.getPortId(), DEPARTURE));
         assertField("originPortId", () -> service.planVoyage(1, 99, east.getPortId(), DEPARTURE));
@@ -202,6 +204,7 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
     @Test
     void aPlannedVoyageCanBeEdited() {
         Voyage voyage = planWestToEast();
+        vessel.setPosition(southWest.getLocation());
 
         Voyage edited = service.editVoyage(voyage.getVoyageId(), southWest.getPortId(), northEast.getPortId(), DEPARTURE.plusDays(1));
 
@@ -228,6 +231,7 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
     void anEditCanLeadToNoRoute() {
         Voyage voyage = planWestToEast();
         blockStrait();
+        vessel.setPosition(west.getLocation());
 
         Voyage edited = service.editVoyage(voyage.getVoyageId(), west.getPortId(), east.getPortId(), DEPARTURE);
 
@@ -246,10 +250,88 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
     @Test
     void editingKeepsTheOtherRules() {
         Voyage voyage = planWestToEast();
+        vessel.setPosition(east.getLocation());
 
         assertField("destinationId", () -> service.editVoyage(voyage.getVoyageId(), east.getPortId(), east.getPortId(), DEPARTURE));
+        vessel.setPosition(west.getLocation());
         assertField("departureTime", () -> service.editVoyage(voyage.getVoyageId(), west.getPortId(), east.getPortId(), null));
         assertField("voyageId", () -> service.editVoyage(99, west.getPortId(), east.getPortId(), DEPARTURE));
+    }
+
+    // --- origin rule (approved extension, narrows FR-23) --------------------------------------------------
+
+    @Test
+    void aVesselAtSeaCannotStartFromAPort() {
+        vessel.setPosition(RoutingServiceTest.p(2, 2));
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.planVoyage(1, west.getPortId(), east.getPortId(), DEPARTURE));
+
+        assertEquals("originPortId", e.getField());
+        assertEquals("V-1 Aurora is at sea; a voyage can only start from its current position.", e.getMessage());
+        verify(voyages, never()).save(any());
+    }
+
+    @Test
+    void aVesselAtAPortCanStartFromThatPortLikeFromItsCurrentPosition() {
+        vessel.setPosition(west.getLocation());
+
+        Voyage fromPort = service.planVoyage(1, west.getPortId(), east.getPortId(), DEPARTURE);
+
+        assertSame(west, fromPort.getOrigin());
+        assertEquals(vessel.getPosition(), fromPort.getRoute().get(0).getPoint(), "the route starts where the vessel is");
+        assertEquals(java.util.Optional.of(west), service.originPortOf(1));
+        service.cancel(fromPort.getVoyageId());
+        Voyage fromPosition = service.planVoyage(1, 0, east.getPortId(), DEPARTURE);
+        assertEquals(fromPosition.getDistanceNm(), fromPort.getDistanceNm(), 1e-6, "the same route as from the current position");
+    }
+
+    @Test
+    void aVesselAtAPortCannotStartFromAnotherPort() {
+        vessel.setPosition(west.getLocation());
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.planVoyage(1, southWest.getPortId(), east.getPortId(), DEPARTURE));
+
+        assertEquals("originPortId", e.getField());
+        assertEquals("V-1 Aurora is at West Harbour; a voyage can only start from its current position or from West Harbour.",
+                e.getMessage());
+    }
+
+    @Test
+    void anEditIsCheckedByTheOriginRuleToo() {
+        Voyage voyage = planWestToEast();
+        vessel.setPosition(RoutingServiceTest.p(2, 2));
+
+        assertField("originPortId", () -> service.editVoyage(voyage.getVoyageId(), west.getPortId(), east.getPortId(), DEPARTURE));
+        Voyage edited = service.editVoyage(voyage.getVoyageId(), 0, east.getPortId(), DEPARTURE);
+        assertNull(edited.getOrigin());
+    }
+
+    @Test
+    void theOriginPortOfAVesselAtSeaIsEmptyAndOnlyDispatchersAsk() {
+        vessel.setPosition(RoutingServiceTest.p(2, 2));
+        assertTrue(service.originPortOf(1).isEmpty());
+
+        org.mockito.Mockito.when(auth.currentUser()).thenReturn(OPERATOR);
+        assertThrows(com.fleetops.exception.AccessDeniedException.class, () -> service.originPortOf(1));
+    }
+
+    @Test
+    void anExistingVoyageWhoseOriginIsNoLongerWhereTheVesselIsIsStillRecalculated() {
+        // Planned from West Harbour; the vessel is back at sea (fixture position), the voyage keeps its origin.
+        Voyage voyage = planWestToEast();
+        assertTrue(vessel.getPosition().distanceNmTo(west.getLocation()) > 10);
+        blockStrait();
+        service.onEvent(new com.fleetops.observer.FleetEvent(com.fleetops.observer.FleetEventType.ZONE_CHANGED,
+                RoutingServiceTest.strait()));
+        assertEquals(RouteStatus.NO_ROUTE, voyage.getRouteStatus());
+
+        activeZones.clear();
+        service.recalculate(voyage.getVoyageId());
+
+        assertSame(west, voyage.getOrigin(), "the old origin is kept");
+        assertEquals(RouteStatus.ROUTED, voyage.getRouteStatus());
     }
 
     // --- start (FR-31) -------------------------------------------------------------------------------

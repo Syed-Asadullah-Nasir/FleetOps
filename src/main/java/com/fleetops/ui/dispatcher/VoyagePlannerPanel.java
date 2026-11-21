@@ -62,7 +62,8 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private static final long serialVersionUID = 1L;
     private static final int LEFT_WIDTH = 500;
     private static final String MAP_TITLE = "Voyage planner";
-    private static final String CURRENT_POSITION = "Current position of the vessel";
+    /** The origin "current position" of a vessel at sea (shown as a read-only line). */
+    static final String AT_SEA = "Current position, at sea";
 
     private final transient VoyageService voyages;
     private final transient VesselService vessels;
@@ -75,7 +76,9 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private final JLabel speedValue = new JLabel("-");
     private final JLabel fuelValue = new JLabel("-");
     private final JLabel formTitle = UiKit.heading("Plan Voyage");
-    private final JButton pickOriginButton = UiKit.secondary("Pick on map");
+    /** The origin of a vessel at sea: its current position only, as a read-only line (origin rule). */
+    private final JLabel originLine = new JLabel(AT_SEA);
+    private final JPanel originRow = new JPanel(new java.awt.CardLayout());
     private final JButton pickDestButton = UiKit.secondary("Pick on map");
     private final JButton calculateButton = UiKit.primary("Calculate Route");
     private final JButton stopEditButton = UiKit.secondary("Stop editing");
@@ -94,10 +97,13 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private transient List<Port> portChoices = List.of();
     private transient Voyage editing;
     private Integer pendingVesselId;
+    /** The origin port to select once the origins of the vessel are loaded (editing a voyage), or {@code null}. */
+    private transient Port pendingOrigin;
+    private int originRequest;
     private Pick picking = Pick.NONE;
 
-    /** What a click on the map chooses. */
-    private enum Pick { NONE, ORIGIN, DESTINATION }
+    /** What a click on the map chooses (the destination only; the origin is where the vessel is). */
+    private enum Pick { NONE, DESTINATION }
 
     /**
      * Creates the tab. Called on the Swing thread.
@@ -123,10 +129,15 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         vesselCombo.setRenderer(new Renderer());
         originCombo.setRenderer(new Renderer());
         destCombo.setRenderer(new Renderer());
-        vesselCombo.addActionListener(e -> showVessel());
+        vesselCombo.addActionListener(e -> {
+            showVessel();
+            loadOrigins();
+        });
         departureField.setToolTipText("Year-month-day hours:minutes, for example 2026-12-01 08:00");
         departureField.setText(DispatcherText.departure(LocalDateTime.now().truncatedTo(ChronoUnit.HOURS).plusHours(1)));
-        pickOriginButton.addActionListener(e -> pick(Pick.ORIGIN, "Click near the origin port"));
+        originRow.setOpaque(false);
+        originRow.add(originCombo, "choice");
+        originRow.add(originLine, "line");
         pickDestButton.addActionListener(e -> pick(Pick.DESTINATION, "Click near the destination port"));
         calculateButton.addActionListener(e -> onCalculate());
         stopEditButton.addActionListener(e -> stopEditing());
@@ -166,7 +177,7 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         form.add(formTitle, BorderLayout.NORTH);
         UiKit.Form fields = new UiKit.Form()
                 .add("Vessel", vesselCombo)
-                .add("Origin", withButton(originCombo, pickOriginButton))
+                .add("Origin", originRow)
                 .add("Destination", withButton(destCombo, pickDestButton))
                 .add("Departure", departureField)
                 .add("Speed", speedValue)
@@ -318,20 +329,54 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
 
     private void showChoices(Choices choices) {
         Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
-        Object origin = originCombo.getSelectedItem();
         Port destination = (Port) destCombo.getSelectedItem();
         portChoices = choices.ports();
         vesselCombo.setModel(new DefaultComboBoxModel<>(choices.vessels().toArray(new Vessel[0])));
-        DefaultComboBoxModel<Object> origins = new DefaultComboBoxModel<>();
-        origins.addElement(CURRENT_POSITION);
-        portChoices.forEach(origins::addElement);
-        originCombo.setModel(origins);
         destCombo.setModel(new DefaultComboBoxModel<>(portChoices.toArray(new Port[0])));
         selectVessel(pendingVesselId != null ? Integer.valueOf(pendingVesselId) : vessel == null ? null : vessel.getVesselId());
         pendingVesselId = null;
-        selectPort(originCombo, origin instanceof Port p ? p : null);
         selectPort(destCombo, destination);
         showVessel();
+        loadOrigins();
+    }
+
+    /**
+     * Loads the origins the selected vessel may start from (origin rule, approved extension, narrows FR-23): only
+     * its current position at sea (a read-only line), its current position or the port it is at when docked. The
+     * service checks the same rule when the voyage is saved.
+     */
+    private void loadOrigins() {
+        Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
+        int request = ++originRequest;
+        if (vessel == null) {
+            showOrigins(null);
+            return;
+        }
+        int vesselId = vessel.getVesselId();
+        UiKit.run(this, () -> voyages.originPortOf(vesselId), port -> {
+            // A newer vessel choice wins over a slower load.
+            if (request == originRequest) {
+                showOrigins(port.orElse(null));
+            }
+        });
+    }
+
+    /** Shows the allowed origins: a line "at sea", or the choice of the current position and the port. */
+    private void showOrigins(Port at) {
+        DefaultComboBoxModel<Object> origins = new DefaultComboBoxModel<>();
+        String current = at == null ? AT_SEA : DispatcherText.atPortOrigin(at.getName());
+        origins.addElement(current);
+        if (at != null) {
+            origins.addElement(at);
+        }
+        originCombo.setModel(origins);
+        Port wanted = pendingOrigin;
+        pendingOrigin = null;
+        if (at != null && wanted != null && wanted.getPortId() == at.getPortId()) {
+            originCombo.setSelectedItem(at);
+        }
+        originLine.setText(current);
+        ((java.awt.CardLayout) originRow.getLayout()).show(originRow, at == null ? "line" : "choice");
     }
 
     private void selectVessel(Integer vesselId) {
@@ -375,7 +420,7 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         if (port == null || what == Pick.NONE) {
             return;
         }
-        selectPort(what == Pick.ORIGIN ? originCombo : destCombo, port);
+        selectPort(destCombo, port);
     }
 
     @Override
@@ -472,13 +517,12 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         formTitle.setText("Edit Voyage V-" + voyage.getVoyageId());
         calculateButton.setText("Save changes");
         stopEditButton.setVisible(true);
+        // The origins of the vessel load in the background; the voyage's origin port is selected if it is still
+        // allowed (the vessel is at it), otherwise the current position.
+        pendingOrigin = voyage.getOrigin();
         selectVessel(voyage.getVessel().getVesselId());
         vesselCombo.setEnabled(false);
-        if (voyage.getOrigin() == null) {
-            originCombo.setSelectedItem(CURRENT_POSITION);
-        } else {
-            selectPort(originCombo, voyage.getOrigin());
-        }
+        loadOrigins();
         selectPort(destCombo, voyage.getDestination());
         departureField.setText(DispatcherText.departure(voyage.getDepartureTime()));
     }
@@ -518,12 +562,27 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     }
 
     /**
-     * Lets the next click on the map choose the origin or the destination, for tests.
+     * Starts editing a voyage as its Edit button does, for tests.
      *
-     * @param origin {@code true} for the origin, {@code false} for the destination
+     * @param voyage the voyage
      */
-    void startPicking(boolean origin) {
-        (origin ? pickOriginButton : pickDestButton).doClick();
+    void startEditingForTest(Voyage voyage) {
+        startEditing(voyage);
+    }
+
+    /** Lets the next click on the map choose the destination, for tests. */
+    void startPickingDestination() {
+        pickDestButton.doClick();
+    }
+
+    /** @return the read-only origin line shown for a vessel at sea, for tests */
+    JLabel originLine() {
+        return originLine;
+    }
+
+    /** @return whether the origin is shown as the read-only line (vessel at sea), for tests */
+    boolean originIsReadOnly() {
+        return originLine.isVisible();
     }
 
     /** @return the splitter between the plan form and the map, for tests */

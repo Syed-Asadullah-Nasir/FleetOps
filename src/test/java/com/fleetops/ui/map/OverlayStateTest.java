@@ -72,6 +72,20 @@ class OverlayStateTest {
     }
 
     @Test
+    void setOpenOpensOrCollapsesOneOverlayAndShowsHiddenOverlaysAgain() {
+        state.setOpen(Overlay.ZONE_LABELS, false);
+        assertTrue(state.isCollapsed(Overlay.ZONE_LABELS));
+        state.setOpen(Overlay.ZONE_LABELS, false);
+        assertTrue(state.isCollapsed(Overlay.ZONE_LABELS), "setting the same state twice keeps it");
+
+        state.hideAll();
+        state.setOpen(Overlay.ZONE_LABELS, true);
+
+        assertFalse(state.isHidden());
+        assertTrue(state.isOpen(Overlay.ZONE_LABELS));
+    }
+
+    @Test
     void eachOverlayHasAShortChipName() {
         assertEquals("Legend", Overlay.LEGEND.label());
         assertEquals("Zones", Overlay.ZONE_LABELS.label());

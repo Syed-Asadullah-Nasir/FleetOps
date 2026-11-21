@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -201,7 +202,8 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
      * @throws ValidationException if the vessel or a port does not exist or is not usable, the vessel is
      *         retired, has an invalid position, no fuel or another active voyage, the departure time is
-     *         missing, or origin and destination are the same place (FR-24, FR-71, FR-74, FR-77)
+     *         missing, origin and destination are the same place (FR-24, FR-71, FR-74, FR-77), or the origin is
+     *         a port the vessel is not at (approved extension "Origin rule", narrows FR-23)
      */
     public Voyage planVoyage(int vesselId, int originPortId, int destinationId, LocalDateTime departureTime) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
@@ -209,6 +211,7 @@ public class VoyageService implements FleetEventListener {
             Vessel vessel = loadVessel(vesselId);
             requireAssignable(vessel, 0);
             Port origin = originPortId == 0 ? null : loadPort(originPortId, "originPortId");
+            requireOriginAtVessel(vessel, origin);
             Port destination = loadPort(destinationId, "destinationId");
             requireDifferentPlaces(vessel, origin, destination);
             Voyage voyage = new Voyage(vessel, origin, destination, dispatcher, requireDeparture(departureTime));
@@ -245,6 +248,7 @@ public class VoyageService implements FleetEventListener {
             Vessel vessel = voyage.getVessel();
             requireAssignable(vessel, voyageId);
             Port origin = originPortId == 0 ? null : loadPort(originPortId, "originPortId");
+            requireOriginAtVessel(vessel, origin);
             Port destination = loadPort(destinationId, "destinationId");
             requireDifferentPlaces(vessel, origin, destination);
             voyage.setOrigin(origin);
@@ -1170,6 +1174,42 @@ public class VoyageService implements FleetEventListener {
                     + " already has an active voyage. It must be completed or cancelled first.");
         }
         fuel.requireFuelOnBoard(vessel);
+    }
+
+    /**
+     * The port a vessel is at (its position within the position tolerance of the port, FR-14): the only port a
+     * voyage of this vessel may start from, besides its current position (approved extension "Origin rule",
+     * narrows FR-23). Nothing is stored.
+     *
+     * @param vesselId the vessel
+     * @return the port, or empty when the vessel is at sea
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the vessel does not exist
+     */
+    public Optional<Port> originPortOf(int vesselId) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        return portAt(loadVessel(vesselId));
+    }
+
+    private Optional<Port> portAt(Vessel vessel) {
+        return PortProximity.portAt(vessel.getPosition(), ports.findAll(), Port::getLocation, positions.toleranceNm());
+    }
+
+    /**
+     * Origin rule (approved extension, narrows FR-23): a voyage starts where the vessel is, from its current
+     * position or from the port it is at. Only new and edited voyages are checked; existing voyages keep their
+     * origin.
+     */
+    private void requireOriginAtVessel(Vessel vessel, Port origin) {
+        if (origin == null || PortProximity.isAt(vessel.getPosition(), origin.getLocation(), positions.toleranceNm())) {
+            return;
+        }
+        String who = vessel.getCode() + " " + vessel.getName();
+        Optional<Port> at = portAt(vessel);
+        throw new ValidationException("originPortId", at.isPresent()
+                ? who + " is at " + at.get().getName() + "; a voyage can only start from its current position or from "
+                        + at.get().getName() + "."
+                : who + " is at sea; a voyage can only start from its current position.");
     }
 
     /** FR-74: origin and destination must not be the same place. */

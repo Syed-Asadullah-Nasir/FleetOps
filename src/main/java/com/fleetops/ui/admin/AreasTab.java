@@ -97,6 +97,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     /** The area being edited, or {@code null} while a new one is drawn or nothing is edited. */
     private transient RestrictedArea editing;
     private boolean drawing;
+    /** True while a click on the map selects the row, so the map is not moved again. */
+    private boolean fromMap;
     private transient Change pending;
 
     /**
@@ -252,6 +254,43 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
             cornersLabel.setText(String.valueOf(area.getVertices().size()));
         }
         updateButtons();
+        showOnMap(area);
+    }
+
+    /**
+     * Highlights the area of the selected row on the map (thicker outline) and zooms so it fits. Never while an
+     * area is drawn or edited (this method is not reached then) or when a click on the map selected the row.
+     */
+    private void showOnMap(RestrictedArea area) {
+        if (fromMap || host.map().getMode() != MapMode.VIEW) {
+            return;
+        }
+        if (area == null) {
+            host.map().clearPlaceSelection();
+        } else {
+            host.map().selectZone(area.getAreaId());
+        }
+    }
+
+    /** An area was clicked on the map: its row is selected, the map stays where it is. Ignored while drawing. */
+    @Override
+    public void zoneSelected(com.fleetops.service.fleet.MapSnapshot.ZoneShape zone) {
+        if (drawing) {
+            return;
+        }
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (model.rowAt(i).getAreaId() == zone.areaId()) {
+                int view = areaTable.convertRowIndexToView(i);
+                fromMap = true;
+                try {
+                    areaTable.setRowSelectionInterval(view, view);
+                    areaTable.scrollRectToVisible(areaTable.getCellRect(view, 0, true));
+                } finally {
+                    fromMap = false;
+                }
+                return;
+            }
+        }
     }
 
     private void fillForm(RestrictedArea area) {
@@ -300,6 +339,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private void startDrawing(List<GeoPoint> corners, String title) {
         hideWarning();
         drawing = true;
+        // The drawing replaces the highlighted outline while it is edited.
+        host.map().clearPlaceSelection();
         host.map().setMode(MapMode.DRAW_POLYGON);
         if (!corners.isEmpty()) {
             host.map().setDraftPolygon(corners, true);

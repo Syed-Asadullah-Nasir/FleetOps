@@ -274,4 +274,9 @@ class DispatcherTextTest {
                 DispatcherText.recalculationSummary(new com.fleetops.service.voyage.RecalculationSummary(1, List.of(),
                         List.of(), List.of("V-2 x"))));
     }
+
+    @Test
+    void theOriginOfAVesselAtAPortNamesThePort() {
+        assertEquals("Current position, at port Doha", DispatcherText.atPortOrigin("Doha"));
+    }
 }

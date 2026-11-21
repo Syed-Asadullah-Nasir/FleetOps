@@ -119,6 +119,13 @@ class VoyageServiceIntegrationTest {
         return portsByCode.get(code).getPortId();
     }
 
+    /** Puts MV-1 at a port, where a voyage from that port must start (origin rule), and returns the port's id. */
+    private int at(String code) {
+        mv1Vessel.setPosition(portsByCode.get(code).getLocation());
+        mv1Vessel = vessels.save(mv1Vessel);
+        return port(code);
+    }
+
     private void activateHormuzZone() {
         areas.save(new RestrictedArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH, dispatcher, hormuz()));
     }
@@ -129,7 +136,7 @@ class VoyageServiceIntegrationTest {
 
     @Test
     void aPlannedVoyageIsStoredWithItsRouteEventAndFuelCheck() {
-        Voyage planned = service().planVoyage(mv1Vessel.getVesselId(), port("KWT-1"), port("MCT-1"), DEPARTURE);
+        Voyage planned = service().planVoyage(mv1Vessel.getVesselId(), at("KWT-1"), port("MCT-1"), DEPARTURE);
 
         Voyage stored = reload(planned.getVoyageId());
         assertEquals(RouteStatus.ROUTED, stored.getRouteStatus());
@@ -150,7 +157,7 @@ class VoyageServiceIntegrationTest {
     void aRedZoneOverHormuzGivesNoRouteAndAnOverrideIsAuditedInTheDatabase() {
         activateHormuzZone();
         VoyageService service = service();
-        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), port("DOH-1"), port("MCT-1"), DEPARTURE);
+        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), at("DOH-1"), port("MCT-1"), DEPARTURE);
         assertEquals(RouteStatus.NO_ROUTE, reload(planned.getVoyageId()).getRouteStatus());
         assertTrue(reload(planned.getVoyageId()).getRoute().isEmpty());
         assertTrue(planned.getRouteMessage().contains(RoutingService.CAUSE_BLOCKED), planned.getRouteMessage());
@@ -175,7 +182,7 @@ class VoyageServiceIntegrationTest {
     void theDivertListOnTheTaDataSkipsPortsBehindTheRedZone() {
         activateHormuzZone();
         VoyageService service = service();
-        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), port("DOH-1"), port("MCT-1"), DEPARTURE);
+        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), at("DOH-1"), port("MCT-1"), DEPARTURE);
 
         List<String> codes = service.divertOptions(planned.getVoyageId()).stream().map(o -> o.port().getCode()).toList();
 
@@ -193,7 +200,7 @@ class VoyageServiceIntegrationTest {
     @Test
     void startingSavesTheVoyageAndTheVesselTogether() {
         VoyageService service = service();
-        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), port("DOH-1"), port("AUH-1"), DEPARTURE);
+        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), at("DOH-1"), port("AUH-1"), DEPARTURE);
 
         service.start(planned.getVoyageId());
 
@@ -203,7 +210,7 @@ class VoyageServiceIntegrationTest {
 
     @Test
     void ifSavingTheVoyageFailsTheVesselChangeIsRolledBack() {
-        Voyage planned = service().planVoyage(mv1Vessel.getVesselId(), port("DOH-1"), port("AUH-1"), DEPARTURE);
+        Voyage planned = service().planVoyage(mv1Vessel.getVesselId(), at("DOH-1"), port("AUH-1"), DEPARTURE);
         HibernateVoyageRepository failing = new HibernateVoyageRepository(db.sessionFactory()) {
             @Override
             public Voyage save(Voyage voyage) {
@@ -220,7 +227,7 @@ class VoyageServiceIntegrationTest {
     @Test
     void activatingTheRedZoneRecalculatesAVoyageThroughTheStrait() {
         VoyageService service = service();
-        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), port("KWT-1"), port("MCT-1"), DEPARTURE);
+        Voyage planned = service.planVoyage(mv1Vessel.getVesselId(), at("KWT-1"), port("MCT-1"), DEPARTURE);
         activateHormuzZone();
 
         service.onEvent(new FleetEvent(FleetEventType.ZONE_CHANGED, areas.findActive().get(0)));

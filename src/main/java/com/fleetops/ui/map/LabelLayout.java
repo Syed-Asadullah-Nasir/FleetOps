@@ -23,6 +23,13 @@ public final class LabelLayout {
     /** Free space kept around each name, in pixels. */
     public static final double PADDING = 3;
 
+    /**
+     * The scale bar length, in nautical miles, beyond which the map is decluttered: with a longer bar (zoomed out
+     * further) port names that would collide with another name or a marker are hidden (their port's tooltip still
+     * gives the name). At this bar and closer in, every port name is drawn ({@link #placeAlways}).
+     */
+    public static final double PORT_DECLUTTER_BAR_NM = 100;
+
     private LabelLayout() {
     }
 
@@ -141,6 +148,42 @@ public final class LabelLayout {
             }
             taken.add(best.grow(PADDING));
             placed.add(new Candidate<>(name.key(), name.kind(), best, true));
+        }
+        return placed;
+    }
+
+    /**
+     * Tells whether port names are decluttered at a zoom.
+     *
+     * @param scaleBarNm the length the scale bar shows, in nautical miles
+     * @return {@code true} for a bar longer than {@link #PORT_DECLUTTER_BAR_NM} (zoomed out), {@code false} closer in
+     */
+    public static boolean declutterPortNames(double scaleBarNm) {
+        return scaleBarNm > PORT_DECLUTTER_BAR_NM;
+    }
+
+    /**
+     * Places names where they are free, and leaves out the others (the declutter rule for port names when zoomed
+     * out): each name takes the first of its alternative boxes that covers no obstacle and no name placed before
+     * it and lies inside the screen; a name with no such box is not drawn.
+     *
+     * @param <K> what the names belong to
+     * @param names the names with their alternative boxes, most wanted first, in the order they are placed
+     * @param obstacles areas no name may cover
+     * @param screen the drawing area
+     * @return the names that are drawn, in the order of {@code names}, with the box each takes
+     */
+    public static <K> List<Candidate<K>> placeIfFree(List<Alternatives<K>> names, List<Box> obstacles, Box screen) {
+        List<Box> taken = new ArrayList<>(obstacles);
+        List<Candidate<K>> placed = new ArrayList<>();
+        for (Alternatives<K> name : names) {
+            for (Box option : name.options()) {
+                if (outside(option, screen) == 0 && coverage(option.grow(PADDING), taken) == 0) {
+                    taken.add(option.grow(PADDING));
+                    placed.add(new Candidate<>(name.key(), name.kind(), option, false));
+                    break;
+                }
+            }
         }
         return placed;
     }

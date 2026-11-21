@@ -128,9 +128,24 @@ abstract class VoyageServiceFixture {
         return port;
     }
 
-    /** Plans West Harbour to East Harbour, the normal case. */
+    /**
+     * Plans West Harbour to East Harbour, the normal case. A voyage can only start from the port the vessel is at
+     * (origin rule, approved extension), so the vessel is at West Harbour while the voyage is planned; afterwards it
+     * is back at its fixture position, as if it had left the harbour (the voyage keeps its origin).
+     */
     Voyage planWestToEast() {
-        return service.planVoyage(vessel.getVesselId(), west.getPortId(), east.getPortId(), DEPARTURE);
+        return planFrom(west, east);
+    }
+
+    /** Plans a voyage from a port with the vessel at that port, then puts the vessel back where it was. */
+    Voyage planFrom(Port origin, Port destination) {
+        GeoPoint before = vessel.getPosition();
+        vessel.setPosition(origin.getLocation());
+        try {
+            return service.planVoyage(vessel.getVesselId(), origin.getPortId(), destination.getPortId(), DEPARTURE);
+        } finally {
+            vessel.setPosition(before);
+        }
     }
 
     /** Blocks the corridor between the basins. */

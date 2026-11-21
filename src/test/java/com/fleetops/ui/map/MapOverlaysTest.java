@@ -2,7 +2,6 @@ package com.fleetops.ui.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.enums.RiskLevel;
@@ -14,7 +13,6 @@ import com.fleetops.ui.map.LiveMapPanel.OverlayHit;
 import com.fleetops.ui.map.OverlayState.Overlay;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -156,28 +154,26 @@ class MapOverlaysTest {
     }
 
     @Test
-    void zoneLabelsStayInsideTheMapBelowTheTitleAndCollapseToOneChip() throws Exception {
-        OverlayHit label = hit(Overlay.ZONE_LABELS);
-        assertNotNull(label);
-        Rectangle2D box = label.area();
-        assertTrue(box.getY() >= 46, "below the header with the title chip: " + box);
-        assertTrue(box.getX() >= MapPainter.MARGIN && box.getMaxX() <= WIDTH - MapPainter.MARGIN, "not clipped: " + box);
+    void switchingTheZoneNamesOffInLayersLeavesNoChip() throws Exception {
+        assertTrue(panel.overlayHits().stream().noneMatch(h -> h.overlay() == Overlay.ZONE_LABELS));
 
-        click(box.getCenterX(), box.getCenterY());
+        onEdt(() -> panel.setZoneLabelsShown(false));
 
         assertTrue(panel.overlays().isCollapsed(Overlay.ZONE_LABELS));
-        assertEquals(1, panel.overlayHits().stream().filter(h -> h.overlay() == Overlay.ZONE_LABELS).count());
+        assertTrue(panel.overlayHits().stream().noneMatch(h -> h.overlay() == Overlay.ZONE_LABELS),
+                "no \"Zones\" chip any more");
+        assertTrue(panel.zoneNames().isEmpty());
     }
 
     @Test
-    void aZoneLabelNeverCoversTheScaleBarAndNorthArrow() throws Exception {
-        ZoneShape low = new ZoneShape(3, "Southern Patrol", "Exercise", RiskLevel.LOW, List.of(new GeoPoint(22.6, 59.6),
-                new GeoPoint(22.6, 59.95), new GeoPoint(22.4, 59.95), new GeoPoint(22.4, 59.6)));
-        onEdt(() -> panel.apply(new MapSnapshot(WATER, List.of(), List.of(), List.of(), List.of(low)), List.of()));
+    void showingTheZoneNamesWhileAllOverlaysAreHiddenShowsThemAgain() throws Exception {
+        onEdt(() -> {
+            panel.hideAllOverlays();
+            panel.setZoneLabelsShown(true);
+        });
 
-        Rectangle2D label = hit(Overlay.ZONE_LABELS).area();
-        Rectangle2D corner = new Rectangle2D.Double(WIDTH - 170.0, HEIGHT - 120.0, 170, 120);
-        assertFalse(label.intersects(corner), label.toString());
+        assertFalse(panel.overlays().isHidden());
+        assertTrue(panel.overlays().isOpen(Overlay.ZONE_LABELS));
     }
 
     @Test

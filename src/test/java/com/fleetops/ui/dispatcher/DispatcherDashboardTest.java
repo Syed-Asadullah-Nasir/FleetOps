@@ -10,8 +10,10 @@ import static org.mockito.Mockito.when;
 import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.RouteStatus;
+import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Alert;
+import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.service.admin.ReportService;
@@ -39,8 +41,10 @@ class DispatcherDashboardTest {
     private final ReportService reports = mock(ReportService.class);
     private final Voyage held = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.NO_ROUTE);
 
+    private MapSnapshot snapshot = MapSnapshot.empty();
+
     private DispatcherDashboard create() throws Exception {
-        when(map.snapshot()).thenReturn(MapSnapshot.empty());
+        when(map.snapshot()).thenAnswer(i -> snapshot);
         when(simulation.getSpeed()).thenReturn(SimulationService.DEFAULT_SPEED);
         when(voyages.listVoyages()).thenReturn(List.of(held));
         when(voyages.voyagesToRecheck()).thenReturn(List.of(held));
@@ -83,6 +87,58 @@ class DispatcherDashboardTest {
 
         SwingUtilities.invokeAndWait(() -> assertEquals(DispatcherDashboard.VOYAGES,
                 screen.tabs().getTitleAt(screen.tabs().getSelectedIndex())));
+    }
+
+    private static MapSnapshot.VesselMark mark(int id, double lat, double lng) {
+        return new MapSnapshot.VesselMark(id, "MV-" + id, "Vessel " + id, new GeoPoint(lat, lng), 12, 90, 5000,
+                VesselStatus.ON_VOYAGE, MapSnapshot.VesselState.NORMAL, null, null, null, List.of(), null, false, null);
+    }
+
+    /** The screen with the map's snapshot loaded, as when it is on screen. */
+    private DispatcherDashboard createWithMap() throws Exception {
+        snapshot = new MapSnapshot(List.of(), List.of(), List.of(mark(3, 26.5, 56.4), mark(5, 24.0, 58.0)), List.of(),
+                List.of());
+        DispatcherDashboard screen = create();
+        SwingUtilities.invokeAndWait(() -> {
+            screen.map().setSize(800, 600);
+            screen.map().refresh();
+        });
+        Ui.waitFor(() -> screen.map().getSnapshot().vessel(5) != null);
+        return screen;
+    }
+
+    private static void assertCentredOn(DispatcherDashboard screen, GeoPoint expected) {
+        GeoPoint centre = screen.map().toGeoPoint(new java.awt.Point(400, 300));
+        assertEquals(expected.lat(), centre.lat(), 0.05, "centred: " + centre);
+        assertEquals(expected.lng(), centre.lng(), 0.05, "centred: " + centre);
+    }
+
+    @Test
+    void anAlertAboutAVoyageWithoutARouteSelectsAndCentresItsVesselOnTheMap() throws Exception {
+        DispatcherDashboard screen = createWithMap();
+        Alert alert = new Alert(AlertType.NO_ROUTE, AlertSeverity.CRITICAL, "No route", held.getVessel());
+        alert.setVoyage(held);
+
+        SwingUtilities.invokeAndWait(() -> screen.openAlert(alert));
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(3, screen.map().getSelectedVessel().vesselId());
+            assertCentredOn(screen, new GeoPoint(26.5, 56.4));
+        });
+    }
+
+    @Test
+    void anAlertAboutAVesselWithoutAVoyageStillSelectsAndCentresTheVessel() throws Exception {
+        DispatcherDashboard screen = createWithMap();
+        Alert alert = new Alert(AlertType.VESSEL_IN_RESTRICTED_AREA, AlertSeverity.CRITICAL, "Inside", vessel(5));
+
+        SwingUtilities.invokeAndWait(() -> screen.openAlert(alert));
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(DispatcherDashboard.VOYAGES, screen.tabs().getTitleAt(screen.tabs().getSelectedIndex()));
+            assertEquals(5, screen.map().getSelectedVessel().vesselId());
+            assertCentredOn(screen, new GeoPoint(24.0, 58.0));
+        });
     }
 
     @Test

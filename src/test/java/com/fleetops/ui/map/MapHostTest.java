@@ -1,6 +1,7 @@
 package com.fleetops.ui.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,6 +65,26 @@ class MapHostTest {
 
             assertEquals(MapMode.VIEW, map.getMode());
             assertEquals(1, slot.getComponentCount());
+        });
+    }
+
+    @Test
+    void anotherTabDropsTheHighlightedPortButTheSameTabKeepsIt() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            LiveMapPanel map = new LiveMapPanel(MapSnapshot::empty, null);
+            map.apply(new MapSnapshot(List.of(), List.of(new MapSnapshot.PortMark(7, "MCT-1", "Muscat",
+                    new GeoPoint(23.6, 58.6))), List.of(), List.of(), List.of()), List.of());
+            MapHost host = new MapHost(map);
+            JPanel ports = new JPanel(new BorderLayout());
+            Recorder portTab = new Recorder();
+            host.showIn(ports, portTab);
+            map.selectPort(7);
+
+            host.showIn(ports, portTab);
+            assertEquals(7, map.getSelectedPortId(), "shown again in the same tab");
+
+            host.showIn(new JPanel(new BorderLayout()), new Recorder());
+            assertNull(map.getSelectedPortId());
         });
     }
 }

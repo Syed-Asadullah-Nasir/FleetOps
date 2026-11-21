@@ -12,6 +12,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 19a (Dispatcher screen: dashboard, clock, voyage planner):** `DispatcherDashboard` is a set of tabs (`DashboardTab` with `ClockPanel`, `VoyagePlannerPanel` with `VoyageListPanel`, `VoyageDetailPanel` and `NoRoutePanel`, and the Administrator's `ReportsTab`) built from `DispatcherServices`, with a `RecheckBanner` above them (FR-73). `DispatcherText` and `VoyageActions` format texts and enable buttons without Swing. `MapHost` moved to `ui.map` and is public, `MapListener` got `snapshotLoaded`, the map got collapsible overlays (`OverlayState`), a selection from the screen and the Measure tool (`MeasureModel`, approved extension) on PR #23, and `VoyageService.voyagesToRecheck` was added. Helpers (`UiKit`, `RowTableModel`, `EventReload`, `ReasonDialog`) are listed in `docs/DESIGN_CHANGES.md`, not here. Alerts, incidents and chat follow in row 19b.
 
+> **Change on `feature/map-declutter-selection` (display and selection only, no table change):** the restricted-area names are written inside the areas (`ZoneLabelLayout`, new) instead of chips, with the full "name · risk" text as the tooltip; port names are decluttered beyond a 100 NM scale bar (`LabelLayout.placeIfFree`); `LiveMapPanel` got `selectPort`, `selectZone`, `clearPlaceSelection`, `setPlaceSelectionEnabled` and `setZoneLabelsShown`; `MapListener` got `portSelected` and `zoneSelected`; `OverlayState` got `setOpen`. The Administrator's Fleet, Ports and Restricted Areas tables and the map select each other, and the Dispatcher's alert double-click always selects the alert's vessel on the map. Details in `docs/DESIGN_CHANGES.md`.
+
 > **Change on `feature/admin-ports-passwords-recalc`:** `VoyageService.recalculateUnfinished` with the new record `RecalculationSummary` ("Recalculate all" on the Voyages tab, approved extension); `UserService.setPassword` (FR-04, a gap of row 18); `PortService.updatePort` with the new `PortInUseException`, the event type `PORT_CHANGED` and the audit entity type `PORT` (migration M004, approved extension "Edit ports"); `PortService` takes more dependencies. Details in `docs/DESIGN_CHANGES.md`.
 
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
@@ -154,7 +156,7 @@ The composition root, in package `com.fleetops` next to `Main`. It builds every 
 
 ## AreasTab
 
-The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list, details form and map. Drawing and editing use `MapMode.DRAW_POLYGON`; editing loads the corners into the draft. Create, edit and activate are sent with `confirmed = false`; a `VesselsInsideAreaException` is shown in a warning box whose confirm button sends the same change with `confirmed = true`. Deactivate never asks; delete asks the usual confirmation (FR-20).
+The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list, details form and map. Drawing and editing use `MapMode.DRAW_POLYGON`; editing loads the corners into the draft. Create, edit and activate are sent with `confirmed = false`; a `VesselsInsideAreaException` is shown in a warning box whose confirm button sends the same change with `confirmed = true`. Deactivate never asks; delete asks the usual confirmation (FR-20). Selecting a row highlights the area on the map and zooms to fit it (`LiveMapPanel.selectZone`); a click on an area on the map selects its row without moving the map; neither happens while an area is drawn or edited (`feature/map-declutter-selection`).
 
 - `-areas: RestrictedAreaService`
 - `-host: MapHost`
@@ -163,6 +165,7 @@ The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list,
 - `+drawRestrictedArea(): void`
 - `+saveArea(): void`
 - `+polygonChanged(corners: List<GeoPoint>): void`, `+polygonClosed(corners: List<GeoPoint>): void`
+- `+zoneSelected(zone: ZoneShape): void` (`feature/map-declutter-selection`: selects the row; ignored while drawing)
 
 ## AssistanceRequest
 
@@ -320,7 +323,7 @@ The Dashboard tab of the Dispatcher screen, as in the dashboard mockup: the shar
 
 ## DispatcherDashboard
 
-The Dispatcher screen (FR-02, NFR-05): tabs Dashboard, Voyages and Reports (Alerts and Incidents follow in row 19b), and above them the `RecheckBanner` (FR-73). It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost` shared by the Dashboard and Voyages tabs; each tab is a `DispatcherTab` and is told when it is selected. The Reports tab is the Administrator's `ReportsTab` (FR-61). The Phase 1 field `fleetTable` moved into `DashboardTab`; `refreshFleet`, `openPlanner` and `controlClock` are kept and select their tab; `respondToIncident` comes with the Incidents tab in row 19b.
+The Dispatcher screen (FR-02, NFR-05): tabs Dashboard, Voyages and Reports (Alerts and Incidents follow in row 19b), and above them the `RecheckBanner` (FR-73). It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost` shared by the Dashboard and Voyages tabs; each tab is a `DispatcherTab` and is told when it is selected. The Reports tab is the Administrator's `ReportsTab` (FR-61). The Phase 1 field `fleetTable` moved into `DashboardTab`; `refreshFleet`, `openPlanner` and `controlClock` are kept and select their tab; `respondToIncident` comes with the Incidents tab in row 19b. A double-click on an alert opens the Voyages tab, selects the voyage if there is one, and always selects the alert's vessel on the map and centres on it, also without a route or without any voyage (`feature/map-declutter-selection`).
 
 - `-tabs: JTabbedPane`
 - `-host: MapHost`
@@ -477,7 +480,7 @@ Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only
 
 ## FleetTab
 
-The Fleet tab: search and filter (FR-10), add (FR-07), edit (FR-08), retire (FR-09, FR-76 message from the service); the position is picked on the map. Vessels with status Position Invalid are counted and corrected by a map click through `VesselService.updatePosition` (FR-71). A vessel selected on the map is selected in the list.
+The Fleet tab: search and filter (FR-10), add (FR-07), edit (FR-08), retire (FR-09, FR-76 message from the service); the position is picked on the map. Vessels with status Position Invalid are counted and corrected by a map click through `VesselService.updatePosition` (FR-71). A vessel selected on the map is selected in the list; selecting a row selects the vessel on the map and centres on it at the current zoom (a docked vessel outlines its port tile), except while a position is picked (`feature/map-declutter-selection`).
 
 - `-vessels: VesselService`
 - `-host: MapHost`
@@ -681,6 +684,7 @@ Decides which names the map shows at the current zoom (no Swing, unit-tested). E
 - `+priority(kind: MapLabel.Kind): int` (static)
 - `+choose(candidates: List<Candidate<K>>, obstacles: List<Box>, scale: double, screen: Box): List<Candidate<K>>` (static)
 - `+placeAlways(names: List<Alternatives<K>>, obstacles: List<Box>, screen: Box): List<Candidate<K>>` (static, PR #23: for names that are never dropped, such as port names; each takes the first alternative box that covers nothing and lies inside the screen, else the one that covers least)
+- `+PORT_DECLUTTER_BAR_NM: double = 100`, `+declutterPortNames(scaleBarNm: double): boolean` (static; true for a bar longer than 100 NM) and `+placeIfFree(names: List<Alternatives<K>>, obstacles: List<Box>, screen: Box): List<Candidate<K>>` (static; a name with no free alternative is left out) (`feature/map-declutter-selection`: port names zoomed out; the highlighted port's name is always placed first)
 - nested records `Box(x, y, width, height)`, `Candidate<K>(key, kind, box, forced)` and `Alternatives<K>(key, kind, options)`
 
 ## PortClusterLayout
@@ -697,6 +701,7 @@ In `ui.map` (same extension, no Swing). Groups the vessels of a snapshot by the 
 
 - `+NEWEST_FIRST: Comparator<VesselMark>` (latest position change first, vessels without one last, then by vessel id)
 - `+place(snapshot, viewport, selectedId, screen, obstacles, ringMode: boolean, overflowSize, portChipSize): Placement` (static; every port with vessels gets a cluster; a docked vessel is drawn only on a visible ring)
+- `+place(..., overflowSize, tileSize: IntFunction<double[]>): Placement` (static, PR #25: each tile as wide as its count; in tile mode a tile that would cover another tile or another port's square moves to the nearest free spot with `ChipLayout` and gets a thin line to its port, `~spreadTiles`)
 - nested records `PortCluster(port, x, y, vessels, layout)` and `Placement(clusters, positions)` with `cluster(portId)`
 
 ## PortVesselList
@@ -707,12 +712,31 @@ In `ui.map` (same extension). The list of all vessels at one port, opened from t
 - `+show(port: PortMark, newestFirst: List<VesselMark>, selectedId: Integer, mapHeight: int): void`
 - `+portId(): int`, `+focusRows(): void` (a click or Esc outside it closes it through the map; clicks on it never reach the map)
 
+## MapSizes
+
+In `ui.map` (PR #25, no Swing, unit-tested). The fixed pixel sizes of the port square, vessel marker, badges, selection ring and the port's count tile; nothing takes the zoom, the scale bar or the map size.
+
+- `+PORT_SQUARE_PX = 8`, `+MARKER_LENGTH_PX = 17`, `+MARKER_WIDTH_PX = 13`, `+BADGE_PX = 9`, `+SELECTION_RADIUS_PX = 13`, `+TILE_PAD_X_PX = 5`, `+TILE_PAD_Y_PX = 3`, `+TILE_ICON_PX = 9`, `+TILE_ICON_GAP_PX = 3`
+- `+tileSize(textWidth: double, textHeight: double): double[]` (static; padding + icon + gap + count + padding wide, count + 2 x 3 px high)
+- `+tileIconCentreX(tileX: double): double`, `+tileTextX(tileX: double): double` (static)
+
+## ZoneLabelLayout
+
+In `ui.map` (`feature/map-declutter-selection`, no Swing, unit-tested). Where a restricted area's name is written inside the area, like the sea names (FR-22): horizontal lines through the part of the polygon on the screen; for each font size, largest first, the widest free stretch whose lines at the top, middle and bottom of the text all have room for it with a margin. A wide area gets the largest font, a narrow one a smaller font; an area too small for `MIN_FONT` gets no name. The full "name · risk" text is the area's tooltip.
+
+- `+MIN_FONT: float = 8`, `+MAX_FONT: float = 14`, `+FILL: double = 0.85`
+- `+MAX_BAR_NM: double = 100`, `+FALLBACK_FONT: float = 8` and `+showNames(scaleBarNm: double): boolean` (static; PR #25: names only up to a 100 NM scale bar)
+- `+place(corners: List<double[]>, widthPerPoint: double, heightPerPoint: double, screen: Box): Optional<Label>` (static)
+- `+placeOrCentre(corners, widthPerPoint, heightPerPoint, screen): Optional<Label>` (static; PR #25: an area too small for the text gets it centred on its centroid in `FALLBACK_FONT`, reaching past its edge)
+- nested record `Label(x, y, fontSize, box, inside)`
+
 ## ChipLayout
 
-In `ui.map` (PR #23, no Swing, unit-tested). Places the zone label chips (FR-22) one after another so that none covers another chip or a fixed part of the map (legend, cursor readout, scale bar and north arrow, the chips of the top-left stack, the vessel card) and every chip stays inside the map. A chip is never dropped: with no free spot it takes the place that covers least.
+In `ui.map` (PR #23, no Swing, unit-tested). Placed the zone label chips (FR-22) so that none covered another chip or a fixed part of the map. Since `feature/map-declutter-selection` the zone names are written inside the areas (`ZoneLabelLayout`) and no chip is placed any more; the map uses only `overlap` to put the port list where it covers least of the ring. `place` stays with its tests.
 
 - `+GAP: double = 4`
 - `+place(desired: List<Box>, fixed: List<Box>, area: Box): List<Box>` (static)
+- `~overlap(box: Box, blockers: List<Box>): double` (static)
 
 ## MinExposureRouter
 
@@ -751,9 +775,14 @@ The live map (FR-22, FR-53 to FR-55), drawn with Java2D from stored data and the
 - `+setMeasureEnabled(enabled: boolean): void`, `+getMeasure(): MeasureModel`, `+clearMeasure(): void` (PR #23: the Measure toggle; turned on by the Dispatcher and Administrator screens only)
 - `+toggleOverlay(overlay: Overlay): void`, `+hideAllOverlays(): void`, `+showAllOverlays(): void`, `+overlays(): OverlayState` (PR #23: collapsible overlays; "Layers" button in the toolbar)
 - `+selectVessel(vesselId: int, centre: boolean): boolean` (PR #23: selection from the screen; ring, info card, optional centring at the same zoom; listeners are not called; false if the map does not show the vessel)
+- `+selectPort(portId: int): boolean` (`feature/map-declutter-selection`: ring around the port's square, its name always drawn, centred at the same zoom; listeners are not called; false if the map does not show the port)
+- `+selectZone(areaId: int): boolean` and `+ZONE_FIT_MAX_SCALE: double = 1500` (same branch: thicker outline, zoom to fit, never closer than 1500 px per degree; the mode and a drawing in progress are kept; listeners are not called)
+- `+clearPlaceSelection(): void`, `+getSelectedPortId(): Integer`, `+getSelectedZoneId(): Integer` (one port or one area is highlighted at a time; another tab of `MapHost` clears it)
+- `+setPlaceSelectionEnabled(enabled: boolean): void` (same branch, Administrator only: a click on a port or area in view mode highlights it and calls `portSelected` or `zoneSelected`; the map does not move)
+- `+setZoneLabelsShown(shown: boolean): void` (same branch: the Layers menu item "Restricted area names"; the names are written inside the areas, never as chips)
 - `+getDraftPolygon(): List<GeoPoint>`, `+isDraftClosed(): boolean`, `+setDraftPolygon(corners: List<GeoPoint>, closed: boolean): void`, `+clearDraft(): void`
 - `+getPickedPoint(): GeoPoint`, `+clearPickedPoint(): void`
-- `+getToolTipText(e: MouseEvent): String` (vessel, port, or area name with risk level and description)
+- `+getToolTipText(e: MouseEvent): String` (vessel, port, or area: "name · risk" in bold and the description, HTML, at every zoom; the port name also where port names are decluttered)
 
 ## LoginFrame
 
@@ -800,7 +829,7 @@ What is under the mouse (no Swing, unit-tested).
 - `-listener: MapListener`
 - `+MapHost(map: LiveMapPanel)`
 - `+map(): LiveMapPanel`
-- `+showIn(slot: JPanel, tabListener: MapListener): void` (view mode, swaps the listener, moves the panel)
+- `+showIn(slot: JPanel, tabListener: MapListener): void` (view mode, swaps the listener, moves the panel; another tab clears the highlighted port or area)
 
 ## MapLabel
 
@@ -827,6 +856,7 @@ What the user does on the map; the embedding screen implements what it needs. Ca
 - `+polygonChanged(corners: List<GeoPoint>): void`
 - `+polygonClosed(corners: List<GeoPoint>): void`
 - `+snapshotLoaded(snapshot: MapSnapshot): void` (row 19a: after each shown snapshot, so a screen can list the same data without loading it twice)
+- `+portSelected(port: PortMark): void`, `+zoneSelected(zone: ZoneShape): void` (`feature/map-declutter-selection`: a click on a port or area while place selection is on)
 
 ## «enumeration» MapMode
 
@@ -937,10 +967,11 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 
 ## OverlayState
 
-`ui.map`, since PR #23. Which overlays of the live map are open, collapsed to a chip, or all hidden, in memory for the session (pure, unit-tested). Default: the legend collapsed, the others open. Nested enum `Overlay` = `TITLE`, `ZONE_LABELS`, `LEGEND`, `VESSEL_CARD`, `READOUT`, `MEASURE`, each with a chip name.
+`ui.map`, since PR #23. Which overlays of the live map are open, collapsed to a chip, or all hidden, in memory for the session (pure, unit-tested). Default: the legend collapsed, the others open. Nested enum `Overlay` = `TITLE`, `ZONE_LABELS`, `LEGEND`, `VESSEL_CARD`, `READOUT`, `MEASURE`, each with a chip name. Since `feature/map-declutter-selection` a collapsed `ZONE_LABELS` means the area names are switched off in Layers; it leaves no chip.
 
 - `+isOpen(overlay: Overlay): boolean`, `+isCollapsed(overlay: Overlay): boolean`, `+isHidden(): boolean`
 - `+toggle(overlay: Overlay): void`
+- `+setOpen(overlay: Overlay, open: boolean): void` (same branch; shows hidden overlays again first, as `toggle` does)
 - `+hideAll(): void`, `+showAll(): void`
 
 ## PasswordHasher
@@ -980,12 +1011,13 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 
 ## PortsTab
 
-The Ports tab: the list with names and coordinates (FR-16) and adding a port whose location is picked on the map (`PortService.addPort`). Selecting a row edits that port's name, country and location (`PortService.updatePort`, approved extension "Edit ports"; port ID read-only, "New port" goes back to adding); a move that voyages use asks for a confirmation and is sent again as confirmed. No retire: not in the SRS.
+The Ports tab: the list with names and coordinates (FR-16) and adding a port whose location is picked on the map (`PortService.addPort`). Selecting a row edits that port's name, country and location (`PortService.updatePort`, approved extension "Edit ports"; port ID read-only, "New port" goes back to adding); a move that voyages use asks for a confirmation and is sent again as confirmed. The same selection rings the port on the map and centres on it (`LiveMapPanel.selectPort`); a click on a port on the map selects its row (and so fills the edit form) without moving the map; not while a location is picked (`feature/map-declutter-selection`). No retire: not in the SRS.
 
 - `-ports: PortService`
 - `-host: MapHost`
 - `+PortsTab(ports: PortService, host: MapHost)`
 - `+shown(): void`, `+reload(): void`
+- `+portSelected(port: PortMark): void` (`feature/map-declutter-selection`: selects the row)
 
 ## RecheckBanner
 
@@ -1543,7 +1575,7 @@ The selected voyage in the Voyages tab: status (FR-31), route, departure, distan
 
 ## VoyageListPanel
 
-The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, status, distance, arrival and fuel check, with the filters Active, Held or without a route (`voyagesToRecheck`, FR-73) and All. It reloads on voyage and area changes, keeps the selection, and shows only the newest of overlapping loads.
+The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, status, distance, arrival and fuel check. It reloads every voyage (`listVoyages`) on voyage and area changes and shows only the newest of overlapping loads. PR #25 (approved extension "Voyage list filters", UI only): a status entry with its count, a vessel filter and a search that applies while typing, combined in memory (`VoyageFilter`); a header click sorts, a second click reverses (`VoyageSort`), newest first by default; "Clear filters"; "No voyages match these filters" in the empty table. The selected voyage stays while listed, otherwise the selection is cleared and `onSelect` hears `null`. The FR-73 banner's "Show in Voyages" opens "Needs attention".
 
 - `+VoyageListPanel(voyages: VoyageService, events: FleetEventPublisher, onSelect: Consumer<Voyage>)`
 - `+VoyageListPanel(..., markOf: IntFunction<VesselMark>)`, `+repaintRows(): void` (PR #23: status texts from the map)
@@ -1551,10 +1583,29 @@ The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, sta
 - `+select(voyageId: int): void`
 - `+showVoyageOfVessel(vesselId: int): void`, `+showHeldAndBlocked(): void`, `+showActive(): void`
 - `+selectVoyageOfVessel(vesselId: int): boolean` (PR #23: selects the vessel's active voyage in the list as it is, without loading)
+- `+clearFilters(): void` (PR #25: the active voyages of every vessel, newest first)
+
+## VoyageFilter
+
+`ui.dispatcher`, PR #25 (approved extension "Voyage list filters", UI only; record, no Swing, unit-tested). The status entry, vessel and text of the voyage list, combined, on the voyages already loaded. "Active alert" comes from the map snapshot (alerts of the voyage's vessel) and counts only for unfinished voyages.
+
+- `-status: Status`, `-vesselId: Integer`, `-text: String`; `+DEFAULT` (Active, every vessel, no text)
+- nested enum `Status`: `ALL`, `ACTIVE` (planned, in transit, diverted, held), `PLANNED`, `IN_TRANSIT`, `DIVERTED`, `HELD`, `NO_ROUTE` (unfinished), `COMPLETED`, `CANCELLED`, `OVERRIDDEN` (route status Overridden, finished or not), `NEEDS_ATTENTION` (unfinished and held, without a route or with an active alert); `+label(): String`, `+label(count: int): String`, `+matches(voyage: Voyage, hasActiveAlert: boolean): boolean`
+- `+test(voyage: Voyage, hasActiveAlert: boolean): boolean`, `+apply(voyages: List<Voyage>, hasActiveAlert: Predicate<Voyage>): List<Voyage>`
+- `+counts(voyages: List<Voyage>, hasActiveAlert: Predicate<Voyage>): Map<Status, Integer>` (every entry with this filter's vessel and text)
+- `+withStatus(status)`, `+withVessel(vesselId)`, `+withText(text)`, `+isDefault(): boolean`
+
+## VoyageSort
+
+`ui.dispatcher`, PR #25 (same extension; no Swing, unit-tested). The column orders of the voyage list by the value behind the text (voyage number, status in its life-cycle order, distance, arrival, fuel needed); values that are not available sort last in both directions; ties newest first.
+
+- `+NEWEST_FIRST: Comparator<Voyage>`
+- `+byColumn(column: int): Comparator<Voyage>` (static)
+- `+sort(voyages: List<Voyage>, column: int, ascending: boolean): List<Voyage>` (static; a negative column is the default order)
 
 ## VoyagePlannerPanel
 
-The Voyages tab (FR-23 to FR-37): the form to plan or edit a voyage (vessel, origin = the vessel's current position or a port, destination port, departure time; origin and destination can be picked by clicking near a port on the map, FR-23), the selected voyage (`VoyageDetailPanel`), the shared map and the voyage list (`VoyageListPanel`). Calculate calls `planVoyage` (or `editVoyage` while editing, FR-32), which saves the voyage with its route, distance, arrival and fuel check, or as No route with the cause. It keeps the last route message of each voyage it changed, because that message is transient in `Voyage`.
+The Voyages tab (FR-23 to FR-37): the form to plan or edit a voyage (vessel, origin, destination port, departure time; the destination can be picked by clicking near a port on the map, FR-23; origin rule on PR #25: the origin is the vessel's current position, shown as a read-only line at sea, or a choice of the current position and the port the vessel is at, loaded with `VoyageService.originPortOf` whenever the vessel changes; no "Pick on map" for the origin), the selected voyage (`VoyageDetailPanel`), the shared map and the voyage list (`VoyageListPanel`). Calculate calls `planVoyage` (or `editVoyage` while editing, FR-32), which saves the voyage with its route, distance, arrival and fuel check, or as No route with the cause. It keeps the last route message of each voyage it changed, because that message is transient in `Voyage`.
 
 - `-vesselCombo: JComboBox`
 - `-originCombo: JComboBox`
@@ -1580,6 +1631,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+voyagesToRecheck(): List<Voyage>` (Dispatcher; unfinished voyages that are Held or have the route status No route, oldest first, FR-73)
 - `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage` (originPortId 0 = the vessel's current position)
 - `+editVoyage(voyageId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`
+- `+originPortOf(vesselId: int): Optional<Port>` (PR #25, origin rule, narrows FR-23: the port the vessel is at, or empty at sea; `planVoyage` and `editVoyage` refuse any origin port other than this one)
 - `+start(voyageId: int): void`
 - `+hold(voyageId: int): void`
 - `+divertOptions(voyageId: int): List<DivertOption>`
@@ -1692,7 +1744,12 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - LiveMapPanel -> MeasureModel «create»
 - LiveMapPanel -> MapHitTester «use»
 - LiveMapPanel -> LabelLayout «use»
-- LiveMapPanel -> ChipLayout «use»
+- LiveMapPanel -> ChipLayout «use» (only `overlap`, for the port list, since `feature/map-declutter-selection`)
+- LiveMapPanel -> ZoneLabelLayout «use»
+- PortClusters -> ChipLayout «use» (PR #25: tiles that would stack)
+- MapPainter, PortClusters -> MapSizes «use»
+- VoyagePlannerPanel -> VoyageService «originPortOf»
+- VoyageListPanel -> VoyageFilter «use», VoyageListPanel -> VoyageSort «use»
 - LiveMapPanel -> PortClusters «use»
 - LiveMapPanel -> PortVesselList «create»
 - PortClusters -> PortClusterLayout «use»
