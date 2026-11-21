@@ -155,8 +155,8 @@ public class UsersTab extends JPanel implements AdminTab {
         actions.add(Box.createHorizontalStrut(8));
         actions.add(roleButton);
         form.wide(actions);
-        form.wide(UiKit.hint("The password is only needed for a new account and is stored as a salted hash. "
-                + "Select a user in the list to edit it.", FORM_WIDTH));
+        form.wide(UiKit.hint("The password is entered here for a new account and is stored as a salted hash. "
+                + "Select a user in the list to edit it; \"Set password\" gives an existing user a new one.", FORM_WIDTH));
 
         UiKit.Form link = new UiKit.Form().add("Vessel", vesselBox);
         JPanel linkActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
