@@ -323,6 +323,36 @@ class LiveMapPanelTest {
     }
 
     @Test
+    void zoomedOutFromAHundredMileScaleBarCollidingPortNamesAreHiddenAndShownOnHover() throws Exception {
+        List<PortMark> ports = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));
+        }
+        show(new MapSnapshot(WATER, ports, List.of(), List.of(), List.of()));
+        paint();
+        assertFalse(panel.declutteredPortNames(), "the whole water fits at a 50 NM scale bar");
+
+        onEdt(() -> panel.viewport().zoom(1 / 2.5));
+        paint();
+
+        assertTrue(panel.declutteredPortNames());
+        List<LabelLayout.Box> names = panel.portNameBoxes();
+        assertTrue(names.size() < 8 && !names.isEmpty(), "only the names that fit: " + names.size());
+        for (int i = 0; i < names.size(); i++) {
+            for (int j = i + 1; j < names.size(); j++) {
+                assertFalse(names.get(i).intersects(names.get(j)), "names " + i + " and " + j + " overlap");
+            }
+        }
+        Point at = screen(ports.get(7).location());
+        MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, at.x, at.y, 0, false);
+        assertTrue(panel.getToolTipText(hover).startsWith("Harbour number"), "a hidden name is shown on hover");
+
+        onEdt(() -> panel.viewport().zoom(2.5));
+        paint();
+        assertEquals(8, panel.portNameBoxes().size(), "closer in every name is drawn again");
+    }
+
+    @Test
     void zoneNamesAreWrittenInsideTheirAreasAndNeverAsChips() throws Exception {
         ZoneShape big = zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4);
         ZoneShape tiny = zone(2, "Tiny Zone", 24.00, 52.00, 24.05, 52.05);

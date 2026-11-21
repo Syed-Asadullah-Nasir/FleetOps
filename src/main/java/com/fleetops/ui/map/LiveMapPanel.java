@@ -766,11 +766,27 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
         List<Box> portObstacles = new ArrayList<>(obstacles);
         portObstacles.addAll(squares);
-        // A port name is never dropped: when its first place is taken it moves to another side of the port.
-        portNames = LabelLayout.placeAlways(ports, portObstacles, screenBox());
+        portNames = placePortNames(ports, portObstacles);
         obstacles.addAll(squares);
         portNames.forEach(n -> obstacles.add(n.box()));
         staticNames = LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox());
+    }
+
+    /**
+     * Places the port names. Closer in than {@link LabelLayout#PORT_DECLUTTER_BAR_NM} on the scale bar a name is
+     * never dropped: when its first place is taken it moves to another side of the port. Zoomed out further, the
+     * names that would collide are hidden (the port's tooltip gives the name); the tiles stay.
+     */
+    private List<Candidate<String>> placePortNames(List<LabelLayout.Alternatives<String>> ports, List<Box> obstacles) {
+        if (!declutteredPortNames()) {
+            return LabelLayout.placeAlways(ports, obstacles, screenBox());
+        }
+        return LabelLayout.placeIfFree(ports, obstacles, screenBox());
+    }
+
+    /** @return whether the map is zoomed out so far that colliding port names are hidden */
+    boolean declutteredPortNames() {
+        return LabelLayout.declutterPortNames(viewport.scaleBarNm(SCALE_BAR_PX));
     }
 
     private void setPlacement(PortClusters.Placement next) {
