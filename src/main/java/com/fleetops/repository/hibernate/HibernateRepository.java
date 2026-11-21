@@ -96,6 +96,10 @@ public abstract class HibernateRepository<T, ID extends Serializable> implements
             T entity = session.find(entityClass, id);
             if (entity != null) {
                 session.remove(entity);
+                // Written now, in the order of the calls: Hibernate would otherwise write inserts before deletes at
+                // the end of the transaction, so a record could not take the unique name of one deleted before it
+                // (for example a merged restricted area). A rollback still undoes it.
+                session.flush();
             }
             return null;
         });
