@@ -1035,6 +1035,7 @@ The team decided to add these features, which the SRS does not ask for. `docs/SR
 | Diversion rules for a vessel inside a restricted area (no Hold position at sea inside a zone, Stay at port, shelter ports always, Request exit route, Proceed through, least-exposure override route) | Implemented on PR #23 (row 19a, "Changes after testing, fourth round") | `feature/ui-dispatcher-voyages` | **FR-90**, revised: changes the text of **FR-27** (hold position) and **FR-29** (override route) |
 | Refuelling ship | Planned, only after rows 18 to 21 | `feature/refuel-ship` | Not written yet; to be proposed and approved before the branch starts |
 | Measure tool on the map (straight-line distance, UI only; Dispatcher and Administrator screens, not the Vessel Operator) | Implemented on PR #23 (row 19a, "Changes after testing", item 5) | `feature/ui-dispatcher-voyages` | None: a UI aid, not a system function; no database, no audit |
+| Voyage list filters (status entries with counts, vessel, search, sort, Clear filters; UI only) | Implemented on PR #25 (section "Voyage list filters") | `feature/map-declutter-selection` | None: no SRS row asks for voyage filters; nothing in the SRS is changed |
 | Origin rule: a voyage starts where the vessel is (its current position, or the port it is at) | Implemented on PR #25 (section "Origin rule for voyages") | `feature/map-declutter-selection` | **FR-23**, narrowed: "an origin (the vessel's current position, or the port the vessel is at)" |
 
 **Proposed FR-90** (System), in the "unusual situations" group; the traceability line "FR-66 to FR-89" would become "FR-66 to FR-90":
@@ -1217,3 +1218,27 @@ None. **No `ALTER TABLE` is needed.** No data is changed: voyages that already h
 
 ### Tests
 Service: at sea with a port origin refused (message, nothing saved); at a port with the same port accepted, starting where the vessel is and as long as from the current position; at a port with another port refused; an edit is checked too; `originPortOf` at sea is empty and only for Dispatchers; an existing voyage whose origin is no longer where the vessel is still recalculates. The test fixtures now put the vessel at the origin port while planning (`VoyageServiceFixture.planFrom`; MV-1 at Doha or Kuwait City in the integration tests). Form: a vessel at sea shows the read-only line; a vessel at a port lists exactly the current position and that port; the list follows the selected vessel; editing keeps the allowed origin port.
+
+---
+
+## Voyage list filters (`feature/map-declutter-selection`, PR #25, approved extension, UI only)
+
+**SRS check:** no SRS row asks for filters on the voyage list. FR-10 (vessels), FR-41 (alerts) and FR-49 (incidents) are the filter rows; for voyages, FR-31 lists the statuses and FR-73 asks to offer the held and no-route voyages for a recalculation, which the list already did. So **no required filter was missing**; these filters are an addition (listed in `CLAUDE.md`).
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed.** Every voyage is loaded once (`VoyageService.listVoyages`, as for "All" before) when a voyage or a restricted area changes; filtering, counting and sorting work on that list, with no extra database load. `VoyageService.voyagesToRecheck` is still used by the FR-73 banner.
+
+### What the list offers
+- **Status entries** with their count, for example "Planned (3)": All, Active (planned, in transit, diverted, held), Planned, In transit, Diverted, Held, No route (unfinished voyages without a route), Completed, Cancelled, Overridden (route status Overridden, finished or not), Needs attention (unfinished and held, without a route, or with an active alert on the vessel, from the map snapshot). The counts follow the vessel and text filters, so a count is what choosing that entry lists. All eleven entries show without scrolling.
+- **Vessel filter** ("All vessels" and the vessels that have voyages) and a **search** on vessel code or name, origin port and destination port, case-insensitive, applied while typing.
+- The three filters **combine**. A **header click** sorts by that column by the value behind the text (voyage number, distance, arrival); a second click reverses; values that are not available stay last. The default order stays newest first.
+- The **selected voyage stays selected** while it is listed; when a filter drops it, the selection is cleared and the detail panel shows "No voyage selected". The map selection follows the list as before.
+- The filters **stay while the screen is open** (also across reloads); **"Clear filters"** goes back to Active, every vessel, no text, newest first. An empty table says **"No voyages match these filters"** (or "No voyages yet").
+- Opening a voyage from elsewhere (an alert, a planned voyage, a vessel on the map) clears the filters if they would hide it; a finished voyage switches to All.
+- **Changed:** "Show in Voyages" of the FR-73 banner opens "Needs attention" (held or no route, plus voyages whose vessel has an active alert) instead of the old "Held or without a route" entry.
+
+### Classes
+`VoyageFilter` (record with the nested enum `Status`) and `VoyageSort`, both pure and tested; `VoyageListPanel` uses them. Tests: each status entry, the counts (also with a vessel filter), the vessel and text filters, their combinations, case and trimming, the sort of every kind of column; panel tests for the counts, typing, combining, keeping and clearing the selection, remembering and clearing the filters, sorting and reversing, the empty message, and overlapping loads.
+
+### Screenshots
+`docs/screenshots/dispatcher-voyage-filter-counts.png` (the dropdown with the counts), `dispatcher-voyage-filter-attention.png`, `dispatcher-voyage-filter-no-match.png` (H2, TA data, a Hormuz zone, nine voyages in every status).
