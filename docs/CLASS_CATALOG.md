@@ -12,6 +12,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 19a (Dispatcher screen: dashboard, clock, voyage planner):** `DispatcherDashboard` is a set of tabs (`DashboardTab` with `ClockPanel`, `VoyagePlannerPanel` with `VoyageListPanel`, `VoyageDetailPanel` and `NoRoutePanel`, and the Administrator's `ReportsTab`) built from `DispatcherServices`, with a `RecheckBanner` above them (FR-73). `DispatcherText` and `VoyageActions` format texts and enable buttons without Swing. `MapHost` moved to `ui.map` and is public, `MapListener` got `snapshotLoaded`, the map got collapsible overlays (`OverlayState`), a selection from the screen and the Measure tool (`MeasureModel`, approved extension) on PR #23, and `VoyageService.voyagesToRecheck` was added. Helpers (`UiKit`, `RowTableModel`, `EventReload`, `ReasonDialog`) are listed in `docs/DESIGN_CHANGES.md`, not here. Alerts, incidents and chat follow in row 19b.
 
+> **Change in row 19b (Dispatcher alerts, incidents and chat):** the Dispatcher screen got the Alerts tab (`AlertPanel`), the Incidents tab (`IncidentsTab` with `IncidentDetailPanel` and `ChatPanel`) and the login notice `HelpRequestBanner` (FR-82). `CaseRow`, `CaseFilter`, `IncidentText`, `CaseActions` and `ChatThread` hold the rows, texts and button rules without Swing. `DispatcherServices` carries `IncidentService` and `ChatService`; `IncidentService` got `assignToMe` and `countWaitingHelpRequests`, and the alert of an incident or help request now follows its status (package-private `AlertService.acknowledgeFor` and `resolveFor`). Helpers (`Choice`, `RecordAction`) are listed in `docs/DESIGN_CHANGES.md`, not here.
+
 > **Change on `feature/map-declutter-selection` (display and selection only, no table change):** the restricted-area names are written inside the areas (`ZoneLabelLayout`, new) instead of chips, with the full "name · risk" text as the tooltip; port names are decluttered beyond a 100 NM scale bar (`LabelLayout.placeIfFree`); `LiveMapPanel` got `selectPort`, `selectZone`, `clearPlaceSelection`, `setPlaceSelectionEnabled` and `setZoneLabelsShown`; `MapListener` got `portSelected` and `zoneSelected`; `OverlayState` got `setOpen`. The Administrator's Fleet, Ports and Restricted Areas tables and the map select each other, and the Dispatcher's alert double-click always selects the alert's vessel on the map. Details in `docs/DESIGN_CHANGES.md`.
 
 > **Change on `feature/admin-ports-passwords-recalc`:** `VoyageService.recalculateUnfinished` with the new record `RecalculationSummary` ("Recalculate all" on the Voyages tab, approved extension); `UserService.setPassword` (FR-04, a gap of row 18); `PortService.updatePort` with the new `PortInUseException`, the event type `PORT_CHANGED` and the audit entity type `PORT` (migration M004, approved extension "Edit ports"); `PortService` takes more dependencies. Details in `docs/DESIGN_CHANGES.md`.
@@ -74,9 +76,14 @@ Package-private. A tab of `AdminPanel`; it reloads its lists (and, for a map tab
 
 ## AlertPanel
 
+The Alerts tab of the Dispatcher screen (row 19b). The alerts most severe and newest first (FR-41) with filters for type, severity, vessel and status (Active by default; Resolved shows the history with the "auto-resolved" alerts, FR-81); Acknowledge and Resolve with an optional comment (FR-42). A stale copy shows "This alert was changed by someone else. Please reload." and the list reloads (FR-83). Selecting an alert selects and centres its vessel on the shared map. `onEvent` is realised by `EventReload` (`ALERT_RAISED`).
+
 - `-alertTable: JTable`
+- `+AlertPanel(alerts: AlertService, vessels: VesselService, host: MapHost, events: FleetEventPublisher)`
+- `+shown(): void`
+- `+reload(): void`
 - `+onAcknowledge(): void`
-- `+onEvent(fleetEvent: FleetEvent): void`
+- `+onResolve(): void`
 
 ## «interface» AlertRepository
 
@@ -118,6 +125,8 @@ Defaults when no rule is stored: critical for NO_ROUTE, VESSEL_IN_RESTRICTED_ARE
 - `+approachDistanceNm(): double`
 - `+reminderMinutes(): double`
 - `+remindUnansweredHelpRequests(now: LocalDateTime): List<Alert>`
+- `~acknowledgeFor(dispatcher: User, vessel: Vessel, belongs: Predicate<Alert>): List<Alert>` (package-private, for `IncidentService`; acknowledges the open alerts of a record as the Dispatcher, audited)
+- `~resolveFor(dispatcher: User, vessel: Vessel, belongs: Predicate<Alert>): List<Alert>` (package-private; resolves them as the Dispatcher with the note "auto-resolved", audited)
 
 ## «enumeration» AlertSeverity
 
@@ -244,10 +253,44 @@ Writes the audit entries of NFR-13. The other services call `record` inside thei
 - `-body: String`
 - `-sentAt: LocalDateTime`
 
+## CaseActions
+
+Which buttons of the Alerts and Incidents tabs are enabled, without Swing (row 19b). The services check the same rules (NFR-11).
+
+- `+canRespond(row: CaseRow): boolean`
+- `+canSetStatus(row: CaseRow, status: IncidentStatus): boolean`
+- `+canAssign(row: CaseRow): boolean` (help requests only)
+- `+canAcknowledge(alert: Alert): boolean`
+- `+canResolve(alert: Alert): boolean`
+
+## CaseFilter
+
+The Type filter of the Incidents tab and the merge of incidents and help requests into one list, newest first (FR-49), without Swing.
+
+- `+choices(): List<TypeChoice>` (All, All incidents, each incident type, All help requests, each kind of help)
+- `+merge(incidents: List<Incident>, requests: List<AssistanceRequest>, type: TypeChoice): List<CaseRow>`
+
+## CaseRow
+
+One row of the Incidents tab (record): an incident or a help request (FR-49). Help requests have no severity and incidents no assignee, because the tables have no such columns.
+
+- `-kind: Kind` (INCIDENT, HELP_REQUEST), `-id: int`, `-version: int`, `-vessel: Vessel`, `-type: Enum`, `-severity: IncidentSeverity`, `-status: IncidentStatus`, `-assignee: User`, `-reportedBy: User`, `-created: LocalDateTime`, `-closed: LocalDateTime`, `-description: String`, `-response: String`, `-linkedIncident: Integer`
+- `+of(incident: Incident): CaseRow`
+- `+of(request: AssistanceRequest): CaseRow`
+- `+label(): String`
+- `+waiting(): boolean` (a help request still Open, highlighted for FR-82)
+- `+resolved(): boolean`
+- `+sameRecord(other: CaseRow): boolean`
+
 ## ChatPanel
+
+The chat with the vessel of the selected incident or help request (FR-48), in the Incidents tab (row 19b; the Vessel Operator screen uses it in row 20). It shows the stored messages with sender and time: those of the selected record, or with "Show all messages of this vessel" the whole history. A new message is linked to the record. It listens for `CHAT_MESSAGE` about its vessel while on screen.
 
 - `-messageList: JList`
 - `-inputField: JTextField`
+- `+ChatPanel(chat: ChatService, events: FleetEventPublisher)`
+- `+showRecord(row: CaseRow): void`
+- `+reload(): void`
 - `+onSend(): void`
 - `+onEvent(fleetEvent: FleetEvent): void`
 
@@ -262,6 +305,14 @@ The sender is the logged-in user. A Dispatcher may use the chat of any vessel, a
 - `+MAX_MESSAGE_LENGTH: int = 2000`
 - `+send(vesselId: int, body: String, incidentId: Integer, requestId: Integer): ChatMessage`
 - `+history(vesselId: int): List<ChatMessage>` (oldest first)
+
+## ChatThread
+
+Which chat messages the chat shows (FR-48), without Swing.
+
+- `+select(history: List<ChatMessage>, row: CaseRow, allOfVessel: boolean): List<ChatMessage>`
+- `+belongsTo(message: ChatMessage, row: CaseRow): boolean`
+- `+concerns(event: FleetEvent, vesselId: int): boolean`
 
 ## ClockPanel
 
@@ -325,7 +376,7 @@ The Dashboard tab of the Dispatcher screen, as in the dashboard mockup: the shar
 
 ## DispatcherDashboard
 
-The Dispatcher screen (FR-02, NFR-05): tabs Dashboard, Voyages and Reports (Alerts and Incidents follow in row 19b), and above them the `RecheckBanner` (FR-73). It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost` shared by the Dashboard and Voyages tabs; each tab is a `DispatcherTab` and is told when it is selected. The Reports tab is the Administrator's `ReportsTab` (FR-61). The Phase 1 field `fleetTable` moved into `DashboardTab`; `refreshFleet`, `openPlanner` and `controlClock` are kept and select their tab; `respondToIncident` comes with the Incidents tab in row 19b. A double-click on an alert opens the Voyages tab, selects the voyage if there is one, and always selects the alert's vessel on the map and centres on it, also without a route or without any voyage (`feature/map-declutter-selection`).
+The Dispatcher screen (FR-02, NFR-05): tabs Dashboard, Voyages, Alerts, Incidents and Reports, and above them the `HelpRequestBanner` (FR-82, at login) and the `RecheckBanner` (FR-73). It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost` shared by the Dashboard, Voyages, Alerts and Incidents tabs; each tab is a `DispatcherTab` and is told when it is selected. The Reports tab is the Administrator's `ReportsTab` (FR-61). The Phase 1 field `fleetTable` moved into `DashboardTab`; `refreshFleet`, `openPlanner` and `controlClock` are kept and select their tab; `respondToIncident` opens the Incidents tab with the cursor in the response field of the selected record (row 19b). A double-click on an alert opens the Voyages tab, selects the voyage if there is one, and always selects the alert's vessel on the map and centres on it, also without a route or without any voyage (`feature/map-declutter-selection`).
 
 - `-tabs: JTabbedPane`
 - `-host: MapHost`
@@ -334,13 +385,14 @@ The Dispatcher screen (FR-02, NFR-05): tabs Dashboard, Voyages and Reports (Aler
 - `+refreshFleet(): void`
 - `+openPlanner(): void`
 - `+controlClock(): void`
-- `+respondToIncident(): void` (row 19b)
+- `+respondToIncident(): void`
 
 ## DispatcherServices
 
 The services the Dispatcher screen gets from `Main` (record), so the screen never sees `AppContext`, a repository or Hibernate.
 
 - `-voyages: VoyageService`, `-vessels: VesselService`, `-ports: PortService`, `-alerts: AlertService`
+- `-incidents: IncidentService`, `-chat: ChatService` (row 19b)
 - `-simulation: SimulationService`, `-map: MapService`, `-reports: ReportService`, `-events: FleetEventPublisher`
 
 ## «interface» DispatcherTab
@@ -531,6 +583,13 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `-lng: double`
 - `+distanceNmTo(other: GeoPoint): double`
 
+## HelpRequestBanner
+
+The notice above the Dispatcher tabs at login: "N help requests are waiting for an answer." with "Show them" (opens the Incidents tab filtered to the open help requests) and a close button (FR-82). Known simplification: it counts every help request still Open, not only those created while no Dispatcher was logged in (`docs/DESIGN_CHANGES.md`, row 19b).
+
+- `+HelpRequestBanner(incidents: IncidentService, showThem: Runnable)`
+- `+reload(): void`
+
 ## HibernateAlertRepository
 
 
@@ -611,12 +670,14 @@ The Data Import tab (FR-11 to FR-15, FR-86): choose the file (`data/fleet_adjust
 
 ## IncidentService
 
-The vessel, position, time and active voyage of a report come from the Vessel Operator's account, not from the draft. Each new record is saved with its alert in one transaction; each status change goes to the audit log (old status, new status, user, time). Responding to an Open record makes it Acknowledged; a Resolved record cannot be changed; resolving resolves the record's alert. After each change `INCIDENT_REPORTED` is published, with an `Incident` or an `AssistanceRequest` as payload.
+The vessel, position, time and active voyage of a report come from the Vessel Operator's account, not from the draft. Each new record is saved with its alert in one transaction; each status change goes to the audit log (old status, new status, user, time). Responding to an Open record makes it Acknowledged; a Resolved record cannot be changed. The record's alert follows its status (row 19b): Acknowledged or In Progress acknowledges it, Resolved resolves it with the note "auto-resolved", both as the Dispatcher and audited; when a vessel has no help request left in status Open, its reminder is resolved too. After each change `INCIDENT_REPORTED` is published, with an `Incident` or an `AssistanceRequest` as payload.
 
 - `+MAX_TEXT_LENGTH: int = 2000`
 - `+reportIncident(incident: Incident): Incident` (only type, severity and description of the draft are used)
 - `+requestAssistance(request: AssistanceRequest): AssistanceRequest` (only assistance type and optional incident are used)
 - `+assign(requestId: int, expectedVersion: int, dispatcherId: int): AssistanceRequest`
+- `+assignToMe(requestId: int, expectedVersion: int): AssistanceRequest` (row 19b; help requests only, incidents have no assignee)
+- `+countWaitingHelpRequests(): int` (row 19b; help requests still Open, for the FR-82 notice)
 - `+respondToIncident(incidentId: int, expectedVersion: int, text: String): Incident`
 - `+respondToRequest(requestId: int, expectedVersion: int, text: String): AssistanceRequest`
 - `+updateIncidentStatus(incidentId: int, expectedVersion: int, status: IncidentStatus): Incident`
@@ -625,6 +686,44 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 - `+listRequests(status: IncidentStatus, vesselId: Integer): List<AssistanceRequest>`
 - `+myIncidents(): List<Incident>`
 - `+myRequests(): List<AssistanceRequest>`
+
+## IncidentDetailPanel
+
+The detail of the selected incident or help request in the Incidents tab (row 19b): what was reported, status, assignee of a help request, the response. Respond (asks "This replaces your earlier response. Continue?" when one exists; one response per record), the four statuses (FR-50, audited by the service, FR-52) and "Assign to me" for help requests.
+
+- `+IncidentDetailPanel(incidents: IncidentService, width: int, changed: Runnable, reload: Runnable)`
+- `+showRecord(row: CaseRow): void`
+- `+onRespond(): void`
+- `+onStatus(status: IncidentStatus): void`
+- `+onAssign(): void`
+- `+focusResponse(): void`
+
+## IncidentsTab
+
+The Incidents tab of the Dispatcher screen (row 19b): one list of incidents and help requests, newest first, with filters for type, status, severity (incidents only; help requests show "-") and vessel (FR-49); help requests still Open are highlighted (FR-82). Below it the `IncidentDetailPanel`; on the right the shared map and the `ChatPanel`. Selecting a row selects and centres its vessel on the map.
+
+- `+IncidentsTab(incidents: IncidentService, chat: ChatService, vessels: VesselService, host: MapHost, events: FleetEventPublisher)`
+- `+shown(): void`
+- `+reload(): void`
+- `+showWaitingHelpRequests(): void`
+- `+focusResponse(): void`
+
+## IncidentText
+
+Texts of the Alerts and Incidents tabs and the chat, without Swing (row 19b): severity and assignee columns ("-" where a column does not apply), the FR-82 notice, the FR-83 stale-copy message, chat headings, who handled an alert.
+
+- `+NONE: String = "-"`
+- `+REPLACE_RESPONSE: String`
+- `+severity(row: CaseRow): String`
+- `+assignee(row: CaseRow): String`
+- `+person(user: User): String`
+- `+waitingNotice(count: int): String`
+- `+staleCopy(what: String): String`
+- `+isStale(error: Throwable): boolean`
+- `+chatRecord(message: ChatMessage): String`
+- `+chatHeading(message: ChatMessage, withRecord: boolean): String`
+- `+handledBy(alert: Alert): String`
+- `+note(alert: Alert): String`
 
 ## «enumeration» IncidentSeverity
 
@@ -1714,7 +1813,17 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MainFrame -> OperatorConsole
 - DispatcherDashboard -> VoyagePlannerPanel «create»
 - DispatcherDashboard -> LiveMapPanel «create, shared through MapHost»
-- DispatcherDashboard -> AlertPanel «row 19b»
+- DispatcherDashboard -> AlertPanel, IncidentsTab, HelpRequestBanner «create»
+- AlertPanel, IncidentsTab -> DispatcherTab «implements»
+- AlertPanel, IncidentsTab -> MapListener «implements»
+- AlertPanel, IncidentsTab -> MapHost
+- AlertPanel, IncidentsTab -> VesselService «vessel filter»
+- IncidentsTab -> IncidentDetailPanel, ChatPanel «create»
+- IncidentsTab, IncidentDetailPanel, HelpRequestBanner -> IncidentService
+- IncidentsTab -> CaseFilter, CaseRow «use»
+- AlertPanel, IncidentDetailPanel -> CaseActions «use»
+- ChatPanel -> ChatThread «use»
+- AlertPanel, IncidentsTab, IncidentDetailPanel, ChatPanel, HelpRequestBanner -> IncidentText «use»
 - DispatcherDashboard -> DispatcherServices
 - DispatcherDashboard -> MapHost «create»
 - DispatcherDashboard -> DashboardTab, ReportsTab, RecheckBanner «create»
@@ -1805,7 +1914,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MapService -> PortProximity «use»
 - MapLabels -> MapLabel «create»
 - AdminPanel -> LiveMapPanel «create, one shared map»
-- AlertPanel -> FleetEventListener
+- AlertPanel -> FleetEventListener «through EventReload»
 - ChatPanel -> FleetEventListener
 - FleetEventPublisher -> FleetEventListener
 - FleetEventPublisher -> FleetEvent «use»
@@ -1985,8 +2094,8 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - UserService -> AuditService
 - AuditService -> AuditLogRepository
 - OperatorConsole -> LiveMapPanel
-- DispatcherDashboard -> ChatPanel
-- DispatcherDashboard -> IncidentService
+- DispatcherDashboard -> ChatPanel «through IncidentsTab»
+- DispatcherDashboard -> IncidentService «through DispatcherServices»
 - IncidentService -> AlertService
 - IncidentService -> AssistanceRequestRepository
 - IncidentService -> AuditService
