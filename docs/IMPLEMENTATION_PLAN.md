@@ -24,7 +24,7 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 17 | [x] | `feature/ui-live-map` | `LiveMapPanel` (Java2D: polygon, ports, vessels, routes, zones, pan/zoom, click to pick point) | FR-22, FR-53..60, NFR-02, 26 | O |
 | 18 | [x] | `feature/ui-admin` | `AdminPanel`: users, vessels, ports, import, draw restricted area (list the vessels already inside it and ask to confirm), settings, snapshots, reports | FR-01..22, FR-61..65, FR-66 | S |
 | 19 | [x] | `feature/ui-dispatcher` (split: 19a `feature/ui-dispatcher-voyages`, 19b `feature/ui-dispatcher-alerts`) | `DispatcherDashboard`, `VoyagePlannerPanel` (No route available + Hold/Divert/Override), `AlertPanel`, incident handling, clock control, `ChatPanel`, highlight help requests created while no Dispatcher was logged in | FR-23..52, FR-82 | S |
-| 20 | [ ] | `feature/ui-operator` | `OperatorConsole`: own vessel, map, report incident, request assistance, chat | FR-45..60 | S |
+| 20 | [x] | `feature/ui-operator-console` (split: 20a `feature/change-poller`, 20b `feature/ui-operator-console`) | `OperatorConsole`: own vessel, map, report incident, request assistance, chat; shared change poller so separate windows see each other | FR-43, FR-45..60, FR-85, NFR-02 | S |
 | 21 | [ ] | `test/edge-cases` | JUnit for SRS 2.11-2.13 behaviours, coverage gaps, JaCoCo >= 70 percent on service + domain | NFR-19, 20, 29 | S |
 | 22 | [ ] | `docs/javadoc-readme` | JavaDoc gaps, `README`, run instructions, screenshots, sample data notes | NFR-17 | H |
 | 23 | [ ] | `chore/final-review` | Full review against SRS, remove dead code, fix warnings, final `mvn verify` | all | O |
