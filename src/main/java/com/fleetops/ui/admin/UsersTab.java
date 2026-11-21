@@ -57,6 +57,7 @@ public class UsersTab extends JPanel implements AdminTab {
     private final JButton saveButton = UiKit.primary("Create user");
     private final JButton roleButton = UiKit.secondary("Change role");
     private final JButton activeButton = UiKit.danger("Deactivate");
+    private final JButton passwordButton = UiKit.secondary("Set password");
     private final JComboBox<Vessel> vesselBox = new JComboBox<>();
     private final JButton linkButton = UiKit.secondary("Save vessel link");
     private final JLabel linkHint = new JLabel(" ");
@@ -94,6 +95,8 @@ public class UsersTab extends JPanel implements AdminTab {
         saveButton.addActionListener(e -> saveUser());
         roleButton.addActionListener(e -> changeRole());
         activeButton.addActionListener(e -> toggleActive());
+        passwordButton.setToolTipText("Give the selected user a new password");
+        passwordButton.addActionListener(e -> askNewPassword());
         linkButton.addActionListener(e -> saveLink());
         startNew();
     }
@@ -107,6 +110,7 @@ public class UsersTab extends JPanel implements AdminTab {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(newButton);
+        buttons.add(passwordButton);
         buttons.add(activeButton);
         top.add(buttons, BorderLayout.EAST);
         card.add(top, BorderLayout.NORTH);
@@ -247,6 +251,7 @@ public class UsersTab extends JPanel implements AdminTab {
         passwordField.setEnabled(creating);
         roleButton.setEnabled(!creating && roleBox.getSelectedItem() != editing.getRole());
         activeButton.setEnabled(!creating);
+        passwordButton.setEnabled(!creating);
         activeButton.setText(!creating && !editing.isActive() ? "Activate" : "Deactivate");
         boolean operator = !creating && editing.getRole() == Role.VESSEL_OPERATOR;
         vesselBox.setEnabled(operator);
@@ -271,6 +276,65 @@ public class UsersTab extends JPanel implements AdminTab {
             int id = editing.getUserId();
             UiKit.run(this, () -> users.updateUser(id, username, fullName), saved -> reload());
         }
+    }
+
+    /**
+     * Asks for a new password of the selected user twice and sets it (FR-04). The service checks the rule, the
+     * match and the role; the password is never shown, logged or kept in the form.
+     */
+    private void askNewPassword() {
+        if (editing == null) {
+            return;
+        }
+        JPasswordField first = new JPasswordField(18);
+        JPasswordField second = new JPasswordField(18);
+        UiKit.Form form = new UiKit.Form().add("New password", first).add("Confirm password", second);
+        int answer = javax.swing.JOptionPane.showConfirmDialog(this, form, "Set password for " + editing.getUsername(),
+                javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE);
+        char[] password = first.getPassword();
+        char[] confirmation = second.getPassword();
+        first.setText("");
+        second.setText("");
+        if (answer == javax.swing.JOptionPane.OK_OPTION) {
+            setPasswordOfSelected(password, confirmation);
+        }
+        java.util.Arrays.fill(password, '\0');
+        java.util.Arrays.fill(confirmation, '\0');
+    }
+
+    /**
+     * Sends a new password of the selected user to the service in the background and says when it was set.
+     *
+     * @param password the new password
+     * @param confirmation the same password again
+     */
+    void setPasswordOfSelected(char[] password, char[] confirmation) {
+        if (editing == null) {
+            return;
+        }
+        int id = editing.getUserId();
+        String name = editing.getUsername();
+        String pw = new String(password);
+        String again = new String(confirmation);
+        UiKit.call(this, () -> users.setPassword(id, pw, again), () -> {
+            passwordMessage = "The new password of " + name + " is set. Tell the user in person.";
+            if (showPasswordDialog) {
+                UiKit.info(this, passwordMessage);
+            }
+        });
+    }
+
+    private transient String passwordMessage;
+    private boolean showPasswordDialog = true;
+
+    /** @return the message after the last password was set, or {@code null}, for tests */
+    String passwordMessage() {
+        return passwordMessage;
+    }
+
+    /** Leaves out the confirmation dialog after a password was set, for tests. */
+    void hidePasswordDialogForTest() {
+        showPasswordDialog = false;
     }
 
     private void changeRole() {
@@ -320,6 +384,11 @@ public class UsersTab extends JPanel implements AdminTab {
     @Override
     public void shown() {
         reload();
+    }
+
+    /** @return the "Set password" button, for tests */
+    JButton passwordButton() {
+        return passwordButton;
     }
 
     /** @return the table of accounts, for tests */

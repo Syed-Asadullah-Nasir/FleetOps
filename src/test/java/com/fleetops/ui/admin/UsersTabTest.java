@@ -72,4 +72,31 @@ class UsersTabTest {
         });
         verify(users, timeout(5000)).createUser(any(User.class), eq(""));
     }
+
+    @Test
+    void setPasswordIsOnlyOfferedForASelectedUserAndGoesThroughTheService() throws Exception {
+        UserService users = mock(UserService.class);
+        VesselService vessels = mock(VesselService.class);
+        User dina = user(2, "dina", Role.DISPATCHER);
+        when(users.listUsers()).thenReturn(List.of(dina));
+        when(vessels.searchVessels(null, null, null)).thenReturn(List.of());
+
+        UsersTab[] tab = new UsersTab[1];
+        SwingUtilities.invokeAndWait(() -> {
+            tab[0] = new UsersTab(users, vessels);
+            tab[0].hidePasswordDialogForTest();
+            tab[0].shown();
+        });
+        Ui.waitFor(() -> tab[0].table().getRowCount() == 1);
+        SwingUtilities.invokeAndWait(() -> {
+            org.junit.jupiter.api.Assertions.assertFalse(tab[0].passwordButton().isEnabled(), "no user selected yet");
+            tab[0].table().setRowSelectionInterval(0, 0);
+            org.junit.jupiter.api.Assertions.assertTrue(tab[0].passwordButton().isEnabled());
+            tab[0].setPasswordOfSelected("Fresh-Pa55".toCharArray(), "Fresh-Pa55".toCharArray());
+        });
+
+        verify(users, timeout(5000)).setPassword(2, "Fresh-Pa55", "Fresh-Pa55");
+        Ui.waitFor(() -> tab[0].passwordMessage() != null);
+        assertEquals("The new password of dina is set. Tell the user in person.", tab[0].passwordMessage());
+    }
 }
