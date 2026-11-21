@@ -498,6 +498,72 @@ public class VoyageService implements FleetEventListener {
     }
 
     /**
+     * "Recalculate all" on the Voyages tab (approved extension): recalculates every unfinished voyage the Dispatcher
+     * may want a fresh route for, one by one with {@link #recalculate(int)}, the method of the FR-73 banner, each in
+     * its own transaction, so one failure does not stop the others. Never automatic; the Dispatcher starts it.
+     *
+     * <p>Included: Planned, In Transit and Diverted voyages, and Held voyages without a route (held because they
+     * were blocked; a route resumes them, as in FR-73). Left as they are: overridden voyages (they keep the route
+     * the Dispatcher accepted, FR-29, as in the automatic recalculation of FR-30) and Held voyages that have a
+     * route (held on purpose, FR-27, or out of fuel, FR-78; a recalculation would resume them).
+     *
+     * @param progress told after each voyage how many are done and how many there are; may be {@code null}
+     * @return what happened
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
+     */
+    public RecalculationSummary recalculateUnfinished(java.util.function.BiConsumer<Integer, Integer> progress) {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        List<Voyage> unfinished = voyages.findActive().stream()
+                .filter(v -> v.getStatus() != VoyageStatus.COMPLETED && v.getStatus() != VoyageStatus.CANCELLED)
+                .sorted(Comparator.comparingInt(Voyage::getVoyageId))
+                .toList();
+        int routed = 0;
+        List<String> noRoute = new java.util.ArrayList<>();
+        List<String> skipped = new java.util.ArrayList<>();
+        List<String> failed = new java.util.ArrayList<>();
+        for (int i = 0; i < unfinished.size(); i++) {
+            Voyage candidate = unfinished.get(i);
+            String skip = skipReason(candidate);
+            if (skip != null) {
+                skipped.add(describe(candidate) + ": " + skip);
+            } else {
+                try {
+                    Voyage result = recalculate(candidate.getVoyageId());
+                    if (result.getRouteStatus() == RouteStatus.NO_ROUTE) {
+                        noRoute.add(describe(result));
+                    } else {
+                        routed++;
+                    }
+                } catch (com.fleetops.exception.FleetOpsException e) {
+                    failed.add(describe(candidate) + ": " + e.getMessage());
+                }
+            }
+            if (progress != null) {
+                progress.accept(i + 1, unfinished.size());
+            }
+        }
+        return new RecalculationSummary(routed, noRoute, skipped, failed);
+    }
+
+    /** Why "Recalculate all" leaves an unfinished voyage as it is, or {@code null} to recalculate it. */
+    private static String skipReason(Voyage voyage) {
+        if (voyage.getRouteStatus() == RouteStatus.OVERRIDDEN) {
+            return "overridden, keeps the route that was accepted";
+        }
+        if (voyage.getStatus() == VoyageStatus.HELD && voyage.getRouteStatus() != RouteStatus.NO_ROUTE) {
+            return "held with a route, not resumed";
+        }
+        return null;
+    }
+
+    /** For example "V-5 MV-7 Gharial to Muscat". */
+    private static String describe(Voyage voyage) {
+        Vessel vessel = voyage.getVessel();
+        return "V-" + voyage.getVoyageId() + " " + vessel.getCode() + " " + vessel.getName() + " to "
+                + voyage.getDestination().getName();
+    }
+
+    /**
      * Calculates the route of a voyage again on demand (FR-30), from the vessel's position once the voyage
      * has started. The fuel check is repeated (FR-36). If a route is found, an override is no longer needed
      * and a held voyage continues; if not, the voyage gets the route status No route (FR-26).
