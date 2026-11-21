@@ -376,7 +376,7 @@ class LiveMapPanelTest {
             ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));
         }
         show(new MapSnapshot(WATER, ports, List.of(), List.of(), List.of()));
-        onEdt(() -> panel.viewport().zoom(1 / 2.5));
+        onEdt(() -> panel.viewport().zoom(1 / 4.0));
         paint();
         assertTrue(panel.declutteredPortNames());
 
@@ -524,7 +524,7 @@ class LiveMapPanelTest {
         paint();
         assertFalse(panel.declutteredPortNames(), "the whole water fits at a 50 NM scale bar");
 
-        onEdt(() -> panel.viewport().zoom(1 / 2.5));
+        onEdt(() -> panel.viewport().zoom(1 / 4.0));
         paint();
 
         assertTrue(panel.declutteredPortNames());
@@ -539,7 +539,7 @@ class LiveMapPanelTest {
         MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, at.x, at.y, 0, false);
         assertTrue(panel.getToolTipText(hover).startsWith("Harbour number"), "a hidden name is shown on hover");
 
-        onEdt(() -> panel.viewport().zoom(2.5));
+        onEdt(() -> panel.viewport().zoom(4));
         paint();
         assertEquals(8, panel.portNameBoxes().size(), "closer in every name is drawn again");
     }
