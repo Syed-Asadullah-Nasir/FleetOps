@@ -1552,7 +1552,7 @@ The selected voyage in the Voyages tab: status (FR-31), route, departure, distan
 
 ## VoyageListPanel
 
-The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, status, distance, arrival and fuel check, with the filters Active, Held or without a route (`voyagesToRecheck`, FR-73) and All. It reloads on voyage and area changes, keeps the selection, and shows only the newest of overlapping loads.
+The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, status, distance, arrival and fuel check. It reloads every voyage (`listVoyages`) on voyage and area changes and shows only the newest of overlapping loads. PR #25 (approved extension "Voyage list filters", UI only): a status entry with its count, a vessel filter and a search that applies while typing, combined in memory (`VoyageFilter`); a header click sorts, a second click reverses (`VoyageSort`), newest first by default; "Clear filters"; "No voyages match these filters" in the empty table. The selected voyage stays while listed, otherwise the selection is cleared and `onSelect` hears `null`. The FR-73 banner's "Show in Voyages" opens "Needs attention".
 
 - `+VoyageListPanel(voyages: VoyageService, events: FleetEventPublisher, onSelect: Consumer<Voyage>)`
 - `+VoyageListPanel(..., markOf: IntFunction<VesselMark>)`, `+repaintRows(): void` (PR #23: status texts from the map)
@@ -1560,6 +1560,25 @@ The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, sta
 - `+select(voyageId: int): void`
 - `+showVoyageOfVessel(vesselId: int): void`, `+showHeldAndBlocked(): void`, `+showActive(): void`
 - `+selectVoyageOfVessel(vesselId: int): boolean` (PR #23: selects the vessel's active voyage in the list as it is, without loading)
+- `+clearFilters(): void` (PR #25: the active voyages of every vessel, newest first)
+
+## VoyageFilter
+
+`ui.dispatcher`, PR #25 (approved extension "Voyage list filters", UI only; record, no Swing, unit-tested). The status entry, vessel and text of the voyage list, combined, on the voyages already loaded. "Active alert" comes from the map snapshot (alerts of the voyage's vessel) and counts only for unfinished voyages.
+
+- `-status: Status`, `-vesselId: Integer`, `-text: String`; `+DEFAULT` (Active, every vessel, no text)
+- nested enum `Status`: `ALL`, `ACTIVE` (planned, in transit, diverted, held), `PLANNED`, `IN_TRANSIT`, `DIVERTED`, `HELD`, `NO_ROUTE` (unfinished), `COMPLETED`, `CANCELLED`, `OVERRIDDEN` (route status Overridden, finished or not), `NEEDS_ATTENTION` (unfinished and held, without a route or with an active alert); `+label(): String`, `+label(count: int): String`, `+matches(voyage: Voyage, hasActiveAlert: boolean): boolean`
+- `+test(voyage: Voyage, hasActiveAlert: boolean): boolean`, `+apply(voyages: List<Voyage>, hasActiveAlert: Predicate<Voyage>): List<Voyage>`
+- `+counts(voyages: List<Voyage>, hasActiveAlert: Predicate<Voyage>): Map<Status, Integer>` (every entry with this filter's vessel and text)
+- `+withStatus(status)`, `+withVessel(vesselId)`, `+withText(text)`, `+isDefault(): boolean`
+
+## VoyageSort
+
+`ui.dispatcher`, PR #25 (same extension; no Swing, unit-tested). The column orders of the voyage list by the value behind the text (voyage number, status in its life-cycle order, distance, arrival, fuel needed); values that are not available sort last in both directions; ties newest first.
+
+- `+NEWEST_FIRST: Comparator<Voyage>`
+- `+byColumn(column: int): Comparator<Voyage>` (static)
+- `+sort(voyages: List<Voyage>, column: int, ascending: boolean): List<Voyage>` (static; a negative column is the default order)
 
 ## VoyagePlannerPanel
 
@@ -1702,6 +1721,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - PortClusters -> ChipLayout «use» (PR #25: tiles that would stack)
 - MapPainter, PortClusters -> MapSizes «use»
 - VoyagePlannerPanel -> VoyageService «originPortOf»
+- VoyageListPanel -> VoyageFilter «use», VoyageListPanel -> VoyageSort «use»
 - LiveMapPanel -> PortClusters «use»
 - LiveMapPanel -> PortVesselList «create»
 - PortClusters -> PortClusterLayout «use»
