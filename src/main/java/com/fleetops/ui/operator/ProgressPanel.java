@@ -45,6 +45,7 @@ public class ProgressPanel extends JPanel {
     private final JComboBox<ProgressRequest.StatusChoice> statusBox = new JComboBox<>(ProgressRequest.StatusChoice.values());
     private final JButton submitButton = UiKit.primary("Submit progress update");
     private final JLabel result = new JLabel(" ");
+    private final JLabel heading = UiKit.heading("Update voyage progress");
     private transient GeoPoint position;
     private transient GeoPoint current;
     /** Whether the operator changed the form since it was filled from the vessel; a reload then leaves it alone. */
@@ -70,24 +71,20 @@ public class ProgressPanel extends JPanel {
 
         JPanel positionRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         positionRow.setOpaque(false);
+        positionRow.add(positionValue);
         positionRow.add(pickButton);
         positionRow.add(currentButton);
-        JPanel positionBox = new JPanel(new BorderLayout(0, 4));
-        positionBox.setOpaque(false);
-        positionBox.add(positionValue, BorderLayout.NORTH);
-        positionBox.add(positionRow, BorderLayout.CENTER);
 
-        UiKit.Form form = new UiKit.Form()
-                .add("Position", positionBox)
-                .add("Speed (kn)", speedField)
-                .add("Remaining fuel (t)", fuelField)
-                .add("Voyage status", statusBox);
-        JPanel south = new JPanel(new BorderLayout(0, 4));
+        // a low form: the position on one line, the three short values on the next
+        FieldRows form = new FieldRows()
+                .row("Position", positionRow)
+                .row("Speed (kn)", speedField, "Remaining fuel (t)", fuelField, "Voyage status", statusBox);
+        JPanel south = new JPanel(new BorderLayout(8, 0));
         south.setOpaque(false);
-        south.add(submitButton, BorderLayout.NORTH);
         south.add(result, BorderLayout.CENTER);
-        add(UiKit.heading("Update voyage progress"), BorderLayout.NORTH);
-        add(form, BorderLayout.CENTER);
+        south.add(submitButton, BorderLayout.EAST);
+        add(heading, BorderLayout.NORTH);
+        add(form.atTop(), BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
 
         javax.swing.event.DocumentListener typing = new javax.swing.event.DocumentListener() {
@@ -170,6 +167,14 @@ public class ProgressPanel extends JPanel {
             statusBox, submitButton}) {
             component.setEnabled(enabled);
         }
+    }
+
+    /**
+     * Shows the form as a tab of {@link ActionsPanel}: without its own heading and frame, because the tab names it.
+     */
+    void embed() {
+        heading.setVisible(false);
+        setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
     }
 
     /** Reads the form and sends the update (FR-58). */

@@ -34,13 +34,46 @@ class StatusPanelTest {
     }
 
     @Test
+    void theExtraLinesShowRouteProgressRouteCheckFuelCheckAlertsAndTheMarkerChip() throws Exception {
+        com.fleetops.domain.model.Voyage voyage = voyage(vessel, VoyageStatus.IN_TRANSIT, RouteStatus.ROUTED);
+        voyage.setEstFuelT(160.0);
+        voyage.setFuelSufficient(true);
+        com.fleetops.service.fleet.MapSnapshot.VesselMark mark = new com.fleetops.service.fleet.MapSnapshot.VesselMark(9,
+                "MV-9", "Iris 9", vessel.getPosition(), 13, 175, 7200, com.fleetops.domain.enums.VesselStatus.ON_VOYAGE,
+                VesselState.HELP_REQUESTED, MUSCAT.getPortId(), "Muscat", VoyageStatus.IN_TRANSIT,
+                java.util.List.of(new com.fleetops.service.fleet.MapSnapshot.AlertMark(
+                        com.fleetops.domain.enums.AlertType.HELP_REQUEST, com.fleetops.domain.enums.AlertSeverity.CRITICAL,
+                        "Help request #6 from Iris 9 (TOWING)")), null, false, null);
+        com.fleetops.domain.model.GeoPoint end = new com.fleetops.domain.model.GeoPoint(26.5, 50.55);
+        com.fleetops.service.fleet.MapSnapshot.RouteLine route = new com.fleetops.service.fleet.MapSnapshot.RouteLine(12, 9,
+                java.util.List.of(new com.fleetops.domain.model.GeoPoint(29.0, 50.0), vessel.getPosition(), end), 0, 150);
+        StatusPanel[] panel = new StatusPanel[1];
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel[0] = new StatusPanel();
+            panel[0].show(OperatorStatus.of(vessel, voyage, mark), OperatorDetails.of(vessel, voyage, mark, route),
+                    mark.state());
+        });
+
+        assertEquals("Doha → Muscat", panel[0].route());
+        assertEquals("Muscat", panel[0].destination());
+        assertTrue(panel[0].remaining().endsWith("NM"), panel[0].remaining());
+        assertTrue(panel[0].progressBar().isVisible());
+        assertTrue(panel[0].progressBar().getValue() > 0 && panel[0].progressBar().getValue() < 1000);
+        assertEquals("Clear: the route avoids every active restricted area.", panel[0].routeCheck());
+        assertEquals("160 t needed: enough fuel on board with the reserve", panel[0].fuelCheck());
+        assertEquals(java.util.List.of("CRITICAL · Help request #6 from Iris 9 (TOWING)"), panel[0].alertTexts());
+        assertEquals("Help requested", panel[0].markerChip().getText());
+        assertEquals(com.fleetops.ui.map.MapStyle.VESSEL_HELP, panel[0].markerChip().getBackground());
+    }
+
+    @Test
     void aVesselUnderWayShowsItsTextsAndNoDockedBox() throws Exception {
         StatusPanel panel = panelShowing(OperatorStatus.of(vessel,
                 voyage(vessel, VoyageStatus.IN_TRANSIT, RouteStatus.ROUTED),
                 mark(vessel, VesselState.NORMAL, null, MUSCAT, VoyageStatus.IN_TRANSIT, false)));
 
         assertEquals("MV-9 Iris 9", panel.vesselName());
-        assertEquals("Muscat", panel.destination());
         assertEquals("In transit", panel.voyageStatus());
         assertEquals("At sea", panel.locationText());
         assertEquals("7,200 t", panel.fuel());

@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;
 
@@ -51,6 +52,8 @@ public class MyReportsPanel extends JPanel {
             new RowTableModel.Column<>("Dispatcher response", OperatorText::response)));
     private final JTable table = new JTable(model);
     private final JLabel empty = new JLabel("You have not reported anything yet.");
+    private final JLabel summary = new JLabel(" ");
+    private final ReportDetailPanel detail = new ReportDetailPanel();
 
     /**
      * Creates the panel; it loads nothing until {@link #reload()} is called, which the screen does once the
@@ -66,23 +69,39 @@ public class MyReportsPanel extends JPanel {
         this.onSelected = Objects.requireNonNull(onSelected, "onSelected");
         setBackground(Theme.SURFACE);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BORDER),
-                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
         table.getColumnModel().getColumn(STATUS_COLUMN).setCellRenderer(new StatusRenderer());
         table.getColumnModel().getColumn(RESPONSE_COLUMN).setCellRenderer(new TooltipRenderer());
-        int[] widths = {70, 150, 80, 100, 110, 360};
+        int[] widths = {64, 160, 72, 104, 116, 330};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
         table.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
-                this.onSelected.accept(selectedRow());
+                CaseRow row = selectedRow();
+                detail.show(row);
+                this.onSelected.accept(row);
             }
         });
         empty.setForeground(Theme.TEXT_MUTED);
         empty.setBorder(BorderFactory.createEmptyBorder(4, 2, 0, 0));
         empty.setVisible(false);   // shown only after a load that found nothing
-        add(UiKit.heading("My reports"), BorderLayout.NORTH);
-        add(UiKit.scroll(table), BorderLayout.CENTER);
+        summary.setForeground(Theme.TEXT_MUTED);
+        JPanel top = new JPanel(new BorderLayout(8, 0));
+        top.setOpaque(false);
+        top.add(UiKit.heading("My reports"), BorderLayout.WEST);
+        top.add(summary, BorderLayout.EAST);
+        // the table on top, with its full width, and the selected report's details below; the divider can be
+        // dragged or collapsed
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, true, UiKit.scroll(table), detail);
+        split.setOneTouchExpandable(true);
+        split.setResizeWeight(0.6);
+        SplitLayout.keepShare(split, 0.6);
+        split.setDividerSize(9);
+        split.setBorder(null);
+        split.setOpaque(false);
+        add(top, BorderLayout.NORTH);
+        add(split, BorderLayout.CENTER);
         add(empty, BorderLayout.SOUTH);
         EventReload.attach(this, events, this::reload, FleetEventType.INCIDENT_REPORTED);
     }
@@ -93,6 +112,7 @@ public class MyReportsPanel extends JPanel {
             CaseRow keep = selectedRow();
             model.setRows(rows);
             empty.setVisible(rows.isEmpty());
+            summary.setText(OperatorText.reportsSummary(rows));
             if (keep != null) {
                 select(keep);
             }

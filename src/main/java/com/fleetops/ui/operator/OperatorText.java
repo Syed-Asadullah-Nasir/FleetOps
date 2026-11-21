@@ -1,6 +1,7 @@
 package com.fleetops.ui.operator;
 
 import com.fleetops.domain.enums.IncidentStatus;
+import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.AssistanceRequest;
 import com.fleetops.domain.model.ChatMessage;
 import com.fleetops.domain.model.Incident;
@@ -154,6 +155,89 @@ public final class OperatorText {
     public static String chatHeading(ChatMessage message, boolean withRecord) {
         String heading = DispatcherText.shortTime(message.getSentAt()) + " · " + IncidentText.person(message.getSender());
         return withRecord ? heading + " · " + chatRecord(message) : heading;
+    }
+
+    /**
+     * Formats the heading of a chat message for the operator: the operator's own messages say "You".
+     *
+     * @param message the message
+     * @param withRecord whether to name the record the message belongs to
+     * @return for example "08 Nov, 11:54 · You · HELP-1" or "08 Nov, 11:55 · Dina Dispatcher (Dispatcher)"
+     */
+    public static String chatHeadingForOperator(ChatMessage message, boolean withRecord) {
+        boolean own = message.getSender() != null && message.getSender().getRole() == Role.VESSEL_OPERATOR;
+        String heading = DispatcherText.shortTime(message.getSentAt()) + " · "
+                + (own ? "You" : IncidentText.person(message.getSender()));
+        return withRecord ? heading + " · " + chatRecord(message) : heading;
+    }
+
+    /**
+     * Says where the next chat message goes (FR-48).
+     *
+     * @param row the selected report, or {@code null}
+     * @return the sentence under the input field
+     */
+    public static String chatTarget(CaseRow row) {
+        return row == null ? "Your message goes to the Dispatchers as a general message."
+                : "Your message goes to the Dispatchers about " + reportId(row) + ".";
+    }
+
+    /**
+     * Says when a report was closed.
+     *
+     * @param row the report
+     * @return the time it was resolved, or "-"
+     */
+    public static String closed(CaseRow row) {
+        return row.closed() == null ? "-" : DispatcherText.shortTime(row.closed());
+    }
+
+    /**
+     * Names the incident a help request belongs to.
+     *
+     * @param row the report
+     * @return "INC-n", "None" for a help request without one, or "-" for an incident
+     */
+    public static String relatedIncident(CaseRow row) {
+        if (row.kind() == CaseRow.Kind.INCIDENT) {
+            return "-";
+        }
+        return row.linkedIncident() == null ? "None" : "INC-" + row.linkedIncident();
+    }
+
+    /**
+     * Says what was reported.
+     *
+     * @param row the report
+     * @return the incident's description, or where a help request's note is
+     */
+    public static String description(CaseRow row) {
+        if (row.kind() == CaseRow.Kind.INCIDENT) {
+            return row.description() == null || row.description().isBlank() ? "-" : row.description();
+        }
+        return "A help request has no description of its own. Its note, if you wrote one, is the first message "
+                + "about it in the chat.";
+    }
+
+    /**
+     * Sums up the operator's reports for the heading of "My reports".
+     *
+     * @param rows the reports
+     * @return for example "3 reports · 2 not resolved · 1 waiting for an answer"
+     */
+    public static String reportsSummary(java.util.List<CaseRow> rows) {
+        if (rows.isEmpty()) {
+            return "No reports yet";
+        }
+        long open = rows.stream().filter(r -> r.status() != IncidentStatus.RESOLVED).count();
+        long waiting = rows.stream().filter(r -> r.status() == IncidentStatus.OPEN
+                && (r.response() == null || r.response().isBlank())).count();
+        String text = rows.size() + (rows.size() == 1 ? " report" : " reports");
+        if (open == 0) {
+            return text + " · all resolved";
+        }
+        text += " · " + open + " not resolved";
+        return waiting == 0 ? text : text + " · " + waiting + " waiting for an answer";
     }
 
     /**

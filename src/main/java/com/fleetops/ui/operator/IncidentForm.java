@@ -39,10 +39,11 @@ public class IncidentForm extends JPanel {
             new JComboBox<>(new Vector<>(Choice.ofEnum("Choose the type", IncidentType.values())));
     private final JComboBox<Choice<IncidentSeverity>> severityBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("Choose the severity", IncidentSeverity.values())));
-    private final JTextArea description = new JTextArea(4, 24);
+    private final JTextArea description = new JTextArea(3, 24);
     private final JButton submitButton = UiKit.primary("Submit incident");
     private final JButton assistanceButton = UiKit.danger("Request assistance");
     private final JLabel result = new JLabel(" ");
+    private final JLabel heading = UiKit.heading("Report incident");
 
     /**
      * Creates the card. Called on the Swing thread.
@@ -63,26 +64,36 @@ public class IncidentForm extends JPanel {
         description.setWrapStyleWord(true);
         JScrollPane descriptionScroll = new JScrollPane(description);
         descriptionScroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        // three lines, also when the card is short (a compact row would otherwise squeeze it to one)
+        descriptionScroll.setMinimumSize(new java.awt.Dimension(200, 62));
+        descriptionScroll.setPreferredSize(new java.awt.Dimension(300, 62));
 
-        UiKit.Form form = new UiKit.Form()
-                .add("Incident type", typeBox)
-                .add("Severity", severityBox)
-                .add("Description", descriptionScroll);
+        FieldRows form = new FieldRows()
+                .row("Incident type", typeBox, "Severity", severityBox)
+                .row("Description", descriptionScroll);
         JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
         buttons.setOpaque(false);
         buttons.add(submitButton);
         buttons.add(assistanceButton);
-        JPanel south = new JPanel(new BorderLayout(0, 4));
+        JPanel south = new JPanel(new BorderLayout(8, 0));
         south.setOpaque(false);
-        south.add(buttons, BorderLayout.NORTH);
         south.add(result, BorderLayout.CENTER);
-        add(UiKit.heading("Report incident"), BorderLayout.NORTH);
-        add(form, BorderLayout.CENTER);
+        south.add(buttons, BorderLayout.EAST);
+        add(heading, BorderLayout.NORTH);
+        add(form.atTop(), BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
 
         submitButton.addActionListener(e -> submit());
         assistanceButton.addActionListener(e -> onRequestAssistance.run());
         setActionsEnabled(false);
+    }
+
+    /**
+     * Shows the form as a tab of {@link ActionsPanel}: without its own heading and frame, because the tab names it.
+     */
+    void embed() {
+        heading.setVisible(false);
+        setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
     }
 
     /**
