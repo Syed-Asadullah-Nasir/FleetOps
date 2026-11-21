@@ -140,8 +140,8 @@ public final class Main {
 
     /** Hands the Dispatcher screen the services it uses. */
     static DispatcherServices dispatcherServices(AppContext app) {
-        return new DispatcherServices(app.voyages(), app.vessels(), app.ports(), app.alerts(), app.simulation(),
-                app.map(), app.reports(), app.events());
+        return new DispatcherServices(app.voyages(), app.vessels(), app.ports(), app.alerts(), app.incidents(),
+                app.chat(), app.simulation(), app.map(), app.reports(), app.events());
     }
 
     private static void logout(MainFrame main) {

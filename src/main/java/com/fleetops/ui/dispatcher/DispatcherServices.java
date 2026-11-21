@@ -3,6 +3,8 @@ package com.fleetops.ui.dispatcher;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.service.admin.ReportService;
 import com.fleetops.service.alert.AlertService;
+import com.fleetops.service.alert.ChatService;
+import com.fleetops.service.alert.IncidentService;
 import com.fleetops.service.fleet.MapService;
 import com.fleetops.service.fleet.PortService;
 import com.fleetops.service.fleet.VesselService;
@@ -18,14 +20,17 @@ import java.util.Objects;
  * @param voyages planning, routing actions and the voyage list (FR-23 to FR-32, FR-68, FR-73)
  * @param vessels the vessels that can be planned (FR-23)
  * @param ports the ports for origin and destination (FR-23)
- * @param alerts the active alerts (FR-41)
+ * @param alerts the active alerts and acting on them (FR-41, FR-42)
+ * @param incidents the incidents and help requests (FR-49, FR-50, FR-82)
+ * @param chat the messages with the vessels (FR-48)
  * @param simulation the simulated clock (FR-57)
  * @param map the data of the live map and the fleet status table (FR-53 to FR-56)
  * @param reports the voyage reports (FR-61, FR-62)
  * @param events where the services announce changes (FR-43, NFR-02)
  */
 public record DispatcherServices(VoyageService voyages, VesselService vessels, PortService ports, AlertService alerts,
-        SimulationService simulation, MapService map, ReportService reports, FleetEventPublisher events) {
+        IncidentService incidents, ChatService chat, SimulationService simulation, MapService map, ReportService reports,
+        FleetEventPublisher events) {
 
     /** @throws NullPointerException if a service is {@code null} */
     public DispatcherServices {
@@ -33,6 +38,8 @@ public record DispatcherServices(VoyageService voyages, VesselService vessels, P
         Objects.requireNonNull(vessels, "vessels");
         Objects.requireNonNull(ports, "ports");
         Objects.requireNonNull(alerts, "alerts");
+        Objects.requireNonNull(incidents, "incidents");
+        Objects.requireNonNull(chat, "chat");
         Objects.requireNonNull(simulation, "simulation");
         Objects.requireNonNull(map, "map");
         Objects.requireNonNull(reports, "reports");
