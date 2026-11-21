@@ -1,0 +1,138 @@
+package com.fleetops.ui.operator;
+
+import com.fleetops.domain.enums.IncidentStatus;
+import com.fleetops.domain.model.AssistanceRequest;
+import com.fleetops.domain.model.Incident;
+import com.fleetops.ui.dispatcher.CaseRow;
+import com.fleetops.ui.dispatcher.DispatcherText;
+import com.fleetops.ui.map.MapFormat;
+import java.time.LocalDateTime;
+
+/**
+ * Texts of the Operator screen: the numbers of the operator's reports, the columns of "My reports", the
+ * Dispatcher's response and the messages after an action. Pure (no Swing), unit-tested.
+ */
+public final class OperatorText {
+
+    /** Shown in the response column while a Dispatcher has not answered. */
+    public static final String WAITING = "Waiting for the Dispatcher";
+
+    /** Shown for a closed record that has no response text. */
+    public static final String NO_RESPONSE = "No response text";
+
+    private OperatorText() {
+    }
+
+    /**
+     * Names a report as in the mockup.
+     *
+     * @param row the incident or help request
+     * @return for example "INC-14" or "HELP-6"
+     */
+    public static String reportId(CaseRow row) {
+        return (row.kind() == CaseRow.Kind.INCIDENT ? "INC-" : "HELP-") + row.id();
+    }
+
+    /**
+     * Names a saved incident.
+     *
+     * @param incident the incident
+     * @return for example "INC-14"
+     */
+    public static String reportId(Incident incident) {
+        return "INC-" + incident.getIncidentId();
+    }
+
+    /**
+     * Names a saved help request.
+     *
+     * @param request the help request
+     * @return for example "HELP-6"
+     */
+    public static String reportId(AssistanceRequest request) {
+        return "HELP-" + request.getRequestId();
+    }
+
+    /**
+     * Names the type of a report in the "Type" column.
+     *
+     * @param row the incident or help request
+     * @return for example "Incident · Mechanical" or "Help · Towing"
+     */
+    public static String type(CaseRow row) {
+        return (row.kind() == CaseRow.Kind.INCIDENT ? "Incident · " : "Help · ") + MapFormat.words(row.type());
+    }
+
+    /**
+     * Names the status of a report.
+     *
+     * @param status the status
+     * @return for example "In progress"
+     */
+    public static String status(IncidentStatus status) {
+        return MapFormat.words(status);
+    }
+
+    /**
+     * Shows the Dispatcher's answer to a report (FR-51): the response text, or what is going on without one.
+     *
+     * @param row the incident or help request
+     * @return the response, {@value #WAITING} while it is Open and unanswered, otherwise {@value #NO_RESPONSE}
+     */
+    public static String response(CaseRow row) {
+        if (row.response() != null && !row.response().isBlank()) {
+            return row.response();
+        }
+        return row.status() == IncidentStatus.OPEN ? WAITING : NO_RESPONSE;
+    }
+
+    /**
+     * Describes an incident in the choice of the incident a help request belongs to.
+     *
+     * @param incident the incident
+     * @return for example "INC-14 · Mechanical · High"
+     */
+    public static String incidentChoice(Incident incident) {
+        return reportId(incident) + " · " + MapFormat.words(incident.getIncidentType()) + " · "
+                + MapFormat.words(incident.getSeverity());
+    }
+
+    /**
+     * Confirms to the operator that an incident was sent.
+     *
+     * @param incident the saved incident
+     * @return the message
+     */
+    public static String incidentSent(Incident incident) {
+        return "Your incident " + reportId(incident) + " was sent to the Dispatchers.";
+    }
+
+    /**
+     * Confirms to the operator that a help request was sent.
+     *
+     * @param request the saved help request
+     * @return the message
+     */
+    public static String requestSent(AssistanceRequest request) {
+        return "Your help request " + reportId(request) + " was sent to the Dispatchers.";
+    }
+
+    /**
+     * Confirms a progress update.
+     *
+     * @return the message
+     */
+    public static String progressSent() {
+        return "Your progress update was saved. The Dispatchers see it on their map.";
+    }
+
+    /**
+     * Formats a time for the "Submitted" column.
+     *
+     * @param time the time
+     * @return for example "08 Nov, 11:52"
+     */
+    public static String submitted(LocalDateTime time) {
+        return DispatcherText.shortTime(time);
+    }
+}
