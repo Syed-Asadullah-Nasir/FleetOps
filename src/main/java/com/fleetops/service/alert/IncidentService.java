@@ -186,6 +186,36 @@ public class IncidentService {
     }
 
     /**
+     * Assigns a help request to the logged-in Dispatcher ("Assign to me"). Incidents have no assignee
+     * (the {@code incidents} table has no such column), so only help requests can be assigned.
+     *
+     * @param requestId the help request
+     * @param expectedVersion the version of the request the Dispatcher saw; if it changed since, the action is
+     *        rejected (FR-83)
+     * @return the saved help request
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     * @throws ValidationException if the request does not exist or is resolved
+     * @throws ConcurrentUpdateException if someone else changed the request meanwhile
+     */
+    public AssistanceRequest assignToMe(int requestId, int expectedVersion) {
+        User me = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        return assign(requestId, expectedVersion, me.getUserId());
+    }
+
+    /**
+     * Counts the help requests that no Dispatcher has answered yet (status Open), for the notice shown at
+     * Dispatcher login (FR-82, simple reading: every request that is still Open is shown, not only those
+     * created while no Dispatcher was logged in).
+     *
+     * @return the number of open help requests
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
+     */
+    public int countWaitingHelpRequests() {
+        AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
+        return (int) requests.findOpen().stream().filter(r -> r.getStatus() == IncidentStatus.OPEN).count();
+    }
+
+    /**
      * Answers an incident with a response text (FR-50). An open incident becomes Acknowledged, because it
      * has now been answered.
      *

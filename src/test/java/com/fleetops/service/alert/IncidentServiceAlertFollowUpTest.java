@@ -21,12 +21,14 @@ import com.fleetops.domain.enums.IncidentType;
 import com.fleetops.domain.model.Alert;
 import com.fleetops.domain.model.AssistanceRequest;
 import com.fleetops.domain.model.Incident;
+import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.ConcurrentUpdateException;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
 /**
- * The alert of an incident or help request follows the record's status (FR-42, FR-81, NFR-13).
+ * The alert of an incident or help request follows the record's status (FR-42, FR-81, NFR-13), the
+ * "Assign to me" action and the count of waiting help requests for the login notice (FR-82).
  */
 class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
 
@@ -141,5 +143,33 @@ class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
         verify(audit).record(DISPATCHER, AuditEntityType.ALERT, alert.getAlertId(), "ACKNOWLEDGE", "OPEN", "ACKNOWLEDGED");
         assertEquals(AlertStatus.RESOLVED, reminder().getStatus(), "the request is answered, so the reminder no longer holds");
         verify(audit).record(DISPATCHER, AuditEntityType.ALERT, reminder().getAlertId(), "RESOLVE", "OPEN", "RESOLVED");
+    }
+
+    // --- assign to me and the login notice -----------------------------------------------------------
+
+    @Test
+    void assignToMeAssignsTheLoggedInDispatcher() {
+        AssistanceRequest request = requestAsOperator(AssistanceType.ESCORT);
+        loginAs(OTHER_DISPATCHER);
+
+        AssistanceRequest saved = incidentService.assignToMe(request.getRequestId(), request.getVersion());
+
+        assertSame(OTHER_DISPATCHER, saved.getAssignedTo());
+        assertThrows(ConcurrentUpdateException.class, () -> incidentService.assignToMe(request.getRequestId(), 0));
+        loginAs(OPERATOR);
+        assertThrows(AccessDeniedException.class, () -> incidentService.assignToMe(request.getRequestId(), request.getVersion()));
+    }
+
+    @Test
+    void onlyHelpRequestsThatAreStillOpenAreCountedForTheLoginNotice() {
+        requestAsOperator(AssistanceType.TOWING);
+        AssistanceRequest answered = requestAsOperator(AssistanceType.MEDICAL);
+        AssistanceRequest resolved = requestAsOperator(AssistanceType.OTHER);
+        incidentService.respondToRequest(answered.getRequestId(), answered.getVersion(), "On it");
+        incidentService.updateRequestStatus(resolved.getRequestId(), resolved.getVersion(), IncidentStatus.RESOLVED);
+
+        assertEquals(1, incidentService.countWaitingHelpRequests());
+        loginAs(OPERATOR);
+        assertThrows(AccessDeniedException.class, () -> incidentService.countWaitingHelpRequests());
     }
 }
