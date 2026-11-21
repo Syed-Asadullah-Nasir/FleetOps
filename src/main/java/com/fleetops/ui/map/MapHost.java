@@ -51,6 +51,10 @@ public final class MapHost {
             map.removeMapListener(listener);
         }
         map.setMode(MapMode.VIEW);
+        if (listener != tabListener) {
+            // A highlighted port or area belongs to the tab that asked for it.
+            map.clearPlaceSelection();
+        }
         listener = tabListener;
         map.addMapListener(listener);
         if (map.getParent() != slot) {

@@ -168,6 +168,50 @@ final class MapPainter {
     }
 
     /**
+     * Draws the outline of the selected restricted area thicker, over the cached background (Administrator's
+     * Restricted Areas tab).
+     *
+     * @param g the graphics
+     * @param vp the projection
+     * @param zone the area
+     * @param active whether it is active (red) or inactive (grey)
+     */
+    static void paintZoneHighlight(Graphics2D g, MapViewport vp, ZoneShape zone, boolean active) {
+        if (zone.corners().size() < 3) {
+            return;
+        }
+        Path2D shape = polygon(vp, zone.corners());
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(ZONE_HIGHLIGHT_WIDTH + 3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(shape);
+        g.setColor(active ? MapStyle.ZONE_EDGE : MapStyle.INACTIVE_ZONE);
+        g.setStroke(new BasicStroke(ZONE_HIGHLIGHT_WIDTH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(shape);
+    }
+
+    /** Width of the selected restricted area's outline, in pixels (the normal outline is 2 px). */
+    static final float ZONE_HIGHLIGHT_WIDTH = 4.5f;
+    /** Radius of the ring around a selected port, in pixels, the same at every zoom. */
+    static final double PORT_HIGHLIGHT_RADIUS = 10;
+
+    /**
+     * Draws the ring around the selected port's square (Administrator's Ports tab).
+     *
+     * @param g the graphics
+     * @param x the port's x on the screen
+     * @param y the port's y on the screen
+     */
+    static void paintPortHighlight(Graphics2D g, double x, double y) {
+        double r = PORT_HIGHLIGHT_RADIUS;
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(4.5f));
+        g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+        g.setColor(MapStyle.DESTINATION);
+        g.setStroke(new BasicStroke(2.5f));
+        g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+    }
+
+    /**
      * @param size the font size in points
      * @return the font of the restricted-area names written inside the areas: italic, like the sea names
      */

@@ -97,6 +97,16 @@ class LiveMapPanelTest {
         public void snapshotLoaded(MapSnapshot snapshot) {
             loadedSnapshots.add(snapshot);
         }
+
+        @Override
+        public void portSelected(PortMark port) {
+            events.add("port " + port.portId());
+        }
+
+        @Override
+        public void zoneSelected(ZoneShape zone) {
+            events.add("zone " + zone.areaId());
+        }
     };
 
     static VesselMark vessel(int id, double lat, double lng, VesselState state, AlertMark... alerts) {
@@ -355,6 +365,111 @@ class LiveMapPanelTest {
                 }
             }
         }
+    }
+
+    // --- selecting ports and restricted areas from the screen (Administrator) ----------------------------
+
+    @Test
+    void selectingAPortCentresOnItRingsItAndAlwaysDrawsItsName() throws Exception {
+        List<PortMark> ports = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));
+        }
+        show(new MapSnapshot(WATER, ports, List.of(), List.of(), List.of()));
+        onEdt(() -> panel.viewport().zoom(1 / 2.5));
+        paint();
+        assertTrue(panel.declutteredPortNames());
+
+        assertTrue(panel.selectPort(27));
+        BufferedImage image = paint();
+
+        assertEquals(27, panel.getSelectedPortId());
+        Point at = screen(ports.get(7).location());
+        assertEquals(WIDTH / 2.0, at.x, 1.0, "centred");
+        assertEquals(HEIGHT / 2.0, at.y, 1.0, "centred");
+        assertTrue(close(MapStyle.DESTINATION.getRGB(), image.getRGB(at.x + (int) MapPainter.PORT_HIGHLIGHT_RADIUS, at.y)),
+                "the ring around the square");
+        assertTrue(panel.portNameTexts().contains("Harbour number 7"), "its name is drawn although the names are decluttered");
+        assertTrue(events.isEmpty(), "the screen asked, so the listeners are not told");
+        assertFalse(panel.selectPort(999), "a port the map does not show");
+    }
+
+    @Test
+    void selectingAZoneZoomsToFitItAndDropsThePortHighlight() throws Exception {
+        show(snapshot(List.of()));
+        panel.selectPort(MUSCAT.portId());
+
+        assertTrue(panel.selectZone(ZONE.areaId()));
+        paint();
+
+        assertEquals(ZONE.areaId(), panel.getSelectedZoneId());
+        assertNull(panel.getSelectedPortId());
+        MapViewport vp = panel.viewport();
+        double left = vp.screenX(56.0);
+        double right = vp.screenX(56.8);
+        double top = vp.screenY(26.8);
+        double bottom = vp.screenY(26.0);
+        assertTrue(left >= 0 && right <= WIDTH && top >= 0 && bottom <= HEIGHT, "the whole area is on the screen");
+        assertTrue(right - left > WIDTH / 2.0 || bottom - top > HEIGHT / 2.0, "and it fills the map");
+        assertFalse(panel.selectZone(999));
+    }
+
+    @Test
+    void aTinyZoneIsNotZoomedInFurtherThanTheLimit() throws Exception {
+        show(new MapSnapshot(WATER, List.of(), List.of(), List.of(), List.of(zone(5, "Buoy", 26.0, 56.0, 26.001, 56.001))));
+
+        assertTrue(panel.selectZone(5));
+
+        assertTrue(panel.viewport().getScale() <= LiveMapPanel.ZONE_FIT_MAX_SCALE + 1e-6);
+    }
+
+    @Test
+    void selectingAZoneKeepsADrawingInProgress() throws Exception {
+        show(snapshot(List.of()));
+        List<GeoPoint> corners = List.of(new GeoPoint(25, 55), new GeoPoint(25, 56), new GeoPoint(26, 56));
+        onEdt(() -> {
+            panel.setMode(MapMode.DRAW_POLYGON);
+            panel.setDraftPolygon(corners, false);
+            panel.selectZone(ZONE.areaId());
+        });
+
+        assertEquals(MapMode.DRAW_POLYGON, panel.getMode());
+        assertEquals(corners, panel.getDraftPolygon());
+    }
+
+    @Test
+    void withPlaceSelectionOnAClickOnAPortOrZoneSelectsItWithoutMovingTheMap() throws Exception {
+        show(snapshot(List.of()));
+        paint();
+        onEdt(() -> panel.setPlaceSelectionEnabled(true));
+        GeoPoint centre = panel.viewport().getCenter();
+
+        Point port = screen(MUSCAT.location());
+        onEdt(() -> panel.clickAt(port.x + 2, port.y + 1, 1));
+        assertEquals(MUSCAT.portId(), panel.getSelectedPortId());
+
+        Point inside = screen(new GeoPoint(26.2, 56.2));
+        onEdt(() -> panel.clickAt(inside.x, inside.y, 1));
+        assertEquals(ZONE.areaId(), panel.getSelectedZoneId());
+        assertNull(panel.getSelectedPortId());
+
+        onEdt(() -> panel.clickAt(5, HEIGHT / 2.0, 1));
+        assertNull(panel.getSelectedZoneId(), "a click on nothing clears the highlight");
+
+        assertEquals(List.of("port 7", "zone 1"), events);
+        assertEquals(centre, panel.viewport().getCenter(), "the map did not move");
+    }
+
+    @Test
+    void withoutPlaceSelectionAClickOnAZoneSelectsNothing() throws Exception {
+        show(snapshot(List.of()));
+        paint();
+
+        Point inside = screen(new GeoPoint(26.2, 56.2));
+        onEdt(() -> panel.clickAt(inside.x, inside.y, 1));
+
+        assertNull(panel.getSelectedZoneId());
+        assertTrue(events.isEmpty());
     }
 
     private static ZoneShape zone(int id, String name, double south, double west, double north, double east) {
