@@ -396,8 +396,8 @@ final class MapPainter {
         }
     }
 
-    /** Side of the black port square, in pixels. */
-    static final double PORT_SQUARE = 8;
+    /** Side of the black port square, in pixels ({@link MapSizes#PORT_SQUARE_PX}). */
+    static final double PORT_SQUARE = MapSizes.PORT_SQUARE_PX;
 
     /**
      * Draws every port as a black square of the same size at every zoom, also with vessels at it and inside a
@@ -578,9 +578,13 @@ final class MapPainter {
         return new double[] {fm.stringWidth("+" + hidden) + 24, CLUSTER_CHIP_HEIGHT};
     }
 
-    /** @return the size of the collapsed port chip */
+    /**
+     * @param fm the metrics of {@link #BOX_BOLD_FONT}
+     * @param count the number of vessels at the port
+     * @return the size of the port's tile: icon, count and a small padding ({@link MapSizes#tileSize})
+     */
     static double[] portChipSize(FontMetrics fm, int count) {
-        return new double[] {fm.stringWidth(String.valueOf(count)) + 32, CLUSTER_CHIP_HEIGHT};
+        return MapSizes.tileSize(fm.stringWidth(String.valueOf(count)), fm.getAscent() + fm.getDescent());
     }
 
     /** Thin lines from the port to the markers on its ring (and to the "+N" chip), drawn under the markers. */
@@ -634,15 +638,16 @@ final class MapPainter {
         g.setColor(border);
         g.setStroke(new BasicStroke(2.4f));
         g.draw(shape);
-        paintAnchor(g, box.x() + 13, box.y() + box.height() / 2);
+        paintAnchor(g, MapSizes.tileIconCentreX(box.x()), box.y() + box.height() / 2);
         g.setColor(Theme.TEXT);
         g.setFont(BOX_BOLD_FONT);
         FontMetrics fm = g.getFontMetrics();
-        g.drawString(String.valueOf(count), (float) (box.x() + 24), (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
+        g.drawString(String.valueOf(count), (float) MapSizes.tileTextX(box.x()),
+                (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
     }
 
-    /** Radius of the selection ring around a vessel marker. */
-    static final double SELECTION_RADIUS = 13;
+    /** Radius of the selection ring around a vessel marker ({@link MapSizes#SELECTION_RADIUS_PX}). */
+    static final double SELECTION_RADIUS = MapSizes.SELECTION_RADIUS_PX;
 
     /** The low-fuel droplet badge: a small orange drop with a white edge, centred at (cx, cy). */
     static void paintDroplet(Graphics2D g, double cx, double cy) {

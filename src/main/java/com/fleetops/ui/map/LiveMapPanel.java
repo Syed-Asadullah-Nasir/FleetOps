@@ -945,7 +945,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         List<Box> obstacles = reservedBoxes();
         obstacles.addAll(zoneLabelBoxes);
         return PortClusters.place(snapshot, viewport, selectedVesselId, screenBox(), obstacles, ringMode(),
-                MapPainter.overflowChipSize(fm, 999), MapPainter.portChipSize(fm, 999));
+                MapPainter.overflowChipSize(fm, 999), count -> MapPainter.portChipSize(fm, count));
     }
 
     /**
