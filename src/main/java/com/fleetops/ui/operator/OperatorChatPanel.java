@@ -26,7 +26,6 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextField;
 import javax.swing.ListCellRenderer;
 import javax.swing.border.EmptyBorder;
 
@@ -34,14 +33,18 @@ import javax.swing.border.EmptyBorder;
  * "Messages with the Dispatcher" (FR-48): the operator's chat about the assigned vessel only. With a report selected
  * in "My reports" it shows that incident's or help request's messages (a note sent with a help request is the first
  * of them) and a new message is linked to it; with "Show all messages", or when nothing is selected, it shows the
- * whole history of the vessel and a new message is a general one. Messages from other windows appear within about
- * a second: the panel reloads on {@code CHAT_MESSAGE} events, also those the change poller announces, while it is
- * on screen. The service lets an operator use only the chat of the assigned vessel (NFR-11).
+ * whole history of the vessel and a new message is a general one. A line under the input says where the next
+ * message goes. The operator's own messages are on the right, the Dispatchers' on the left in light blue, as in a
+ * messenger. Messages from other windows appear within about a second: the panel reloads on {@code CHAT_MESSAGE}
+ * events, also those the change poller announces, while it is on screen. The service lets an operator use only the
+ * chat of the assigned vessel (NFR-11).
  */
 public class OperatorChatPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    private static final Color DISPATCHER_BACKGROUND = new Color(0xEE, 0xF4, 0xFC);
+    private static final Color DISPATCHER_BACKGROUND = new Color(0xE6, 0xEF, 0xFB);
+    private static final Color OWN_BACKGROUND = new Color(0xEA, 0xF5, 0xEA);
+    private static final int INDENT = 48;
 
     private final transient ChatService chat;
     private final JLabel title = UiKit.heading("Messages with the Dispatcher");
@@ -49,8 +52,9 @@ public class OperatorChatPanel extends JPanel {
     private final JList<ChatMessage> messageList = new JList<>(messages);
     private final JLabel empty = new JLabel("No messages yet.");
     private final JCheckBox allBox = new JCheckBox("Show all messages");
-    private final JTextField inputField = new JTextField();
+    private final HintTextField inputField = new HintTextField("Type a message to the Dispatcher and press Enter");
     private final JButton sendButton = UiKit.primary("Send");
+    private final JLabel targetLabel = new JLabel(" ");
     private transient volatile Integer vesselId;
     private transient volatile CaseRow row;
     private transient List<ChatMessage> history = List.of();
@@ -66,7 +70,7 @@ public class OperatorChatPanel extends JPanel {
         this.chat = Objects.requireNonNull(chat, "chat");
         setBackground(Theme.SURFACE);
         setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BORDER),
-                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
 
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
@@ -77,6 +81,7 @@ public class OperatorChatPanel extends JPanel {
 
         messageList.setCellRenderer(new MessageRenderer());
         messageList.setFocusable(false);
+        messageList.setBackground(Theme.SURFACE);
         // The cells wrap to the list width; forget the cached heights when the width changes.
         messageList.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
@@ -100,7 +105,13 @@ public class OperatorChatPanel extends JPanel {
         input.setOpaque(false);
         input.add(inputField, BorderLayout.CENTER);
         input.add(sendButton, BorderLayout.EAST);
-        add(input, BorderLayout.SOUTH);
+        targetLabel.setForeground(Theme.TEXT_MUTED);
+        targetLabel.setFont(Theme.font(Font.PLAIN, Theme.FONT_SIZE - 1));
+        JPanel south = new JPanel(new BorderLayout(0, 3));
+        south.setOpaque(false);
+        south.add(input, BorderLayout.CENTER);
+        south.add(targetLabel, BorderLayout.SOUTH);
+        add(south, BorderLayout.SOUTH);
 
         allBox.addActionListener(e -> showMessages());
         sendButton.addActionListener(e -> onSend());
@@ -166,6 +177,7 @@ public class OperatorChatPanel extends JPanel {
         inputField.setEnabled(open);
         sendButton.setEnabled(open);
         allBox.setEnabled(open && current != null);
+        targetLabel.setText(open ? OperatorText.chatTarget(current) : " ");
     }
 
     /** Sends the typed message to the Dispatchers, linked to the selected report if there is one (FR-48). */
@@ -200,7 +212,7 @@ public class OperatorChatPanel extends JPanel {
     }
 
     /** @return the input field, for tests */
-    JTextField inputField() {
+    javax.swing.JTextField inputField() {
         return inputField;
     }
 
@@ -214,30 +226,42 @@ public class OperatorChatPanel extends JPanel {
         return title.getText();
     }
 
+    /** @return the line that says where the next message goes, for tests */
+    String targetText() {
+        return targetLabel.getText();
+    }
+
     /** @return the text above the list when it is empty, for tests */
     String emptyText() {
         return empty.isVisible() ? empty.getText() : null;
     }
 
-    /** One message: time and sender, with the record when the whole history is shown; then the wrapped text. */
+    /**
+     * One message as a bubble: the operator's own on the right, the Dispatchers' on the left in light blue; time
+     * and sender above the wrapped text, with the report when the whole history is shown.
+     */
     private final class MessageRenderer implements ListCellRenderer<ChatMessage> {
 
         @Override
         public Component getListCellRendererComponent(JList<? extends ChatMessage> list, ChatMessage message, int index,
                 boolean selected, boolean focus) {
-            JPanel cell = new JPanel(new BorderLayout(0, 2));
-            boolean fromDispatcher = message.getSender() != null && message.getSender().getRole() == Role.DISPATCHER;
-            cell.setBackground(fromDispatcher ? DISPATCHER_BACKGROUND : Theme.SURFACE);
-            cell.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
-                    new EmptyBorder(6, 8, 6, 8)));
-            JLabel heading = new JLabel(OperatorText.chatHeading(message, showingWholeHistory()));
+            boolean own = message.getSender() != null && message.getSender().getRole() == Role.VESSEL_OPERATOR;
+            JPanel bubble = new JPanel(new BorderLayout(0, 2));
+            bubble.setBackground(own ? OWN_BACKGROUND : DISPATCHER_BACKGROUND);
+            bubble.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.BORDER),
+                    new EmptyBorder(5, 8, 6, 8)));
+            JLabel heading = new JLabel(OperatorText.chatHeadingForOperator(message, showingWholeHistory()));
             heading.setFont(Theme.font(Font.PLAIN, Theme.FONT_SIZE - 1));
             heading.setForeground(Theme.TEXT_MUTED);
-            int width = Math.max(200, list.getWidth() - 24);
+            int width = Math.max(160, list.getWidth() - INDENT - 40);
             WrappedLabel body = new WrappedLabel(message.getBody(), width);
             body.setForeground(Theme.TEXT);
-            cell.add(heading, BorderLayout.NORTH);
-            cell.add(body, BorderLayout.CENTER);
+            bubble.add(heading, BorderLayout.NORTH);
+            bubble.add(body, BorderLayout.CENTER);
+            JPanel cell = new JPanel(new BorderLayout());
+            cell.setBackground(Theme.SURFACE);
+            cell.setBorder(own ? new EmptyBorder(3, INDENT, 3, 4) : new EmptyBorder(3, 4, 3, INDENT));
+            cell.add(bubble, BorderLayout.CENTER);
             return cell;
         }
     }
