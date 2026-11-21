@@ -266,4 +266,4 @@ Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of tru
 - assistance_type: TOWING, MEDICAL, FUEL_SUPPLY, ESCORT, OTHER
 - restricted_areas.risk_level: LOW, MEDIUM, HIGH
 - voyage_events.event_type: CREATED, STARTED, HELD, DIVERTED, OVERRIDDEN, RECALCULATED, EXIT_ROUTE, COMPLETED, CANCELLED
-- audit_log.entity_type: USER, ALERT, INCIDENT, ASSISTANCE_REQUEST, VOYAGE, RESTRICTED_AREA, SETTINGS_SNAPSHOT
+- audit_log.entity_type: USER, ALERT, INCIDENT, ASSISTANCE_REQUEST, VOYAGE, RESTRICTED_AREA, SETTINGS_SNAPSHOT, PORT (`PORT` since M004)

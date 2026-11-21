@@ -82,6 +82,11 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private final JButton pickDestButton = UiKit.secondary("Pick on map");
     private final JButton calculateButton = UiKit.primary("Calculate Route");
     private final JButton stopEditButton = UiKit.secondary("Stop editing");
+    private final JButton recalculateAllButton = UiKit.secondary("Recalculate all");
+    private final javax.swing.JProgressBar recalculateProgress = new javax.swing.JProgressBar();
+    private final JLabel recalculateStatus = new JLabel(" ");
+    private transient com.fleetops.service.voyage.RecalculationSummary lastRecalculation;
+    private boolean showSummaryDialog = true;
     private final JPanel mapSlot = new JPanel(new BorderLayout());
     private final JSplitPane formMapSplit;
     private final JSplitPane mapListSplit;
@@ -139,8 +144,9 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         stopEditButton.setVisible(false);
 
         JPanel listCard = UiKit.card();
-        listCard.setLayout(new BorderLayout());
+        listCard.setLayout(new BorderLayout(0, 8));
         listCard.add(list, BorderLayout.CENTER);
+        listCard.add(recalculateBar(), BorderLayout.SOUTH);
         // Both splitters can be dragged or folded with their arrows; a JSplitPane keeps its divider while the
         // screen is open, also when the shared map moves to another tab and back.
         mapListSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapSlot, listCard);
@@ -200,6 +206,98 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         top.setOpaque(false);
         top.add(column, BorderLayout.NORTH);
         return top;
+    }
+
+    /**
+     * The bar under the voyage list with "Recalculate all" (approved extension): it recalculates every unfinished
+     * voyage on request, never automatically, with a progress bar while it runs.
+     */
+    private JComponent recalculateBar() {
+        JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
+        bar.setOpaque(false);
+        recalculateAllButton.setToolTipText("Recalculate the routes of all unfinished voyages (planned, in transit, "
+                + "diverted, held without a route)");
+        recalculateAllButton.addActionListener(e -> {
+            if (UiKit.confirm(this, RECALCULATE_QUESTION, "Recalculate all")) {
+                recalculateAll();
+            }
+        });
+        recalculateProgress.setStringPainted(true);
+        recalculateProgress.setVisible(false);
+        recalculateProgress.setPreferredSize(new Dimension(180, recalculateProgress.getPreferredSize().height));
+        recalculateStatus.setForeground(Theme.TEXT_MUTED);
+        bar.add(recalculateAllButton);
+        bar.add(recalculateProgress);
+        bar.add(recalculateStatus);
+        return bar;
+    }
+
+    /** The question asked before "Recalculate all". */
+    static final String RECALCULATE_QUESTION = "Recalculate the routes of all unfinished voyages? Planned, in-transit "
+            + "and diverted voyages get a fresh route; held voyages without a route continue when a route is found. "
+            + "Overridden voyages and voyages held with a route are left as they are.";
+
+    /**
+     * Recalculates every unfinished voyage in a background worker (NFR-03), shows the progress and then the
+     * summary; the list and the map are loaded again. The service decides which voyages and checks the role.
+     */
+    void recalculateAll() {
+        recalculateAllButton.setEnabled(false);
+        recalculateProgress.setValue(0);
+        recalculateProgress.setString("Starting...");
+        recalculateProgress.setVisible(true);
+        recalculateStatus.setText("Recalculating routes...");
+        new javax.swing.SwingWorker<com.fleetops.service.voyage.RecalculationSummary, int[]>() {
+            @Override
+            protected com.fleetops.service.voyage.RecalculationSummary doInBackground() {
+                return voyages.recalculateUnfinished((done, total) -> publish(new int[] {done, total}));
+            }
+
+            @Override
+            protected void process(List<int[]> chunks) {
+                int[] last = chunks.get(chunks.size() - 1);
+                recalculateProgress.setMaximum(Math.max(1, last[1]));
+                recalculateProgress.setValue(last[0]);
+                recalculateProgress.setString(last[0] + " of " + last[1]);
+            }
+
+            @Override
+            protected void done() {
+                recalculateAllButton.setEnabled(true);
+                recalculateProgress.setVisible(false);
+                try {
+                    com.fleetops.service.voyage.RecalculationSummary summary = get();
+                    lastRecalculation = summary;
+                    recalculateStatus.setText(summary.recalculated() + " recalculated, " + summary.stillNoRoute().size()
+                            + " still no route");
+                    list.reload();
+                    host.map().refresh();
+                    if (showSummaryDialog) {
+                        UiKit.info(VoyagePlannerPanel.this, DispatcherText.recalculationSummary(summary));
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    recalculateStatus.setText(" ");
+                    com.fleetops.ui.common.ErrorDialogs.show(VoyagePlannerPanel.this, e.getCause() == null ? e : e.getCause());
+                }
+            }
+        }.execute();
+    }
+
+    /** @return the summary of the last "Recalculate all", or {@code null}, for tests */
+    com.fleetops.service.voyage.RecalculationSummary lastRecalculation() {
+        return lastRecalculation;
+    }
+
+    /** @return the text beside "Recalculate all", for tests */
+    String recalculateStatusText() {
+        return recalculateStatus.getText();
+    }
+
+    /** Leaves out the summary dialog, for tests. */
+    void hideSummaryDialogForTest() {
+        showSummaryDialog = false;
     }
 
     private static JPanel withButton(JComponent field, JButton button) {

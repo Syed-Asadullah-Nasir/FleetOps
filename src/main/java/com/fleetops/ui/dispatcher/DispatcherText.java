@@ -364,6 +364,38 @@ public final class DispatcherText {
      * @return for example {@code V-12 MV-3: route found (322 NM).} or {@code V-12 MV-3: still no route. <cause>}
      */
     public static String recalculated(Voyage voyage) {
+        return recalculatedLine(voyage);
+    }
+
+    /**
+     * The summary of "Recalculate all" on the Voyages tab (approved extension).
+     *
+     * @param summary what the service did
+     * @return for example {@code 4 voyages recalculated: 3 with a route, 1 still without a route.} followed by the
+     *         voyages still without a route, those left as they are and those that failed, one per line
+     */
+    public static String recalculationSummary(com.fleetops.service.voyage.RecalculationSummary summary) {
+        int done = summary.recalculated();
+        if (done == 0 && summary.skipped().isEmpty() && summary.failed().isEmpty()) {
+            return "There is no unfinished voyage to recalculate.";
+        }
+        StringBuilder text = new StringBuilder();
+        text.append(done == 1 ? "1 voyage" : done + " voyages").append(" recalculated: ").append(summary.routed())
+                .append(" with a route, ").append(summary.stillNoRoute().size()).append(" still without a route.");
+        section(text, "Still no route:", summary.stillNoRoute());
+        section(text, "Left as they are:", summary.skipped());
+        section(text, "Could not be recalculated:", summary.failed());
+        return text.toString();
+    }
+
+    private static void section(StringBuilder text, String title, List<String> lines) {
+        if (!lines.isEmpty()) {
+            text.append("\n\n").append(title);
+            lines.forEach(line -> text.append("\n- ").append(line));
+        }
+    }
+
+    private static String recalculatedLine(Voyage voyage) {
         String name = "V-" + voyage.getVoyageId() + " " + voyage.getVessel().getCode();
         if (voyage.getRouteStatus() == RouteStatus.NO_ROUTE) {
             String cause = voyage.getRouteMessage();

@@ -98,7 +98,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private static final long serialVersionUID = 1L;
     private static final Set<FleetEventType> MAP_EVENTS = EnumSet.of(FleetEventType.VESSEL_MOVED,
             FleetEventType.VOYAGE_CHANGED, FleetEventType.ALERT_RAISED, FleetEventType.ZONE_CHANGED,
-            FleetEventType.INCIDENT_REPORTED);
+            FleetEventType.INCIDENT_REPORTED, FleetEventType.PORT_CHANGED);
     private static final double CLICK_TOLERANCE_PX = 12;
     private static final int DRAG_THRESHOLD_PX = 4;
     private static final double WHEEL_ZOOM = 1.25;

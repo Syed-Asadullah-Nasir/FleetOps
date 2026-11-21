@@ -18,5 +18,7 @@ public enum AuditEntityType {
     /** A restricted area. */
     RESTRICTED_AREA,
     /** A settings snapshot; entries for a restore from a file use the id 0. */
-    SETTINGS_SNAPSHOT;
+    SETTINGS_SNAPSHOT,
+    /** A port edited by the Administrator (approved extension "Edit ports", migration M004). */
+    PORT;
 }

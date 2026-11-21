@@ -14,6 +14,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change on `feature/map-declutter-selection` (display and selection only, no table change):** the restricted-area names are written inside the areas (`ZoneLabelLayout`, new) instead of chips, with the full "name · risk" text as the tooltip; port names are decluttered beyond a 100 NM scale bar (`LabelLayout.placeIfFree`); `LiveMapPanel` got `selectPort`, `selectZone`, `clearPlaceSelection`, `setPlaceSelectionEnabled` and `setZoneLabelsShown`; `MapListener` got `portSelected` and `zoneSelected`; `OverlayState` got `setOpen`. The Administrator's Fleet, Ports and Restricted Areas tables and the map select each other, and the Dispatcher's alert double-click always selects the alert's vessel on the map. Details in `docs/DESIGN_CHANGES.md`.
 
+> **Change on `feature/admin-ports-passwords-recalc`:** `VoyageService.recalculateUnfinished` with the new record `RecalculationSummary` ("Recalculate all" on the Voyages tab, approved extension); `UserService.setPassword` (FR-04, a gap of row 18); `PortService.updatePort` with the new `PortInUseException`, the event type `PORT_CHANGED` and the audit entity type `PORT` (migration M004, approved extension "Edit ports"); `PortService` takes more dependencies. Details in `docs/DESIGN_CHANGES.md`.
+
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
 ## AdminBootstrap
@@ -199,6 +201,7 @@ The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list,
 - `VOYAGE`
 - `RESTRICTED_AREA`
 - `SETTINGS_SNAPSHOT` (row 15: a snapshot restore; the entity id is the snapshot id, or 0 for a restore from a file)
+- `PORT` (approved extension "Edit ports", migration M004: a port edit; the entity id is the port id)
 
 ## AuditLog
 
@@ -468,6 +471,7 @@ Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only
 - `INCIDENT_REPORTED`
 - `CHAT_MESSAGE`
 - `ZONE_CHANGED`
+- `PORT_CHANGED` (approved extension "Edit ports": a port was moved; the payload is the `Port`)
 
 ## FleetOpsException
 
@@ -998,13 +1002,16 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 
 ## PortService
 
+- `+PortService(ports: PortRepository, auth: AuthService, positions: PositionCheck, voyages: VoyageRepository, audit: AuditService, work: UnitOfWork, events: FleetEventPublisher)` (approved extension "Edit ports"; before: `(ports, auth)`)
 - `+addPort(port: Port): Port`
+- `+updatePort(portId: int, name: String, country: String, location: GeoPoint, confirmed: boolean): Port` (approved extension "Edit ports": Administrators only; the port ID stays; unique name; a moved port must lie in the navigable water within the FR-14 tolerance; a move that unfinished voyages use throws `PortInUseException` unless confirmed; audited as `PORT`/`UPDATE` with old and new values in the same transaction; a move publishes `PORT_CHANGED`)
+- `+ACTION_UPDATE: String = "UPDATE"`
 - `+getNavigableArea(): NavigableArea`
 - `+updateNavigableArea(navigableArea: NavigableArea): void`
 
 ## PortsTab
 
-The Ports tab: the list with names and coordinates (FR-16) and adding a port whose location is picked on the map (`PortService.addPort`). No edit or retire: not in the SRS. Selecting a row rings the port on the map and centres on it (`LiveMapPanel.selectPort`); a click on a port on the map selects its row without moving the map; not while a location is picked (`feature/map-declutter-selection`).
+The Ports tab: the list with names and coordinates (FR-16) and adding a port whose location is picked on the map (`PortService.addPort`). Selecting a row edits that port's name, country and location (`PortService.updatePort`, approved extension "Edit ports"; port ID read-only, "New port" goes back to adding); a move that voyages use asks for a confirmation and is sent again as confirmed. The same selection rings the port on the map and centres on it (`LiveMapPanel.selectPort`); a click on a port on the map selects its row (and so fills the edit form) without moving the map; not while a location is picked (`feature/map-declutter-selection`). No retire: not in the SRS.
 
 - `-ports: PortService`
 - `-host: MapHost`
@@ -1420,11 +1427,12 @@ Administrator only (NFR-11). Every account change is written to the audit log wi
 - `+changeRole(userId: int, role: Role): void`
 - `+deactivate(userId: int): void`
 - `+activate(userId: int): void`
+- `+setPassword(userId: int, password: String, confirmation: String): void` (FR-04: Administrators only, the same rule and salted hashing as `createUser`, both entries must match, unblocks a locked account; audited as `PASSWORD_SET` without the password)
 - `+listUsers(): List<User>` (ordered by user name)
 
 ## UsersTab
 
-The Users tab (FR-03 to FR-05): list, create with one role and a password, edit user name and full name, change role, deactivate and activate, link a Vessel Operator to a vessel or remove the link. The FR-84 rules stay in `UserService`; the tab shows its messages.
+The Users tab (FR-03 to FR-05): list, create with one role and a password, edit user name and full name, change role, deactivate and activate, set a new password for the selected user (a dialog with a confirm field, `UserService.setPassword`), link a Vessel Operator to a vessel or remove the link. The FR-84 rules stay in `UserService`; the tab shows its messages.
 
 - `-users: UserService`
 - `-vessels: VesselService`
@@ -1476,6 +1484,21 @@ The Users tab (FR-03 to FR-05): list, create with one role and a password, edit 
 - `UNDER_ASSISTANCE`
 - `RETIRED`
 - `POSITION_INVALID`
+
+## PortInUseException
+
+Approved extension "Edit ports": a port that is moved is the origin or destination of unfinished voyages (the FR-66 pattern); nothing was saved. Extends `FleetOpsException`.
+
+- `-voyages: List<String>` (one line per voyage: number, vessel, origin, destination, status)
+- `+PortInUseException(portName: String, voyages: List<String>)`
+- `+getVoyages(): List<String>`
+
+## RecalculationSummary
+
+`service.voyage`, record ("Recalculate all", approved extension).
+
+- `-routed: int`, `-stillNoRoute: List<String>`, `-skipped: List<String>`, `-failed: List<String>`
+- `+recalculated(): int` (routed plus still without a route)
 
 ## VesselsInsideAreaException
 
@@ -1624,6 +1647,8 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+holdAtSafePoint(voyageId: int): Voyage` (for the clock at the end of an exit-and-hold leg; needs only a login)
 - `+cancel(voyageId: int): void`
 - `+recalculate(voyageId: int): Voyage`
+- `+recalculateUnfinished(progress: BiConsumer<Integer, Integer>): RecalculationSummary` ("Recalculate all", approved extension: `recalculate(int)` for every Planned, In Transit and Diverted voyage and every Held voyage without a route, each in its own transaction; overridden voyages and voyages held with a route are left as they are; Dispatchers only)
+- `+onEvent(fleetEvent)` also handles `PORT_CHANGED` (approved extension "Edit ports": the Planned, In Transit and Diverted voyages that end at the moved port, or start at it and have not left, are recalculated)
 - `+requestExitRoute(voyageId: int): Voyage`
 - `+onEvent(fleetEvent: FleetEvent): void`
 - `+VoyageService(voyages, vessels, ports, routing, fuel, audit, positions, work, events, auth, clock: Clock, advisor: DiversionAdvisor)` (the shorter constructors build the advisor themselves)
@@ -1701,6 +1726,9 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - MapHost -> LiveMapPanel
 - RestrictedAreaService -> VesselRepository «FR-66»
 - RestrictedAreaService -> VesselsInsideAreaException «throws»
+- PortService -> PortInUseException «throws», PortService -> VoyageRepository, PortService -> PositionCheck, PortService -> AuditService, PortService -> UnitOfWork, PortService -> FleetEventPublisher «PORT_CHANGED»
+- VoyageService -> RecalculationSummary «create»
+- VoyagePlannerPanel -> VoyageService «recalculateUnfinished»
 - VesselsInsideAreaException -> FleetOpsException
 - VoyagePlannerPanel -> VoyageService
 - OperatorConsole -> IncidentService

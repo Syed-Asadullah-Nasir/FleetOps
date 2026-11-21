@@ -28,5 +28,8 @@ public enum FleetEventType {
     CHAT_MESSAGE,
 
     /** A restricted area was created, changed, activated, deactivated or deleted; the payload is the {@code RestrictedArea}. */
-    ZONE_CHANGED
+    ZONE_CHANGED,
+
+    /** A port was moved by the Administrator (approved extension "Edit ports"); the payload is the {@code Port}. */
+    PORT_CHANGED
 }

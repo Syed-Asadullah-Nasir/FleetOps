@@ -1037,6 +1037,8 @@ The team decided to add these features, which the SRS does not ask for. `docs/SR
 | Measure tool on the map (straight-line distance, UI only; Dispatcher and Administrator screens, not the Vessel Operator) | Implemented on PR #23 (row 19a, "Changes after testing", item 5) | `feature/ui-dispatcher-voyages` | None: a UI aid, not a system function; no database, no audit |
 | Voyage list filters (status entries with counts, vessel, search, sort, Clear filters; UI only) | Implemented on PR #25 (section "Voyage list filters") | `feature/map-declutter-selection` | None: no SRS row asks for voyage filters; nothing in the SRS is changed |
 | Origin rule: a voyage starts where the vessel is (its current position, or the port it is at) | Implemented on PR #25 (section "Origin rule for voyages") | `feature/map-declutter-selection` | **FR-23**, narrowed: "an origin (the vessel's current position, or the port the vessel is at)" |
+| Recalculate all (every unfinished voyage on request, Voyages tab) | Implemented (section "Recalculate all, Set password, Edit ports") | `feature/admin-ports-passwords-recalc` | None needed: reuses FR-30/FR-73 on request |
+| Edit ports (name, country, location; voyages recalculated after a confirmed move) | Implemented (same section); migration M004 | `feature/admin-ports-passwords-recalc` | New row after FR-16: "The Administrator shall be able to edit a port's name, country and location; moving a port that unfinished voyages use shall require confirmation and recalculate their routes." |
 
 **Proposed FR-90** (System), in the "unusual situations" group; the traceability line "FR-66 to FR-89" would become "FR-66 to FR-90":
 
@@ -1242,3 +1244,45 @@ None. **No `ALTER TABLE` is needed.** Every voyage is loaded once (`VoyageServic
 
 ### Screenshots
 `docs/screenshots/dispatcher-voyage-filter-counts.png` (the dropdown with the counts), `dispatcher-voyage-filter-attention.png`, `dispatcher-voyage-filter-no-match.png` (H2, TA data, a Hormuz zone, nine voyages in every status).
+
+---
+
+## Recalculate all, Set password, Edit ports (`feature/admin-ports-passwords-recalc`)
+
+### SRS check (before building)
+- **User management (FR-01 to FR-06):** FR-03 creates accounts with one role, FR-04 "edit user accounts and deactivate or reactivate them", FR-05 links operators, FR-01 requires a password. No row names a password reset, but the password belongs to the account FR-04 lets the Administrator edit, and row 18 gave no way to change it after creation (a user who forgot it was locked out for good). So **Set password closes a gap of row 18 (FR-04)**; it is not an extension. No security questions or reset-request flow.
+- **Port management (FR-12 to FR-16):** import (FR-12 to FR-15) and viewing (FR-16) only; the SRS is silent on editing a port. **Edit ports is an approved extension** (`CLAUDE.md`).
+- **Recalculate all:** FR-30 recalculates after a zone change and FR-73 offers held and no-route voyages; no row asks for a recalculation of every voyage on request. **An approved extension** that reuses FR-30/FR-73.
+
+### Recalculate all
+**What a restart does (investigated with a probe on H2):** the routes of stored voyages are **loaded, not recalculated**. Waypoints (`route_waypoints`), distance and ETA (`voyages.distance_nm`, `eta`) are stored and loaded eagerly; MV-3's route, 95.5 NM and its ETA came back unchanged in a new `AppContext` on the same database. Nothing recalculates at start-up. A voyage shows no distance, ETA or route after a restart when it **had no route when it was last saved** (blocked by an active zone): it stays so until something recalculates it. In a running app a zone change recalculates Planned, In Transit and Diverted voyages (FR-30), but **Held** voyages wait for the Dispatcher (FR-73), and the **reason** of a missing route is not stored (`Voyage.routeMessage` is transient), so after a restart the "No route available" box has no cause until the next recalculation.
+
+- `VoyageService.recalculateUnfinished(progress)` runs `recalculate(int)`, the method of the FR-73 banner, for each voyage in its own transaction (a failure is listed and the others go on), tells the progress after each voyage and returns a `RecalculationSummary`. Dispatchers only (NFR-11).
+- **Included:** Planned, In Transit and Diverted voyages (a fresh route from where the vessel is, as FR-30 does), and **Held voyages without a route** (held because they were blocked; a route resumes them, as FR-73 does).
+- **Left as they are:** **overridden** voyages (they keep the route the Dispatcher accepted, FR-29, as in the automatic recalculation) and **Held voyages that have a route** (held on purpose, FR-27, or out of fuel, FR-78: a recalculation would resume them). Completed and cancelled voyages are never touched. The summary lists the voyages left as they are with the reason.
+- **Voyages tab:** a "Recalculate all" button under the voyage list asks once, then runs in a `SwingWorker` with a progress bar ("3 of 5"), shows "N recalculated, M still no route" beside the button and a summary dialog (still no route, left as they are, failed), and loads the list and the map again. Never automatic at login.
+
+### Set password
+- `UserService.setPassword(userId, password, confirmation)`: Administrators only (NFR-11; Dispatchers, operators and nobody logged in are refused, nothing changes), the same rule as `createUser` (not empty or blank, `AccountRules.requirePassword`), both entries must match, the same salted hashing (`PasswordHasher`, NFR-10). A blocked account is unblocked (failed attempts 0, NFR-27), so the owner can log in with the new password. The audit entry `USER`/`PASSWORD_SET` records who, for which account and when; its old and new values are empty, **never the password** (NFR-13).
+- **Users tab:** "Set password" (enabled for a selected user) opens a dialog with "New password" and "Confirm password"; the fields are cleared and the characters wiped after use; the password is never shown or logged. The form hint now names it.
+
+### Edit ports (approved extension)
+- `PortService.updatePort(portId, name, country, location, confirmed)`: Administrators only. The **port ID cannot be changed**, so it stays unique; the **name stays unique**; the location is required. A **moved** port must lie in the navigable water within the FR-14 tolerance, as an imported port; without navigable water any position is accepted (as in row 6). **Note:** adding a port in the Ports tab (`addPort`, row 18) does not check the water; only the import does. Unchanged here; it can be made the same on request.
+- **Voyages that use the port (the FR-66 pattern):** when the port **moves** and unfinished voyages start or end there, nothing is saved and `PortInUseException` lists them; the tab shows them and sends the edit again as confirmed. A rename or a new country needs no confirmation (no route changes).
+- **Audit (NFR-13):** `PORT`/`UPDATE` with the old and new "name, country, lat,lng", in the same transaction as the edit (NFR-07). This needs the new audit entity type **`PORT`: migration M004** (`docs/DB_MIGRATIONS.md`); the `ALTER TABLE` is for the user to run.
+- **Routing refresh:** routes are built for each calculation from the stored ports and zones (no cached graph), so nothing has to be rebuilt. A saved **move** publishes the new event `PORT_CHANGED`; `VoyageService` recalculates the Planned, In Transit and Diverted voyages that end at the port, or start at it and have not left, as after a zone change (held and overridden voyages are left for the Dispatcher). The live map reloads on `PORT_CHANGED`.
+- **Ports tab:** selecting a row fills the form ("Edit DXB-1 Jebel Ali", port ID read-only); Pick on map changes the position; "Save changes"; "New port" goes back to adding.
+
+### Tables and columns
+**M004:** `audit_log.entity_type` gets the value `PORT`. Run on the local database:
+
+```sql
+ALTER TABLE audit_log MODIFY COLUMN entity_type
+    ENUM('USER', 'ALERT', 'INCIDENT', 'ASSISTANCE_REQUEST', 'VOYAGE', 'RESTRICTED_AREA', 'SETTINGS_SNAPSHOT', 'PORT') NOT NULL;
+```
+
+### Tests
+Service: `VoyageServiceRecalculateAllTest` (blocked voyages get a route and held blocked ones resume, still blocked listed, overridden and held-with-route left, finished untouched, one failure does not stop the others, events and history, Dispatchers only); `UserServiceTest` (hash only, new login works and the old does not, audit without the password, rule and match, unknown user, unblocking, every other role refused); `PortServiceTest` (rename audited without event, unique name and fields, water check, no water, move with voyages needs confirmation then publishes `PORT_CHANGED`, finished voyages ignored, rename needs no confirmation, roles); `VoyageServicePortMovedTest` (route to the new position, held/overridden/other port untouched, no login). UI: `VoyagePlannerPanelTest` (worker off the Swing thread, progress, summary text), `DispatcherTextTest` (summary), `UsersTabTest` (button only with a selection, service called), `PortsTabTest` (edit, confirmation then resend, no resend without it). Real app on H2: the summary for five voyages (four recalculated, the one held on purpose left), Omar logs in with the password set by the Administrator, an unconfirmed move changes nothing, a confirmed move gives the voyage to Jebel Ali a route to the new position and the `PORT` audit entry is stored.
+
+### Screenshots
+`docs/screenshots/voyages-recalculate-all-button.png`, `voyages-recalculate-all-summary.png`, `users-set-password-dialog.png`, `ports-edit-form.png`, `ports-move-confirmation.png`.
