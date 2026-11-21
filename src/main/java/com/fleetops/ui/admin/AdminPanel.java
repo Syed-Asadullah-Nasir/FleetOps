@@ -41,6 +41,8 @@ public class AdminPanel extends JPanel {
         setBackground(Theme.BACKGROUND);
         LiveMapPanel map = new LiveMapPanel(services.map()::snapshot, services.events());
         map.setMeasureEnabled(true);
+        // A click on a port or restricted area selects its row in the Ports and Restricted Areas tabs.
+        map.setPlaceSelectionEnabled(true);
         MapHost host = new MapHost(map);
 
         usersTab = new UsersTab(services.users(), services.vessels());

@@ -81,6 +81,8 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     private transient Vessel editing;
     private transient GeoPoint position;
     private transient Picking picking = Picking.NONE;
+    /** True while a click on the map selects the row, so the map is not moved again. */
+    private boolean fromMap;
 
     /**
      * Creates the tab.
@@ -291,6 +293,18 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         headingField.setText(UiKit.plain(vessel.getHeading()));
         setPosition(vessel.getPosition());
         updateButtons();
+        showOnMap(vessel);
+    }
+
+    /**
+     * Selects the vessel of the selected row on the map (ring and info card) and centres the map on it at the
+     * current zoom; a docked vessel outlines its port tile. Nothing moves while the map picks a position or when
+     * the row was selected by a click on the map.
+     */
+    private void showOnMap(Vessel vessel) {
+        if (!fromMap && host.map().getMode() == MapMode.VIEW) {
+            host.map().selectVessel(vessel.getVesselId(), true);
+        }
     }
 
     private void startNew() {
@@ -352,7 +366,12 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     @Override
     public void vesselSelected(VesselMark vessel) {
         if (vessel != null) {
-            select(vessel.vesselId());
+            fromMap = true;
+            try {
+                select(vessel.vesselId());
+            } finally {
+                fromMap = false;
+            }
         }
     }
 
