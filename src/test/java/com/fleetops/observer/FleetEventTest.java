@@ -24,9 +24,9 @@ class FleetEventTest {
     }
 
     @Test
-    void theEventTypesAreTheSixFromTheClassCatalog() {
+    void theEventTypesAreTheSixFromTheClassCatalogAndPortChanged() {
         assertEquals(List.of("ALERT_RAISED", "VESSEL_MOVED", "VOYAGE_CHANGED", "INCIDENT_REPORTED", "CHAT_MESSAGE",
-                "ZONE_CHANGED"), Arrays.stream(FleetEventType.values()).map(Enum::name).toList());
+                "ZONE_CHANGED", "PORT_CHANGED"), Arrays.stream(FleetEventType.values()).map(Enum::name).toList());
     }
 
     @Test
