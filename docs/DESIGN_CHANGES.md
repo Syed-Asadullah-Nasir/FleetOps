@@ -15,6 +15,18 @@ Each section says whether the catalog already shows the change. The SQL for tabl
 
 ---
 
+## Java language level (decision of 2026-11-21)
+
+The project stays on **Java 26**: `maven.compiler.release` is not changed until after the evaluation. The SRS (NFR-26) only asks for "JDK 17 or later", so the rule for all new code is:
+- **Only Java 17 language features and APIs.** Not allowed: pattern matching in `switch`, record patterns, sequenced collections (`getFirst()`, `getLast()`, `reversed()` on lists), virtual threads, and anything else added after Java 17. Allowed and already used: records, `instanceof` patterns, switch expressions, text blocks, sealed types, `Stream.toList()`.
+- **UTF-8 is named explicitly for any file I/O** (`StandardCharsets.UTF_8`), so the result does not depend on the platform default charset.
+
+**Dry run, 2026-11-21:** all of `src/main` (245 files) and `src/test` (193 files) compiled at `--release 17` with zero errors, and all 1745 tests passed on JDK 26 and on JDK 21. Nothing in the build was changed because of it.
+
+Recorded in `CLAUDE.md` ("Tech stack"). No code, table or diagram changes.
+
+---
+
 ## Row 6: fleet data import (`feature/fleet-data-import`, PR #8)
 
 ### Tables and columns (migration M001)
