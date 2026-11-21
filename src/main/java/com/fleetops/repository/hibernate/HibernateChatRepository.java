@@ -24,4 +24,9 @@ public class HibernateChatRepository extends HibernateRepository<ChatMessage, In
         return list("from ChatMessage m where m.vessel.vesselId = :vesselId order by m.sentAt asc, m.messageId asc",
                 "vesselId", vesselId);
     }
+
+    @Override
+    public List<ChatMessage> findAfter(int messageId) {
+        return list("from ChatMessage m where m.messageId > :messageId order by m.messageId asc", "messageId", messageId);
+    }
 }

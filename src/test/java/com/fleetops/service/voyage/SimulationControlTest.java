@@ -247,6 +247,17 @@ class SimulationControlTest extends VoyageServiceFixture {
     }
 
     @Test
+    void onlyADispatchersWindowRunsTheReminderCheck() {
+        for (User other : List.of(ADMIN, OPERATOR)) {
+            when(auth.currentUser()).thenReturn(other);
+
+            simulation.checkReminders();
+        }
+
+        verify(alerts, never()).remindUnansweredHelpRequests(any());
+    }
+
+    @Test
     void aFailingReminderCheckDoesNotStopTheHeartbeat() {
         when(alerts.remindUnansweredHelpRequests(any())).thenThrow(new IllegalStateException("database gone"));
 

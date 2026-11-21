@@ -111,6 +111,25 @@ public class ChatService {
         return chats.findByVessel(vesselId);
     }
 
+    /**
+     * Returns the messages saved after a given one that the current user may see, oldest first. The change
+     * poller uses it to announce messages written in another window (FR-43, NFR-02). A Dispatcher gets the
+     * messages of every vessel, an operator only those of the assigned vessel (FR-48).
+     *
+     * @param messageId the id of the last message already seen; 0 returns every message
+     * @return the newer messages, possibly empty
+     * @throws AccessDeniedException if the current user is neither a Dispatcher nor a Vessel Operator
+     */
+    public List<ChatMessage> messagesAfter(int messageId) {
+        User user = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.VESSEL_OPERATOR);
+        List<ChatMessage> newer = chats.findAfter(messageId);
+        if (user.hasRole(Role.DISPATCHER)) {
+            return newer;
+        }
+        Vessel own = vessels.findByOperator(user.getUserId());
+        return own == null ? List.of() : newer.stream().filter(m -> m.getVessel().getVesselId() == own.getVesselId()).toList();
+    }
+
     /** The vessel the user may chat about: any vessel for a Dispatcher, only the own one for an operator. */
     private Vessel accessibleVessel(User user, int vesselId) {
         if (user.hasRole(Role.VESSEL_OPERATOR)) {

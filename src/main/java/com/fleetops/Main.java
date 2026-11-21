@@ -111,6 +111,7 @@ public final class Main {
     private static void showMain(User user) {
         AppLogging.setCurrentUser(user.getUsername());
         LOGGER.info("Logged in as " + user.getRole());
+        context.startChangePolling();
         MainFrame[] holder = new MainFrame[1];
         holder[0] = new MainFrame(user, roleViews(context), () -> logout(holder[0]));
         endProgramWhenClosed(holder[0]);

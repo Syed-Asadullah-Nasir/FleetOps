@@ -225,10 +225,14 @@ public class ConflictDetectionService implements FleetEventListener {
      * the other listeners.
      *
      * @param fleetEvent the event; {@code VOYAGE_CHANGED}, {@code VESSEL_MOVED} and {@code ZONE_CHANGED}
-     *        are handled
+     *        are handled, but not an external one (see {@link FleetEvent#isExternal()}): the window that made the
+     *        change has already run the checks, and a second run would only compete with it
      */
     @Override
     public void onEvent(FleetEvent fleetEvent) {
+        if (fleetEvent.isExternal()) {
+            return;
+        }
         try {
             if (fleetEvent.getType() == FleetEventType.VOYAGE_CHANGED && fleetEvent.getPayload() instanceof Voyage voyage) {
                 checkVoyage(voyage);

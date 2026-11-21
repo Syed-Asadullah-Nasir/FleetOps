@@ -15,4 +15,12 @@ public interface ChatRepository extends Repository<ChatMessage, Integer> {
      * @return the messages, oldest first, possibly empty
      */
     List<ChatMessage> findByVessel(int vesselId);
+
+    /**
+     * Returns the messages saved after a given one, for the change poller (FR-43, NFR-02).
+     *
+     * @param messageId the id of the last message already seen; 0 returns every message
+     * @return the newer messages of all vessels, in the order they were saved, possibly empty
+     */
+    List<ChatMessage> findAfter(int messageId);
 }

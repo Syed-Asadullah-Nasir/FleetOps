@@ -28,6 +28,7 @@ import com.fleetops.repository.hibernate.HibernateVesselRepository;
 import com.fleetops.repository.hibernate.HibernateVoyageRepository;
 import com.fleetops.repository.jdbc.DatabaseManager;
 import com.fleetops.repository.jdbc.JdbcAuditLogRepository;
+import com.fleetops.repository.jdbc.JdbcChangeStampRepository;
 import com.fleetops.repository.jdbc.JdbcReportRepository;
 import com.fleetops.repository.jdbc.JdbcSettingsRepository;
 import com.fleetops.repository.jdbc.JdbcUnitOfWork;
@@ -47,6 +48,7 @@ import com.fleetops.service.fleet.PortService;
 import com.fleetops.service.fleet.PositionCheck;
 import com.fleetops.service.fleet.RestrictedAreaService;
 import com.fleetops.service.fleet.VesselService;
+import com.fleetops.service.sync.ChangePoller;
 import com.fleetops.service.voyage.ConflictDetectionService;
 import com.fleetops.service.voyage.DiversionAdvisor;
 import com.fleetops.service.voyage.FuelService;
@@ -77,6 +79,9 @@ import org.hibernate.SessionFactory;
  *       publisher, so zone changes, voyage changes and vessel moves reach them.</li>
  *   <li>The simulated clock starts paused (FR-87). Only the reminder heartbeat starts, in
  *       {@link #start()}.</li>
+ *   <li>The {@link ChangePoller} lets this window see what other windows on the same database change. It runs
+ *       from login ({@link #startChangePolling()}) to logout or close, and announces what it finds through
+ *       the same publisher as external events, which the two subscribed services ignore.</li>
  * </ul>
  */
 public final class AppContext implements AutoCloseable {
@@ -104,6 +109,7 @@ public final class AppContext implements AutoCloseable {
     private final AlertService alerts;
     private final IncidentService incidents;
     private final ChatService chat;
+    private final ChangePoller poller;
     private final ReportService reports;
     private final SettingsService settings;
     private final AuditService audit;
@@ -200,6 +206,7 @@ public final class AppContext implements AutoCloseable {
                 voyageRepository, userRepository, alerts, audit, hibernateWork, events, auth);
         this.chat = new ChatService(new HibernateChatRepository(sessionFactory), vesselRepository,
                 incidentRepository, requestRepository, events, auth);
+        this.poller = new ChangePoller(new JdbcChangeStampRepository(db), chat::messagesAfter, events);
 
         this.reports = new ReportService(reportRepository, voyageRepository, alertRepository, incidentRepository,
                 auth);
@@ -218,13 +225,38 @@ public final class AppContext implements AutoCloseable {
     }
 
     /**
-     * Logs the current user out (FR-06). A Dispatcher's running clock is paused first, because only a
-     * Dispatcher may pause it and a clock that keeps running without anybody logged in would be
-     * confusing. May take a few seconds while a beat finishes, so call it off the Swing thread.
+     * Starts watching the database for changes made by other windows (FR-43, NFR-02), once per logged-in
+     * session: the screens then hear about those changes through the same events as about their own. Call it
+     * after a successful login; it returns at once and does its work on a background thread. Calling it again
+     * does nothing.
+     */
+    public void startChangePolling() {
+        poller.start();
+    }
+
+    /** @return whether the change poller is running, that is, between login and logout */
+    public boolean isPollingChanges() {
+        return poller.isRunning();
+    }
+
+    /**
+     * Logs the current user out (FR-06). The change poller stops first, so nothing reads the database for a
+     * user who is gone. A Dispatcher's running clock is paused next, because only a Dispatcher may pause it
+     * and a clock that keeps running without anybody logged in would be confusing. May take a few seconds
+     * while a beat finishes, so call it off the Swing thread.
      */
     public void logout() {
+        stopChangePolling();
         stopClockIfAllowed();
         auth.logout();
+    }
+
+    private void stopChangePolling() {
+        try {
+            poller.stop();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "The change poller did not stop cleanly", e);
+        }
     }
 
     /**
@@ -236,6 +268,7 @@ public final class AppContext implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
+        stopChangePolling();
         stopClockIfAllowed();
         try {
             simulation.shutdownHeartbeat();

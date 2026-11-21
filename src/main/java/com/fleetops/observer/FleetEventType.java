@@ -4,7 +4,9 @@ package com.fleetops.observer;
  * The kinds of events that services announce to the user interface (FR-43, NFR-02).
  *
  * <p>Each constant says which object the event carries as its payload, so a listener knows what to
- * cast it to.
+ * cast it to. That holds for events published by the services. An event that the change poller publishes
+ * after it saw a change made in another window (see {@link FleetEvent#isExternal()}) carries a
+ * {@link ChangeNotice} instead, except {@link #CHAT_MESSAGE}, which still carries the {@code ChatMessage}.
  */
 public enum FleetEventType {
 

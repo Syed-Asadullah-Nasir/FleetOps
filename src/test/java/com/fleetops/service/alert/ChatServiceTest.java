@@ -99,6 +99,8 @@ class ChatServiceTest {
         });
         when(chats.findByVessel(anyInt())).thenAnswer(call -> stored.stream()
                 .filter(m -> m.getVessel().getVesselId() == call.<Integer>getArgument(0)).toList());
+        when(chats.findAfter(anyInt())).thenAnswer(call -> stored.stream()
+                .filter(m -> m.getMessageId() > call.<Integer>getArgument(0)).toList());
         FleetEventPublisher publisher = new FleetEventPublisher();
         publisher.subscribe(published::add);
         service = new ChatService(chats, vessels, incidents, requests, publisher, auth);
@@ -140,6 +142,49 @@ class ChatServiceTest {
         assertNull(aboutIncident.getAssistanceRequest());
         assertSame(request, aboutRequest.getAssistanceRequest());
         assertNull(aboutRequest.getIncident());
+    }
+
+    // --- messages after one, for the change poller (FR-43, FR-48, NFR-11) ----------------------------
+
+    private void aMessageOnEachVessel() {
+        service.send(1, "to Aurora", null, null);
+        service.send(2, "to Borealis", null, null);
+        service.send(1, "to Aurora again", null, null);
+    }
+
+    @Test
+    void aDispatcherGetsTheNewerMessagesOfEveryVessel() {
+        aMessageOnEachVessel();
+
+        assertEquals(List.of("to Borealis", "to Aurora again"),
+                service.messagesAfter(1).stream().map(ChatMessage::getBody).toList());
+        assertEquals(3, service.messagesAfter(0).size());
+        assertTrue(service.messagesAfter(3).isEmpty());
+    }
+
+    @Test
+    void anOperatorGetsOnlyTheNewerMessagesOfTheOwnVessel() {
+        aMessageOnEachVessel();
+        when(auth.currentUser()).thenReturn(OPERATOR);
+
+        assertEquals(List.of("to Aurora", "to Aurora again"),
+                service.messagesAfter(0).stream().map(ChatMessage::getBody).toList());
+
+        when(auth.currentUser()).thenReturn(OTHER_OPERATOR);
+        assertEquals(List.of("to Borealis"), service.messagesAfter(0).stream().map(ChatMessage::getBody).toList());
+    }
+
+    @Test
+    void anOperatorWithoutAVesselGetsNothingAndAdministratorsAndGuestsAreRefused() {
+        aMessageOnEachVessel();
+        User unlinked = user("uma", Role.VESSEL_OPERATOR, 99);
+        when(auth.currentUser()).thenReturn(unlinked);
+        assertTrue(service.messagesAfter(0).isEmpty());
+
+        when(auth.currentUser()).thenReturn(ADMIN);
+        assertThrows(AccessDeniedException.class, () -> service.messagesAfter(0));
+        when(auth.currentUser()).thenReturn(null);
+        assertThrows(AuthenticationException.class, () -> service.messagesAfter(0));
     }
 
     @Test

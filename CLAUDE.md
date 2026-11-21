@@ -27,6 +27,8 @@ If code and documents disagree, stop and tell the user which one you think is wr
 ## Tech stack
 Java 26, Maven, Swing, Hibernate 6 (ORM) **and** JDBC (reports, settings snapshots, bulk work), MySQL 8, JTS (geometry), Jackson (reading the fleet JSON file), JUnit 5, Mockito, JaCoCo, JavaDoc. H2 in MySQL mode is allowed for repository tests only. No internet needed at run time: the map is drawn with Java2D from stored data (NFR-26). No SeaRoute, no JXMapViewer, no web tiles.
 
+**Java level (decision of 2026-11-21):** the project stays on Java 26 (`maven.compiler.release` is not changed) until after the evaluation. NFR-26 asks for "JDK 17 or later", so **new code must use only Java 17 language features and APIs** (no pattern matching in `switch`, no record patterns, no `List.getFirst()`/`getLast()`/`reversed()`, no virtual threads, nothing newer than 17), and must **name UTF-8 explicitly for any file I/O** (`StandardCharsets.UTF_8`, never the platform default). A dry run on 2026-11-21 compiled all of `src/main` (245 files) and `src/test` (193 files) at release 17 with zero errors, and all 1745 tests passed on JDK 26 and JDK 21.
+
 ## Architecture rules
 - Package root `com.fleetops`: `ui`, `service`, `strategy`, `observer`, `security`, `exception`, `repository`, `domain` (see `docs/ARCHITECTURE.md`).
 - Layers depend downward only: ui -> service -> repository -> domain. UI never touches repositories or Hibernate. Services never import `javax.swing`.
