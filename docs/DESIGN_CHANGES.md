@@ -1141,3 +1141,43 @@ Pure layout tests (0, 1, 6, 7 and 40 vessels: positions, chip, no touching marke
 5. **Why a vessel is docked.** `MapFormat.docked` (pure, tested per case) builds the sentence: port inside a zone ("... which lies inside the restricted area Z."), shelter ("... for shelter, waiting for a route to D."), low fuel ("... with low fuel."), no voyage ("...; no active voyage."), else "docked at P.". Nothing for a vessel at sea or at its own destination (that has the "Vessel already at port" box). The voyage details show it in a blue info box (not the red no-route box); the map's info card adds it as a line. FR-67 colours unchanged.
 6. **The port list closes.** A click on the map outside it, Esc and its close button close it completely; the tile or "+N" chip toggles it; selecting a row keeps it open. The collapse arrow is gone. Clicks on the list never reach the map (no pan, no close). It is placed beside the ring where it covers least of the ring and its chip.
 
+---
+
+## Map declutter and selection sync (`feature/map-declutter-selection`, UI only)
+
+The shared `LiveMapPanel` was cluttered when zoomed out, and the Administrator's tables did not show their row on the map. This is a **display and selection change only**: no table, no service rule, no new SRS function. It is listed in `CLAUDE.md` under "Approved extensions beyond the SRS" as "Map declutter and selection sync".
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed.**
+
+### Restricted-area names inside the areas (extends FR-22)
+- The red "name · risk" chips are gone. Each area's **name is written inside it**, like the sea names (plain italic, the zone colour; grey for an inactive area the Administrator sees), with a thin white halo so it can be read over the hatching. It is drawn in the cached background, after the routes and before the sea names.
+- `ZoneLabelLayout` (pure, tested) puts it at a point inside the polygon: horizontal lines through the part on the screen, and for each font size, largest first, the widest free stretch whose top, middle and bottom lines all have room for the text. The font is **8 to 14 pt** (`MIN_FONT`, `MAX_FONT`) and the text takes at most 85 percent of the free width (`FILL`). An area too small on the screen for 8 pt gets **no name**. A concave area gets its name in a part wide enough, and an area partly off the screen gets it on the screen.
+- The **full text "<Zone> · <risk> risk"** and the description are the area's **tooltip**, in bold HTML, at every zoom (`MapFormat.zoneTooltip`; a description longer than 60 characters is wrapped). An inactive area says "<Zone> · inactive" and gives its risk on the second line. FR-22 ("let users see their name and risk level") is met by the name on the map and the risk in the tooltip.
+- The **"Zones" chip** and the click on a label that collapsed all labels are gone. **Layers** got a check item "Restricted area names" (`LiveMapPanel.setZoneLabelsShown`, `OverlayState.setOpen`); switched off, the names leave no chip. "Hide all overlays" hides them too, as before. `ChipLayout.place` is no longer used (only `ChipLayout.overlap`, for the port list).
+- First tried in bold italic, 9 to 15 pt: in the real app a 1.4 degree area (about 90 px wide at the normal zoom) stayed unnamed, so the font became the sea-name style and 8 to 14 pt.
+
+### Fixed pixel sizes
+Port squares (8 px), vessel markers (20 px), badges (9 px), the selection ring (13 px radius), port tiles (20 px high) and the cluster ring (38 px) were already pixel constants: nothing grew when zooming out or resizing. A new test measures the drawn marker and port square and the tile box at three map sizes and four zooms (within 1 px for anti-aliasing) and checks that the marker never passes 20 px. The only size that follows the zoom is the zone name's font, capped between 8 and 14 pt.
+
+### Port names when zoomed out
+- Up to a **100 NM scale bar** (`LabelLayout.PORT_DECLUTTER_BAR_NM`) every port name is drawn, as before (`placeAlways`). With a longer bar (200 NM and more) a name that would collide with another name, a port square, a vessel marker, a tile, a zone name or an overlay is **hidden** (`LabelLayout.placeIfFree`); the port's tooltip (and its tile's) gives the name. The tiles stay. The highlighted port's name is always drawn.
+- I first used "100 NM or more". In the real app the Dispatcher's map already shows a 100 NM bar at "Fit to water", so it is now "longer than 100 NM", which matches "beyond about 100 NM". With the TA's ten ports all names still fit at 200 NM, so none is hidden there; the rule is tested with eight ports close together.
+
+### Selection API (`LiveMapPanel`, thin)
+- `selectPort(id)`: a ring around the port's square, its name always drawn, the map centred on it at the current zoom.
+- `selectZone(id)`: the outline drawn thicker (4.5 px over a white edge) and the map zoomed to fit the area, never closer than `ZONE_FIT_MAX_SCALE` = 1500 px per degree (about a 5 NM bar). Like "Fit to water", fitting takes the area's middle latitude as the projection's reference latitude. The mode and a drawing in progress are kept.
+- One port or one area is highlighted at a time; `clearPlaceSelection()` removes it, and `MapHost.showIn` removes it when another tab takes the map. Neither method tells the listeners, so a table and the map do not select each other in a loop (as `selectVessel` since PR #23).
+- `setPlaceSelectionEnabled(true)` (the Administrator screen only): a click in view mode on a port square or inside an area highlights it and calls `MapListener.portSelected` or `zoneSelected`; the map does not move. On the Dispatcher and Operator maps such a click still only clears the vessel selection.
+
+### Administrator tables and the map
+- **Fleet:** a row selects the vessel on the map (ring and info card) and centres on it at the current zoom; a docked vessel in tile mode outlines its port's tile. A vessel clicked on the map selects its row without moving the map.
+- **Ports:** a row rings the port and centres on it; a port clicked on the map selects its row.
+- **Restricted Areas:** a row highlights the area and zooms to fit it; an area clicked on the map selects its row. Starting to draw or edit clears the highlight (the draft replaces it).
+- **Never during the draw/edit modes:** nothing moves while the map picks a position (Fleet, Ports) or while an area is drawn or edited; a click on an area while drawing adds a corner and selects no row.
+
+### Dispatcher: double-click on an alert
+`DispatcherDashboard.openAlert` selected the vessel on the map only through the voyage list: an alert without a voyage (or a vessel without an active voyage) opened the planner with no voyage selected, so the map was never told; with a voyage the selection came only after the list had loaded in the background. Now it opens the Voyages tab, selects the voyage if there is one, and **always** calls `selectVessel(vesselId, true)` for the alert's vessel. Checked in the real app (H2, TA data, a Hormuz zone): the "No route" alert of MV-7 selects MV-7 and centres the map on it (26.50 N, 53.49 E); the low-fuel alert of MV-5, which has no voyage, selects MV-5 and centres on it.
+
+### Tests and screenshots
+Pure tests: `ZoneLabelLayoutTest` (placement, font limits, too small, concave, off screen), `LabelLayoutTest` (declutter rule), `OverlayStateTest` (`setOpen`), `MapFormatTest` (tooltip). Panel tests: zone names inside and never chips, limits when zooming, Layers switch, tooltip at every zoom, fixed pixel sizes, declutter and hover, `selectPort`, `selectZone` (fit, limit, drawing kept), place clicks on and off. `MapHostTest` (highlight per tab), `MapSelectionSyncTest` (Fleet, Ports, Areas), `DispatcherDashboardTest` (alert without route, alert without voyage). Screenshots: `docs/screenshots/map-declutter-200nm.png`, `map-zone-inside-label.png`, `map-zone-tooltip.png`, `map-select-zone-row.png`, `map-select-port-row.png`, `map-select-docked-vessel-row.png`, `dispatcher-alert-no-route-selects-vessel.png`, `dispatcher-alert-no-voyage-selects-vessel.png`.
