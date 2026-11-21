@@ -183,7 +183,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttons.setOpaque(false);
         mergeButton.setToolTipText("Merge the selected area with the active areas it overlaps into one area");
-        for (JButton b : new JButton[] {drawButton, editButton, activeButton, deleteButton, mergeButton}) {
+        for (JButton b : new JButton[] {drawButton, editButton, activeButton, deleteButton}) {
             buttons.add(b);
             buttons.add(Box.createHorizontalStrut(8));
         }
@@ -206,7 +206,13 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         save.add(Box.createHorizontalStrut(8));
         save.add(cancelButton);
 
-        JComponent[] rows = {UiKit.heading("Restricted Areas"), buttons, tableScroll, detailsTitle, form,
+        // Its own row under the list: five buttons do not fit one row of the column.
+        JPanel overlapRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        overlapRow.setOpaque(false);
+        overlapRow.add(mergeButton);
+        overlapRow.add(Box.createHorizontalStrut(8));
+        overlapRow.add(UiKit.hint("For areas that already overlap (see Status).", LEFT_WIDTH - 200));
+        JComponent[] rows = {UiKit.heading("Restricted Areas"), buttons, tableScroll, overlapRow, detailsTitle, form,
             warningBox(), save, UiKit.hint("Every change is checked against all planned and in-transit voyages "
                     + "(FR-21).", LEFT_WIDTH - 40)};
         for (JComponent c : rows) {
