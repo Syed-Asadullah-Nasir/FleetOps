@@ -11,6 +11,7 @@ Every change to the tables after the Phase 1 schema, as the `ALTER TABLE` statem
 | M001 | 6 (`feature/fleet-data-import`, PR #8) | Vessel and port codes; unknown fuel values and country allowed | `ebd63dc` | Applied (confirmed by the user on 2026-11-15) |
 | M002 | 13 (`feature/simulation-clock`, PR #15) | Time of the last position change | `def4fdd` | Applied (confirmed by the user on 2026-11-15 with `DESCRIBE vessels`) |
 | M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | `41f8060` | Applied (confirmed by the user on 2026-11-16 with `SHOW COLUMNS FROM audit_log`) |
+| M004 | `feature/admin-ports-passwords-recalc` (approved extension "Edit ports") | Audit entity type `PORT` | this branch | **Not applied yet**: run the statement below |
 
 ## M001: vessel and port codes, nullable unknown values (row 6)
 
@@ -53,3 +54,16 @@ ALTER TABLE audit_log MODIFY COLUMN entity_type
 Check it with `SHOW COLUMNS FROM audit_log LIKE 'entity_type';`: the type must list all seven values.
 
 **Status:** applied on the local database. The user ran the statement in Workbench and confirmed on 2026-11-16 that `SHOW COLUMNS FROM audit_log LIKE 'entity_type';` lists all seven values. Claude Code did not run it.
+
+## M004: audit entity type for ports (approved extension "Edit ports")
+
+The Administrator can now edit a port's name, country and location (`PortService.updatePort`), and every edit is written to the audit log (NFR-13). A port needs its own kind of record, so `PORT` is added to the `audit_log.entity_type` ENUM; `entity_id` is the port id. As in M003 the statement lists every existing value in the same order and adds the new one at the end, so existing rows stay valid.
+
+```sql
+ALTER TABLE audit_log MODIFY COLUMN entity_type
+    ENUM('USER', 'ALERT', 'INCIDENT', 'ASSISTANCE_REQUEST', 'VOYAGE', 'RESTRICTED_AREA', 'SETTINGS_SNAPSHOT', 'PORT') NOT NULL;
+```
+
+Check it with `SHOW COLUMNS FROM audit_log LIKE 'entity_type';`: the type must list all eight values. Without it, saving a port edit fails with a database error and nothing is changed (the edit and its audit entry are one transaction).
+
+**Status:** not applied yet. Claude Code did not run it; the user runs it on the local database.
