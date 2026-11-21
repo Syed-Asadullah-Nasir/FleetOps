@@ -1,6 +1,7 @@
 package com.fleetops.service.fleet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,6 +21,7 @@ import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.AuthenticationException;
+import com.fleetops.exception.OverlappingZoneException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.exception.VesselsInsideAreaException;
 import com.fleetops.observer.FleetEvent;
@@ -48,6 +50,8 @@ class RestrictedAreaServiceTest {
     private RecordingPublisher events;
     private RestrictedAreaService service;
     private final List<RestrictedArea> stored = new ArrayList<>();
+    private com.fleetops.service.admin.AuditService audit;
+    private com.fleetops.repository.UnitOfWork work;
 
     /** A publisher that remembers the events instead of delivering them. */
     static class RecordingPublisher extends com.fleetops.observer.FleetEventPublisher {
@@ -65,7 +69,14 @@ class RestrictedAreaServiceTest {
         auth = mock(AuthService.class);
         events = new RecordingPublisher();
         vessels = mock(VesselRepository.class);
-        service = new RestrictedAreaService(areas, vessels, auth, events);
+        audit = mock(com.fleetops.service.admin.AuditService.class);
+        work = mock(com.fleetops.repository.UnitOfWork.class);
+        when(work.inTransaction(any())).thenAnswer(call -> call.<java.util.function.Supplier<?>>getArgument(0).get());
+        org.mockito.Mockito.doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();
+            return null;
+        }).when(work).afterCommit(any());
+        service = new RestrictedAreaService(areas, vessels, auth, events, audit, work);
         when(auth.currentUser()).thenReturn(ADMIN);
         when(areas.save(any(RestrictedArea.class))).thenAnswer(call -> {
             RestrictedArea a = call.getArgument(0);
@@ -79,6 +90,8 @@ class RestrictedAreaServiceTest {
         when(areas.findActive()).thenAnswer(call -> stored.stream().filter(RestrictedArea::isActive).toList());
         when(areas.findById(any())).thenAnswer(call ->
                 stored.stream().filter(a -> a.getAreaId() == (int) call.getArgument(0)).findFirst());
+        org.mockito.Mockito.doAnswer(call -> stored.removeIf(a -> a.getAreaId() == (int) call.getArgument(0)))
+                .when(areas).delete(any());
     }
 
     private static void assertField(String field, org.junit.jupiter.api.function.Executable action) {
@@ -86,8 +99,13 @@ class RestrictedAreaServiceTest {
         assertEquals(field, e.getField(), e.getMessage());
     }
 
+    /** Creates an area in a square of its own, beside the ones created before (active areas may not overlap). */
     private RestrictedArea create(String name) {
-        return service.createArea(name, "desc", RiskLevel.MEDIUM, SQUARE, false);
+        return service.createArea(name, "desc", RiskLevel.MEDIUM, shifted(SQUARE, stored.size() * 2), false);
+    }
+
+    static List<GeoPoint> shifted(List<GeoPoint> shape, double dLng) {
+        return shape.stream().map(p -> new GeoPoint(p.lat(), p.lng() + dLng)).toList();
     }
 
     @Test
@@ -105,7 +123,7 @@ class RestrictedAreaServiceTest {
     @Test
     void theDescriptionIsOptional() {
         assertNull(service.createArea("A", "  ", RiskLevel.LOW, SQUARE, false).getDescription());
-        assertNull(service.createArea("B", null, RiskLevel.LOW, SQUARE, false).getDescription());
+        assertNull(service.createArea("B", null, RiskLevel.LOW, shifted(SQUARE, 2), false).getDescription());
     }
 
     @Test
@@ -458,5 +476,192 @@ class RestrictedAreaServiceTest {
 
         service.setActive(area.getAreaId(), true, true);
         assertTrue(area.isActive());
+    }
+
+    // --- overlap rule and merge (approved extension "Merge overlapping zones", changes FR-72) ----------------------
+
+    private static List<GeoPoint> box(double south, double west, double north, double east) {
+        return ZoneGeometryTest.box(south, west, north, east);
+    }
+
+    /** An area stored directly, as data that existed before the rule (grandfathered). */
+    private RestrictedArea storedArea(String name, RiskLevel risk, String description, List<GeoPoint> shape) {
+        RestrictedArea a = new RestrictedArea(name, description, risk, ADMIN, shape);
+        a.setAreaId(stored.size() + 1);
+        stored.add(a);
+        return a;
+    }
+
+    @Test
+    void aNewAreaThatOverlapsAnActiveAreaIsRefusedAndNothingIsSaved() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+
+        OverlappingZoneException e = assertThrows(OverlappingZoneException.class,
+                () -> service.createArea("Bank", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), false));
+
+        assertEquals(List.of("Reef"), e.getOverlapped());
+        assertEquals(1, stored.size());
+        assertTrue(events.published.isEmpty());
+    }
+
+    @Test
+    void areasThatOnlyTouchAreNotOverlapping() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+
+        assertEquals(2, service.createArea("Bank", null, RiskLevel.LOW, box(25, 56, 26, 57), false).getAreaId());
+    }
+
+    @Test
+    void deactivatedAreasAreIgnoredUntilTheyAreActivatedAgain() {
+        RestrictedArea off = storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+        off.deactivate();
+
+        RestrictedArea bank = service.createArea("Bank", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), false);
+
+        assertEquals(2, bank.getAreaId());
+        assertThrows(OverlappingZoneException.class, () -> service.setActive(off.getAreaId(), true, true));
+        assertFalse(off.isActive());
+    }
+
+    @Test
+    void editingAnActiveAreaIntoAnOverlapIsRefusedButAnInactiveOneMayBeEdited() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+        RestrictedArea bank = service.createArea("Bank", null, RiskLevel.LOW, box(27, 57, 28, 58), false);
+
+        assertThrows(OverlappingZoneException.class,
+                () -> service.update(edited(bank, "Bank", box(25.5, 55.5, 26.5, 56.5)), false));
+
+        bank.deactivate();
+        service.update(edited(bank, "Bank", box(25.5, 55.5, 26.5, 56.5)), false);
+        assertEquals(box(25.5, 55.5, 26.5, 56.5), bank.getVertices());
+    }
+
+    @Test
+    void twoOverlappingRectanglesMergeIntoOneAreaWithTheUnionAndTheHigherRisk() {
+        RestrictedArea reef = storedArea("Reef", RiskLevel.HIGH, "Shallow reef", box(25, 55, 26, 56));
+        List<GeoPoint> drawn = box(25.5, 55.5, 26.5, 56.5);
+
+        RestrictedArea merged = service.mergeArea(0, 0, "Bank", "Sand bank", RiskLevel.LOW, drawn, "Reef", false);
+
+        assertEquals(1, stored.size(), "one area instead of two");
+        assertSame(merged, stored.get(0));
+        assertEquals("Reef", merged.getName(), "the name of the higher-risk area");
+        assertEquals(RiskLevel.HIGH, merged.getRiskLevel());
+        assertEquals("Sand bank; Shallow reef", merged.getDescription());
+        assertEquals(1.75, ZoneGeometry.area(merged.getVertices()), 1e-9, "the union of the two rectangles");
+        assertTrue(merged.isActive());
+        verify(areas).delete(reef.getAreaId());
+        verify(audit).record(ADMIN, com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, merged.getAreaId(),
+                RestrictedAreaService.ACTION_MERGE, "merged 1", "Reef");
+        assertEquals(1, events.published.size(), "one zone change, so the voyages are re-checked once (FR-21)");
+        assertEquals(FleetEventType.ZONE_CHANGED, events.published.get(0).getType());
+    }
+
+    @Test
+    void theProposalTakesTheHighestRiskItsNameAndTheEditedAreaOnATie() {
+        storedArea("North", RiskLevel.MEDIUM, "a", box(25, 55, 26, 56));
+        RestrictedArea edited = storedArea("South", RiskLevel.MEDIUM, "a", box(27, 57, 28, 58));
+
+        RestrictedAreaService.MergeProposal tie = service.proposeMerge(edited.getAreaId(), "South", "a", RiskLevel.MEDIUM,
+                box(25.5, 55.5, 26.5, 56.5));
+
+        assertEquals("South", tie.name(), "a tie keeps the name of the area being edited");
+        assertEquals(RiskLevel.MEDIUM, tie.riskLevel());
+        assertEquals("a", tie.description(), "the same description only once");
+        assertEquals(List.of("North"), tie.overlapped().stream().map(RestrictedArea::getName).toList());
+
+        RestrictedAreaService.MergeProposal lower = service.proposeMerge(edited.getAreaId(), "South", "a", RiskLevel.LOW,
+                box(25.5, 55.5, 26.5, 56.5));
+        assertEquals("North", lower.name());
+        assertEquals(RiskLevel.MEDIUM, lower.riskLevel(), "the risk is never lowered");
+    }
+
+    @Test
+    void anEditedAreaKeepsItsIdAndTheOverlappedOnesAreRemovedEvenThroughAChain() {
+        storedArea("A", RiskLevel.LOW, null, box(25, 55, 26, 56));
+        storedArea("B", RiskLevel.LOW, null, box(25.5, 56.5, 26.5, 57.5));
+        RestrictedArea edited = storedArea("C", RiskLevel.LOW, null, box(28, 58, 29, 59));
+        // The new shape overlaps A; A plus the shape do not reach B, but the shape also overlaps B at its east end.
+        List<GeoPoint> drawn = box(25.4, 55.5, 25.8, 56.8);
+
+        RestrictedArea merged = service.mergeArea(edited.getAreaId(), edited.getVersion(), "C", null, RiskLevel.LOW, drawn,
+                "C", false);
+
+        assertEquals(edited.getAreaId(), merged.getAreaId());
+        assertEquals(List.of("C"), stored.stream().map(RestrictedArea::getName).toList());
+        verify(audit).record(ADMIN, com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, edited.getAreaId(),
+                RestrictedAreaService.ACTION_MERGE, "merged 3, 1, 2", "C");
+    }
+
+    @Test
+    void aMergeThatWouldLeaveAHoleIsRefused() {
+        storedArea("North", RiskLevel.LOW, null, box(25.8, 55, 26, 56));
+        storedArea("South", RiskLevel.LOW, null, box(25, 55, 25.2, 56));
+        storedArea("West", RiskLevel.LOW, null, box(25, 55, 26, 55.2));
+        // A bar on the east side closes the ring around a gap.
+        assertField("vertices", () -> service.mergeArea(0, 0, "East", null, RiskLevel.LOW, box(25, 55.8, 26, 56), "East",
+                false));
+        assertEquals(3, stored.size());
+        verify(areas, never()).delete(any());
+    }
+
+    @Test
+    void theMergedNameMustNotBelongToAnAreaThatStays() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+        storedArea("Far", RiskLevel.LOW, null, box(28, 58, 29, 59));
+
+        assertField("name", () -> service.mergeArea(0, 0, "Bank", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), "far",
+                false));
+        assertEquals("reef", service.mergeArea(0, 0, "Bank", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), "reef",
+                false).getName(), "the name of an area that is merged may be reused");
+    }
+
+    @Test
+    void theMergedShapeAsksForConfirmationForTheVesselsInsideIt() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+        Vessel inReef = new Vessel("MV-3", "Cygnus", "Oil", 1000, 500, 1, 12, new GeoPoint(25.2, 55.2));
+        inReef.setStatus(VesselStatus.ON_VOYAGE);
+        when(vessels.findAll()).thenReturn(List.of(inReef));
+
+        assertThrows(VesselsInsideAreaException.class, () -> service.mergeArea(0, 0, "Bank", null, RiskLevel.LOW,
+                box(25.5, 55.5, 26.5, 56.5), "Reef", false));
+        assertEquals(1, stored.size());
+        service.mergeArea(0, 0, "Bank", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), "Reef", true);
+        assertEquals(1, stored.size());
+    }
+
+    @Test
+    void areasThatAlreadyOverlapAreKeptListedAndRefusedWhenSavedAgain() {
+        RestrictedArea reef = storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+        storedArea("Bank", RiskLevel.LOW, null, box(25.5, 55.5, 26.5, 56.5));
+
+        assertEquals(java.util.Map.of(1, List.of("Bank"), 2, List.of("Reef")), service.overlapsBetweenActiveAreas());
+        assertThrows(OverlappingZoneException.class, () -> service.update(edited(reef, "Reef", reef.getVertices()), false));
+
+        RestrictedArea merged = service.mergeArea(reef.getAreaId(), reef.getVersion(), "Reef", null, RiskLevel.HIGH,
+                reef.getVertices(), "Reef", false);
+        assertEquals(1, stored.size());
+        assertEquals(1.75, ZoneGeometry.area(merged.getVertices()), 1e-9);
+        assertTrue(service.overlapsBetweenActiveAreas().isEmpty());
+    }
+
+    @Test
+    void aShapeThatOverlapsNothingIsSavedAsUsualByMerge() {
+        RestrictedArea saved = service.mergeArea(0, 0, "Bank", null, RiskLevel.LOW, box(25, 55, 26, 56), "Bank", false);
+
+        assertEquals("Bank", saved.getName());
+        verify(audit, never()).record(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void onlyAnAdministratorProposesOrMerges() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+        when(auth.currentUser()).thenReturn(DISPATCHER);
+
+        assertThrows(AccessDeniedException.class, () -> service.proposeMerge(0, "B", null, RiskLevel.LOW, box(25, 55, 26, 56)));
+        assertThrows(AccessDeniedException.class,
+                () -> service.mergeArea(0, 0, "B", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), "B", true));
+        assertThrows(AccessDeniedException.class, () -> service.overlapsBetweenActiveAreas());
+        assertEquals(1, stored.size());
     }
 }

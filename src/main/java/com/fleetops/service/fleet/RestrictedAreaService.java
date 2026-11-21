@@ -1,5 +1,6 @@
 package com.fleetops.service.fleet;
 
+import com.fleetops.domain.enums.AuditEntityType;
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.enums.RiskLevel;
 import com.fleetops.domain.enums.VesselStatus;
@@ -8,17 +9,26 @@ import com.fleetops.domain.model.GeoPolygon;
 import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
+import com.fleetops.exception.OverlappingZoneException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.exception.VesselsInsideAreaException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.repository.RestrictedAreaRepository;
+import com.fleetops.repository.UnitOfWork;
 import com.fleetops.repository.VesselRepository;
 import com.fleetops.security.AccessControl;
+import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.auth.AuthService;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -39,6 +49,12 @@ import java.util.Objects;
  * take a {@code confirmed} flag. Without it, and with a vessel that is not retired inside the shape that
  * would be saved, nothing is saved and a {@link VesselsInsideAreaException} lists those vessels.
  * Deactivating and deleting never ask.
+ *
+ * <p>Overlap rule (approved extension "Merge overlapping zones", changes FR-72, which allowed overlaps): an active
+ * area may not overlap another active area (their insides meet; touching is allowed; deactivated areas are ignored).
+ * Creating an area, editing an active one or activating one that would overlap throws an
+ * {@link OverlappingZoneException}; {@link #mergeArea} instead joins the shape and every area it overlaps into one area
+ * in one transaction. Areas that already overlap in the stored data are kept until one of them is saved again.
  */
 public class RestrictedAreaService {
 
@@ -48,10 +64,15 @@ public class RestrictedAreaService {
     /** Longest description; the same as the database column. */
     public static final int MAX_DESCRIPTION_LENGTH = 255;
 
+    /** Audit action of a merge; the old value lists the ids of the areas that were joined. */
+    public static final String ACTION_MERGE = "MERGE";
+
     private final RestrictedAreaRepository areas;
     private final VesselRepository vessels;
     private final AuthService auth;
     private final FleetEventPublisher events;
+    private final AuditService audit;
+    private final UnitOfWork work;
 
     /**
      * Creates the service.
@@ -60,13 +81,17 @@ public class RestrictedAreaService {
      * @param vessels used to find the vessels inside an area before it is applied (FR-66)
      * @param auth tells who is logged in
      * @param events told when an area changes, so that voyages can be re-checked
+     * @param audit records a merge (NFR-13)
+     * @param work runs a merge in one transaction (NFR-07)
      */
     public RestrictedAreaService(RestrictedAreaRepository areas, VesselRepository vessels, AuthService auth,
-            FleetEventPublisher events) {
+            FleetEventPublisher events, AuditService audit, UnitOfWork work) {
         this.areas = Objects.requireNonNull(areas, "areas");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
         this.auth = Objects.requireNonNull(auth, "auth");
         this.events = Objects.requireNonNull(events, "events");
+        this.audit = Objects.requireNonNull(audit, "audit");
+        this.work = Objects.requireNonNull(work, "work");
     }
 
     /**
@@ -81,6 +106,7 @@ public class RestrictedAreaService {
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
      * @throws ValidationException if a field is missing or too long, the name is taken or the polygon is not valid
      * @throws VesselsInsideAreaException if vessels are inside the area and {@code confirmed} is {@code false}
+     * @throws OverlappingZoneException if the area overlaps another active area (use {@link #mergeArea})
      */
     public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices,
             boolean confirmed) {
@@ -89,6 +115,7 @@ public class RestrictedAreaService {
         String checkedDescription = Inputs.optionalText(description, "description", "The description", MAX_DESCRIPTION_LENGTH);
         RiskLevel checkedRisk = checkRisk(riskLevel);
         List<GeoPoint> checkedVertices = checkVertices(vertices);
+        requireNoOverlap(checkedName, checkedVertices, 0);
         requireConfirmation(checkedName, checkedVertices, confirmed);
         RestrictedArea saved = areas.save(new RestrictedArea(checkedName, checkedDescription, checkedRisk, admin, checkedVertices));
         publishChange(saved);
@@ -109,6 +136,7 @@ public class RestrictedAreaService {
      * @throws ValidationException as for {@link #createArea}, or if the area no longer exists
      * @throws VesselsInsideAreaException if vessels are inside the new shape and {@code confirmed} is {@code false}
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
+     * @throws OverlappingZoneException if the area is active and its new shape overlaps another active area
      */
     public void update(RestrictedArea area, boolean confirmed) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
@@ -119,6 +147,9 @@ public class RestrictedAreaService {
                 MAX_DESCRIPTION_LENGTH);
         RiskLevel checkedRisk = checkRisk(area.getRiskLevel());
         List<GeoPoint> checkedVertices = checkVertices(area.getVertices());
+        if (stored.isActive()) {
+            requireNoOverlap(checkedName, checkedVertices, stored.getAreaId());
+        }
         requireConfirmation(checkedName, checkedVertices, confirmed);
         stored.setName(checkedName);
         stored.setDescription(checkedDescription);
@@ -150,6 +181,7 @@ public class RestrictedAreaService {
             return;
         }
         if (active) {
+            requireNoOverlap(area.getName(), area.getVertices(), area.getAreaId());
             requireConfirmation(area.getName(), area.getVertices(), confirmed);
             area.activate();
         } else {
@@ -210,6 +242,221 @@ public class RestrictedAreaService {
     public RestrictedArea getArea(int areaId) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         return load(areaId);
+    }
+
+    /**
+     * What a merge would give (approved extension "Merge overlapping zones"): the shape joined with every active area
+     * it overlaps, and with the areas the joined shape then overlaps, until nothing more is overlapped. Nothing is
+     * saved.
+     *
+     * @param overlapped the areas that would be joined into the shape and removed
+     * @param name the proposed name: that of the area with the highest risk level (ties: the area being edited or
+     *        drawn); the Administrator may change it
+     * @param riskLevel the highest risk level of the areas involved; it cannot be lowered
+     * @param description the distinct descriptions joined and cut to {@link #MAX_DESCRIPTION_LENGTH}
+     * @param vertices the corners of the joined area
+     */
+    public record MergeProposal(List<RestrictedArea> overlapped, String name, RiskLevel riskLevel, String description,
+            List<GeoPoint> vertices) {
+        /** @throws NullPointerException if a value is {@code null} */
+        public MergeProposal {
+            overlapped = List.copyOf(overlapped);
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(riskLevel, "riskLevel");
+            vertices = List.copyOf(vertices);
+        }
+    }
+
+    /**
+     * Works out a merge of a drawn or edited shape with the active areas it overlaps; nothing is saved.
+     *
+     * @param areaId the area being edited, or 0 for a new area
+     * @param name the name in the form
+     * @param description the description in the form; may be empty
+     * @param riskLevel the risk level in the form
+     * @param vertices the shape
+     * @return the proposal; its list of overlapped areas is empty when the shape overlaps nothing
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException if a field or the shape is not valid, or the joined area would not be one polygon
+     *         without holes
+     */
+    public MergeProposal proposeMerge(int areaId, String name, String description, RiskLevel riskLevel,
+            List<GeoPoint> vertices) {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        String checkedName = Inputs.text(name, "name", "An area name", MAX_NAME_LENGTH);
+        String checkedDescription = Inputs.optionalText(description, "description", "The description",
+                MAX_DESCRIPTION_LENGTH);
+        RiskLevel checkedRisk = checkRisk(riskLevel);
+        List<GeoPoint> checkedVertices = checkVertices(vertices);
+        if (areaId != 0) {
+            load(areaId);
+        }
+        return proposal(areaId, checkedName, checkedDescription, checkedRisk, checkedVertices);
+    }
+
+    /**
+     * Saves a drawn or edited shape merged with every active area it overlaps, as one area (approved extension
+     * "Merge overlapping zones"). The merge is worked out again here, so the screen cannot change it: the risk level
+     * is the highest of the areas involved, the description the distinct descriptions joined, the shape the union.
+     * Only the name may be chosen; it must not belong to another area that stays. FR-66 applies to the joined shape.
+     * In one transaction (NFR-07) the edited area is changed (or the new area saved) to the joined shape, the
+     * overlapped areas are deleted (their alerts stay in the history, FR-20) and one audit entry {@value #ACTION_MERGE}
+     * lists the ids of the areas that were joined (NFR-13). One {@link FleetEventType#ZONE_CHANGED} event is published
+     * after the commit, so the voyages are re-checked once (FR-21). A failure rolls everything back and publishes
+     * nothing. A shape that overlaps nothing is saved as by {@link #createArea} or {@link #update}.
+     *
+     * @param areaId the area being edited, or 0 for a new area
+     * @param version the version of the edited area the user loaded (FR-83); ignored for a new area
+     * @param name the name in the form
+     * @param description the description in the form; may be empty
+     * @param riskLevel the risk level in the form
+     * @param vertices the shape
+     * @param mergedName the name of the joined area, as chosen in the merge dialog
+     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the joined area (FR-66)
+     * @return the saved area
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException as for {@link #proposeMerge}, or if the chosen name belongs to another area
+     * @throws VesselsInsideAreaException if vessels are inside the joined area and {@code confirmed} is {@code false}
+     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the edited area meanwhile
+     */
+    public RestrictedArea mergeArea(int areaId, int version, String name, String description, RiskLevel riskLevel,
+            List<GeoPoint> vertices, String mergedName, boolean confirmed) {
+        User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        MergeProposal merge = proposeMerge(areaId, name, description, riskLevel, vertices);
+        Set<Integer> involved = new LinkedHashSet<>();
+        if (areaId != 0) {
+            involved.add(areaId);
+        }
+        merge.overlapped().forEach(a -> involved.add(a.getAreaId()));
+        String finalName = Inputs.text(mergedName, "name", "An area name", MAX_NAME_LENGTH);
+        boolean taken = areas.findAll().stream()
+                .anyMatch(a -> !involved.contains(a.getAreaId()) && a.getName().equalsIgnoreCase(finalName));
+        if (taken) {
+            throw new ValidationException("name", "A restricted area named " + finalName + " already exists.");
+        }
+        if (merge.overlapped().isEmpty()) {
+            return saveWithoutMerge(areaId, version, finalName, merge, confirmed);
+        }
+        requireConfirmation(finalName, merge.vertices(), confirmed);
+        RestrictedArea saved = work.inTransaction(() -> {
+            // The overlapped areas go first, so the merged area may take the name of one of them.
+            for (RestrictedArea old : merge.overlapped()) {
+                areas.delete(old.getAreaId());
+            }
+            RestrictedArea target;
+            if (areaId == 0) {
+                target = new RestrictedArea(finalName, merge.description(), merge.riskLevel(), admin, merge.vertices());
+            } else {
+                target = load(areaId);
+                target.setVersion(version);
+                target.setName(finalName);
+                target.setDescription(merge.description());
+                target.setRiskLevel(merge.riskLevel());
+                target.setVertices(merge.vertices());
+                target.activate();
+            }
+            RestrictedArea stored = areas.save(target);
+            audit.record(admin, AuditEntityType.RESTRICTED_AREA, stored.getAreaId(), ACTION_MERGE,
+                    "merged " + ids(involved), finalName);
+            work.afterCommit(() -> publishChange(stored));
+            return stored;
+        });
+        return saved;
+    }
+
+    /**
+     * The active areas that overlap other active areas in the stored data (kept as they are until one of them is
+     * saved again), for the "Overlaps ..." status in the list.
+     *
+     * @return for each such area its id and the names of the active areas it overlaps
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     */
+    public Map<Integer, List<String>> overlapsBetweenActiveAreas() {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        List<RestrictedArea> active = areas.findActive();
+        Map<Integer, List<String>> overlaps = new LinkedHashMap<>();
+        for (RestrictedArea a : active) {
+            for (RestrictedArea b : active) {
+                if (a.getAreaId() != b.getAreaId() && ZoneGeometry.overlaps(a.getVertices(), b.getVertices())) {
+                    overlaps.computeIfAbsent(a.getAreaId(), id -> new ArrayList<>()).add(b.getName());
+                }
+            }
+        }
+        return overlaps;
+    }
+
+    private RestrictedArea saveWithoutMerge(int areaId, int version, String finalName, MergeProposal merge,
+            boolean confirmed) {
+        if (areaId == 0) {
+            return createArea(finalName, merge.description(), merge.riskLevel(), merge.vertices(), confirmed);
+        }
+        RestrictedArea edit = new RestrictedArea(finalName, merge.description(), merge.riskLevel(),
+                load(areaId).getCreatedBy(), merge.vertices());
+        edit.setAreaId(areaId);
+        edit.setVersion(version);
+        update(edit, confirmed);
+        return load(areaId);
+    }
+
+    /** The merge: the shape grown by every active area it overlaps, until it overlaps nothing more. */
+    private MergeProposal proposal(int areaId, String name, String description, RiskLevel risk, List<GeoPoint> shape) {
+        List<RestrictedArea> others = areas.findActive().stream().filter(a -> a.getAreaId() != areaId).toList();
+        List<RestrictedArea> joined = new ArrayList<>();
+        List<GeoPoint> union = shape;
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (RestrictedArea other : others) {
+                if (!joined.contains(other) && ZoneGeometry.overlaps(union, other.getVertices())) {
+                    joined.add(other);
+                    List<List<GeoPoint>> shapes = new ArrayList<>();
+                    shapes.add(shape);
+                    joined.forEach(a -> shapes.add(a.getVertices()));
+                    Optional<List<GeoPoint>> grown = ZoneGeometry.union(shapes);
+                    if (grown.isEmpty()) {
+                        throw new ValidationException("vertices", "The areas cannot be merged into one area: together "
+                                + "they would form several pieces or leave a hole. Please adjust the shape.");
+                    }
+                    union = grown.get();
+                    grew = true;
+                }
+            }
+        }
+        joined.sort(Comparator.comparingInt(RestrictedArea::getAreaId));
+        RiskLevel highest = risk;
+        String proposedName = name;
+        for (RestrictedArea a : joined) {
+            if (a.getRiskLevel().ordinal() > highest.ordinal()) {
+                highest = a.getRiskLevel();
+                proposedName = a.getName();
+            }
+        }
+        Set<String> descriptions = new LinkedHashSet<>();
+        if (description != null && !description.isBlank()) {
+            descriptions.add(description.trim());
+        }
+        joined.stream().map(RestrictedArea::getDescription).filter(d -> d != null && !d.isBlank())
+                .forEach(d -> descriptions.add(d.trim()));
+        String joinedText = String.join("; ", descriptions);
+        if (joinedText.length() > MAX_DESCRIPTION_LENGTH) {
+            joinedText = joinedText.substring(0, MAX_DESCRIPTION_LENGTH);
+        }
+        return new MergeProposal(joined, proposedName, highest, joinedText.isEmpty() ? null : joinedText, union);
+    }
+
+    /** Overlap rule: refuses a shape that overlaps another active area. */
+    private void requireNoOverlap(String name, List<GeoPoint> vertices, int ownId) {
+        List<String> overlapped = areas.findActive().stream()
+                .filter(a -> a.getAreaId() != ownId && ZoneGeometry.overlaps(vertices, a.getVertices()))
+                .map(RestrictedArea::getName)
+                .toList();
+        if (!overlapped.isEmpty()) {
+            throw new OverlappingZoneException(name, overlapped);
+        }
+    }
+
+    private static String ids(Set<Integer> ids) {
+        return String.join(", ", ids.stream().map(String::valueOf).toList());
     }
 
     private RestrictedArea load(int areaId) {
