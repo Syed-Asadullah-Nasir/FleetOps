@@ -255,4 +255,23 @@ class DispatcherTextTest {
         assertTrue(DispatcherText.statusIsProblem(voyage, null));
         assertTrue(DispatcherText.statusIsProblem(voyage, markAt(DOHA, VesselState.ROUTE_BLOCKED)));
     }
+
+    @Test
+    void theRecalculateAllSummaryCountsAndListsTheVoyages() {
+        com.fleetops.service.voyage.RecalculationSummary summary = new com.fleetops.service.voyage.RecalculationSummary(3,
+                List.of("V-5 MV-7 Gharial to Muscat"), List.of("V-8 MV-1 Aurora to Muscat: overridden"), List.of());
+
+        assertEquals("4 voyages recalculated: 3 with a route, 1 still without a route.\n\nStill no route:\n"
+                + "- V-5 MV-7 Gharial to Muscat\n\nLeft as they are:\n- V-8 MV-1 Aurora to Muscat: overridden",
+                DispatcherText.recalculationSummary(summary));
+    }
+
+    @Test
+    void theRecalculateAllSummarySaysWhenThereIsNothingToDo() {
+        assertEquals("There is no unfinished voyage to recalculate.", DispatcherText.recalculationSummary(
+                new com.fleetops.service.voyage.RecalculationSummary(0, List.of(), List.of(), List.of())));
+        assertEquals("1 voyage recalculated: 1 with a route, 0 still without a route.\n\nCould not be recalculated:\n- V-2 x",
+                DispatcherText.recalculationSummary(new com.fleetops.service.voyage.RecalculationSummary(1, List.of(),
+                        List.of(), List.of("V-2 x"))));
+    }
 }

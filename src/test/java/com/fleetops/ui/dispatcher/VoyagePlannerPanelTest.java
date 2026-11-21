@@ -95,6 +95,29 @@ class VoyagePlannerPanelTest {
     }
 
     @Test
+    void recalculateAllRunsInTheBackgroundAndShowsTheSummary() throws Exception {
+        when(voyages.recalculateUnfinished(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            java.util.function.BiConsumer<Integer, Integer> progress = call.getArgument(0);
+            if (SwingUtilities.isEventDispatchThread()) {
+                throw new IllegalStateException("must not run on the Swing thread");
+            }
+            progress.accept(1, 2);
+            progress.accept(2, 2);
+            return new com.fleetops.service.voyage.RecalculationSummary(1, List.of("V-2 MV-3 Vessel 3 to Muscat"),
+                    List.of(), List.of());
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.hideSummaryDialogForTest();
+            panel.recalculateAll();
+        });
+
+        Ui.waitFor(() -> panel.lastRecalculation() != null);
+        SwingUtilities.invokeAndWait(() -> assertEquals("2 recalculated, 1 still no route", panel.recalculateStatusText()));
+        verify(voyages, org.mockito.Mockito.atLeast(2)).listVoyages();
+    }
+
+    @Test
     void bothSplittersCanBeFoldedAndKeepTheirDividerWhenTheTabIsShownAgain() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             assertTrue(panel.formMapSplit().isOneTouchExpandable());
