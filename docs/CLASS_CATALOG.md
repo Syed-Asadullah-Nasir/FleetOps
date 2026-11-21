@@ -697,6 +697,7 @@ In `ui.map` (same extension, no Swing). Groups the vessels of a snapshot by the 
 
 - `+NEWEST_FIRST: Comparator<VesselMark>` (latest position change first, vessels without one last, then by vessel id)
 - `+place(snapshot, viewport, selectedId, screen, obstacles, ringMode: boolean, overflowSize, portChipSize): Placement` (static; every port with vessels gets a cluster; a docked vessel is drawn only on a visible ring)
+- `+place(..., overflowSize, tileSize: IntFunction<double[]>): Placement` (static, PR #25: each tile as wide as its count; in tile mode a tile that would cover another tile or another port's square moves to the nearest free spot with `ChipLayout` and gets a thin line to its port, `~spreadTiles`)
 - nested records `PortCluster(port, x, y, vessels, layout)` and `Placement(clusters, positions)` with `cluster(portId)`
 
 ## PortVesselList
@@ -707,13 +708,23 @@ In `ui.map` (same extension). The list of all vessels at one port, opened from t
 - `+show(port: PortMark, newestFirst: List<VesselMark>, selectedId: Integer, mapHeight: int): void`
 - `+portId(): int`, `+focusRows(): void` (a click or Esc outside it closes it through the map; clicks on it never reach the map)
 
+## MapSizes
+
+In `ui.map` (PR #25, no Swing, unit-tested). The fixed pixel sizes of the port square, vessel marker, badges, selection ring and the port's count tile; nothing takes the zoom, the scale bar or the map size.
+
+- `+PORT_SQUARE_PX = 8`, `+MARKER_LENGTH_PX = 17`, `+MARKER_WIDTH_PX = 13`, `+BADGE_PX = 9`, `+SELECTION_RADIUS_PX = 13`, `+TILE_PAD_X_PX = 5`, `+TILE_PAD_Y_PX = 3`, `+TILE_ICON_PX = 9`, `+TILE_ICON_GAP_PX = 3`
+- `+tileSize(textWidth: double, textHeight: double): double[]` (static; padding + icon + gap + count + padding wide, count + 2 x 3 px high)
+- `+tileIconCentreX(tileX: double): double`, `+tileTextX(tileX: double): double` (static)
+
 ## ZoneLabelLayout
 
 In `ui.map` (`feature/map-declutter-selection`, no Swing, unit-tested). Where a restricted area's name is written inside the area, like the sea names (FR-22): horizontal lines through the part of the polygon on the screen; for each font size, largest first, the widest free stretch whose lines at the top, middle and bottom of the text all have room for it with a margin. A wide area gets the largest font, a narrow one a smaller font; an area too small for `MIN_FONT` gets no name. The full "name · risk" text is the area's tooltip.
 
 - `+MIN_FONT: float = 8`, `+MAX_FONT: float = 14`, `+FILL: double = 0.85`
+- `+MAX_BAR_NM: double = 100`, `+FALLBACK_FONT: float = 8` and `+showNames(scaleBarNm: double): boolean` (static; PR #25: names only up to a 100 NM scale bar)
 - `+place(corners: List<double[]>, widthPerPoint: double, heightPerPoint: double, screen: Box): Optional<Label>` (static)
-- nested record `Label(x, y, fontSize, box)`
+- `+placeOrCentre(corners, widthPerPoint, heightPerPoint, screen): Optional<Label>` (static; PR #25: an area too small for the text gets it centred on its centroid in `FALLBACK_FONT`, reaching past its edge)
+- nested record `Label(x, y, fontSize, box, inside)`
 
 ## ChipLayout
 
@@ -1552,7 +1563,7 @@ The voyage list of the Voyages tab (FR-31): ID, vessel, origin, destination, sta
 
 ## VoyagePlannerPanel
 
-The Voyages tab (FR-23 to FR-37): the form to plan or edit a voyage (vessel, origin = the vessel's current position or a port, destination port, departure time; origin and destination can be picked by clicking near a port on the map, FR-23), the selected voyage (`VoyageDetailPanel`), the shared map and the voyage list (`VoyageListPanel`). Calculate calls `planVoyage` (or `editVoyage` while editing, FR-32), which saves the voyage with its route, distance, arrival and fuel check, or as No route with the cause. It keeps the last route message of each voyage it changed, because that message is transient in `Voyage`.
+The Voyages tab (FR-23 to FR-37): the form to plan or edit a voyage (vessel, origin, destination port, departure time; the destination can be picked by clicking near a port on the map, FR-23; origin rule on PR #25: the origin is the vessel's current position, shown as a read-only line at sea, or a choice of the current position and the port the vessel is at, loaded with `VoyageService.originPortOf` whenever the vessel changes; no "Pick on map" for the origin), the selected voyage (`VoyageDetailPanel`), the shared map and the voyage list (`VoyageListPanel`). Calculate calls `planVoyage` (or `editVoyage` while editing, FR-32), which saves the voyage with its route, distance, arrival and fuel check, or as No route with the cause. It keeps the last route message of each voyage it changed, because that message is transient in `Voyage`.
 
 - `-vesselCombo: JComboBox`
 - `-originCombo: JComboBox`
@@ -1578,6 +1589,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+voyagesToRecheck(): List<Voyage>` (Dispatcher; unfinished voyages that are Held or have the route status No route, oldest first, FR-73)
 - `+planVoyage(vesselId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage` (originPortId 0 = the vessel's current position)
 - `+editVoyage(voyageId: int, originPortId: int, destinationId: int, departureTime: LocalDateTime): Voyage`
+- `+originPortOf(vesselId: int): Optional<Port>` (PR #25, origin rule, narrows FR-23: the port the vessel is at, or empty at sea; `planVoyage` and `editVoyage` refuse any origin port other than this one)
 - `+start(voyageId: int): void`
 - `+hold(voyageId: int): void`
 - `+divertOptions(voyageId: int): List<DivertOption>`
@@ -1687,6 +1699,9 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - LiveMapPanel -> LabelLayout «use»
 - LiveMapPanel -> ChipLayout «use» (only `overlap`, for the port list, since `feature/map-declutter-selection`)
 - LiveMapPanel -> ZoneLabelLayout «use»
+- PortClusters -> ChipLayout «use» (PR #25: tiles that would stack)
+- MapPainter, PortClusters -> MapSizes «use»
+- VoyagePlannerPanel -> VoyageService «originPortOf»
 - LiveMapPanel -> PortClusters «use»
 - LiveMapPanel -> PortVesselList «create»
 - PortClusters -> PortClusterLayout «use»
