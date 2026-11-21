@@ -255,4 +255,9 @@ class DispatcherTextTest {
         assertTrue(DispatcherText.statusIsProblem(voyage, null));
         assertTrue(DispatcherText.statusIsProblem(voyage, markAt(DOHA, VesselState.ROUTE_BLOCKED)));
     }
+
+    @Test
+    void theOriginOfAVesselAtAPortNamesThePort() {
+        assertEquals("Current position, at port Doha", DispatcherText.atPortOrigin("Doha"));
+    }
 }

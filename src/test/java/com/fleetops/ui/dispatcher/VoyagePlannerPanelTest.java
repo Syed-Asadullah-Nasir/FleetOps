@@ -5,6 +5,7 @@ import static com.fleetops.ui.dispatcher.DispatcherFixtures.MUSCAT;
 import static com.fleetops.ui.dispatcher.DispatcherFixtures.vessel;
 import static com.fleetops.ui.dispatcher.DispatcherFixtures.voyage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -61,14 +62,17 @@ class VoyagePlannerPanelTest {
             panel.shown();
         });
         Ui.waitFor(() -> panel.vesselCombo().getItemCount() > 0);
+        Ui.waitFor(() -> panel.originCombo().getItemCount() > 0);
     }
 
     @Test
     void theFormOffersUsableVesselsTheCurrentPositionAndActivePorts() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             assertEquals(1, panel.vesselCombo().getItemCount(), "a retired vessel is not offered (FR-24)");
-            assertEquals(3, panel.originCombo().getItemCount(), "current position and two active ports (FR-23)");
-            assertEquals("Current position of the vessel", panel.originCombo().getItemAt(0));
+            assertEquals(1, panel.originCombo().getItemCount(), "a vessel at sea starts from its current position only");
+            assertEquals(VoyagePlannerPanel.AT_SEA, panel.originCombo().getItemAt(0));
+            assertTrue(panel.originIsReadOnly(), "shown as a read-only line");
+            assertEquals("Current position, at sea", panel.originLine().getText());
             assertEquals(2, panel.destCombo().getItemCount());
         });
     }
@@ -95,6 +99,43 @@ class VoyagePlannerPanelTest {
     }
 
     @Test
+    void aVesselAtAPortCanStartFromItsCurrentPositionOrThatPortOnly() throws Exception {
+        Vessel docked = vessel(5);
+        when(vessels.searchVessels(null, null, null)).thenReturn(List.of(cygnus, docked));
+        when(voyages.originPortOf(5)).thenReturn(java.util.Optional.of(DOHA));
+        SwingUtilities.invokeAndWait(panel::shown);
+        Ui.waitFor(() -> panel.vesselCombo().getItemCount() == 2);
+
+        SwingUtilities.invokeAndWait(() -> panel.vesselCombo().setSelectedItem(docked));
+        Ui.waitFor(() -> panel.originCombo().getItemCount() == 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Current position, at port Doha", panel.originCombo().getItemAt(0));
+            assertSame(DOHA, panel.originCombo().getItemAt(1), "that port and no other");
+            assertFalse(panel.originIsReadOnly());
+            panel.vesselCombo().setSelectedItem(cygnus);
+        });
+        Ui.waitFor(() -> panel.originCombo().getItemCount() == 1);
+        SwingUtilities.invokeAndWait(() -> assertTrue(panel.originIsReadOnly(), "the list follows the selected vessel"));
+    }
+
+    @Test
+    void editingAVoyageOffersTheOriginsOfItsVesselAndKeepsItsPortWhenStillAllowed() throws Exception {
+        Vessel docked = vessel(5);
+        when(vessels.searchVessels(null, null, null)).thenReturn(List.of(cygnus, docked));
+        when(voyages.originPortOf(5)).thenReturn(java.util.Optional.of(DOHA));
+        Voyage planned = voyage(14, docked, VoyageStatus.PLANNED, RouteStatus.ROUTED);
+        planned.setOrigin(DOHA);
+        SwingUtilities.invokeAndWait(panel::shown);
+        Ui.waitFor(() -> panel.vesselCombo().getItemCount() == 2);
+
+        SwingUtilities.invokeAndWait(() -> panel.startEditingForTest(planned));
+        Ui.waitFor(() -> panel.originCombo().getItemCount() == 2);
+
+        SwingUtilities.invokeAndWait(() -> assertSame(DOHA, panel.originCombo().getSelectedItem()));
+    }
+
+    @Test
     void bothSplittersCanBeFoldedAndKeepTheirDividerWhenTheTabIsShownAgain() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             assertTrue(panel.formMapSplit().isOneTouchExpandable());
@@ -111,14 +152,11 @@ class VoyagePlannerPanelTest {
     }
 
     @Test
-    void aClickOnTheMapChoosesTheNearestPort() throws Exception {
+    void aClickOnTheMapChoosesTheNearestDestinationPort() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            panel.startPicking(false);
+            panel.startPickingDestination();
             panel.pointPicked(new GeoPoint(23.5, 58.0));
             assertSame(MUSCAT, panel.destCombo().getSelectedItem());
-            panel.startPicking(true);
-            panel.pointPicked(new GeoPoint(25.0, 51.8));
-            assertSame(DOHA, panel.originCombo().getSelectedItem());
         });
     }
 
@@ -156,11 +194,14 @@ class VoyagePlannerPanelTest {
         stored.add(planned);
         when(voyages.editVoyage(12, DOHA.getPortId(), MUSCAT.getPortId(), LocalDateTime.of(2026, 12, 2, 9, 30)))
                 .thenReturn(planned);
+        // The vessel is at Doha, the voyage's origin, so Doha stays a choice (origin rule).
+        when(voyages.originPortOf(3)).thenReturn(java.util.Optional.of(DOHA));
         SwingUtilities.invokeAndWait(() -> panel.openVoyage(12));
         Ui.waitFor(() -> panel.detail().voyage() != null);
 
+        SwingUtilities.invokeAndWait(() -> panel.detail().edit());
+        Ui.waitFor(() -> panel.originCombo().getSelectedItem() == DOHA);
         SwingUtilities.invokeAndWait(() -> {
-            panel.detail().edit();
             panel.departureField().setText("2026-12-02 09:30");
             panel.onCalculate();
         });

@@ -461,6 +461,16 @@ public final class DispatcherText {
     }
 
     /**
+     * The origin "current position" of a vessel at a port (origin rule, approved extension).
+     *
+     * @param portName the port the vessel is at
+     * @return for example {@code Current position, at port Doha}
+     */
+    public static String atPortOrigin(String portName) {
+        return "Current position, at port " + portName;
+    }
+
+    /**
      * Finds the port nearest to a point clicked on the map, so origin and destination are chosen by
      * clicking (FR-23) and never typed.
      *
