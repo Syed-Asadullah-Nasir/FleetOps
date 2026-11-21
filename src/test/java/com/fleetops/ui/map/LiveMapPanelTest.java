@@ -280,6 +280,83 @@ class LiveMapPanelTest {
                 VesselState.NORMAL, null, null, null, List.of(), port, false, null);
     }
 
+    // --- fixed pixel sizes at every zoom and map size -------------------------------------------------
+
+    /** The box, in pixels, of the pixels of one colour in a window around a point; {@code null} if none. */
+    private static int[] extent(BufferedImage image, Point at, int colour, int half) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int x = Math.max(0, at.x - half); x <= Math.min(image.getWidth() - 1, at.x + half); x++) {
+            for (int y = Math.max(0, at.y - half); y <= Math.min(image.getHeight() - 1, at.y + half); y++) {
+                if (image.getRGB(x, y) == colour) {
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        return minX > maxX ? null : new int[] {maxX - minX + 1, maxY - minY + 1};
+    }
+
+    private BufferedImage paintAt(int width, int height) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        onEdt(() -> {
+            panel.setSize(width, height);
+            panel.doLayout();
+            Graphics2D g = image.createGraphics();
+            try {
+                panel.paint(g);
+            } finally {
+                g.dispose();
+            }
+        });
+        return image;
+    }
+
+    @Test
+    void markersSquaresAndTilesKeepTheirPixelSizeAtEveryZoomAndMapSize() throws Exception {
+        PortMark port = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(27.1, 56.3));
+        VesselMark atSea = vessel(1, 26.0, 53.0, VesselState.NORMAL);
+        show(new MapSnapshot(WATER, List.of(port), List.of(atSea, vesselAtPort(2, port), vesselAtPort(3, port)),
+                List.of(), List.of()));
+        int[] marker = null;
+        int[] square = null;
+        double[] tile = null;
+        for (int[] size : new int[][] {{WIDTH, HEIGHT}, {700, 450}, {1600, 1000}}) {
+            for (double zoom : new double[] {1, 1 / 4.0, 1 / 4.0, 64}) {
+                onEdt(() -> {
+                    panel.viewport().zoom(zoom);
+                    panel.viewport().centreOn(atSea.position());
+                });
+                BufferedImage image = paintAt(size[0], size[1]);
+                String where = size[0] + "x" + size[1] + " at " + Math.round(panel.viewport().getScale()) + " px/deg";
+                int[] m = extent(image, screen(atSea.position()), MapStyle.VESSEL_NORMAL.getRGB(), 20);
+                onEdt(() -> panel.viewport().centreOn(port.location()));
+                image = paintAt(size[0], size[1]);
+                int[] q = extent(image, screen(port.location()), MapStyle.PORT.getRGB(), 6);
+                LabelLayout.Box chip = panel.placement().clusters().isEmpty() ? null
+                        : panel.placement().clusters().get(0).layout().portChip();
+                if (marker == null) {
+                    marker = m;
+                    square = q;
+                    tile = chip == null ? null : new double[] {chip.width(), chip.height()};
+                }
+                assertNotNull(m, where);
+                assertTrue(Math.abs(m[0] - marker[0]) <= 1 && Math.abs(m[1] - marker[1]) <= 1, where + ": marker "
+                        + m[0] + "x" + m[1] + " instead of " + marker[0] + "x" + marker[1]);
+                assertTrue(m[0] <= 20 && m[1] <= 20, where + ": the marker never grows past 20 px");
+                assertTrue(Math.abs(q[0] - square[0]) <= 1 && Math.abs(q[1] - square[1]) <= 1, where + ": port square");
+                if (chip != null && !panel.ringMode()) {
+                    assertEquals(tile[0], chip.width(), 1e-9, where + ": tile width");
+                    assertEquals(tile[1], chip.height(), 1e-9, where + ": tile height");
+                }
+            }
+        }
+    }
+
     private static ZoneShape zone(int id, String name, double south, double west, double north, double east) {
         return new ZoneShape(id, name, "closed", RiskLevel.HIGH, List.of(new GeoPoint(south, west),
                 new GeoPoint(south, east), new GeoPoint(north, east), new GeoPoint(north, west)));
