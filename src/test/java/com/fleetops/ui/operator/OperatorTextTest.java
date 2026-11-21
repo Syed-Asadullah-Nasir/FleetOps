@@ -10,6 +10,7 @@ import com.fleetops.domain.enums.IncidentSeverity;
 import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.enums.IncidentType;
 import com.fleetops.domain.model.AssistanceRequest;
+import com.fleetops.domain.model.ChatMessage;
 import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.ui.dispatcher.CaseRow;
@@ -67,6 +68,21 @@ class OperatorTextTest {
         assertEquals("Your incident INC-14 was sent to the Dispatchers.", OperatorText.incidentSent(acknowledged));
         assertEquals("Your help request HELP-6 was sent to the Dispatchers.", OperatorText.requestSent(waiting));
         assertEquals("Your progress update was saved. The Dispatchers see it on their map.", OperatorText.progressSent());
+    }
+
+    @Test
+    void chatHeadingsNameTheSenderAndTheRecordNumberOfMyReports() {
+        ChatMessage fromDispatcher = OperatorFixtures.message(1, vessel, OperatorFixtures.DISPATCHER, "Tug assigned");
+        fromDispatcher.setAssistanceRequest(waiting);
+        ChatMessage aboutIncident = OperatorFixtures.message(2, vessel, OperatorFixtures.OPERATOR, "Vibration stopped");
+        aboutIncident.setIncident(acknowledged);
+        ChatMessage general = OperatorFixtures.message(3, vessel, OperatorFixtures.OPERATOR, "Hello");
+
+        assertEquals("08 Nov, 11:54 · Dina Dispatcher (Dispatcher)", OperatorText.chatHeading(fromDispatcher, false));
+        assertEquals("08 Nov, 11:54 · Dina Dispatcher (Dispatcher) · HELP-6", OperatorText.chatHeading(fromDispatcher, true));
+        assertEquals("08 Nov, 11:54 · Omar Operator (Vessel Operator) · INC-14", OperatorText.chatHeading(aboutIncident, true));
+        assertEquals("08 Nov, 11:54 · Omar Operator (Vessel Operator) · General", OperatorText.chatHeading(general, true));
+        assertEquals("HELP-6", OperatorText.chatRecord(fromDispatcher));
     }
 
     @Test

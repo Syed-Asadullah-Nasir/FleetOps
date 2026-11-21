@@ -11,7 +11,6 @@ import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
 import com.fleetops.ui.dispatcher.CaseRow;
 import com.fleetops.ui.dispatcher.ChatThread;
-import com.fleetops.ui.dispatcher.IncidentText;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -231,7 +230,7 @@ public class OperatorChatPanel extends JPanel {
             cell.setBackground(fromDispatcher ? DISPATCHER_BACKGROUND : Theme.SURFACE);
             cell.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER),
                     new EmptyBorder(6, 8, 6, 8)));
-            JLabel heading = new JLabel(IncidentText.chatHeading(message, showingWholeHistory()));
+            JLabel heading = new JLabel(OperatorText.chatHeading(message, showingWholeHistory()));
             heading.setFont(Theme.font(Font.PLAIN, Theme.FONT_SIZE - 1));
             heading.setForeground(Theme.TEXT_MUTED);
             int width = Math.max(200, list.getWidth() - 24);

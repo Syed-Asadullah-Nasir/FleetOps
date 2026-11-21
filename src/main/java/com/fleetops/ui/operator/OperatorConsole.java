@@ -16,6 +16,7 @@ import com.fleetops.ui.dispatcher.CaseRow;
 import com.fleetops.ui.map.LiveMapPanel;
 import com.fleetops.ui.map.MapListener;
 import com.fleetops.ui.map.MapMode;
+import com.fleetops.ui.map.OverlayState;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -87,6 +88,8 @@ public class OperatorConsole extends JPanel {
         map = new LiveMapPanel(services.map()::snapshot, services.events());
         map.setMeasureEnabled(false);
         map.setTitle(MAP_TITLE);
+        // the status card already says everything the vessel card would, so the card starts as its small chip
+        map.overlays().setOpen(OverlayState.Overlay.VESSEL_CARD, false);
         map.addMapListener(new MapListener() {
             @Override
             public void snapshotLoaded(MapSnapshot snapshot) {
@@ -143,7 +146,19 @@ public class OperatorConsole extends JPanel {
         mapSlot.add(map, BorderLayout.CENTER);
 
         JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, reports, chatPanel);
-        lower.setResizeWeight(0.4);
+        lower.setResizeWeight(0.5);
+        lower.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean placed;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                if (!placed && lower.getHeight() > 0) {
+                    // the reports and the chat start with half of the space each, instead of the table's preferred size
+                    placed = true;
+                    lower.setDividerLocation(0.5);
+                }
+            }
+        });
         lower.setBorder(null);
         lower.setOpaque(false);
         lower.setContinuousLayout(true);

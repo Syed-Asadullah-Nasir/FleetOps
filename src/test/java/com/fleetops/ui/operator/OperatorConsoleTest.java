@@ -111,6 +111,8 @@ class OperatorConsoleTest {
         Ui.waitFor(() -> screen.map().getSnapshot().vessel(9) != null);
         assertEquals(1, screen.map().getSnapshot().vessels().size());
         assertEquals(MapMode.VIEW, screen.map().getMode(), "the Operator map is a view map");
+        assertTrue(screen.map().overlays().isCollapsed(com.fleetops.ui.map.OverlayState.Overlay.VESSEL_CARD),
+                "the vessel card starts as its chip: the status card says the same");
     }
 
     @Test

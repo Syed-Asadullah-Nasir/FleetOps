@@ -32,7 +32,6 @@ public class StatusPanel extends JPanel {
     private final JLabel cargo = new JLabel(" ");
     private final JLabel positionValue = new JLabel();
     private final JLabel speedValue = new JLabel();
-    private final JLabel headingValue = new JLabel();
     private final JLabel destinationValue = new JLabel();
     private final JLabel statusValue = new JLabel();
     private final JLabel etaValue = new JLabel();
@@ -70,13 +69,12 @@ public class StatusPanel extends JPanel {
         fuelBar.setPreferredSize(new java.awt.Dimension(120, 14));
         JPanel fuelRow = new JPanel(new BorderLayout(8, 0));
         fuelRow.setOpaque(false);
+        fuelRow.add(fuelValue, BorderLayout.WEST);
         fuelRow.add(fuelBar, BorderLayout.CENTER);
-        fuelRow.add(fuelValue, BorderLayout.EAST);
 
         UiKit.Form form = new UiKit.Form()
                 .add("Position", positionValue)
-                .add("Speed", speedValue)
-                .add("Heading", headingValue)
+                .add("Speed · heading", speedValue)
                 .add("Location", locationValue)
                 .add("Destination", destinationValue)
                 .add("Voyage status", statusValue)
@@ -109,7 +107,7 @@ public class StatusPanel extends JPanel {
         if (status == null) {
             vesselName.setText(" ");
             cargo.setText(" ");
-            for (JLabel label : new JLabel[] {positionValue, speedValue, headingValue, destinationValue, statusValue,
+            for (JLabel label : new JLabel[] {positionValue, speedValue, destinationValue, statusValue,
                 etaValue, locationValue, stateValue, fuelValue}) {
                 label.setText("");
             }
@@ -121,8 +119,7 @@ public class StatusPanel extends JPanel {
         vesselName.setText(status.title());
         cargo.setText(status.cargo());
         positionValue.setText(status.position());
-        speedValue.setText(status.speed());
-        headingValue.setText(status.heading());
+        speedValue.setText(status.speed() + " · " + status.heading());
         destinationValue.setText(status.destination());
         statusValue.setText(status.voyageStatus());
         statusValue.setForeground(status.voyageProblem() ? Theme.ERROR : Theme.TEXT);

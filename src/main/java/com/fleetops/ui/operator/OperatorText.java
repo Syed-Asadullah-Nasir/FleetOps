@@ -2,9 +2,11 @@ package com.fleetops.ui.operator;
 
 import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.model.AssistanceRequest;
+import com.fleetops.domain.model.ChatMessage;
 import com.fleetops.domain.model.Incident;
 import com.fleetops.ui.dispatcher.CaseRow;
 import com.fleetops.ui.dispatcher.DispatcherText;
+import com.fleetops.ui.dispatcher.IncidentText;
 import com.fleetops.ui.map.MapFormat;
 import java.time.LocalDateTime;
 
@@ -124,6 +126,34 @@ public final class OperatorText {
      */
     public static String progressSent() {
         return "Your progress update was saved. The Dispatchers see it on their map.";
+    }
+
+    /**
+     * Names the record a chat message belongs to, with the numbers of "My reports".
+     *
+     * @param message the message
+     * @return for example "INC-3" or "HELP-1", or "General" for a message about the vessel only
+     */
+    public static String chatRecord(ChatMessage message) {
+        if (message.getIncident() != null) {
+            return "INC-" + message.getIncident().getIncidentId();
+        }
+        if (message.getAssistanceRequest() != null) {
+            return "HELP-" + message.getAssistanceRequest().getRequestId();
+        }
+        return "General";
+    }
+
+    /**
+     * Formats the heading of a chat message: time, sender and, when the whole history is shown, the record.
+     *
+     * @param message the message
+     * @param withRecord whether to name the record the message belongs to
+     * @return for example "08 Nov, 11:54 · Dina Dispatcher (Dispatcher) · HELP-1"
+     */
+    public static String chatHeading(ChatMessage message, boolean withRecord) {
+        String heading = DispatcherText.shortTime(message.getSentAt()) + " · " + IncidentText.person(message.getSender());
+        return withRecord ? heading + " · " + chatRecord(message) : heading;
     }
 
     /**
