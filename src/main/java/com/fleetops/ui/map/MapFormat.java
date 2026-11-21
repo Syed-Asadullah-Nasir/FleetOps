@@ -2,6 +2,7 @@ package com.fleetops.ui.map;
 
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
+import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
 import java.util.Locale;
 
 /**
@@ -191,5 +192,31 @@ public final class MapFormat {
             out.append(c);
         }
         return out.toString();
+    }
+
+    /**
+     * The tooltip of a restricted area on the map (FR-22): the full "name · risk" line in bold, then the
+     * description, wrapped so that it stays readable at every zoom. An inactive area (only the Administrator sees
+     * those) says "inactive" and gives its risk level on the second line.
+     *
+     * @param zone the area
+     * @param active whether the area is active
+     * @return the tooltip as HTML; the texts are escaped
+     */
+    public static String zoneTooltip(ZoneShape zone, boolean active) {
+        String title = zone.name() + " · " + (active ? words(zone.riskLevel()) + " risk" : "inactive");
+        String description = zone.description() == null || zone.description().isBlank() ? null : zone.description();
+        String second = active ? description
+                : words(zone.riskLevel()) + " risk" + (description == null ? "" : " · " + description);
+        // Only a long description gets a width, so a short tooltip stays small.
+        String open = second != null && second.length() > WRAP_AT ? "<html><div style='width:240px'>" : "<html><div>";
+        return open + "<b>" + escape(title) + "</b>" + (second == null ? "" : "<br>" + escape(second)) + "</div></html>";
+    }
+
+    /** Descriptions longer than this are wrapped in the zone tooltip. */
+    private static final int WRAP_AT = 60;
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

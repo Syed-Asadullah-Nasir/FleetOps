@@ -18,7 +18,10 @@ public final class OverlayState {
     public enum Overlay {
         /** The title chip with the vessel and port counts. */
         TITLE("Map"),
-        /** The "name · risk" labels of the restricted areas. */
+        /**
+         * The names written inside the restricted areas. "Collapsed" means switched off in the Layers menu; they
+         * leave no chip.
+         */
         ZONE_LABELS("Zones"),
         /** The legend of colours and symbols. */
         LEGEND("Legend"),
@@ -81,6 +84,23 @@ public final class OverlayState {
         Objects.requireNonNull(overlay, "overlay");
         hidden = false;
         if (!collapsed.remove(overlay)) {
+            collapsed.add(overlay);
+        }
+    }
+
+    /**
+     * Opens or collapses one overlay. While all overlays are hidden, they are shown again first, as with
+     * {@link #toggle}.
+     *
+     * @param overlay the overlay
+     * @param open {@code true} to open it, {@code false} to collapse it
+     */
+    public void setOpen(Overlay overlay, boolean open) {
+        Objects.requireNonNull(overlay, "overlay");
+        hidden = false;
+        if (open) {
+            collapsed.remove(overlay);
+        } else {
             collapsed.add(overlay);
         }
     }

@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fleetops.domain.enums.RiskLevel;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
+import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
@@ -147,5 +150,27 @@ class MapFormatTest {
                 new GeoPoint(25, 55), 12, 90, 500, com.fleetops.domain.enums.VesselStatus.ON_VOYAGE,
                 com.fleetops.service.fleet.MapSnapshot.VesselState.NORMAL, 7, "Muscat", VoyageStatus.IN_TRANSIT,
                 java.util.List.of())));
+    }
+
+    private static ZoneShape zone(String name, String description) {
+        return new ZoneShape(1, name, description, RiskLevel.HIGH, List.of(new GeoPoint(26, 56), new GeoPoint(26, 57),
+                new GeoPoint(27, 57)));
+    }
+
+    @Test
+    void theZoneTooltipGivesTheFullNameAndRiskThenTheDescription() {
+        assertEquals("<html><div><b>Red Zone · High risk</b><br>Strait closed</div></html>",
+                MapFormat.zoneTooltip(zone("Red Zone", "Strait closed"), true));
+        assertEquals("<html><div><b>Red Zone · High risk</b></div></html>", MapFormat.zoneTooltip(zone("Red Zone", " "), true));
+        assertEquals("<html><div><b>Red Zone · inactive</b><br>High risk · Strait closed</div></html>",
+                MapFormat.zoneTooltip(zone("Red Zone", "Strait closed"), false));
+    }
+
+    @Test
+    void theZoneTooltipEscapesItsTextsAndWrapsALongDescription() {
+        String tip = MapFormat.zoneTooltip(zone("A <b> & B", "x".repeat(80)), true);
+
+        assertTrue(tip.contains("A &lt;b&gt; &amp; B"));
+        assertTrue(tip.startsWith("<html><div style='width:240px'>"));
     }
 }

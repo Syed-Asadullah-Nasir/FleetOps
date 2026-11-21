@@ -323,35 +323,60 @@ class LiveMapPanelTest {
     }
 
     @Test
-    void theZoneChipsNeverOverlapEachOtherOrTheLegendReadoutScaleBarAndNorthArrow() throws Exception {
-        for (int[] size : new int[][] {{WIDTH, HEIGHT}, {900, 520}}) {
-            onEdt(() -> {
-                panel.setSize(size[0], size[1]);
-                panel.doLayout();
-            });
-            show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(),
-                    List.of(zone(1, "Hormuz Red Zone", 26.0, 55.8, 26.9, 56.6), zone(2, "Oman Red Zone", 25.8, 56.0, 26.7, 56.9),
-                            zone(3, "Gulf Red Zone", 24.5, 52.0, 25.5, 53.0), zone(4, "South Red Zone", 22.8, 58.0, 23.5, 59.5))));
-            paint();
+    void zoneNamesAreWrittenInsideTheirAreasAndNeverAsChips() throws Exception {
+        ZoneShape big = zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4);
+        ZoneShape tiny = zone(2, "Tiny Zone", 24.00, 52.00, 24.05, 52.05);
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(big, tiny)));
+        paint();
 
-            List<LabelLayout.Box> chips = panel.zoneChipBoxes();
-            List<LabelLayout.Box> fixed = new ArrayList<>();
-            fixed.add(box(panel.legendBoxForTest()));
-            fixed.add(box(panel.readoutBoxForTest()));
-            fixed.add(panel.scaleAndArrowBox());
-            String where = size[0] + "x" + size[1];
-            assertEquals(4, chips.size(), where);
-            for (int i = 0; i < chips.size(); i++) {
-                LabelLayout.Box chip = chips.get(i);
-                assertTrue(chip.x() >= 0 && chip.y() >= 0 && chip.x() + chip.width() <= size[0]
-                        && chip.y() + chip.height() <= size[1], where + ": chip inside the map " + chip);
-                for (LabelLayout.Box other : fixed) {
-                    assertFalse(chip.intersects(other), where + ": chip " + i + " covers a fixed box " + other);
-                }
-                for (int j = i + 1; j < chips.size(); j++) {
-                    assertFalse(chip.intersects(chips.get(j)), where + ": chips " + i + " and " + j + " overlap");
-                }
-            }
+        List<LiveMapPanel.ZoneName> names = panel.zoneNames();
+        assertEquals(1, names.size(), "the tiny area is too small on the screen for its name");
+        LiveMapPanel.ZoneName name = names.get(0);
+        assertEquals(1, name.zone().areaId());
+        LabelLayout.Box box = name.label().box();
+        MapViewport vp = panel.viewport();
+        assertTrue(box.x() >= vp.screenX(55.6) && box.x() + box.width() <= vp.screenX(57.4), "inside left to right " + box);
+        assertTrue(box.y() >= vp.screenY(26.9) && box.y() + box.height() <= vp.screenY(25.6), "inside top to bottom " + box);
+        assertTrue(name.label().fontSize() >= ZoneLabelLayout.MIN_FONT && name.label().fontSize() <= ZoneLabelLayout.MAX_FONT);
+        assertTrue(panel.overlayHits().stream().noneMatch(h -> h.overlay() == OverlayState.Overlay.ZONE_LABELS),
+                "a zone name is not a clickable chip");
+    }
+
+    @Test
+    void zoneNamesKeepWithinTheirLimitsWhenZoomingAndCanBeSwitchedOffInLayers() throws Exception {
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(zone(1, "Hormuz Red Zone", 25.6, 55.6, 26.9, 57.4))));
+        paint();
+        float before = panel.zoneNames().get(0).label().fontSize();
+
+        onEdt(() -> {
+            panel.viewport().centreOn(new GeoPoint(26.25, 56.5));
+            panel.viewport().zoom(4);
+        });
+        paint();
+        assertEquals(ZoneLabelLayout.MAX_FONT, panel.zoneNames().get(0).label().fontSize(), "capped when zoomed in");
+        assertTrue(before <= ZoneLabelLayout.MAX_FONT);
+
+        onEdt(() -> panel.viewport().zoom(1 / 40.0));
+        paint();
+        assertTrue(panel.zoneNames().isEmpty(), "zoomed far out the area is too small for its name");
+
+        onEdt(() -> {
+            panel.viewport().zoom(40);
+            panel.setZoneLabelsShown(false);
+        });
+        assertTrue(panel.zoneNames().isEmpty(), "switched off in Layers");
+        onEdt(() -> panel.setZoneLabelsShown(true));
+        assertEquals(1, panel.zoneNames().size());
+    }
+
+    @Test
+    void theAreaTooltipIsShownAtEveryZoom() throws Exception {
+        show(new MapSnapshot(WATER, List.of(MUSCAT), List.of(), List.of(), List.of(ZONE)));
+        for (double factor : new double[] {1, 1 / 8.0, 64}) {
+            onEdt(() -> panel.viewport().zoom(factor));
+            Point inside = screen(new GeoPoint(26.4, 56.4));
+            MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
+            assertTrue(panel.getToolTipText(hover).contains("Red Zone · High risk"), "zoom " + panel.viewport().getScale());
         }
     }
 
@@ -612,7 +637,7 @@ class LiveMapPanelTest {
         Point inside = screen(new GeoPoint(26.4, 56.4));
         MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
 
-        assertEquals("Red Zone · High risk: Strait closed", panel.getToolTipText(hover));
+        assertEquals("<html><div><b>Red Zone · High risk</b><br>Strait closed</div></html>", panel.getToolTipText(hover));
     }
 
     @Test
@@ -623,10 +648,11 @@ class LiveMapPanelTest {
 
         BufferedImage image = paint();
 
-        Point inside = screen(new GeoPoint(25.2, 55.8));
+        // Near a corner: the middle has the area's name written in it.
+        Point inside = screen(new GeoPoint(24.98, 55.58));
         assertEquals(MapStyle.WATER.getRGB(), image.getRGB(inside.x, inside.y), "no fill: it does not block routes");
         MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
-        assertEquals("Patrol · inactive (Medium risk)", panel.getToolTipText(hover));
+        assertEquals("<html><div><b>Patrol · inactive</b><br>Medium risk</div></html>", panel.getToolTipText(hover));
     }
 
     @Test

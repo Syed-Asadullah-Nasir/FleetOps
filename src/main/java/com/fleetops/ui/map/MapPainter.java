@@ -125,8 +125,8 @@ final class MapPainter {
     }
 
     /**
-     * Draws the active restricted areas, hatched (FR-22). Their "name · risk" labels are drawn on top by
-     * {@link #paintZoneLabel}, because they can be collapsed and must stay inside the map.
+     * Draws the active restricted areas, hatched (FR-22). Their names are written inside them by
+     * {@link #paintZoneName}; the full "name · risk" text is the tooltip.
      */
     static void paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
@@ -153,7 +153,7 @@ final class MapPainter {
 
     /**
      * Draws the inactive restricted areas the Administrator gets (never another role): a dashed grey
-     * outline without fill; the "name · inactive" label is drawn on top. They do not block routes.
+     * outline without fill; the name is written inside in grey. They do not block routes.
      */
     static void paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
@@ -168,36 +168,41 @@ final class MapPainter {
     }
 
     /**
-     * Returns the size of a zone label chip with its collapse arrow.
-     *
-     * @param fm the metrics of {@link #BOX_BOLD_FONT}
-     * @param text the label
-     * @return the width and height
+     * @param size the font size in points
+     * @return the font of the restricted-area names written inside the areas: italic, like the sea names
      */
-    static java.awt.Dimension zoneLabelSize(FontMetrics fm, String text) {
-        return new java.awt.Dimension(fm.stringWidth(text) + 12 + ARROW_SPACE, fm.getHeight() + 4);
+    static Font zoneFont(float size) {
+        return SEA_FONT.deriveFont(Font.BOLD | Font.ITALIC, size);
     }
 
     /**
-     * Draws a zone label chip ("name · risk") with a small arrow that collapses all zone labels.
+     * Writes a restricted area's name inside the area, where {@link ZoneLabelLayout} placed it, with a thin white
+     * halo so it can be read over the hatching. No chip, no frame.
      *
      * @param g the graphics
-     * @param box where the chip goes (already kept inside the map)
-     * @param text the label
-     * @param color the colour of the frame and text
+     * @param label where and how large the name is written
+     * @param text the area's name
+     * @param color the colour: the zone edge colour, or grey for an inactive area
      */
-    static void paintZoneLabel(Graphics2D g, Box box, String text, Color color) {
-        g.setFont(BOX_BOLD_FONT);
+    static void paintZoneName(Graphics2D g, ZoneLabelLayout.Label label, String text, Color color) {
+        g.setFont(zoneFont(label.fontSize()));
         FontMetrics fm = g.getFontMetrics();
-        Rectangle2D r = new Rectangle2D.Double(box.x(), box.y(), box.width(), box.height());
-        g.setColor(Color.WHITE);
-        g.fill(r);
+        float x = (float) (label.x() - fm.stringWidth(text) / 2.0);
+        float y = (float) (label.y() - (fm.getAscent() + fm.getDescent()) / 2.0 + fm.getAscent());
+        g.setColor(ZONE_NAME_HALO);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0) {
+                    g.drawString(text, x + dx, y + dy);
+                }
+            }
+        }
         g.setColor(color);
-        g.setStroke(new BasicStroke(1.2f));
-        g.draw(r);
-        g.drawString(text, (float) (box.x() + 6), (float) (box.y() + 2 + fm.getAscent()));
-        paintArrow(g, box.x() + box.width() - ARROW_SPACE / 2.0 - 2, box.y() + box.height() / 2.0, true, color);
+        g.drawString(text, x, y);
     }
+
+    /** The halo behind the zone names. */
+    private static final Color ZONE_NAME_HALO = new Color(255, 255, 255, 190);
 
     /** Room on the right of a header for its arrow. */
     static final int ARROW_SPACE = 16;
@@ -328,22 +333,6 @@ final class MapPainter {
         g.setColor(Theme.TEXT);
         g.drawString(name, (float) (box.getX() + 10), (float) (box.getCenterY() + fm.getAscent() / 2.0 - 2));
         paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, box.getCenterY(), false, Theme.TEXT_MUTED);
-    }
-
-    /**
-     * @param zone an active restricted area
-     * @return its label, for example {@code Hormuz Red Zone · High risk}
-     */
-    static String zoneLabel(ZoneShape zone) {
-        return zone.name() + " · " + MapFormat.words(zone.riskLevel()) + " risk";
-    }
-
-    /**
-     * @param zone an inactive restricted area
-     * @return its label, for example {@code Northern Patrol · inactive}
-     */
-    static String inactiveZoneLabel(ZoneShape zone) {
-        return zone.name() + " · inactive";
     }
 
     /** Routes of the active voyages; exit legs dashed in their own colour (FR-53, FR-68). */
