@@ -8,6 +8,7 @@ import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Alert;
 import com.fleetops.domain.model.GeoPoint;
+import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.domain.model.Waypoint;
@@ -260,10 +261,14 @@ public class SimulationService {
 
     /**
      * One check of the heartbeat: raises reminders for help requests that stayed unanswered too long
-     * (FR-82). Does nothing while nobody is logged in; a problem is logged, so the heartbeat keeps running.
+     * (FR-82). Reminders are for the Dispatchers, so the check runs only while a Dispatcher is logged in:
+     * with several windows open on one database, a Vessel Operator or Administrator window does not run it,
+     * and the reminders are raised by the Dispatcher's window only. A problem is logged, so the heartbeat
+     * keeps running.
      */
     public void checkReminders() {
-        if (auth.currentUser() == null) {
+        User user = auth.currentUser();
+        if (user == null || !user.hasRole(Role.DISPATCHER)) {
             return;
         }
         try {
