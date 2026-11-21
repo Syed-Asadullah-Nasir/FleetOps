@@ -24,9 +24,9 @@ public final class LabelLayout {
     public static final double PADDING = 3;
 
     /**
-     * The scale bar length, in nautical miles, from which the map is decluttered: port names that would collide
-     * with another name or a marker are hidden (their port's tooltip still gives the name). Closer in, every port
-     * name is drawn ({@link #placeAlways}).
+     * The scale bar length, in nautical miles, beyond which the map is decluttered: with a longer bar (zoomed out
+     * further) port names that would collide with another name or a marker are hidden (their port's tooltip still
+     * gives the name). At this bar and closer in, every port name is drawn ({@link #placeAlways}).
      */
     public static final double PORT_DECLUTTER_BAR_NM = 100;
 
@@ -156,10 +156,10 @@ public final class LabelLayout {
      * Tells whether port names are decluttered at a zoom.
      *
      * @param scaleBarNm the length the scale bar shows, in nautical miles
-     * @return {@code true} from {@link #PORT_DECLUTTER_BAR_NM} on (zoomed out), {@code false} closer in
+     * @return {@code true} for a bar longer than {@link #PORT_DECLUTTER_BAR_NM} (zoomed out), {@code false} closer in
      */
     public static boolean declutterPortNames(double scaleBarNm) {
-        return scaleBarNm >= PORT_DECLUTTER_BAR_NM;
+        return scaleBarNm > PORT_DECLUTTER_BAR_NM;
     }
 
     /**

@@ -515,7 +515,7 @@ class LiveMapPanelTest {
     }
 
     @Test
-    void zoomedOutFromAHundredMileScaleBarCollidingPortNamesAreHiddenAndShownOnHover() throws Exception {
+    void zoomedOutBeyondAHundredMileScaleBarCollidingPortNamesAreHiddenAndShownOnHover() throws Exception {
         List<PortMark> ports = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             ports.add(new PortMark(20 + i, "P-" + i, "Harbour number " + i, new GeoPoint(26.0 + i * 0.01, 56.0 + i * 0.01)));

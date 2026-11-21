@@ -891,7 +891,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     }
 
     /**
-     * Places the port names. Closer in than {@link LabelLayout#PORT_DECLUTTER_BAR_NM} on the scale bar a name is
+     * Places the port names. Up to {@link LabelLayout#PORT_DECLUTTER_BAR_NM} on the scale bar a name is
      * never dropped: when its first place is taken it moves to another side of the port. Zoomed out further, the
      * names that would collide are hidden (the port's tooltip gives the name); the tiles stay. The highlighted
      * port's name is always drawn, placed first.

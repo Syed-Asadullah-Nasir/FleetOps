@@ -171,9 +171,9 @@ class LabelLayoutTest {
     // --- declutter of port names when zoomed out ------------------------------------------------------
 
     @Test
-    void portNamesAreDeclutteredFromAHundredMileScaleBarOn() {
+    void portNamesAreDeclutteredBeyondAHundredMileScaleBar() {
         assertFalse(LabelLayout.declutterPortNames(50));
-        assertTrue(LabelLayout.declutterPortNames(LabelLayout.PORT_DECLUTTER_BAR_NM));
+        assertFalse(LabelLayout.declutterPortNames(LabelLayout.PORT_DECLUTTER_BAR_NM));
         assertTrue(LabelLayout.declutterPortNames(200));
     }
 
