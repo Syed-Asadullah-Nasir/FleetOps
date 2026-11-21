@@ -127,10 +127,8 @@ class IncidentsTabTest {
         verify(incidents, timeout(2000)).updateIncidentStatus(3, 0, IncidentStatus.IN_PROGRESS);
 
         select(tab, "Help request #2");
-        SwingUtilities.invokeAndWait(() -> {
-            assertTrue(tab.detail().assignButton().isVisible());
-            assertTrue(tab.detail().assignButton().isEnabled());
-        });
+        SwingUtilities.invokeAndWait(() -> assertTrue(tab.detail().assignButton().isVisible()));
+        // the status change above may still run in the background; its buttons come back when it is done
         Ui.waitFor(() -> tab.detail().assignButton().isEnabled());
         SwingUtilities.invokeAndWait(() -> tab.detail().onAssign());
         verify(incidents, timeout(2000)).assignToMe(2, 0);
