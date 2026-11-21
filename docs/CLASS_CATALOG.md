@@ -16,6 +16,8 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change on `feature/admin-ports-passwords-recalc`:** `VoyageService.recalculateUnfinished` with the new record `RecalculationSummary` ("Recalculate all" on the Voyages tab, approved extension); `UserService.setPassword` (FR-04, a gap of row 18); `PortService.updatePort` with the new `PortInUseException`, the event type `PORT_CHANGED` and the audit entity type `PORT` (migration M004, approved extension "Edit ports"); `PortService` takes more dependencies. Details in `docs/DESIGN_CHANGES.md`.
 
+> **Change on `feature/zone-edit-merge`:** restricted areas are edited with the mouse (`ZoneEditModel`, new; `LiveMapPanel` handles the drags) and active areas may no longer overlap (approved extension, changes FR-72): `ZoneGeometry` and `OverlappingZoneException` are new, `RestrictedAreaService` got `proposeMerge`, `mergeArea`, `overlapsBetweenActiveAreas`, `ACTION_MERGE` and takes an `AuditService` and a `UnitOfWork`. `HibernateRepository.delete` writes the delete at once. Details in `docs/DESIGN_CHANGES.md`.
+
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
 ## AdminBootstrap
@@ -156,7 +158,7 @@ The composition root, in package `com.fleetops` next to `Main`. It builds every 
 
 ## AreasTab
 
-The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list, details form and map. Drawing and editing use `MapMode.DRAW_POLYGON`; editing loads the corners into the draft. Create, edit and activate are sent with `confirmed = false`; a `VesselsInsideAreaException` is shown in a warning box whose confirm button sends the same change with `confirmed = true`. Deactivate never asks; delete asks the usual confirmation (FR-20). Selecting a row highlights the area on the map and zooms to fit it (`LiveMapPanel.selectZone`); a click on an area on the map selects its row without moving the map; neither happens while an area is drawn or edited (`feature/map-declutter-selection`).
+The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list, details form and map. Drawing and editing use `MapMode.DRAW_POLYGON`; editing loads the corners into the draft. Create, edit and activate are sent with `confirmed = false`; a `VesselsInsideAreaException` is shown in a warning box whose confirm button sends the same change with `confirmed = true`. Deactivate never asks; delete asks the usual confirmation (FR-20). Selecting a row highlights the area on the map and zooms to fit it (`LiveMapPanel.selectZone`); a click on an area on the map selects its row without moving the map; neither happens while an area is drawn or edited (`feature/map-declutter-selection`). On `feature/zone-edit-merge`: while drawing or editing, the reason of an invalid shape is shown and Save is disabled; an `OverlappingZoneException` opens the merge dialog (overlapped areas, the risk level read-only, an editable name, the merged description; Merge or Cancel (adjust the shape)); the Status column shows "Active · Overlaps <area>" for areas that already overlap and "Merge overlapping" merges the selected one; after a change the area is fitted again once the map has the saved shape.
 
 - `-areas: RestrictedAreaService`
 - `-host: MapHost`
@@ -553,7 +555,7 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `+findById(id: ID): Optional<T>`
 - `+findAll(): List<T>`
 - `+save(entity: T): T`
-- `+delete(id: ID): void`
+- `+delete(id: ID): void` (writes the delete at once, inside the current transaction, so a later insert may take a unique value of the deleted record; `feature/zone-edit-merge`)
 
 ## HibernateRestrictedAreaRepository
 
@@ -720,6 +722,30 @@ In `ui.map` (PR #25, no Swing, unit-tested). The fixed pixel sizes of the port s
 - `+tileSize(textWidth: double, textHeight: double): double[]` (static; padding + icon + gap + count + padding wide, count + 2 x 3 px high)
 - `+tileIconCentreX(tileX: double): double`, `+tileTextX(tileX: double): double` (static)
 
+## ZoneEditModel
+
+`ui.map`, `feature/zone-edit-merge` (record, no Swing, unit-tested). The shape of a restricted area while it is edited with the mouse (FR-18).
+
+- `-corners: List<GeoPoint>`, `+MIN_CORNERS: int = 3`
+- `+moveCorner(index: int, to: GeoPoint): ZoneEditModel`, `+moveAll(dLat: double, dLng: double): ZoneEditModel`
+- `+insertCorner(edge: int, at: GeoPoint): ZoneEditModel`, `+deleteCorner(index: int): ZoneEditModel` (never below 3), `+canDeleteCorner(): boolean`, `+edgeMidpoint(index: int): GeoPoint`
+- `+problem(): String` (null when valid; the same check as the service, `PolygonValidator`), `+isValid(): boolean`
+- `+cornerAt(screen, x, y, tolerance): int`, `+edgeMidpointAt(screen, x, y, tolerance): int`, `+inside(screen, x, y): boolean` (static hit tests on screen points)
+
+## ZoneGeometry
+
+`service.fleet`, `feature/zone-edit-merge` (no Swing, JTS, unit-tested). The geometry of the overlap rule.
+
+- `+overlaps(a: List<GeoPoint>, b: List<GeoPoint>): boolean` (static; insides meet, touching is not an overlap)
+- `+union(shapes: List<List<GeoPoint>>): Optional<List<GeoPoint>>` (static; empty unless one polygon without holes)
+- `+area(shape: List<GeoPoint>): double` (static; square degrees, for comparisons)
+
+## OverlappingZoneException
+
+`exception`, `feature/zone-edit-merge`: an area that is created, edited or activated overlaps other active areas; nothing was saved. Extends `FleetOpsException`.
+
+- `-overlapped: List<String>` (names), `+OverlappingZoneException(areaName: String, overlapped: List<String>)`, `+getOverlapped(): List<String>`
+
 ## ZoneLabelLayout
 
 In `ui.map` (`feature/map-declutter-selection`, no Swing, unit-tested). Where a restricted area's name is written inside the area, like the sea names (FR-22): horizontal lines through the part of the polygon on the screen; for each font size, largest first, the widest free stretch whose lines at the top, middle and bottom of the text all have room for it with a margin. A wide area gets the largest font, a narrow one a smaller font; an area too small for `MIN_FONT` gets no name. The full "name · risk" text is the area's tooltip.
@@ -781,6 +807,7 @@ The live map (FR-22, FR-53 to FR-55), drawn with Java2D from stored data and the
 - `+setPlaceSelectionEnabled(enabled: boolean): void` (same branch, Administrator only: a click on a port or area in view mode highlights it and calls `portSelected` or `zoneSelected`; the map does not move)
 - `+setZoneLabelsShown(shown: boolean): void` (same branch: the Layers menu item "Restricted area names"; the names are written inside the areas, never as chips)
 - `+getDraftPolygon(): List<GeoPoint>`, `+isDraftClosed(): boolean`, `+setDraftPolygon(corners: List<GeoPoint>, closed: boolean): void`, `+clearDraft(): void`
+- `+isDraftValid(): boolean`, `+draftProblem(): String` (`feature/zone-edit-merge`); on a closed draft in `DRAW_POLYGON` the mouse drags a corner, inserts a corner from an edge's midpoint handle, moves the whole shape from inside, and a right-click deletes a corner (never below 3); listeners hear each step through `polygonChanged`; an invalid draft is drawn in the warning colour
 - `+getPickedPoint(): GeoPoint`, `+clearPickedPoint(): void`
 - `+getToolTipText(e: MouseEvent): String` (vessel, port, or area: "name · risk" in bold and the description, HTML, at every zoom; the port name also where port names are decluttered)
 
@@ -1143,7 +1170,13 @@ The Reports tab (FR-61, FR-62, FR-65, FR-88): voyage report for a voyage from `V
 
 FR-66: creating, editing (an active or an inactive area, any change) and activating take `confirmed`. Without it, a non-retired vessel inside the shape to be saved makes the method throw `VesselsInsideAreaException` listing the vessels, and nothing is saved. Deactivating and deleting never ask.
 
-- `+RestrictedAreaService(areas: RestrictedAreaRepository, vessels: VesselRepository, auth: AuthService, events: FleetEventPublisher)`
+- `+RestrictedAreaService(areas: RestrictedAreaRepository, vessels: VesselRepository, auth: AuthService, events: FleetEventPublisher, audit: AuditService, work: UnitOfWork)` (`feature/zone-edit-merge`; before without `audit` and `work`)
+- Overlap rule (approved extension, changes FR-72): `createArea`, `update` of an active area and `setActive(…, true, …)` throw `OverlappingZoneException` when the shape overlaps another active area (insides meet; touching is allowed; deactivated areas are ignored). Areas that already overlap are kept until saved again.
+- `+proposeMerge(areaId: int, name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>): MergeProposal` (the union with every overlapped active area, repeated until nothing more is overlapped; refused if not one polygon without holes; nothing saved)
+- `+mergeArea(areaId: int, version: int, name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, mergedName: String, confirmed: boolean): RestrictedArea` (one transaction: the overlapped areas deleted, the edited area changed or the new one saved with the union, the highest risk and the joined descriptions, one audit entry `MERGE` listing the old ids; one `ZONE_CHANGED` after the commit; FR-66 on the union)
+- `+overlapsBetweenActiveAreas(): Map<Integer, List<String>>` (the areas that already overlap, for the list)
+- `+ACTION_MERGE: String = "MERGE"`
+- nested record `MergeProposal(overlapped: List<RestrictedArea>, name, riskLevel, description, vertices)`
 - `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, confirmed: boolean): RestrictedArea`
 - `+setActive(areaId: int, active: boolean, confirmed: boolean): void` (`confirmed` ignored when deactivating)
 - `+getActiveAreas(): List<RestrictedArea>`
@@ -1809,6 +1842,8 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - PortService -> PortRepository
 - RestrictedAreaService -> RestrictedAreaRepository
 - RestrictedAreaService -> FleetEventPublisher
+- RestrictedAreaService -> ZoneGeometry «use», RestrictedAreaService -> OverlappingZoneException «throws», RestrictedAreaService -> AuditService «MERGE», RestrictedAreaService -> UnitOfWork
+- LiveMapPanel -> ZoneEditModel «use», AreasTab -> RestrictedAreaService «proposeMerge, mergeArea»
 - VoyageService -> VoyageRepository
 - VoyageService -> VesselRepository
 - VoyageService -> PortRepository
