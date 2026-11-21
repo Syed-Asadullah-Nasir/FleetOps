@@ -1158,12 +1158,21 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 | `ProgressRequest` (record) | Pure. `parse(position, speedText, fuelText, choice)` reads the progress form; nested enum `StatusChoice` = Keep as it is, In transit, Held. |
 | `ReportDrafts` | Pure. `incident(type, severity, description)` and `request(type, linkedIncident)`: the drafts `IncidentService` reads. |
 | `AssistanceFlow` | No Swing. `submit(incidents, chat, type, linked, note)`: saves the help request, then sends the note as the first chat message linked to it (the table has no description column). |
-| `StatusPanel` | The "Assigned vessel" card. |
+| `StatusPanel` | The "Vessel and voyage" card: sections Vessel, Voyage (with a progress bar), Fuel and Active alerts, a marker-colour chip and the docked sentence; scrolls. |
 | `ProgressPanel` | "Update voyage progress" (FR-58): position (current or clicked on the map), speed, fuel, voyage status; asks to confirm an implausible jump (FR-80). |
 | `IncidentForm` | "Report incident" (FR-45) with the "Request assistance" button. |
-| `AssistanceForm`, `AssistanceDialog` | "Request assistance" (FR-46): kind of help, optional unresolved incident of the vessel, optional note; the dialog is its modal window. |
-| `MyReportsPanel` | "My reports" (FR-51): own incidents and help requests, newest first, status and the Dispatcher's response; `merge` is pure. |
-| `OperatorChatPanel` | "Messages with the Dispatcher" (FR-48): the own vessel's chat, by selected report or as a whole. |
+| `AssistanceForm` | "Request assistance" (FR-46): kind of help, optional unresolved incident of the vessel (`setOwnIncidents`, refreshed when its tab opens), optional note, Clear. A tab of `ActionsPanel` (the first version's `AssistanceDialog` was removed). |
+| `ActionsPanel` | The three forms as tabs (Update progress, Report incident, Request assistance in red) with mnemonics Alt+U, Alt+R, Alt+A; `showTab(title)`. |
+| `MyReportsPanel` | "My reports" (FR-51): own incidents and help requests, newest first, status and the Dispatcher's response, a summary in the heading ("3 reports · 2 not resolved · 1 waiting for an answer"), and the selected report's `ReportDetailPanel` behind a divider; `merge` is pure. |
+| `ReportDetailPanel` | The selected report: type, severity, status, submitted, closed, related incident, what was reported and the whole response. |
+| `OperatorChatPanel` | "Messages with the Dispatcher" (FR-48): the own vessel's chat, by selected report or as a whole; own messages on the right, the Dispatchers' on the left; a line says where the next message goes. |
+| `HintTextField` | Package-private: a text field with a muted hint while empty. |
+| `FieldRows` | Package-private: a compact form, label and field pairs side by side (`row(...)`, `wide(...)`, `atTop()`). |
+| `SplitLayout` | Package-private: `keepShare(pane, share)` and `keepPreferredFirst(pane)` keep a divider in place while the window changes size until the operator drags it or clicks its arrows. |
+| `OperatorDetails` (record) | Pure. `of(vessel, voyage, mark, route)`: last report time, route, departure, distance, distance still to go and progress, fuel check, route check, active alerts (`AlertLine`). |
+| `VoyageProgress` (record) | Pure. `of(route, position)`: route length, distance still to go from the nearest point of the route, `fraction()`. |
+
+The console's four areas are `JSplitPane`s (details and map, reports and chat, actions and the rest, left and right), each one-touch expandable. `LiveMapPanel` got `+fitTo(points: Collection<GeoPoint>): boolean` (display only) for "Show my voyage".
 
 ## OverlayState
 
@@ -1919,7 +1928,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - RoleViews -> DispatcherDashboard «Main.roleViews»
 - OperatorConsole -> OperatorChatPanel «create» (replaces the Phase 1 `ChatPanel` arrow: `ChatPanel` is built for the Dispatcher's records)
 - OperatorConsole -> StatusPanel, ProgressPanel, IncidentForm, MyReportsPanel, OperatorChatPanel «create»
-- IncidentForm -> AssistanceDialog «Request assistance»; AssistanceDialog -> AssistanceForm «create»
+- IncidentForm -> ActionsPanel «Request assistance opens its tab»; ActionsPanel -> ProgressPanel, IncidentForm, AssistanceForm «tabs»; MyReportsPanel -> ReportDetailPanel «create»; StatusPanel -> OperatorDetails «shows»; OperatorDetails -> VoyageProgress «use»
 - AssistanceForm -> AssistanceFlow «use»; AssistanceFlow -> IncidentService, ChatService
 - ProgressPanel -> VoyageService, ProgressRequest «use»; IncidentForm -> IncidentService, ReportDrafts «use»
 - MyReportsPanel -> IncidentService, CaseRow «reuse from ui.dispatcher»; OperatorChatPanel -> ChatService, ChatThread, IncidentText «reuse from ui.dispatcher»
