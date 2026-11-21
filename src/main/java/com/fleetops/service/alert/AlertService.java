@@ -35,6 +35,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -256,6 +257,70 @@ public class AlertService {
             }
         }
         return resolved;
+    }
+
+    /**
+     * Acknowledges the open alerts of a vessel that belong to a record a Dispatcher has just answered or
+     * taken up, for example the alert of an incident that became Acknowledged (FR-42). The Dispatcher and
+     * the time are kept on the alert and in the audit log (NFR-13). Acknowledged and resolved alerts are left
+     * as they are; an alert that someone else changed at the same time is skipped.
+     *
+     * @param dispatcher the Dispatcher who changed the record
+     * @param vessel the vessel of the record
+     * @param belongs tells for an alert whether it belongs to the record
+     * @return the alerts that were acknowledged
+     */
+    List<Alert> acknowledgeFor(User dispatcher, Vessel vessel, Predicate<Alert> belongs) {
+        return followRecord(vessel, a -> a.getStatus() == AlertStatus.OPEN && belongs.test(a), alert -> {
+            alert.acknowledge(dispatcher);
+            Alert result = alerts.save(alert);
+            audit.record(dispatcher, AuditEntityType.ALERT, alert.getAlertId(), "ACKNOWLEDGE", AlertStatus.OPEN.name(),
+                    AlertStatus.ACKNOWLEDGED.name());
+            return result;
+        });
+    }
+
+    /**
+     * Resolves the open or acknowledged alerts of a vessel whose record a Dispatcher has just resolved, so
+     * their condition no longer holds (FR-81). They get the note {@value #AUTO_RESOLVED}, stay in the history,
+     * and the Dispatcher and the time are kept on the alert and in the audit log (NFR-13). An alert that
+     * someone else changed at the same time is skipped.
+     *
+     * @param dispatcher the Dispatcher who resolved the record
+     * @param vessel the vessel of the record
+     * @param belongs tells for an alert whether it belongs to the record
+     * @return the alerts that were resolved
+     */
+    List<Alert> resolveFor(User dispatcher, Vessel vessel, Predicate<Alert> belongs) {
+        return followRecord(vessel, a -> a.getStatus() != AlertStatus.RESOLVED && belongs.test(a), alert -> {
+            AlertStatus before = alert.getStatus();
+            alert.resolve(dispatcher, appendNote(alert.getResolutionNote(), null, AUTO_RESOLVED));
+            Alert result = alerts.save(alert);
+            audit.record(dispatcher, AuditEntityType.ALERT, alert.getAlertId(), "RESOLVE", before.name(),
+                    AlertStatus.RESOLVED.name());
+            return result;
+        });
+    }
+
+    /** Applies a change to each matching alert of a vessel in its own transaction; stale copies are skipped. */
+    private List<Alert> followRecord(Vessel vessel, Predicate<Alert> matches, UnaryOperator<Alert> change) {
+        Objects.requireNonNull(vessel, "vessel");
+        List<Alert> changed = new ArrayList<>();
+        for (Alert alert : alerts.findByVessel(vessel.getVesselId())) {
+            if (!matches.test(alert)) {
+                continue;
+            }
+            try {
+                changed.add(work.inTransaction(() -> {
+                    Alert result = change.apply(alert);
+                    work.afterCommit(() -> announce(result));
+                    return result;
+                }));
+            } catch (ConcurrentUpdateException handledMeanwhile) {
+                // someone else acknowledged or resolved it at the same time; their change stands
+            }
+        }
+        return changed;
     }
 
     /**

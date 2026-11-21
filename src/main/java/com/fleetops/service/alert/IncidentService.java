@@ -33,6 +33,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Incidents and help requests of the Vessel Operators and the Dispatchers' answers (FR-45 to FR-52).
@@ -120,7 +121,7 @@ public class IncidentService {
             Voyage voyage = activeVoyage(vessel);
             Incident created = incidents.save(new Incident(vessel, voyage, operator, incident.getIncidentType(), description,
                     vessel.getPosition(), incident.getSeverity()));
-            raiseAlert(AlertType.INCIDENT, "Incident #" + created.getIncidentId() + " from " + vessel.getName() + " ("
+            raiseAlert(AlertType.INCIDENT, incidentPrefix(created.getIncidentId()) + "from " + vessel.getName() + " ("
                     + created.getIncidentType() + ", " + created.getSeverity() + ")", vessel, voyage);
             return created;
         });
@@ -149,7 +150,7 @@ public class IncidentService {
             Vessel vessel = ownVessel(operator);
             Incident linked = request.getIncident() == null ? null : ownIncident(vessel, request.getIncident().getIncidentId());
             AssistanceRequest created = requests.save(new AssistanceRequest(vessel, linked, operator, request.getAssistanceType()));
-            raiseAlert(AlertType.HELP_REQUEST, "Help request #" + created.getRequestId() + " from " + vessel.getName() + " ("
+            raiseAlert(AlertType.HELP_REQUEST, requestPrefix(created.getRequestId()) + "from " + vessel.getName() + " ("
                     + created.getAssistanceType() + ")", vessel, activeVoyage(vessel));
             return created;
         });
@@ -213,6 +214,7 @@ public class IncidentService {
             }
             return result;
         });
+        followAlerts(dispatcher, saved);
         publish(saved);
         return saved;
     }
@@ -246,6 +248,7 @@ public class IncidentService {
             }
             return result;
         });
+        followAlerts(dispatcher, saved);
         publish(saved);
         return saved;
     }
@@ -279,9 +282,7 @@ public class IncidentService {
             auditStatus(dispatcher, AuditEntityType.INCIDENT, incidentId, before, status);
             return result;
         });
-        if (status == IncidentStatus.RESOLVED) {
-            resolveAlert(saved.getVessel(), AlertType.INCIDENT, "Incident #" + incidentId + " ");
-        }
+        followAlerts(dispatcher, saved);
         publish(saved);
         return saved;
     }
@@ -314,9 +315,7 @@ public class IncidentService {
             auditStatus(dispatcher, AuditEntityType.ASSISTANCE_REQUEST, requestId, before, status);
             return result;
         });
-        if (status == IncidentStatus.RESOLVED) {
-            resolveAlert(saved.getVessel(), AlertType.HELP_REQUEST, "Help request #" + requestId + " ");
-        }
+        followAlerts(dispatcher, saved);
         publish(saved);
         return saved;
     }
@@ -431,9 +430,47 @@ public class IncidentService {
         audit.record(user, type, id, "STATUS", before.name(), after.name());
     }
 
-    /** FR-81: the alert of a resolved record is resolved too; it is found by the record number in its message. */
-    private void resolveAlert(Vessel vessel, AlertType type, String messagePrefix) {
-        alerts.autoResolve(vessel, a -> a.getType() == type && a.getMessage().startsWith(messagePrefix));
+    /**
+     * Brings the alert of an incident in line with its status: Acknowledged or In Progress acknowledges the
+     * open alert, Resolved resolves it (FR-42, FR-81, NFR-13). Runs after the record is saved.
+     */
+    private void followAlerts(User dispatcher, Incident incident) {
+        follow(dispatcher, incident.getVessel(), incident.getStatus(),
+                a -> a.getType() == AlertType.INCIDENT && a.getMessage().startsWith(incidentPrefix(incident.getIncidentId())));
+    }
+
+    /**
+     * Brings the alert of a help request in line with its status, as for incidents. When the vessel has no
+     * other help request that is still Open, its reminder for unanswered requests (FR-82) no longer holds
+     * and is resolved too, so the "help requested" marker clears as soon as every request is resolved.
+     */
+    private void followAlerts(User dispatcher, AssistanceRequest request) {
+        Vessel vessel = request.getVessel();
+        follow(dispatcher, vessel, request.getStatus(),
+                a -> a.getType() == AlertType.HELP_REQUEST && a.getMessage().startsWith(requestPrefix(request.getRequestId())));
+        boolean anyOpen = requests.findByVessel(vessel.getVesselId()).stream()
+                .anyMatch(r -> r.getStatus() == IncidentStatus.OPEN);
+        if (!anyOpen) {
+            alerts.resolveFor(dispatcher, vessel, a -> a.getType() == AlertType.HELP_REQUEST_REMINDER);
+        }
+    }
+
+    private void follow(User dispatcher, Vessel vessel, IncidentStatus status, Predicate<Alert> belongs) {
+        switch (status) {
+            case ACKNOWLEDGED, IN_PROGRESS -> alerts.acknowledgeFor(dispatcher, vessel, belongs);
+            case RESOLVED -> alerts.resolveFor(dispatcher, vessel, belongs);
+            case OPEN -> { /* reopening leaves the alert as it is */ }
+        }
+    }
+
+    /** The start of the message of an incident's alert; the space keeps #1 apart from #12. */
+    static String incidentPrefix(int incidentId) {
+        return "Incident #" + incidentId + " ";
+    }
+
+    /** The start of the message of a help request's alert and its reminder. */
+    static String requestPrefix(int requestId) {
+        return "Help request #" + requestId + " ";
     }
 
     /** The vessel the operator's account is linked to (FR-85). */
