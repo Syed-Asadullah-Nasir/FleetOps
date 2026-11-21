@@ -20,11 +20,11 @@ import java.util.Optional;
 public final class ZoneLabelLayout {
 
     /** The smallest font size of a zone label, in points; below it the label is not drawn. */
-    public static final float MIN_FONT = 9f;
+    public static final float MIN_FONT = 8f;
     /** The largest font size of a zone label, in points, however large the area is on the screen. */
-    public static final float MAX_FONT = 15f;
+    public static final float MAX_FONT = 14f;
     /** The share of the free width inside the area that the text may take. */
-    public static final double FILL = 0.8;
+    public static final double FILL = 0.85;
     /** Steps between the font sizes tried, in points. */
     static final float FONT_STEP = 0.5f;
     /** How many horizontal lines are tried through the area. */

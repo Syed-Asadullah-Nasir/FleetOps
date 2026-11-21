@@ -48,8 +48,8 @@ class ZoneLabelLayoutTest {
 
     @Test
     void anAreaTooSmallOnTheScreenGetsNoLabel() {
-        // At the smallest font the text needs 9 * 7.5 / 0.8 = 84 px of width.
-        assertTrue(place(rectangle(100, 100, 80, 100)).isEmpty());
+        // At the smallest font the text needs 8 * 7.5 / 0.85 = 71 px of width.
+        assertTrue(place(rectangle(100, 100, 68, 100)).isEmpty());
         // Wide enough but too low for the text.
         assertTrue(place(rectangle(100, 100, 400, 8)).isEmpty());
         assertTrue(place(List.of(new double[] {0, 0}, new double[] {1, 1})).isEmpty());

@@ -216,7 +216,7 @@ final class MapPainter {
      * @return the font of the restricted-area names written inside the areas: italic, like the sea names
      */
     static Font zoneFont(float size) {
-        return SEA_FONT.deriveFont(Font.BOLD | Font.ITALIC, size);
+        return SEA_FONT.deriveFont(Font.ITALIC, size);
     }
 
     /**
