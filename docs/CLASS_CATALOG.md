@@ -1140,35 +1140,38 @@ The "No route available" box of the planner (FR-26 to FR-29, FR-68, FR-69, FR-75
 
 ## OperatorConsole
 
-`ui.operator`, row 20b. The Vessel Operator screen, laid out as the mockup: the assigned vessel (`StatusPanel`) and the map on the left (shows only the own vessel, FR-60), the progress form and the incident form on top right, "My reports" and the chat below. An account without a usable vessel sees only an explanation and no action (FR-85). It reloads on events (also those the change poller announces for other windows). The Phase 1 methods `reportIncident()`, `requestAssistance()` and `updateProgress()` are realised by `IncidentForm`, `AssistanceForm` and `ProgressPanel`, which the console contains; the console keeps the vessel as `-vessel`.
+`ui.operator`, row 20b. The Vessel Operator screen, as **two pages** (tabs, since `feature/ui-operator-tabs`): **"My vessel"** (the `StatusPanel` details card with the fuel panel on the left; the map above `MyReportsPanel` on the right; quick buttons "Report incident" and "Request assistance" that open the other page with that form) and **"Report & update"** (the `ActionsPanel` forms card, as tall as the open form, above the `OperatorChatPanel` on the left; the map for "Pick on map" on the right). Each page has two adjustable dividers (`SplitLayout`), kept while the screen is open. **One map** (`LiveMapPanel`, own vessel only, FR-60) moves into the open page through `MapHost`, so selection, zoom and the picked position never differ; leaving "Report & update" ends picking. The page titles carry badges from `UnreadTracker` ("My vessel (n)" for new Dispatcher answers or status changes, "Report & update (n)" for new Dispatcher messages), cleared when the page is opened. An account without a usable vessel sees only an explanation and no action (FR-85). It reloads on events (also those the change poller announces for other windows). The Phase 1 methods `reportIncident()`, `requestAssistance()` and `updateProgress()` are realised by `IncidentForm`, `AssistanceForm` and `ProgressPanel`, which the console contains; the console keeps the vessel as `-vessel`.
 
 - `+OperatorConsole(services: OperatorServices, user: User)`
 - `-vessel: Vessel` (was `-assignedVessel`), `-voyage: Voyage`
-- `+reload(): void` (loads the vessel and the active voyage in the background)
-- `~onSnapshot(snapshot: MapSnapshot): void`, `~onPointPicked(point: GeoPoint): void`, `~openAssistance(): void`
+- `+reload(): void` (loads the vessel, the active voyage and the fuel reserve and range in the background)
+- `~onSnapshot(snapshot: MapSnapshot): void`, `~onPointPicked(point: GeoPoint): void`, `~showActions(form: String): void`, `~showRequestTab(): void`
+- `+PAGE_VESSEL = "My vessel"`, `+PAGE_ACTIONS = "Report & update"` (package-private constants)
 
 ### Operator screen classes (row 20b, all in `ui.operator`)
 
 | Class | Purpose |
 |---|---|
-| `OperatorServices` (record) | The services the screen uses: `vessels`, `voyages`, `incidents`, `chat`, `map`, `events`. `Main.operatorServices(context)` fills it. |
+| `OperatorServices` (record) | The services the screen uses: `vessels`, `voyages`, `fuel` (since the two pages: the reserve and range of the fuel panel), `incidents`, `chat`, `map`, `events`. `Main.operatorServices(context)` fills it. |
+| `UnreadTracker` | Pure. `reportsLoaded`/`reportsSeen`/`unreadReports` (a report whose status or response changed since "My vessel" was last seen; the operator's own new reports never count) and `messagesLoaded`/`messagesSeen`/`unreadMessages` (Dispatcher messages after the last one read); `title(base, count)` gives "My vessel (2)". |
+| `FuelFacts` (record) | Pure. `reserveT` from `FuelService.minimumReserveT()` and `rangeNm` from `FuelService.rangeNm(vessel)`, worded as the Dispatcher's "Fuel range" (`reserve()`, `range()`, `belowReserve()`); "Unlimited" when no fuel is burned. |
 | `OperatorState` (record) | Pure. `of(vessel)` gives `READY`, `NOT_LINKED` or `RETIRED` with the explanation of FR-85. |
 | `OperatorStatus` (record) | Pure. `of(vessel, voyage, mark)` builds the texts of the status card with the Dispatcher's docked wording (`DispatcherText`, `MapFormat`). |
 | `OperatorText` | Pure. `reportId` (INC-n, HELP-n), `type`, `status`, `response`, `incidentChoice`, `incidentSent`, `requestSent`, `progressSent`, `submitted`. |
 | `ProgressRequest` (record) | Pure. `parse(position, speedText, fuelText, choice)` reads the progress form; nested enum `StatusChoice` = Keep as it is, In transit, Held. |
 | `ReportDrafts` | Pure. `incident(type, severity, description)` and `request(type, linkedIncident)`: the drafts `IncidentService` reads. |
 | `AssistanceFlow` | No Swing. `submit(incidents, chat, type, linked, note)`: saves the help request, then sends the note as the first chat message linked to it (the table has no description column). |
-| `StatusPanel` | The "Vessel and voyage" card: sections Vessel, Voyage (with a progress bar), Fuel and Active alerts, a marker-colour chip and the docked sentence; scrolls. |
+| `StatusPanel` | The "Vessel and voyage" card: sections Vessel, Voyage (with a progress bar), Fuel and Active alerts, a marker-colour chip and the docked sentence; scrolls. The fuel section shows on board, the reserve, the range and the fuel check (`showFuel(FuelFacts)`). |
 | `ProgressPanel` | "Update voyage progress" (FR-58): position (current or clicked on the map), speed, fuel, voyage status; asks to confirm an implausible jump (FR-80). |
 | `IncidentForm` | "Report incident" (FR-45) with the "Request assistance" button. |
 | `AssistanceForm` | "Request assistance" (FR-46): kind of help, optional unresolved incident of the vessel (`setOwnIncidents`, refreshed when its tab opens), optional note, Clear. A tab of `ActionsPanel` (the first version's `AssistanceDialog` was removed). |
-| `ActionsPanel` | The three forms as tabs (Update progress, Report incident, Request assistance in red) with mnemonics Alt+U, Alt+R, Alt+A; `showTab(title)`. |
-| `MyReportsPanel` | "My reports" (FR-51): own incidents and help requests, newest first, status and the Dispatcher's response, a summary in the heading ("3 reports · 2 not resolved · 1 waiting for an answer"), and the selected report's `ReportDetailPanel` behind a divider; `merge` is pure. |
+| `ActionsPanel` | The three forms as tabs (Update progress, Report incident, Request assistance in red) with mnemonics Alt+U, Alt+R, Alt+A; `showTab(title)`. As tall as the open form, so the chat below gets the rest. |
+| `MyReportsPanel` | "My reports" (FR-51): own incidents and help requests, newest first, status and the Dispatcher's response, a summary in the heading ("3 reports · 2 not resolved · 1 waiting for an answer"), and the selected report's `ReportDetailPanel` behind a divider; `merge` is pure. `setOnLoaded(listener)` reports each load (badges). |
 | `ReportDetailPanel` | The selected report: type, severity, status, submitted, closed, related incident, what was reported and the whole response. |
-| `OperatorChatPanel` | "Messages with the Dispatcher" (FR-48): the own vessel's chat, by selected report or as a whole; own messages on the right, the Dispatchers' on the left; a line says where the next message goes. |
+| `OperatorChatPanel` | "Messages with the Dispatcher" (FR-48): the own vessel's chat, by selected report or as a whole; own messages on the right, the Dispatchers' on the left; a line says where the next message goes. `setOnLoaded(listener)` reports each load (badges). |
 | `HintTextField` | Package-private: a text field with a muted hint while empty. |
 | `FieldRows` | Package-private: a compact form, label and field pairs side by side (`row(...)`, `wide(...)`, `atTop()`). |
-| `SplitLayout` | Package-private: `keepShare(pane, share)` and `keepPreferredFirst(pane)` keep a divider in place while the window changes size until the operator drags it or clicks its arrows. |
+| `SplitLayout` | Package-private: `keepShare(pane, share)` and `keepPreferredFirst(pane)` keep a divider in place while the window changes size until the operator drags it or clicks its arrows. `reapply(pane)` places a divider again from its rule (the forms card after a form change). |
 | `OperatorDetails` (record) | Pure. `of(vessel, voyage, mark, route)`: last report time, route, departure, distance, distance still to go and progress, fuel check, route check, active alerts (`AlertLine`). |
 | `VoyageProgress` (record) | Pure. `of(route, position)`: route length, distance still to go from the nearest point of the route, `fraction()`. |
 
@@ -1927,6 +1930,7 @@ Static helper in `strategy.route`: NM a route sails inside the active zones (ove
 - DashboardTab, VoyagePlannerPanel, VoyageListPanel, VoyageDetailPanel, NoRoutePanel, RecheckBanner -> DispatcherText «use»
 - RoleViews -> DispatcherDashboard «Main.roleViews»
 - OperatorConsole -> OperatorChatPanel «create» (replaces the Phase 1 `ChatPanel` arrow: `ChatPanel` is built for the Dispatcher's records)
+- OperatorConsole -> MapHost «one map moves between the two pages»; OperatorConsole -> UnreadTracker «badges»; StatusPanel -> FuelFacts «shows»; OperatorServices -> FuelService
 - OperatorConsole -> StatusPanel, ProgressPanel, IncidentForm, MyReportsPanel, OperatorChatPanel «create»
 - IncidentForm -> ActionsPanel «Request assistance opens its tab»; ActionsPanel -> ProgressPanel, IncidentForm, AssistanceForm «tabs»; MyReportsPanel -> ReportDetailPanel «create»; StatusPanel -> OperatorDetails «shows»; OperatorDetails -> VoyageProgress «use»
 - AssistanceForm -> AssistanceFlow «use»; AssistanceFlow -> IncidentService, ChatService
