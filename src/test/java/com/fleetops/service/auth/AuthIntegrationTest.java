@@ -17,7 +17,9 @@ import com.fleetops.repository.hibernate.HibernateUnitOfWork;
 import com.fleetops.repository.hibernate.HibernateUserRepository;
 import com.fleetops.security.PasswordHasher;
 import com.fleetops.service.admin.AuditService;
+import com.fleetops.testsupport.MutableClock;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,8 +42,11 @@ class AuthIntegrationTest {
         return new UserService(users, hasher, auth, audit, new HibernateUnitOfWork(db.sessionFactory()));
     }
 
+    /** One clock for every service in a test, so a "restart" keeps the time and no real time passes. */
+    private final MutableClock clock = new MutableClock(LocalDateTime.of(2026, 3, 2, 9, 0));
+
     private AuthService newAuthService() {
-        return new AuthService(users, hasher);
+        return new AuthService(users, hasher, clock);
     }
 
     @Test
@@ -67,7 +72,7 @@ class AuthIntegrationTest {
         for (int i = 0; i < AuthService.MAX_FAILED_ATTEMPTS; i++) {
             assertThrows(AuthenticationException.class, () -> before.login("ada", "wrong"));
         }
-        assertTrue(users.findByUsername("ada").isLocked());
+        assertTrue(users.findByUsername("ada").isLocked(clock.localNow()));
 
         AuthService afterRestart = newAuthService();
         AuthenticationException e = assertThrows(AuthenticationException.class,
@@ -141,5 +146,22 @@ class AuthIntegrationTest {
         auth.login("omar", "omar-pw");
 
         assertThrows(com.fleetops.exception.AccessDeniedException.class, service::listUsers);
+    }
+
+    @Test
+    void theStoredBlockEndsExactlyFiveMinutesLaterAlsoAfterARestart() {
+        AuthService before = newAuthService();
+        for (int i = 0; i < AuthService.MAX_FAILED_ATTEMPTS; i++) {
+            assertThrows(AuthenticationException.class, () -> before.login("ada", "wrong"));
+        }
+        assertEquals(clock.localNow().plus(AuthService.LOCK_DURATION), users.findByUsername("ada").getLockedUntil());
+
+        clock.advance(AuthService.LOCK_DURATION.minusSeconds(1));
+        assertThrows(AuthenticationException.class, () -> newAuthService().login("ada", "ada-pw"));
+        clock.advance(java.time.Duration.ofSeconds(1));
+        AuthService afterRestart = newAuthService();
+
+        assertEquals("ada", afterRestart.login("ada", "ada-pw").getUsername());
+        assertEquals(0, users.findByUsername("ada").getFailedAttempts());
     }
 }

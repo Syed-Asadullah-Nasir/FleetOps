@@ -17,6 +17,9 @@ import org.junit.jupiter.api.Test;
 
 class UserTest {
 
+    /** A fixed moment, so no test reads the real clock. */
+    private static final LocalDateTime T = LocalDateTime.of(2026, 3, 2, 9, 0);
+
     private static User user() {
         return new User("dina", "salt:hash", "Dina Dispatcher", Role.DISPATCHER);
     }
@@ -26,7 +29,7 @@ class UserTest {
         User u = user();
 
         assertTrue(u.isActive());
-        assertFalse(u.isLocked());
+        assertFalse(u.isLocked(T));
         assertEquals(0, u.getFailedAttempts());
         assertNotNull(u.getCreatedAt());
         assertEquals("dina", u.getUsername());
@@ -46,18 +49,20 @@ class UserTest {
     void isLockedWhileLockedUntilIsInTheFuture() {
         User u = user();
 
-        u.setLockedUntil(LocalDateTime.now().plusMinutes(5));
+        u.setLockedUntil(T.plusMinutes(5));
 
-        assertTrue(u.isLocked());
+        assertTrue(u.isLocked(T));
+        assertTrue(u.isLocked(T.plusMinutes(5).minusNanos(1)));
     }
 
     @Test
     void isNotLockedOnceLockedUntilHasPassed() {
         User u = user();
 
-        u.setLockedUntil(LocalDateTime.now().minusSeconds(1));
+        u.setLockedUntil(T.plusMinutes(5));
 
-        assertFalse(u.isLocked());
+        assertFalse(u.isLocked(T.plusMinutes(5)), "the block ends exactly at lockedUntil");
+        assertFalse(u.isLocked(T.plusMinutes(6)));
     }
 
     @Test
