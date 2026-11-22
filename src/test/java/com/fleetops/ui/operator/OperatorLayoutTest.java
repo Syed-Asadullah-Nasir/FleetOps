@@ -43,6 +43,7 @@ class OperatorLayoutTest {
 
     private final VesselService vessels = mock(VesselService.class);
     private final VoyageService voyages = mock(VoyageService.class);
+    private final com.fleetops.service.voyage.FuelService fuel = mock(com.fleetops.service.voyage.FuelService.class);
     private final IncidentService incidents = mock(IncidentService.class);
     private final ChatService chat = mock(ChatService.class);
     private final MapService map = mock(MapService.class);
@@ -61,7 +62,7 @@ class OperatorLayoutTest {
                 incident(4, vessel, IncidentType.OTHER, IncidentSeverity.LOW, IncidentStatus.RESOLVED, "Done")));
         when(incidents.myRequests()).thenReturn(List.of());
         when(chat.history(9)).thenReturn(List.of());
-        OperatorServices services = new OperatorServices(vessels, voyages, incidents, chat, map, new FleetEventPublisher());
+        OperatorServices services = new OperatorServices(vessels, voyages, fuel, incidents, chat, map, new FleetEventPublisher());
         OperatorConsole[] screen = new OperatorConsole[1];
         SwingUtilities.invokeAndWait(() -> {
             screen[0] = new OperatorConsole(services, OPERATOR);
