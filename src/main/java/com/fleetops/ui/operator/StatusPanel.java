@@ -56,6 +56,8 @@ public class StatusPanel extends JPanel {
     private final JProgressBar fuelBar = new JProgressBar(0, BAR_SCALE);
     private final JLabel fuelValue = new JLabel();
     private final WrappedLabel fuelCheckValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
+    private final JLabel reserveValue = new JLabel("-");
+    private final JLabel rangeValue = new JLabel("-");
     private final JPanel alertList = new JPanel();
     private final WrappedLabel dockedLabel = new WrappedLabel(" ", TEXT_WIDTH - 20);
     private final JPanel dockedBox = new JPanel(new BorderLayout());
@@ -127,6 +129,8 @@ public class StatusPanel extends JPanel {
         fuelRow.add(fuelBar, BorderLayout.CENTER);
         section("Fuel", new UiKit.Form()
                 .add("On board", fuelRow)
+                .add("Reserve", reserveValue)
+                .add("Range", rangeValue)
                 .add("Fuel check", fuelCheckValue));
 
         section("Vessel", new UiKit.Form()
@@ -256,6 +260,7 @@ public class StatusPanel extends JPanel {
         setPlain(routeValue, " ");
         setPlain(routeCheckValue, " ");
         setPlain(fuelCheckValue, " ");
+        showFuel(null);
         fuelBar.setValue(0);
         progressBar.setValue(0);
         dockedText = null;
@@ -305,6 +310,27 @@ public class StatusPanel extends JPanel {
     /** @return the route check line, for tests */
     String routeCheck() {
         return plain(routeCheckValue);
+    }
+
+    /**
+     * Shows the fuel reserve and the range of the fuel above it (FR-33, FR-34), from {@code FuelService}.
+     *
+     * @param facts the numbers, or {@code null} while they are not known
+     */
+    public void showFuel(FuelFacts facts) {
+        reserveValue.setText(facts == null ? "not available" : facts.reserve());
+        rangeValue.setText(facts == null ? "not available" : facts.range());
+        rangeValue.setForeground(facts != null && facts.belowReserve() ? Theme.ERROR : Theme.TEXT);
+    }
+
+    /** @return the reserve line, for tests */
+    String reserve() {
+        return reserveValue.getText();
+    }
+
+    /** @return the range line, for tests */
+    String range() {
+        return rangeValue.getText();
     }
 
     /** @return the fuel check line, for tests */
