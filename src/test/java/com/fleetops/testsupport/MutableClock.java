@@ -1,4 +1,4 @@
-package com.fleetops.service.voyage;
+package com.fleetops.testsupport;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -7,8 +7,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
-/** A clock that only moves when a test says so, so no real time has to pass. */
-final class MutableClock extends Clock {
+/** A clock that only moves when a test says so, so no real time has to pass. Shared by the tests of all packages. */
+public final class MutableClock extends Clock {
 
     private Instant now;
 
@@ -17,17 +17,17 @@ final class MutableClock extends Clock {
      *
      * @param start the starting time
      */
-    MutableClock(LocalDateTime start) {
+    public MutableClock(LocalDateTime start) {
         this.now = start.toInstant(ZoneOffset.UTC);
     }
 
     /** Moves the clock forward. */
-    void advance(Duration duration) {
+    public void advance(Duration duration) {
         now = now.plus(duration);
     }
 
     /** The current time as a local date-time (UTC). */
-    LocalDateTime localNow() {
+    public LocalDateTime localNow() {
         return LocalDateTime.ofInstant(now, ZoneOffset.UTC);
     }
 

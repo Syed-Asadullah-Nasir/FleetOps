@@ -23,6 +23,7 @@ import com.fleetops.exception.ConfirmationRequiredException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventType;
+import com.fleetops.testsupport.MutableClock;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

@@ -42,6 +42,7 @@ import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.FleetFile;
 import com.fleetops.service.fleet.FleetFileReader;
 import com.fleetops.service.fleet.PositionCheck;
+import com.fleetops.testsupport.MutableClock;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
