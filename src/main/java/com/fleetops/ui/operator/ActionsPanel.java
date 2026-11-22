@@ -25,7 +25,27 @@ public class ActionsPanel extends JPanel {
     static final String INCIDENT = "Report incident";
     static final String REQUEST = "Request assistance";
 
-    private final JTabbedPane tabs = new JTabbedPane();
+    /**
+     * The tabs, as tall as the open form: a plain tabbed pane is as tall as its tallest form, which left a large
+     * empty area under the short ones; this one gives the room to whatever is below the card (the chat).
+     */
+    private final JTabbedPane tabs = new JTabbedPane() {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension all = super.getPreferredSize();
+            java.awt.Component selected = getSelectedComponent();
+            if (selected == null) {
+                return all;
+            }
+            int tallest = 0;
+            for (int i = 0; i < getTabCount(); i++) {
+                tallest = Math.max(tallest, getComponentAt(i).getPreferredSize().height);
+            }
+            return new Dimension(all.width, all.height - tallest + selected.getPreferredSize().height);
+        }
+    };
 
     /**
      * Creates the card. Called on the Swing thread.
@@ -61,6 +81,7 @@ public class ActionsPanel extends JPanel {
         tabs.setToolTipTextAt(0, "Position, speed, remaining fuel and voyage status (Alt+U)");
         tabs.setToolTipTextAt(1, "Tell the Dispatchers about an incident on board (Alt+R)");
         tabs.setToolTipTextAt(2, "Ask the Dispatchers for help: towing, medical, fuel, escort (Alt+A)");
+        tabs.addChangeListener(e -> revalidate());
         tabs.addChangeListener(e -> {
             if (REQUEST.equals(selectedTitle())) {
                 onRequestShown.run();

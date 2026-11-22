@@ -188,6 +188,7 @@ class AppContextTest {
 
         assertSame(context.vessels(), services.vessels());
         assertSame(context.voyages(), services.voyages());
+        assertSame(context.fuel(), services.fuel());
         assertSame(context.incidents(), services.incidents());
         assertSame(context.chat(), services.chat());
         assertSame(context.map(), services.map());

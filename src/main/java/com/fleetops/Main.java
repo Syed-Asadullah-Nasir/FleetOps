@@ -136,7 +136,8 @@ public final class Main {
 
     /** Hands the Vessel Operator screen the services it uses. */
     static OperatorServices operatorServices(AppContext app) {
-        return new OperatorServices(app.vessels(), app.voyages(), app.incidents(), app.chat(), app.map(), app.events());
+        return new OperatorServices(app.vessels(), app.voyages(), app.fuel(), app.incidents(), app.chat(), app.map(),
+                app.events());
     }
 
     /** Hands the Administrator screen the services it uses. */

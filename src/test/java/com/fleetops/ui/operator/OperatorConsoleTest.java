@@ -50,6 +50,7 @@ class OperatorConsoleTest {
 
     private final VesselService vessels = mock(VesselService.class);
     private final VoyageService voyages = mock(VoyageService.class);
+    private final com.fleetops.service.voyage.FuelService fuel = mock(com.fleetops.service.voyage.FuelService.class);
     private final IncidentService incidents = mock(IncidentService.class);
     private final ChatService chat = mock(ChatService.class);
     private final MapService map = mock(MapService.class);
@@ -66,7 +67,7 @@ class OperatorConsoleTest {
         when(incidents.myIncidents()).thenReturn(List.of(ownIncident));
         when(incidents.myRequests()).thenReturn(List.of());
         when(chat.history(9)).thenReturn(List.of());
-        OperatorServices services = new OperatorServices(vessels, voyages, incidents, chat, map, new FleetEventPublisher());
+        OperatorServices services = new OperatorServices(vessels, voyages, fuel, incidents, chat, map, new FleetEventPublisher());
         OperatorConsole[] screen = new OperatorConsole[1];
         SwingUtilities.invokeAndWait(() -> screen[0] = new OperatorConsole(services, OPERATOR));
         return screen[0];
@@ -128,6 +129,17 @@ class OperatorConsoleTest {
 
         assertTrue(screen.status().dockedText().contains("docked at Doha"), screen.status().dockedText());
         assertEquals("At port · waiting for a route", screen.status().voyageStatus());
+    }
+
+    @Test
+    void theFuelPanelShowsTheReserveAndTheRangeTheFuelServiceWorksOut() throws Exception {
+        when(fuel.minimumReserveT()).thenReturn(500.0);
+        when(fuel.rangeNm(vessel)).thenReturn(13400.0);
+
+        OperatorConsole screen = console(vessel);
+
+        Ui.waitFor(() -> "13,400 NM".equals(screen.status().range()));
+        assertEquals("500 t", screen.status().reserve());
     }
 
     @Test

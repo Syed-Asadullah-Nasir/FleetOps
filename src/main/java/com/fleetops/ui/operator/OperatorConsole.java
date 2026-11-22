@@ -14,6 +14,7 @@ import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
 import com.fleetops.ui.dispatcher.CaseRow;
 import com.fleetops.ui.map.LiveMapPanel;
+import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.map.MapListener;
 import com.fleetops.ui.map.MapMode;
 import com.fleetops.ui.map.OverlayState;
@@ -31,6 +32,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 
 /**
  * The Vessel Operator screen (FR-02, NFR-05). Four adjustable areas, each behind a divider the operator can drag
@@ -49,6 +51,7 @@ import javax.swing.JSplitPane;
 public class OperatorConsole extends JPanel {
 
     private static final long serialVersionUID = 1L;
+    private static final java.util.logging.Logger LOGGER = java.util.logging.Logger.getLogger(OperatorConsole.class.getName());
 
     /** The three things the screen can show. */
     static final String LOADING = "loading";
@@ -57,6 +60,10 @@ public class OperatorConsole extends JPanel {
 
     private static final String MAP_TITLE = "My vessel";
     private static final String PICK_TITLE = "Click the position of your vessel";
+
+    /** The titles of the two pages, before a badge is added. */
+    static final String PAGE_VESSEL = "My vessel";
+    static final String PAGE_ACTIONS = "Report & update";
 
     private final transient OperatorServices services;
     private final transient User user;
@@ -71,6 +78,17 @@ public class OperatorConsole extends JPanel {
     private final MyReportsPanel reports;
     private final OperatorChatPanel chatPanel;
     private final JButton voyageButton = UiKit.secondary("Show my voyage");
+    private final JButton pickVoyageButton = UiKit.secondary("Show my voyage");
+    private final JButton quickIncident = UiKit.secondary("Report incident");
+    private final JButton quickRequest = UiKit.danger("Request assistance");
+    private final JTabbedPane pages = new JTabbedPane();
+    private final JPanel overviewMapSlot = new JPanel(new BorderLayout());
+    private final JPanel actionsMapSlot = new JPanel(new BorderLayout());
+    private final transient MapHost host;
+    private final transient MapListener mapListener;
+    private final transient UnreadTracker unread = new UnreadTracker();
+    private JSplitPane formsSplit;
+    private boolean actionsMapPlaced;
     private final List<JSplitPane> splits = new ArrayList<>();
     private final JPanel messageCard = UiKit.card();
     private final WrappedLabel messageText = new WrappedLabel(" ", 560);
@@ -98,7 +116,9 @@ public class OperatorConsole extends JPanel {
         map.setTitle(MAP_TITLE);
         // the details card already says everything the vessel card would, so the card starts as its small chip
         map.overlays().setOpen(OverlayState.Overlay.VESSEL_CARD, false);
-        map.addMapListener(new MapListener() {
+        // one map for both pages: it moves into the page that is open, so selection, zoom and the picked position
+        // never differ between them, and only one map loads data (MapHost, as on the other role screens)
+        mapListener = new MapListener() {
             @Override
             public void snapshotLoaded(MapSnapshot snapshot) {
                 onSnapshot(snapshot);
@@ -108,7 +128,8 @@ public class OperatorConsole extends JPanel {
             public void pointPicked(GeoPoint point) {
                 onPointPicked(point);
             }
-        });
+        };
+        host = new MapHost(map);
         progress = new ProgressPanel(services.voyages(), this::pickMode, this::afterProgress);
         incidentForm = new IncidentForm(services.incidents(), this::afterReport, this::showRequestTab);
         assistanceForm = new AssistanceForm(services.incidents(), services.chat(), List.of(), saved -> afterReport(),
@@ -116,8 +137,28 @@ public class OperatorConsole extends JPanel {
         actions = new ActionsPanel(progress, incidentForm, assistanceForm, this::loadLinkableIncidents);
         chatPanel = new OperatorChatPanel(services.chat(), services.events());
         reports = new MyReportsPanel(services.incidents(), services.events(), chatPanel::showRecord);
-        voyageButton.setToolTipText("Zoom the map to your vessel and the rest of its route");
-        voyageButton.addActionListener(e -> fitToVoyage());
+        for (JButton button : new JButton[] {voyageButton, pickVoyageButton}) {
+            button.setToolTipText("Zoom the map to your vessel and the rest of its route");
+            button.addActionListener(e -> fitToVoyage());
+        }
+        quickIncident.setToolTipText("Open Report & update with the incident form");
+        quickIncident.addActionListener(e -> showActions(ActionsPanel.INCIDENT));
+        quickRequest.setToolTipText("Open Report & update with the help request form");
+        quickRequest.addActionListener(e -> showActions(ActionsPanel.REQUEST));
+        reports.setOnLoaded(rows -> {
+            unread.reportsLoaded(rows);
+            if (onVesselPage()) {
+                unread.reportsSeen();
+            }
+            updateBadges();
+        });
+        chatPanel.setOnLoaded(history -> {
+            unread.messagesLoaded(history);
+            if (!onVesselPage()) {
+                unread.messagesSeen();
+            }
+            updateBadges();
+        });
 
         stack.setOpaque(false);
         stack.add(loadingCard(), LOADING);
@@ -154,33 +195,124 @@ public class OperatorConsole extends JPanel {
     }
 
     /**
-     * The four areas. Each divider can be dragged, and its small arrows collapse one side completely; the first
-     * layout gives the map most of the left column and the reports and the chat half of the right one each.
+     * The two pages: "My vessel" to watch, "Report &amp; update" to act. Each keeps its own dividers while the screen
+     * is open; the map moves into the page that is open.
      */
     private JComponent dashboard() {
-        JPanel mapBar = new JPanel(new BorderLayout(8, 0));
-        mapBar.setOpaque(false);
-        mapBar.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 8));
-        mapBar.add(UiKit.subheading("Map · your vessel only"), BorderLayout.WEST);
-        mapBar.add(voyageButton, BorderLayout.EAST);
-        JPanel mapColumn = new JPanel(new BorderLayout());
-        mapColumn.setBackground(Theme.SURFACE);
-        mapColumn.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        mapColumn.add(mapBar, BorderLayout.NORTH);
-        mapColumn.add(map, BorderLayout.CENTER);
-        mapColumn.setMinimumSize(new Dimension(240, 160));
         reports.setMinimumSize(new Dimension(240, 90));
         chatPanel.setMinimumSize(new Dimension(240, 110));
-
-        JSplitPane left = split(JSplitPane.VERTICAL_SPLIT, status, mapColumn, 0.3, 0.38);
-        JSplitPane lower = split(JSplitPane.VERTICAL_SPLIT, reports, chatPanel, 0.55, 0.58);
-        JSplitPane right = split(JSplitPane.VERTICAL_SPLIT, actions, lower, 0.0, -1);
-        JSplitPane main = split(JSplitPane.HORIZONTAL_SPLIT, left, right, 0.45, 0.44);
+        pages.setFont(Theme.font(java.awt.Font.BOLD, 15));
+        pages.addTab(PAGE_VESSEL, vesselPage());
+        pages.addTab(PAGE_ACTIONS, actionsPage());
+        pages.setMnemonicAt(0, java.awt.event.KeyEvent.VK_M);
+        pages.setMnemonicAt(1, java.awt.event.KeyEvent.VK_P);
+        pages.setToolTipTextAt(0, "Your vessel and voyage, the map and your reports (Alt+M)");
+        pages.setToolTipTextAt(1, "Update progress, report an incident, ask for help, chat with the Dispatcher (Alt+P)");
+        pages.addChangeListener(e -> pageShown());
+        host.showIn(overviewMapSlot, mapListener);
         JPanel holder = new JPanel(new BorderLayout());
         holder.setOpaque(false);
-        holder.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
-        holder.add(main, BorderLayout.CENTER);
+        holder.setBorder(BorderFactory.createEmptyBorder(4, 6, 6, 6));
+        holder.add(pages, BorderLayout.CENTER);
         return holder;
+    }
+
+    /**
+     * "My vessel": the vessel and voyage card on the left; the map above "My reports" on the right; two buttons that
+     * jump to the forms.
+     */
+    private JComponent vesselPage() {
+        JPanel quick = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 4));
+        quick.setOpaque(false);
+        JLabel ask = new JLabel("Something to report?");
+        ask.setForeground(Theme.TEXT_MUTED);
+        quick.add(ask);
+        quick.add(quickIncident);
+        quick.add(quickRequest);
+        JSplitPane right = split(JSplitPane.VERTICAL_SPLIT,
+                mapColumn("Map · your vessel only", voyageButton, overviewMapSlot), reports, 0.55, 0.56);
+        JSplitPane main = split(JSplitPane.HORIZONTAL_SPLIT, status, right, 0.35, 0.36);
+        JPanel page = new JPanel(new BorderLayout(0, 2));
+        page.setOpaque(false);
+        page.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        page.add(quick, BorderLayout.NORTH);
+        page.add(main, BorderLayout.CENTER);
+        return page;
+    }
+
+    /**
+     * "Report &amp; update": the forms card, as tall as the open form, above the chat on the left; the map for "Pick
+     * on map" on the right.
+     */
+    private JComponent actionsPage() {
+        formsSplit = split(JSplitPane.VERTICAL_SPLIT, actions, chatPanel, 0.0, -1);
+        actions.tabs().addChangeListener(e -> javax.swing.SwingUtilities.invokeLater(() -> SplitLayout.reapply(formsSplit)));
+        JSplitPane main = split(JSplitPane.HORIZONTAL_SPLIT, formsSplit,
+                mapColumn("Map · Pick on map sets the position", pickVoyageButton, actionsMapSlot), 0.55, 0.56);
+        JPanel page = new JPanel(new BorderLayout());
+        page.setOpaque(false);
+        page.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        page.add(main, BorderLayout.CENTER);
+        return page;
+    }
+
+    /** A map area with its title bar and "Show my voyage"; the shared map is put into {@code slot} when shown. */
+    private static JPanel mapColumn(String title, JButton voyage, JPanel slot) {
+        JPanel bar = new JPanel(new BorderLayout(8, 0));
+        bar.setOpaque(false);
+        bar.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 8));
+        bar.add(UiKit.subheading(title), BorderLayout.WEST);
+        bar.add(voyage, BorderLayout.EAST);
+        slot.setOpaque(false);
+        JPanel column = new JPanel(new BorderLayout());
+        column.setBackground(Theme.SURFACE);
+        column.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        column.add(bar, BorderLayout.NORTH);
+        column.add(slot, BorderLayout.CENTER);
+        column.setMinimumSize(new Dimension(240, 160));
+        return column;
+    }
+
+    /** A page was opened: the map moves there, picking ends, and what is on that page counts as seen. */
+    private void pageShown() {
+        boolean vesselPage = onVesselPage();
+        progress.cancelPicking();
+        host.showIn(vesselPage ? overviewMapSlot : actionsMapSlot, mapListener);
+        map.setTitle(MAP_TITLE);
+        if (vesselPage) {
+            unread.reportsSeen();
+        } else {
+            unread.messagesSeen();
+            if (!actionsMapPlaced) {
+                // the first time, once the map has its size on this page, zoom to the voyage as on "My vessel"
+                actionsMapPlaced = true;
+                javax.swing.SwingUtilities.invokeLater(this::fitToVoyage);
+            }
+        }
+        updateBadges();
+    }
+
+    private boolean onVesselPage() {
+        return pages.getSelectedIndex() <= 0;
+    }
+
+    /** Puts the counts of what is new into the page titles: answers on "My vessel", messages on the other. */
+    private void updateBadges() {
+        if (pages.getTabCount() < 2) {
+            return;
+        }
+        pages.setTitleAt(0, UnreadTracker.title(PAGE_VESSEL, unread.unreadReports()));
+        pages.setTitleAt(1, UnreadTracker.title(PAGE_ACTIONS, unread.unreadMessages()));
+    }
+
+    /**
+     * Opens "Report &amp; update" with one form selected, for the quick buttons of "My vessel".
+     *
+     * @param form the form's tab title, for example {@link ActionsPanel#INCIDENT}
+     */
+    void showActions(String form) {
+        pages.setSelectedIndex(1);
+        actions.showTab(form);
     }
 
     /**
@@ -212,17 +344,30 @@ public class OperatorConsole extends JPanel {
 
     // --- loading and showing ------------------------------------------------------------------------
 
-    /** What one load found: the state of the account and the active voyage. */
-    private record Loaded(OperatorState state, Voyage voyage) {
+    /** What one load found: the state of the account, the active voyage and the fuel numbers. */
+    private record Loaded(OperatorState state, Voyage voyage, FuelFacts fuel) {
     }
 
-    /** Loads the operator's vessel and active voyage in the background (FR-51, FR-85). */
+    /** Loads the operator's vessel, active voyage and fuel numbers in the background (FR-33, FR-51, FR-85). */
     public void reload() {
         Background.run(() -> {
             OperatorState state = OperatorState.of(services.vessels().vesselOfOperator(user.getUserId()));
             Voyage active = state.isReady() ? services.voyages().myActiveVoyage().orElse(null) : null;
-            return new Loaded(state, active);
+            return new Loaded(state, active, state.isReady() ? fuelFacts(state.vessel()) : null);
         }, this::apply, error -> ErrorDialogs.show(this, error));
+    }
+
+    /**
+     * The reserve and the range from {@code FuelService}, the Dispatcher's numbers. A setting that cannot be read
+     * leaves the two lines "not available" instead of blocking the whole screen; the problem is logged.
+     */
+    private FuelFacts fuelFacts(Vessel of) {
+        try {
+            return new FuelFacts(services.fuel().minimumReserveT(), services.fuel().rangeNm(of));
+        } catch (RuntimeException e) {
+            LOGGER.log(java.util.logging.Level.WARNING, "The fuel reserve or range could not be worked out", e);
+            return null;
+        }
     }
 
     private void apply(Loaded loaded) {
@@ -248,6 +393,7 @@ public class OperatorConsole extends JPanel {
             chatPanel.showVessel(id);
         }
         renderStatus(map.getSnapshot());
+        status.showFuel(loaded.fuel());
     }
 
     private void showMessage(OperatorState state) {
@@ -411,6 +557,36 @@ public class OperatorConsole extends JPanel {
     /** @return the map */
     LiveMapPanel map() {
         return map;
+    }
+
+    /** @return the two pages */
+    JTabbedPane pages() {
+        return pages;
+    }
+
+    /** @return where the map sits on "My vessel" */
+    JPanel overviewMapSlot() {
+        return overviewMapSlot;
+    }
+
+    /** @return where the map sits on "Report &amp; update" */
+    JPanel actionsMapSlot() {
+        return actionsMapSlot;
+    }
+
+    /** @return the quick button "Report incident" of "My vessel" */
+    JButton quickIncident() {
+        return quickIncident;
+    }
+
+    /** @return the quick button "Request assistance" of "My vessel" */
+    JButton quickRequest() {
+        return quickRequest;
+    }
+
+    /** @return the divider between the forms card and the chat */
+    JSplitPane formsSplit() {
+        return formsSplit;
     }
 
     /** @return the "Show my voyage" button */

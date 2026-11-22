@@ -177,6 +177,14 @@ public class ProgressPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
     }
 
+    /**
+     * Ends picking on the map without choosing a position, for example when the operator leaves the page with the
+     * map; the position chosen before stays.
+     */
+    public void cancelPicking() {
+        pickButton.setSelected(false);
+    }
+
     /** Reads the form and sends the update (FR-58). */
     public void submit() {
         ProgressRequest request;

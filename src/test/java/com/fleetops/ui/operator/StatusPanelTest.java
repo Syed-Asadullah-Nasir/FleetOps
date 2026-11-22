@@ -68,6 +68,21 @@ class StatusPanelTest {
     }
 
     @Test
+    void theFuelPanelShowsTheReserveAndTheRangeAndWarnsWithoutFuelAboveTheReserve() throws Exception {
+        StatusPanel panel = panelShowing(OperatorStatus.of(vessel, null, null));
+
+        SwingUtilities.invokeAndWait(() -> panel.showFuel(new FuelFacts(500, 13400)));
+        assertEquals("500 t", panel.reserve());
+        assertEquals("13,400 NM", panel.range());
+
+        SwingUtilities.invokeAndWait(() -> panel.showFuel(new FuelFacts(500, 0)));
+        assertEquals("0 NM (no fuel above the reserve)", panel.range());
+
+        SwingUtilities.invokeAndWait(() -> panel.showFuel(null));
+        assertEquals("not available", panel.reserve());
+    }
+
+    @Test
     void aVesselUnderWayShowsItsTextsAndNoDockedBox() throws Exception {
         StatusPanel panel = panelShowing(OperatorStatus.of(vessel,
                 voyage(vessel, VoyageStatus.IN_TRANSIT, RouteStatus.ROUTED),

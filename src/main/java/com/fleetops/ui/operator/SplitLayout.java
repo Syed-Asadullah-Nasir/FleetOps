@@ -63,13 +63,31 @@ final class SplitLayout {
                 }
             }
         }
+        Runnable place = () -> {
+            if (!movedByUser[0] && length(pane) > 0) {
+                pane.setDividerLocation(Math.min(location.getAsInt(), length(pane)));
+            }
+        };
+        pane.putClientProperty(REAPPLY, place);
         pane.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
-                if (!movedByUser[0] && length(pane) > 0) {
-                    pane.setDividerLocation(Math.min(location.getAsInt(), length(pane)));
-                }
+                place.run();
             }
         });
+    }
+
+    private static final String REAPPLY = "fleetops.splitLayout.reapply";
+
+    /**
+     * Places a divider again from its rule, for example after the open form of the actions card changed its height.
+     * A divider the operator moved stays where it is.
+     *
+     * @param pane a pane set up by {@link #keepShare} or {@link #keepPreferredFirst}; others are left alone
+     */
+    static void reapply(JSplitPane pane) {
+        if (pane.getClientProperty(REAPPLY) instanceof Runnable place) {
+            place.run();
+        }
     }
 }

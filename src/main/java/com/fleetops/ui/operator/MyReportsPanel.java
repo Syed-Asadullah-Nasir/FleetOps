@@ -54,6 +54,7 @@ public class MyReportsPanel extends JPanel {
     private final JLabel empty = new JLabel("You have not reported anything yet.");
     private final JLabel summary = new JLabel(" ");
     private final ReportDetailPanel detail = new ReportDetailPanel();
+    private transient Consumer<List<CaseRow>> onLoaded = rows -> { };
 
     /**
      * Creates the panel; it loads nothing until {@link #reload()} is called, which the screen does once the
@@ -106,6 +107,15 @@ public class MyReportsPanel extends JPanel {
         EventReload.attach(this, events, this::reload, FleetEventType.INCIDENT_REPORTED);
     }
 
+    /**
+     * Tells someone the reports after each load, for example the tab badge that counts new answers.
+     *
+     * @param listener called on the Swing thread with the loaded reports
+     */
+    public void setOnLoaded(Consumer<List<CaseRow>> listener) {
+        onLoaded = Objects.requireNonNull(listener, "listener");
+    }
+
     /** Loads the operator's incidents and help requests in the background (FR-51). */
     public void reload() {
         UiKit.run(this, () -> merge(incidents.myIncidents(), incidents.myRequests()), rows -> {
@@ -113,6 +123,7 @@ public class MyReportsPanel extends JPanel {
             model.setRows(rows);
             empty.setVisible(rows.isEmpty());
             summary.setText(OperatorText.reportsSummary(rows));
+            onLoaded.accept(rows);
             if (keep != null) {
                 select(keep);
             }

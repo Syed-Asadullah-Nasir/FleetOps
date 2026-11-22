@@ -58,6 +58,7 @@ public class OperatorChatPanel extends JPanel {
     private transient volatile Integer vesselId;
     private transient volatile CaseRow row;
     private transient List<ChatMessage> history = List.of();
+    private transient java.util.function.Consumer<List<ChatMessage>> onLoaded = list -> { };
 
     /**
      * Creates the panel. Called on the Swing thread.
@@ -144,6 +145,15 @@ public class OperatorChatPanel extends JPanel {
         showMessages();
     }
 
+    /**
+     * Tells someone the chat history after each load, for example the tab badge that counts new Dispatcher messages.
+     *
+     * @param listener called on the Swing thread with every message of the vessel, oldest first
+     */
+    public void setOnLoaded(java.util.function.Consumer<List<ChatMessage>> listener) {
+        onLoaded = Objects.requireNonNull(listener, "listener");
+    }
+
     /** Loads the messages of the vessel in the background (FR-48). */
     public void reload() {
         Integer id = vesselId;
@@ -153,6 +163,7 @@ public class OperatorChatPanel extends JPanel {
         UiKit.run(this, () -> chat.history(id), list -> {
             if (id.equals(vesselId)) {
                 history = list;
+                onLoaded.accept(list);
                 showMessages();
             }
         });
