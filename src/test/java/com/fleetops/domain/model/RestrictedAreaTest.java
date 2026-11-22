@@ -67,20 +67,22 @@ class RestrictedAreaTest {
     }
 
     @Test
-    void deactivateAndActivateSwitchTheFlagAndTouchUpdatedAt() throws InterruptedException {
+    void deactivateAndActivateSwitchTheFlagAndTouchUpdatedAt() {
         RestrictedArea a = zone();
-        LocalDateTime created = a.getUpdatedAt();
-        Thread.sleep(5);
+        // a fixed earlier time instead of waiting for the real clock to tick, so the test cannot depend on its speed
+        LocalDateTime created = LocalDateTime.of(2026, 1, 1, 0, 0);
+        a.setUpdatedAt(created);
 
         a.deactivate();
         assertFalse(a.isActive());
         LocalDateTime afterDeactivate = a.getUpdatedAt();
         assertTrue(afterDeactivate.isAfter(created));
 
-        Thread.sleep(5);
+        a.setUpdatedAt(created);
         a.activate();
         assertTrue(a.isActive());
-        assertTrue(a.getUpdatedAt().isAfter(afterDeactivate));
+        assertTrue(a.getUpdatedAt().isAfter(created));
+        assertTrue(!a.getUpdatedAt().isBefore(afterDeactivate));
     }
 
     @Test
