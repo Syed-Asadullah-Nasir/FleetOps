@@ -13,6 +13,7 @@ import com.fleetops.domain.model.User;
 import com.fleetops.repository.UserRepository;
 import com.fleetops.security.PasswordHasher;
 import com.fleetops.service.auth.AuthService;
+import com.fleetops.testsupport.MutableClock;
 import java.awt.GraphicsEnvironment;
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicReference;
@@ -29,6 +30,8 @@ class LoginFrameTest {
     private UserRepository users;
     private AtomicReference<User> loggedIn;
     private LoginFrame frame;
+    /** The service's clock, so the lockout texts do not depend on how fast the test runs (NFR-27). */
+    private final MutableClock clock = new MutableClock(LocalDateTime.of(2026, 3, 2, 9, 0));
 
     @BeforeEach
     void setUp() throws Exception {
@@ -36,7 +39,7 @@ class LoginFrameTest {
         users = mock(UserRepository.class);
         loggedIn = new AtomicReference<>();
         SwingUtilities.invokeAndWait(
-                () -> frame = new LoginFrame(new AuthService(users, hasher), loggedIn::set));
+                () -> frame = new LoginFrame(new AuthService(users, hasher, clock), loggedIn::set));
     }
 
     @AfterEach
@@ -100,7 +103,7 @@ class LoginFrameTest {
     @Test
     void lockedAccountShowsHowManyMinutesToWait() throws Exception {
         User ada = new User("ada", hasher.hash("ada-pw"), "Ada Admin", Role.ADMINISTRATOR);
-        ada.setLockedUntil(LocalDateTime.now().plusMinutes(5));
+        ada.setLockedUntil(clock.localNow().plusMinutes(5));
         when(users.findByUsername("ada")).thenReturn(ada);
 
         signIn("ada", "ada-pw");
@@ -113,7 +116,7 @@ class LoginFrameTest {
     @Test
     void lockedAccountWithLessThanAMinuteLeftSaysOneMinute() throws Exception {
         User ada = new User("ada", hasher.hash("ada-pw"), "Ada Admin", Role.ADMINISTRATOR);
-        ada.setLockedUntil(LocalDateTime.now().plusSeconds(20));
+        ada.setLockedUntil(clock.localNow().plusSeconds(20));
         when(users.findByUsername("ada")).thenReturn(ada);
 
         signIn("ada", "ada-pw");

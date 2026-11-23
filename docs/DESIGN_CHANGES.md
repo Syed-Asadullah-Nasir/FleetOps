@@ -1553,3 +1553,104 @@ UI only: no service, rule or table change. The screen was too full for one page,
 ### Not in this row
 - Reminders and escalation, the clock and simulation controls stay with the Dispatcher; the operator has none of them.
 - Test coverage gaps and the edge-case suite are row 21.
+
+## Row 21: edge-case tests and coverage (`test/edge-cases-coverage`)
+
+Tests, coverage and the test documents. The plan's branch cell said `test/edge-cases`; the branch is
+`test/edge-cases-coverage` (user's choice). Row 21 is ticked with this branch.
+
+### SRS check (before building)
+- **NFR-29:** every behaviour of SRS 2.11-2.13 (FR-66..FR-89) that involves business logic needs a JUnit test. The
+  mapping in `docs/TEST_TRACEABILITY.md` found at least one automated test for each; missing were real two-user
+  tests of FR-83 for voyages and help requests, the FR-73 path "zone deleted while a voyage is Held", and the exact
+  5-minute boundary of NFR-27. All are added.
+- **NFR-19, NFR-20:** core logic covered, JaCoCo report with at least 70 percent lines of `service` and `domain`.
+- **NFR-11:** "enforced in the service layer": now checked for every role-limited service method and every role.
+
+### Tables and columns
+None. **No `ALTER TABLE` is needed**; `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged.
+
+### Changed signatures (catalog updated in this row; decision A of the user)
+| Class | Before | Now |
+|---|---|---|
+| `AuthService` | `AuthService(users, hasher)`; the block of NFR-27 read `LocalDateTime.now()` | adds `AuthService(users, hasher, clock: Clock)`; the two-argument constructor keeps the system clock. `AppContext` passes its clock |
+| `User` | `+isLocked(): boolean` (read the wall clock) | `+isLocked(now: LocalDateTime): boolean`; the block ends exactly at `lockedUntil` |
+
+Behaviour is unchanged; the tests now check one nanosecond before and exactly at 5 minutes, also after a restart.
+
+### Build (decision B of the user)
+`pom.xml` gets a second JaCoCo `check` execution, `check-whole-project`: at least 70 percent lines of the whole
+project (`coverage.project.minimum`), next to the existing service + domain rule. Both pass with a display and with
+`-Djava.awt.headless=true` (numbers below).
+
+### New tests
+- `integration.FleetWorld` (test fixture): the whole application on H2 with the TA's adjusted fleet imported through
+  `ImportService`; accounts for every role; every window a real `AppContext` with its own publisher on one shared
+  `MutableClock` (moved to `testsupport` so all packages can use it).
+- `ConcurrentUpdateIntegrationTest` (FR-83): alert, incident, help request, restricted area and voyage changed by two
+  users at once; the second save is rejected, the first stands, a reload lets the second user act. For voyages the
+  second user's change is committed between the first user's read and write (another thread, another connection).
+- `PermissionMatrixIntegrationTest` (NFR-11): all 88 role-limited public service methods, each called by every role
+  that must not use it: `AccessDeniedException` and every table unchanged (row counts and versions); nobody logged
+  in is asked to log in for those and for the login-only methods. 264 generated tests.
+- `FlowIntegrationTest`: a routed voyage sailed by the clock to completion (FR-23..25, FR-57, FR-59); the blocked
+  strait with its critical alert, diversion options that avoid the zone (FR-90) and a diversion that auto-resolves
+  the alert (FR-26..28, FR-75, FR-81); a zone deleted while a voyage is Held (FR-73, FR-20, FR-30); a help request
+  alerted, reminded after 15 minutes (not at 15), answered and resolved with its alerts and audit history following
+  (FR-46..52, FR-54, FR-82).
+- `TimingIntegrationTest`: NFR-01 through `planVoyage` for every vessel with the strait blocked (limit 3 s); NFR-02
+  through the change poller between two windows (limit one 1000 ms poll + 500 ms). The only integration tests that
+  need real time; every wait is bounded.
+- `SimulationIntegrationTest#aConflictInTheBeatWhereAVesselRunsOutOfFuelRollsBackAllOfThatVesselsChangesButNotTheOthers`:
+  one transaction per vessel per beat, including the voyage hold, history entry and alert (FR-78, FR-83, NFR-07).
+- `LayeringTest` (NFR-14): the imports of every main source file follow ui -> service -> repository -> domain.
+  `ui.common.ErrorMessages` may import `java.sql.SQLException` only to recognise a lost connection (NFR-08).
+- Reliability: `RestrictedAreaTest`, `VoyageListPanelTest#anEmptyListSaysSo` and `LoginFrameTest` no longer wait a
+  fixed time or read the wall clock.
+
+### Coverage (JaCoCo, `mvn clean verify`, 2026-11-22)
+| Package | Lines (display) | Branches (display) | Lines (headless) | Below 70 %? |
+|---|---|---|---|---|
+| `domain` | 99.8 % (1052/1054) | 98.7 % | 99.8 % | no |
+| `service` | 98.1 % (3406/3472) | 91.4 % | 98.1 % | no |
+| `strategy` | 98.6 % (427/433) | 87.6 % | 98.6 % | no |
+| `repository` | 94.3 % (597/633) | 87.7 % | 94.3 % | no |
+| `security` | 96.1 % (49/51) | 96.8 % | 96.1 % | no |
+| `observer` | 100 % (43/43) | 100 % | 100 % | no |
+| `exception` | 96.8 % (61/63) | 65.0 % | 96.8 % | no |
+| `ui` | 88.5 % (8038/9080) | 76.8 % | 84.9 % | no |
+| root `com.fleetops` (`Main`, `AppContext`, `AppLogging`) | 60.6 % (151/249) | 46.2 % | 60.6 % | **yes** |
+| **Whole project** | **91.7 % (13824/15078)** | **82.7 %** | **89.5 %** | no |
+| `service` + `domain` (NFR-20) | 98.5 % | | 98.5 % | no |
+
+The root package is below 70 % because of `Main` (81 of its 98 missed lines): `main`, `start`, `showLogin`,
+`showMain`, `logout` and `exit` open the real Swing windows and connect to MySQL through `config.properties`, so a
+test needs a display, a database and a way to stop `System.exit`. `AppContext`'s missed lines are mostly `fromConfig()`
+(MySQL). The parts of `Main` that can run without a window (`roleViews`, `adminServices`, `dispatcherServices`,
+`operatorServices`) are covered through `AppContextTest`. `repository` was 95.3 % on `main` only because that checkout
+has `config.properties`, so `MySqlConnectionTest` also covered `DatabaseManager.fromConfig`. The largest uncovered UI
+code is painting detail in `MapPainter` and `LiveMapPanel` and dialog branches of the Administrator tabs (checked by
+`docs/TEST_PLAN.md`). Before row 21: 1950 tests, 91.7 % lines; after: 2236 tests, 91.7 % lines (the new tests mostly
+check behaviour the unit tests already ran, end to end).
+
+### Findings (reported to the user; production code not changed in this row)
+1. **FR-83, voyages edited from a stale screen.** `VoyageService` actions take only the voyage id and read the voyage
+   again in their own transaction, so two overlapping saves are rejected, but a Dispatcher acting on a screen copy
+   older than another Dispatcher's change overwrites it without "please reload" (shown with a throwaway test: Dina's
+   edit from version 0 replaced Dave's new destination). Status changes stay guarded by their rules. Proposed fix: an
+   `expectedVersion` parameter on the Dispatcher's voyage actions (as `AlertService` and `IncidentService` have), the
+   planner sending the version it shows and answering "This voyage was changed by someone else. Please reload."
+2. **NFR-11, clock actions.** `VoyageService.completeArrival`, `holdOutOfFuel`, `holdAtSafePoint`,
+   `arriveIfAtDestination` and `SimulationService.tick` need only a login (row 13: "the clock acts as the system").
+   Only the clock calls them and only a Dispatcher can start it, but an Operator or Administrator calling them could
+   complete or hold another vessel's voyage or move the fleet. Proposed fix: the four methods require the Dispatcher
+   role and `tick()` does nothing for other roles, like `checkReminders`.
+
+### Known limits of the tests
+- Domain timestamps (`createdAt`, `reportedAt`, `updatedAt`, ...) use the system clock; tests compare them only with
+  before/after brackets or relative offsets of at least 20 seconds, never with exact times.
+- `TwoWindowsTest`, `OperatorFlowIntegrationTest` and `TimingIntegrationTest` run the real 1-second poller and wait a
+  whole cycle for its baseline; their waits are bounded (at most 5 s).
+- Skipped without a display (`GraphicsEnvironment.isHeadless()`): `LoginFrameTest` (9), `FirstAdministratorDialogTest`
+  (7), `MainFrameTest` (7), `WrappedLabelTest` (2), `EventReloadTest` (1: `itListensOnlyWhileTheComponentIsShown`).
+  Skipped without `src/main/resources/config.properties`: `MySqlConnectionTest` (2).

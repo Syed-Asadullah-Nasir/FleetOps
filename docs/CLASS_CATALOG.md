@@ -243,6 +243,12 @@ Writes the audit entries of NFR-13. The other services call `record` inside thei
 
 ## AuthService
 
+The 5-minute block of NFR-27 takes its time from an injected `java.time.Clock` (row 21), so the exact boundary can be
+tested without waiting; the two-argument constructor keeps the system clock.
+
+- `-clock: Clock`
+- `+AuthService(users: UserRepository, hasher: PasswordHasher)`
+- `+AuthService(users: UserRepository, hasher: PasswordHasher, clock: Clock)`
 - `+login(username: String, password: String): User`
 - `+logout(): void`
 - `+currentUser(): User`
@@ -1621,7 +1627,7 @@ Package-private panel of `SettingsTab`: default burn rate and minimum reserve (F
 - `-failedAttempts: int`
 - `-lockedUntil: LocalDateTime`
 - `+hasRole(role: Role): boolean`
-- `+isLocked(): boolean`
+- `+isLocked(now: LocalDateTime): boolean` (true while `now` is before `lockedUntil`; the caller gives the time, row 21)
 
 ## «interface» UnitOfWork
 

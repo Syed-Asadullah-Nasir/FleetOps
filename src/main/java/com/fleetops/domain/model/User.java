@@ -300,12 +300,14 @@ public class User implements Serializable {
     }
 
     /**
-     * Tells whether the account is blocked after too many failed logins (NFR-27).
+     * Tells whether the account is blocked after too many failed logins (NFR-27). The block ends exactly at
+     * {@code lockedUntil}: at that moment the account may log in again.
      *
-     * @return {@code true} while {@code lockedUntil} is in the future
+     * @param now the current time, taken from the caller's clock
+     * @return {@code true} while {@code now} is before {@code lockedUntil}
      */
-    public boolean isLocked() {
-        return lockedUntil != null && LocalDateTime.now().isBefore(lockedUntil);
+    public boolean isLocked(LocalDateTime now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
     }
 
     /**

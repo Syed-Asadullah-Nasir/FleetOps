@@ -6,6 +6,7 @@ import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.repository.UserRepository;
 import com.fleetops.security.PasswordHasher;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -31,19 +32,33 @@ public class AuthService {
 
     private final UserRepository users;
     private final PasswordHasher hasher;
+    /** Where the time of a block comes from (NFR-27); the system clock unless a test gives another. */
+    private final Clock clock;
     /** A hash that is checked when the user name is unknown, so unknown users cost the same time. */
     private final String timingHash;
     private volatile User current;
 
     /**
-     * Creates the service.
+     * Creates the service with the system clock.
      *
      * @param users where accounts are stored
      * @param hasher checks passwords against their stored hashes
      */
     public AuthService(UserRepository users, PasswordHasher hasher) {
+        this(users, hasher, Clock.systemDefaultZone());
+    }
+
+    /**
+     * Creates the service with a given clock, so the 5-minute block of NFR-27 can be checked without waiting.
+     *
+     * @param users where accounts are stored
+     * @param hasher checks passwords against their stored hashes
+     * @param clock the clock that decides when a block starts and ends
+     */
+    public AuthService(UserRepository users, PasswordHasher hasher, Clock clock) {
         this.users = Objects.requireNonNull(users, "users");
         this.hasher = Objects.requireNonNull(hasher, "hasher");
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.timingHash = hasher.hash("password that no account has");
     }
 
@@ -70,12 +85,12 @@ public class AuthService {
             hasher.verify(password, timingHash);
             throw new AuthenticationException(INVALID_CREDENTIALS);
         }
-        if (user.isLocked()) {
+        if (user.isLocked(now())) {
             throw new AuthenticationException(blockedMessage(user));
         }
         if (!hasher.verify(password, user.getPasswordHash())) {
             registerFailure(user);
-            throw new AuthenticationException(user.isLocked() ? blockedMessage(user) : INVALID_CREDENTIALS);
+            throw new AuthenticationException(user.isLocked(now()) ? blockedMessage(user) : INVALID_CREDENTIALS);
         }
         if (!user.isActive()) {
             throw new AuthenticationException("This account is deactivated. Please contact an Administrator.");
@@ -108,7 +123,7 @@ public class AuthService {
     private void registerFailure(User user) {
         int attempts = user.getFailedAttempts() + 1;
         if (attempts >= MAX_FAILED_ATTEMPTS) {
-            user.setLockedUntil(LocalDateTime.now().plus(LOCK_DURATION));
+            user.setLockedUntil(now().plus(LOCK_DURATION));
             user.setFailedAttempts(0);
         } else {
             user.setLockedUntil(null);
@@ -137,8 +152,12 @@ public class AuthService {
         }
     }
 
-    private static String blockedMessage(User user) {
-        long seconds = Math.max(1, Duration.between(LocalDateTime.now(), user.getLockedUntil()).toSeconds());
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
+    private String blockedMessage(User user) {
+        long seconds = Math.max(1, Duration.between(now(), user.getLockedUntil()).toSeconds());
         long minutes = (seconds + 59) / 60;
         return "This account is blocked after too many failed logins. Please try again in " + minutes
                 + (minutes == 1 ? " minute." : " minutes.");

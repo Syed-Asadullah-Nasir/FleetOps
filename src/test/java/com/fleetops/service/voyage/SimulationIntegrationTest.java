@@ -42,6 +42,7 @@ import com.fleetops.service.auth.AuthService;
 import com.fleetops.service.fleet.FleetFile;
 import com.fleetops.service.fleet.FleetFileReader;
 import com.fleetops.service.fleet.PositionCheck;
+import com.fleetops.testsupport.MutableClock;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -277,6 +278,40 @@ class SimulationIntegrationTest {
         simulation.tick();
 
         assertNotEquals(secondBefore, stored(second).getPosition(), "the next beat moves it");
+    }
+
+    @Test
+    void aConflictInTheBeatWhereAVesselRunsOutOfFuelRollsBackAllOfThatVesselsChangesButNotTheOthers() {
+        Vessel empty = vessel(0);
+        empty.setFuelCurrentT(0.5);
+        empty = vesselRepository.save(empty);
+        fleet.set(0, empty);
+        Vessel other = vessel(1);
+        Voyage runsOut = sail(empty, "MCT-1");
+        sail(other, "DOH-1");
+        simulation.setSpeed(SimulationService.MAX_SPEED);
+        GeoPoint otherBefore = stored(other).getPosition();
+        int eventsBefore = stored(runsOut).getHistory().size();
+        long criticalBefore = alertRepository.findByVessel(empty.getVesselId()).stream()
+                .filter(a -> a.getSeverity() == AlertSeverity.CRITICAL).count();
+        interfereWith.set(empty.getVesselId());
+
+        simulation.tick();
+
+        Voyage untouched = stored(runsOut);
+        assertEquals(VoyageStatus.IN_TRANSIT, untouched.getStatus(), "the hold was rolled back with the move");
+        assertEquals(eventsBefore, untouched.getHistory().size(), "no history entry of the rolled-back step");
+        assertEquals(0.5, stored(empty).getFuelCurrentT(), "no fuel was burned in the rolled-back step");
+        assertEquals(criticalBefore, alertRepository.findByVessel(empty.getVesselId()).stream()
+                .filter(a -> a.getSeverity() == AlertSeverity.CRITICAL).count(), "no out-of-fuel alert was stored");
+        assertNotEquals(otherBefore, stored(other).getPosition(), "the other vessel's own transaction committed");
+
+        interfereWith.set(0);
+        simulation.tick();
+
+        assertEquals(VoyageStatus.HELD, stored(runsOut).getStatus(), "the next beat does the whole step (FR-78)");
+        assertEquals(criticalBefore + 1, alertRepository.findByVessel(empty.getVesselId()).stream()
+                .filter(a -> a.getSeverity() == AlertSeverity.CRITICAL).count());
     }
 
     // --- FR-87 ---------------------------------------------------------------------------------------

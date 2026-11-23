@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fleetops.domain.enums.RouteStatus;
@@ -186,9 +188,9 @@ class VoyageListPanelTest {
     void anEmptyListSaysSo() throws Exception {
         when(voyages.listVoyages()).thenReturn(List.of());
         SwingUtilities.invokeAndWait(panel::reload);
-        Thread.sleep(300);
 
-        SwingUtilities.invokeAndWait(() -> assertEquals(VoyageListPanel.NO_VOYAGES, panel.emptyMessage()));
+        verify(voyages, timeout(2000)).listVoyages();
+        Ui.waitFor(() -> VoyageListPanel.NO_VOYAGES.equals(panel.emptyMessage()));
     }
 
     @Test

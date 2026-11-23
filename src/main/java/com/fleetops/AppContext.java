@@ -174,7 +174,7 @@ public final class AppContext implements AutoCloseable {
         UnitOfWork hibernateWork = new HibernateUnitOfWork(sessionFactory);
         UnitOfWork jdbcWork = new JdbcUnitOfWork(db);
 
-        this.auth = new AuthService(userRepository, hasher);
+        this.auth = new AuthService(userRepository, hasher, clock);
         this.audit = new AuditService(new HibernateAuditLogRepository(sessionFactory), auth);
         AuditService jdbcAudit = new AuditService(new JdbcAuditLogRepository(db), auth);
 

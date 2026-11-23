@@ -36,6 +36,8 @@
 
         <!-- NFR-20: minimum line coverage of the service and domain layers. -->
         <coverage.minimum>0.70</coverage.minimum>
+        <!-- Row 21: minimum line coverage of the whole project, checked with and without a display. -->
+        <coverage.project.minimum>0.70</coverage.project.minimum>
         <!-- Filled in by the JaCoCo agent; must exist so surefire can append to it. -->
         <argLine/>
     </properties>
@@ -174,6 +176,27 @@
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
                                             <minimum>${coverage.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check-whole-project</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.project.minimum}</minimum>
                                         </limit>
                                     </limits>
                                 </rule>

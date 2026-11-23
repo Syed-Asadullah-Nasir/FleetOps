@@ -20,6 +20,7 @@ import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.service.alert.AlertService;
+import com.fleetops.testsupport.MutableClock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
