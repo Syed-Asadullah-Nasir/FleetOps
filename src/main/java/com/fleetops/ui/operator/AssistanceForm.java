@@ -150,8 +150,8 @@ public class AssistanceForm extends JPanel {
 
     /** Sends the request and its note (FR-46, FR-48). */
     public void send() {
-        Choice<AssistanceType> type = (Choice<AssistanceType>) typeBox.getSelectedItem();
-        Choice<Incident> linked = (Choice<Incident>) incidentBox.getSelectedItem();
+        Choice<AssistanceType> type = typeBox.getItemAt(typeBox.getSelectedIndex());
+        Choice<Incident> linked = incidentBox.getItemAt(incidentBox.getSelectedIndex());
         AssistanceType kind = type == null ? null : type.value();
         Incident incident = linked == null ? null : linked.value();
         String text = note.getText();

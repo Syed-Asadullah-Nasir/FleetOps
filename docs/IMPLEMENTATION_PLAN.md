@@ -26,8 +26,8 @@ Work top to bottom. One branch per row, small commits, PR into `main`, then tick
 | 19 | [x] | `feature/ui-dispatcher` (split: 19a `feature/ui-dispatcher-voyages`, 19b `feature/ui-dispatcher-alerts`) | `DispatcherDashboard`, `VoyagePlannerPanel` (No route available + Hold/Divert/Override), `AlertPanel`, incident handling, clock control, `ChatPanel`, highlight help requests created while no Dispatcher was logged in | FR-23..52, FR-82 | S |
 | 20 | [x] | `feature/ui-operator-console` (split: 20a `feature/change-poller`, 20b `feature/ui-operator-console`) | `OperatorConsole`: own vessel, map, report incident, request assistance, chat; shared change poller so separate windows see each other | FR-43, FR-45..60, FR-85, NFR-02 | S |
 | 21 | [x] | `test/edge-cases-coverage` | JUnit for SRS 2.11-2.13 behaviours, coverage gaps, JaCoCo >= 70 percent on service + domain (and the whole project), `docs/TEST_TRACEABILITY.md`, `docs/TEST_PLAN.md` | NFR-19, 20, 29 | S |
-| 22 | [ ] | `docs/javadoc-readme` | JavaDoc gaps, `README`, run instructions, screenshots, sample data notes | NFR-17 | H |
-| 23 | [ ] | `chore/final-review` | Full review against SRS, remove dead code, fix warnings, final `mvn verify` | all | O |
+| 22 | [x] | `chore/final-polish` (with row 23) | JavaDoc gaps, `README`, run instructions, screenshots, sample data notes | NFR-17 | H |
+| 23 | [x] | `chore/final-polish` (with row 22) | Full review against SRS, remove dead code, fix warnings, final `mvn verify` | all | O |
 
 ## Definition of done for every row
 - Compiles, `mvn -q test` passes, new logic has JUnit tests.

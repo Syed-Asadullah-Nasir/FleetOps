@@ -26,7 +26,11 @@ public class PortInUseException extends FleetOpsException {
         this.voyages = List.copyOf(voyages);
     }
 
-    /** @return the voyages that use the port, one line each, never empty */
+    /**
+     * Returns the voyages that use the port, one line each, never empty.
+     *
+     * @return the voyages that use the port, one line each, never empty
+     */
     public List<String> getVoyages() {
         return voyages;
     }

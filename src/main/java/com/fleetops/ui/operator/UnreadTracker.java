@@ -28,6 +28,11 @@ public final class UnreadTracker {
     private boolean reportsKnown;
     private int lastSeenMessageId = -1;
     private int unreadMessages;
+
+    /** Creates a tracker that has seen nothing yet; the first loads only set the baseline. */
+    public UnreadTracker() {
+        // the fields above start with no baseline
+    }
     private int latestMessageId = -1;
     private List<ChatMessage> latestMessages = List.of();
 
@@ -57,7 +62,11 @@ public final class UnreadTracker {
         seenReports.putAll(latestReports);
     }
 
-    /** @return how many reports changed since the operator last looked */
+    /**
+     * Returns how many reports changed since the operator last looked.
+     *
+     * @return how many reports changed since the operator last looked
+     */
     public int unreadReports() {
         int count = 0;
         for (Map.Entry<String, String> entry : latestReports.entrySet()) {
@@ -94,7 +103,11 @@ public final class UnreadTracker {
         unreadMessages = 0;
     }
 
-    /** @return how many Dispatcher messages arrived since the operator last saw the chat */
+    /**
+     * Returns how many Dispatcher messages arrived since the operator last saw the chat.
+     *
+     * @return how many Dispatcher messages arrived since the operator last saw the chat
+     */
     public int unreadMessages() {
         return unreadMessages;
     }

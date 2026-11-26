@@ -49,7 +49,11 @@ public record MapSnapshotDiff(boolean backgroundChanged, Set<Integer> changedVes
         return new MapSnapshotDiff(background, changed);
     }
 
-    /** @return {@code true} if nothing changed */
+    /**
+     * Returns {@code true} if nothing changed.
+     *
+     * @return {@code true} if nothing changed
+     */
     public boolean isEmpty() {
         return !backgroundChanged && changedVessels.isEmpty();
     }

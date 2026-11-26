@@ -163,7 +163,7 @@ public final class DispatcherText {
 
     /**
      * Describes the status of a voyage with what the map knows about its vessel. Display only; the service
-     * statuses stay as they are. A vessel already at its destination port shows "At destination - <port>"
+     * statuses stay as they are. A vessel already at its destination port shows "At destination - " and the port name
      * until the next clock step completes the voyage (FR-59); a vessel waiting at another port outside every
      * zone shows "At port · waiting for a route" instead of "no route".
      *

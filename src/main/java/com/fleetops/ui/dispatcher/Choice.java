@@ -47,7 +47,11 @@ public record Choice<T>(String label, T value) {
         return List.copyOf(list);
     }
 
-    /** @return the label, as the combo box shows it */
+    /**
+     * Returns the label, as the combo box shows it.
+     *
+     * @return the label, as the combo box shows it
+     */
     @Override
     public String toString() {
         return label;

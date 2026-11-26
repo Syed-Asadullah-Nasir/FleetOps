@@ -234,7 +234,11 @@ public final class AppContext implements AutoCloseable {
         poller.start();
     }
 
-    /** @return whether the change poller is running, that is, between login and logout */
+    /**
+     * Returns whether the change poller is running, that is, between login and logout.
+     *
+     * @return whether the change poller is running, that is, between login and logout
+     */
     public boolean isPollingChanges() {
         return poller.isRunning();
     }
@@ -295,102 +299,182 @@ public final class AppContext implements AutoCloseable {
         }
     }
 
-    /** @return the publisher that carries events from services to listeners */
+    /**
+     * Returns the publisher that carries events from services to listeners.
+     *
+     * @return the publisher that carries events from services to listeners
+     */
     public FleetEventPublisher events() {
         return events;
     }
 
-    /** @return the login service */
+    /**
+     * Returns the login service.
+     *
+     * @return the login service
+     */
     public AuthService auth() {
         return auth;
     }
 
-    /** @return the service that creates the first Administrator */
+    /**
+     * Returns the service that creates the first Administrator.
+     *
+     * @return the service that creates the first Administrator
+     */
     public AdminBootstrap bootstrap() {
         return bootstrap;
     }
 
-    /** @return the account service */
+    /**
+     * Returns the account service.
+     *
+     * @return the account service
+     */
     public UserService users() {
         return users;
     }
 
-    /** @return the vessel service */
+    /**
+     * Returns the vessel service.
+     *
+     * @return the vessel service
+     */
     public VesselService vessels() {
         return vessels;
     }
 
-    /** @return the port service */
+    /**
+     * Returns the port service.
+     *
+     * @return the port service
+     */
     public PortService ports() {
         return ports;
     }
 
-    /** @return the restricted-area service */
+    /**
+     * Returns the restricted-area service.
+     *
+     * @return the restricted-area service
+     */
     public RestrictedAreaService areas() {
         return areas;
     }
 
-    /** @return the fleet data import service */
+    /**
+     * Returns the fleet data import service.
+     *
+     * @return the fleet data import service
+     */
     public ImportService imports() {
         return imports;
     }
 
-    /** @return the read-only service behind the live map */
+    /**
+     * Returns the read-only service behind the live map.
+     *
+     * @return the read-only service behind the live map
+     */
     public MapService map() {
         return map;
     }
 
-    /** @return the routing service */
+    /**
+     * Returns the routing service.
+     *
+     * @return the routing service
+     */
     public RoutingService routing() {
         return routing;
     }
 
-    /** @return the fuel service */
+    /**
+     * Returns the fuel service.
+     *
+     * @return the fuel service
+     */
     public FuelService fuel() {
         return fuel;
     }
 
-    /** @return the voyage service */
+    /**
+     * Returns the voyage service.
+     *
+     * @return the voyage service
+     */
     public VoyageService voyages() {
         return voyages;
     }
 
-    /** @return the conflict detection service */
+    /**
+     * Returns the conflict detection service.
+     *
+     * @return the conflict detection service
+     */
     public ConflictDetectionService conflicts() {
         return conflicts;
     }
 
-    /** @return the simulated clock */
+    /**
+     * Returns the simulated clock.
+     *
+     * @return the simulated clock
+     */
     public SimulationService simulation() {
         return simulation;
     }
 
-    /** @return the alert service */
+    /**
+     * Returns the alert service.
+     *
+     * @return the alert service
+     */
     public AlertService alerts() {
         return alerts;
     }
 
-    /** @return the incident and help-request service */
+    /**
+     * Returns the incident and help-request service.
+     *
+     * @return the incident and help-request service
+     */
     public IncidentService incidents() {
         return incidents;
     }
 
-    /** @return the chat service */
+    /**
+     * Returns the chat service.
+     *
+     * @return the chat service
+     */
     public ChatService chat() {
         return chat;
     }
 
-    /** @return the report service */
+    /**
+     * Returns the report service.
+     *
+     * @return the report service
+     */
     public ReportService reports() {
         return reports;
     }
 
-    /** @return the settings and snapshot service */
+    /**
+     * Returns the settings and snapshot service.
+     *
+     * @return the settings and snapshot service
+     */
     public SettingsService settings() {
         return settings;
     }
 
-    /** @return the audit log service */
+    /**
+     * Returns the audit log service.
+     *
+     * @return the audit log service
+     */
     public AuditService audit() {
         return audit;
     }

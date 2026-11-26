@@ -62,6 +62,8 @@ public final class ZoneGeometry {
     }
 
     /**
+     * Measures the area of a shape, so the merge can compare shapes.
+     *
      * @param shape the corners of an area
      * @return its area in square degrees (for comparing shapes, not for display)
      */

@@ -193,6 +193,15 @@ class DatabaseManagerTest {
     }
 
     @Test
+    void fromConfigReadsAUtf8FileWithAByteOrderMark() {
+        DatabaseManager configured = DatabaseManager.fromConfig("db-test-utf8-bom.properties");
+
+        MysqlDataSource ds = (MysqlDataSource) configured.getDataSource();
+        assertEquals("jdbc:mysql://localhost:3306/fleetops_test", ds.getURL(), "the first key is found behind the mark");
+        assertEquals("t\u00e9ster", ds.getUser(), "non-ASCII text is read as UTF-8");
+    }
+
+    @Test
     void fromConfigExplainsAMissingFile() {
         IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> DatabaseManager.fromConfig("no-such-config.properties"));

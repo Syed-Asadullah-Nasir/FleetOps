@@ -66,7 +66,11 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
             this.label = label;
         }
 
-        /** @return the entry's name, for example "In transit" */
+        /**
+         * Returns the entry's name, for example "In transit".
+         *
+         * @return the entry's name, for example "In transit"
+         */
         public String label() {
             return label;
         }
@@ -179,7 +183,11 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
         return new VoyageFilter(status, vesselId, newText == null ? "" : newText);
     }
 
-    /** @return whether this is the default filter (nothing to clear) */
+    /**
+     * Returns whether this is the default filter (nothing to clear).
+     *
+     * @return whether this is the default filter (nothing to clear)
+     */
     public boolean isDefault() {
         return status == DEFAULT.status && vesselId == null && text.isBlank();
     }

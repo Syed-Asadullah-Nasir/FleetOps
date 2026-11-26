@@ -175,7 +175,6 @@ public class DispatcherDashboard extends JPanel {
         return tabs;
     }
 
-    /** @return the shared map, for tests */
     /** @return the Incidents tab, for tests */
     IncidentsTab incidentsTab() {
         return incidentsTab;

@@ -234,12 +234,20 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /** @return the points and distances being measured, for the screens and tests */
+    /**
+     * Returns the points and distances being measured, for the screens and tests.
+     *
+     * @return the points and distances being measured, for the screens and tests
+     */
     public MeasureModel getMeasure() {
         return measure;
     }
 
-    /** @return what a click does now */
+    /**
+     * Returns what a click does now.
+     *
+     * @return what a click does now
+     */
     public MapMode getMode() {
         return mode;
     }
@@ -312,12 +320,20 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return true;
     }
 
-    /** @return what the map shows now */
+    /**
+     * Returns what the map shows now.
+     *
+     * @return what the map shows now
+     */
     public MapSnapshot getSnapshot() {
         return snapshot;
     }
 
-    /** @return the selected vessel, or {@code null} if none is selected */
+    /**
+     * Returns the selected vessel, or {@code null} if none is selected.
+     *
+     * @return the selected vessel, or {@code null} if none is selected
+     */
     public VesselMark getSelectedVessel() {
         return selectedVesselId == null ? null : snapshot.vessel(selectedVesselId);
     }
@@ -405,12 +421,20 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         highlight(null, null);
     }
 
-    /** @return the highlighted port's id, or {@code null} */
+    /**
+     * Returns the highlighted port's id, or {@code null}.
+     *
+     * @return the highlighted port's id, or {@code null}
+     */
     public Integer getSelectedPortId() {
         return selectedPortId;
     }
 
-    /** @return the highlighted restricted area's id, or {@code null} */
+    /**
+     * Returns the highlighted restricted area's id, or {@code null}.
+     *
+     * @return the highlighted restricted area's id, or {@code null}
+     */
     public Integer getSelectedZoneId() {
         return selectedZoneId;
     }
@@ -447,12 +471,20 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return all.stream().filter(z -> z.areaId() == areaId).findFirst().orElse(null);
     }
 
-    /** @return the corners of the polygon being drawn, possibly empty */
+    /**
+     * Returns the corners of the polygon being drawn, possibly empty.
+     *
+     * @return the corners of the polygon being drawn, possibly empty
+     */
     public List<GeoPoint> getDraftPolygon() {
         return List.copyOf(draft);
     }
 
-    /** @return whether the polygon being drawn was closed with a double click */
+    /**
+     * Returns whether the polygon being drawn was closed with a double click.
+     *
+     * @return whether the polygon being drawn was closed with a double click
+     */
     public boolean isDraftClosed() {
         return draftClosed;
     }
@@ -478,7 +510,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /** @return the picked position, or {@code null} */
+    /**
+     * Returns the picked position, or {@code null}.
+     *
+     * @return the picked position, or {@code null}
+     */
     public GeoPoint getPickedPoint() {
         return picked;
     }
@@ -1438,7 +1474,11 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         overlaysChanged();
     }
 
-    /** @return which overlays are open, collapsed or hidden; for the screens and tests */
+    /**
+     * Returns which overlays are open, collapsed or hidden; for the screens and tests.
+     *
+     * @return which overlays are open, collapsed or hidden; for the screens and tests
+     */
     public OverlayState overlays() {
         return overlays;
     }
@@ -1847,12 +1887,20 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return draft.size() >= 3 && ZoneEditModel.inside(screen, x, y) ? Cursor.MOVE_CURSOR : Cursor.CROSSHAIR_CURSOR;
     }
 
-    /** @return whether the polygon being drawn can be saved (at least 3 corners, no crossing edges) */
+    /**
+     * Returns whether the polygon being drawn can be saved (at least 3 corners, no crossing edges).
+     *
+     * @return whether the polygon being drawn can be saved (at least 3 corners, no crossing edges)
+     */
     public boolean isDraftValid() {
         return new ZoneEditModel(draft).isValid();
     }
 
-    /** @return why the polygon being drawn cannot be saved, or {@code null} */
+    /**
+     * Returns why the polygon being drawn cannot be saved, or {@code null}.
+     *
+     * @return why the polygon being drawn cannot be saved, or {@code null}
+     */
     public String draftProblem() {
         return new ZoneEditModel(draft).problem();
     }

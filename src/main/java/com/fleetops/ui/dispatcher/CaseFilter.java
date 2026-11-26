@@ -46,7 +46,11 @@ public final class CaseFilter {
             return (kind == null || row.kind() == kind) && (type == null || row.type() == type);
         }
 
-        /** @return the label, as shown in the combo box */
+        /**
+         * Returns the label, as shown in the combo box.
+         *
+         * @return the label, as shown in the combo box
+         */
         @Override
         public String toString() {
             return label;

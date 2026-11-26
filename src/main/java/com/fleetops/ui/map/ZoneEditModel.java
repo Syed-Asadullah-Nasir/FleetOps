@@ -86,7 +86,11 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return new ZoneEditModel(next);
     }
 
-    /** @return whether a corner may be deleted (more than {@link #MIN_CORNERS} corners) */
+    /**
+     * Returns whether a corner may be deleted (more than {@link #MIN_CORNERS} corners).
+     *
+     * @return whether a corner may be deleted (more than {@link #MIN_CORNERS} corners)
+     */
     public boolean canDeleteCorner() {
         return corners.size() > MIN_CORNERS;
     }
@@ -115,7 +119,11 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return problems.isEmpty() ? null : String.join(" ", problems);
     }
 
-    /** @return whether the shape can be saved */
+    /**
+     * Returns whether the shape can be saved.
+     *
+     * @return whether the shape can be saved
+     */
     public boolean isValid() {
         return problem() == null;
     }

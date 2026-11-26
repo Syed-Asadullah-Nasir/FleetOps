@@ -258,7 +258,11 @@ public class RestrictedAreaService {
      */
     public record MergeProposal(List<RestrictedArea> overlapped, String name, RiskLevel riskLevel, String description,
             List<GeoPoint> vertices) {
-        /** @throws NullPointerException if a value is {@code null} */
+        /**
+         * Checks the proposal and copies its lists.
+         *
+         * @throws NullPointerException if a value is {@code null}
+         */
         public MergeProposal {
             overlapped = List.copyOf(overlapped);
             Objects.requireNonNull(name, "name");

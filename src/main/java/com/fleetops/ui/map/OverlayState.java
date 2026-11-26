@@ -38,7 +38,11 @@ public final class OverlayState {
             this.label = label;
         }
 
-        /** @return the short name shown on the chip of a collapsed overlay, for example "Legend" */
+        /**
+         * Returns the short name shown on the chip of a collapsed overlay, for example "Legend".
+         *
+         * @return the short name shown on the chip of a collapsed overlay, for example "Legend"
+         */
         public String label() {
             return label;
         }
@@ -46,6 +50,11 @@ public final class OverlayState {
 
     private final Set<Overlay> collapsed = EnumSet.of(Overlay.LEGEND);
     private boolean hidden;
+
+    /** Creates the default state: the legend collapsed, every other overlay open, nothing hidden. */
+    public OverlayState() {
+        // the field initialisers above are the default state
+    }
 
     /**
      * Tells whether an overlay is shown in full.
@@ -69,7 +78,11 @@ public final class OverlayState {
         return !hidden && collapsed.contains(overlay);
     }
 
-    /** @return whether all overlays are hidden */
+    /**
+     * Returns whether all overlays are hidden.
+     *
+     * @return whether all overlays are hidden
+     */
     public boolean isHidden() {
         return hidden;
     }

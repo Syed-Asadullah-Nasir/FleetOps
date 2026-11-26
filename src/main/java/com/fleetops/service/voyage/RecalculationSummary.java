@@ -14,14 +14,22 @@ import java.util.Objects;
  */
 public record RecalculationSummary(int routed, List<String> stillNoRoute, List<String> skipped, List<String> failed) {
 
-    /** @throws NullPointerException if a list is {@code null} */
+    /**
+     * Checks the summary and copies its lists.
+     *
+     * @throws NullPointerException if a list is {@code null}
+     */
     public RecalculationSummary {
         stillNoRoute = List.copyOf(Objects.requireNonNull(stillNoRoute, "stillNoRoute"));
         skipped = List.copyOf(Objects.requireNonNull(skipped, "skipped"));
         failed = List.copyOf(Objects.requireNonNull(failed, "failed"));
     }
 
-    /** @return how many voyages were recalculated: with a route now, or still without one */
+    /**
+     * Returns how many voyages were recalculated: with a route now, or still without one.
+     *
+     * @return how many voyages were recalculated: with a route now, or still without one
+     */
     public int recalculated() {
         return routed + stillNoRoute.size();
     }

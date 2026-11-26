@@ -23,13 +23,21 @@ public class ReportData implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The kind of report, for example {@code VOYAGE} or {@code PERIOD}. */
     private final String reportType;
+    /** The parameters the report was generated with, as shown to the reader. */
     private final String parameters;
+    /** The one-line title. */
     private final String title;
+    /** When the report was generated. */
     private final LocalDateTime generatedAt;
+    /** The full name of the user who generated it. */
     private final String generatedBy;
+    /** True when the report has no voyage section (FR-88). */
     private final boolean noData;
+    /** The line below the title; says that there is no data when there is none. */
     private final String message;
+    /** The voyage sections, in the order they are shown. */
     private final ArrayList<VoyageSection> voyages;
 
     /**
@@ -137,18 +145,31 @@ public class ReportData implements Serializable {
         @Serial
         private static final long serialVersionUID = 1L;
 
+        /** The id of the voyage. */
         private final int voyageId;
+        /** The vessel code and name. */
         private final String vessel;
+        /** The origin port name. */
         private final String origin;
+        /** The destination port name. */
         private final String destination;
+        /** The voyage status name. */
         private final String status;
+        /** The departure time, or null. */
         private final LocalDateTime departureTime;
+        /** The estimated arrival, or null. */
         private final LocalDateTime eta;
+        /** The route distance in nautical miles, or null without a route. */
         private final Double distanceNm;
+        /** The estimated fuel in tons, or null. */
         private final Double estFuelT;
+        /** Whether the fuel is sufficient, or null if it was not checked. */
         private final Boolean fuelSufficient;
+        /** The route as [latitude, longitude] pairs (NFR-25); empty without a route. */
         private final ArrayList<double[]> route;
+        /** One text line per alert of the voyage. */
         private final ArrayList<String> alerts;
+        /** One text line per incident of the voyage. */
         private final ArrayList<String> incidents;
 
         /**

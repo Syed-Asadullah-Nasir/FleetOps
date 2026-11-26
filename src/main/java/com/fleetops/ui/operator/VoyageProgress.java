@@ -65,7 +65,11 @@ public record VoyageProgress(double totalNm, double remainingNm) {
         return new GeoPoint(a.lat() + t * dy, a.lng() + t * (b.lng() - a.lng()));
     }
 
-    /** @return the share of the route already sailed, from 0 to 1 */
+    /**
+     * Returns the share of the route already sailed, from 0 to 1.
+     *
+     * @return the share of the route already sailed, from 0 to 1
+     */
     public double fraction() {
         return totalNm <= 0 ? 1 : Math.max(0, Math.min(1, 1 - remainingNm / totalNm));
     }

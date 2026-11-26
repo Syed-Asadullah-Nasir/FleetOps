@@ -25,9 +25,13 @@ public class SettingsData implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** The snapshot name. */
     private final String name;
+    /** When the snapshot was made. */
     private final LocalDateTime createdAt;
+    /** The system settings, name to value, in a stable order. */
     private final LinkedHashMap<String, String> settings;
+    /** The alert rules, one per alert type. */
     private final ArrayList<RuleEntry> rules;
 
     /**
@@ -90,9 +94,13 @@ public class SettingsData implements Serializable {
         @Serial
         private static final long serialVersionUID = 1L;
 
+        /** The alert type name; an unknown name is rejected by the settings check (FR-89). */
         private final String alertType;
+        /** Whether alerts of this type are raised. */
         private final boolean enabled;
+        /** The severity name. */
         private final String severity;
+        /** The threshold (approach distance or reminder minutes), or null if the type has none. */
         private final Double threshold;
 
         /**

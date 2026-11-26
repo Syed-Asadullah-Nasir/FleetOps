@@ -28,12 +28,20 @@ public final class MapHost {
         this.map = Objects.requireNonNull(map, "map");
     }
 
-    /** @return the shared map */
+    /**
+     * Returns the shared map.
+     *
+     * @return the shared map
+     */
     public LiveMapPanel map() {
         return map;
     }
 
-    /** @return the listener of the tab that shows the map now, or {@code null} */
+    /**
+     * Returns the listener of the tab that shows the map now, or {@code null}.
+     *
+     * @return the listener of the tab that shows the map now, or {@code null}
+     */
     public MapListener listener() {
         return listener;
     }

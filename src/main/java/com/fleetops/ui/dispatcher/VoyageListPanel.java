@@ -474,7 +474,11 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /** @return the selected voyage, or {@code null} */
+    /**
+     * Returns the selected voyage, or {@code null}.
+     *
+     * @return the selected voyage, or {@code null}
+     */
     public Voyage selected() {
         return UiKit.selected(table, model);
     }

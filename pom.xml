@@ -214,6 +214,11 @@
                 <configuration>
                     <release>${maven.compiler.release}</release>
                     <encoding>UTF-8</encoding>
+                    <!-- Report every warning, not only the first 100, so the count is real (row 22). -->
+                    <additionalOptions>
+                        <additionalOption>-Xmaxwarns</additionalOption>
+                        <additionalOption>10000</additionalOption>
+                    </additionalOptions>
                 </configuration>
             </plugin>
 
