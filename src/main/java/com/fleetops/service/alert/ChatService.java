@@ -1,9 +1,7 @@
 package com.fleetops.service.alert;
 
 import com.fleetops.domain.enums.Role;
-import com.fleetops.domain.model.AssistanceRequest;
 import com.fleetops.domain.model.ChatMessage;
-import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.exception.AccessDeniedException;

@@ -109,8 +109,8 @@ public class IncidentForm extends JPanel {
 
     /** Sends the incident (FR-45). */
     public void submit() {
-        Choice<IncidentType> type = (Choice<IncidentType>) typeBox.getSelectedItem();
-        Choice<IncidentSeverity> severity = (Choice<IncidentSeverity>) severityBox.getSelectedItem();
+        Choice<IncidentType> type = typeBox.getItemAt(typeBox.getSelectedIndex());
+        Choice<IncidentSeverity> severity = severityBox.getItemAt(severityBox.getSelectedIndex());
         Incident draft = ReportDrafts.incident(type == null ? null : type.value(),
                 severity == null ? null : severity.value(), description.getText());
         submitButton.setEnabled(false);
