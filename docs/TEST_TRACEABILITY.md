@@ -129,8 +129,8 @@ Every edge case of SRS 2.11-2.13 (FR-66..FR-89) has at least one automated test;
 | NFR-14 | Automated | `LayeringTest` (imports of every main source file: ui, service, repository, domain, strategy, observer) |
 | NFR-15 | Automated (partly) | Interfaces replaced in tests: `RoutingServiceTest#theStrategyCanBeReplaced`, `FuelServiceTest#theStrategyCanBeReplaced`; every service test uses fakes or Mockito for repository interfaces. The rest is design review |
 | NFR-16 | Automated | Strategy: `RoutingServiceTest#theStrategyCanBeReplaced`, `SpeedAdjustedFuelStrategyTest`; Observer: `FleetEventPublisherTest#everySubscribedListenerReceivesTheEvent`; Repository: `HibernateRepositoryTest`, `JdbcReportRepositoryTest` |
-| NFR-17 | Not covered | No test: `mvn javadoc:javadoc` is run in row 22 (JavaDoc gaps) |
-| NFR-18 | Not covered | Repository history, not testable by code |
+| NFR-17 | Checked by the build | `mvn javadoc:javadoc` runs without errors (row 22); no JavaDoc warning in domain, service, repository, strategy, observer, security, exception and the root package; the 456 left are members of ui classes, which have class comments |
+| NFR-18 | Not covered (real gap) | Not testable by code. The history has regular, small commits, but all 649 commits up to row 23 are under one author name, while NFR-18 asks for commits from all group members |
 | NFR-19 | Automated | This table: route calculation (FR-25, FR-26), restricted-area checks (FR-66..FR-73), fuel (FR-34..FR-36), alerts (FR-38..FR-44), simulation (FR-57, FR-70, FR-78) |
 | NFR-20 | Automated | JaCoCo `check` in `pom.xml`: at least 70 percent lines of `service` + `domain`, and of the whole project (row 21) |
 | NFR-21 | Automated | The Maven build itself |

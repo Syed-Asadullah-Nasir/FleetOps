@@ -28,7 +28,8 @@ GRANT ALL PRIVILEGES ON fleetops.* TO 'fleetops'@'localhost';
 Then create the tables from `src/main/resources/db/schema.sql` (18 tables; it already contains every migration):
 - **MySQL Workbench:** File > Open SQL Script > `schema.sql`, select the `fleetops` schema, Execute.
 - **Command line:** `mysql -u fleetops -p fleetops < src/main/resources/db/schema.sql` (in **cmd**; PowerShell has no
-  `<` redirection, use `cmd /c "mysql -u fleetops -p fleetops < src\main\resources\db\schema.sql"` there).
+  `<` redirection, use `cmd /c "mysql -u fleetops -p fleetops < src\main\resources\db\schema.sql"` there). On Windows
+  `mysql.exe` is usually not on `PATH`; it is in `C:\Program Files\MySQL\MySQL Server 8.0\bin`.
 
 A database created before a table change needs the `ALTER TABLE` statements of `docs/DB_MIGRATIONS.md` (M001 to
 M004) instead; a new database does not.
@@ -46,6 +47,8 @@ db.url=jdbc:mysql://localhost:3306/fleetops
 db.user=fleetops
 db.password=the password you chose
 ```
+The file is read from the class path, so after changing it run `mvn compile` (or `mvn clean verify`) again before
+`mvn exec:java`. It is read as UTF-8; a byte-order mark (Notepad's "UTF-8 with BOM") is ignored.
 
 ## 3. Build, test and run
 Run every command from the project folder (the program reads `data/` and writes `logs/fleetops.log` there).
@@ -59,7 +62,8 @@ mvn javadoc:javadoc     # JavaDoc in target/reports/apidocs/index.html
 - **Tests:** about 2200 JUnit 5 tests (Mockito, H2). Without a display (`-Djava.awt.headless=true`) the 26 window tests
   are skipped; `MySqlConnectionTest` runs only when `config.properties` exists.
 - On Windows, if `mvn` is not found, add Maven's `bin` folder to `PATH` or call it with its full path; a folder name
-  with spaces must be quoted.
+  with spaces must be quoted (`& "C:\path with spaces\mvn.cmd" clean verify` in PowerShell). `JAVA_HOME` must be the
+  JDK 26 folder, not its `bin`; check with `mvn -version`.
 
 ## 4. First start
 1. On an empty database FleetOps asks for the **first Administrator** (user name and password, twice). There is no

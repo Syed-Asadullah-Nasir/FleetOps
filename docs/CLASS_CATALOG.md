@@ -22,6 +22,19 @@ Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attrib
 
 > **Change in row 16 (UI shell and login):** `LoginFrame` and `MainFrame` have constructors that take their dependencies; `RoleViews`, `AppContext`, `AdminBootstrap` and `FirstAdministratorDialog` were added. Small helper classes of the UI shell (`Theme`, `Background`, `ErrorMessages`, ...) are listed in `docs/DESIGN_CHANGES.md`, not here.
 
+## AccessDeniedException
+
+`exception`, extends `FleetOpsException`. The logged-in user's role does not allow the action (NFR-11).
+
+- `+AccessDeniedException(message: String)`
+
+## AccessControl
+
+`security`. Role checks for the service layer (NFR-11): every role-limited service method starts with one of them.
+
+- `+requireLoggedIn(user: User): User` (static; `AuthenticationException` if nobody is logged in)
+- `+requireRole(user: User, allowed: Role...): User` (static; `AccessDeniedException` naming the permitted roles)
+
 ## AdminBootstrap
 
 Creates the first Administrator when the system has no account at all (FR-03): nobody could log in otherwise, because only an Administrator creates accounts. The person starting FleetOps chooses the user name and password in `FirstAdministratorDialog`; there is no default password. It uses the same input rules as `UserService` (`AccountRules`), stores only the salted hash (NFR-10), and saves the account with its audit entry in one transaction. It is not a login and checks no role, but does nothing once an account exists.
@@ -165,6 +178,15 @@ The composition root, in package `com.fleetops` next to `Main`. It builds every 
 - `+logout(): void` (stops the change poller, pauses a Dispatcher's running clock, then logs out)
 - `+close(): void` (idempotent: stops the change poller, pauses the clock if allowed, stops the heartbeat, closes the session factory it created)
 - `+events()`, `+auth()`, `+bootstrap()`, `+users()`, `+vessels()`, `+ports()`, `+areas()`, `+imports()`, `+map()`, `+routing()`, `+fuel()`, `+voyages()`, `+conflicts()`, `+simulation()`, `+alerts()`, `+incidents()`, `+chat()`, `+reports()`, `+settings()`, `+audit()`: one getter for each service
+
+## AppLogging
+
+`com.fleetops`. Application logging to `logs/fleetops.log` with time, level, user and message (NFR-28).
+
+- `+configure(logDirectory: Path): void` (static)
+- `+shutdown(): void` (static)
+- `+setCurrentUser(username: String): void` / `+getCurrentUser(): String` (static)
+- `+installUncaughtExceptionHandler(userMessageSink: Consumer<String>): void` (static; logs the error, shows only a plain message)
 
 ## AreasTab
 
@@ -526,6 +548,15 @@ A port a voyage can be diverted to (FR-28); a record in `service.voyage`.
 - `+DistanceBasedFuelStrategy(defaultBurnPerNm: DoubleSupplier)`
 - `+estimateFuel(route: RouteResult, vessel: Vessel): double`
 
+## ErrorDialogs
+
+`ui.common`. Shows error and information dialogs with plain messages and logs unexpected errors (NFR-06, NFR-28).
+
+- `+show(parent: Component, error: Throwable): void` (static)
+- `+showMessage(parent: Component, message: String): void` (static)
+- `+showStartupFailure(error: Throwable): void` (static)
+- `+logIfUnexpected(error: Throwable): void` (static)
+
 ## ExitRouteStrategy
 
 - `-builder: RouteGraphBuilder`
@@ -547,6 +578,12 @@ Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only
 - `+showDialog(bootstrap: AdminBootstrap): boolean` (static; true if the account was created)
 - `+onCreate(): void`
 - `+wasCreated(): boolean`
+
+## FixedWidthPanel
+
+`ui.common`, extends `JPanel`. Holds one component at a fixed width and its own height (layout helper).
+
+- `+FixedWidthPanel(child: JComponent, width: int)`
 
 ## FleetEvent
 
@@ -579,6 +616,20 @@ Modal dialog shown at start-up when `AdminBootstrap.isNeeded()` is true. It only
 - `CHAT_MESSAGE`
 - `ZONE_CHANGED`
 - `PORT_CHANGED` (approved extension "Edit ports": a port was moved; the payload is the `Port`)
+
+## FleetFileReader
+
+`service.fleet`. Reads the TA's fleet JSON file with Jackson and checks every record (units, `[latitude, longitude]`
+order, required fields, ranges); never changes the file (FR-11, FR-12, FR-15, NFR-25). Used by `ImportService`.
+
+- `+read(file: Path, problems: List<String>): FleetFile` (adds every problem found to `problems`)
+
+## FleetFile
+
+`service.fleet`, record. The contents of a fleet JSON file after reading, before anything is saved (FR-11, FR-12).
+
+- `scenarioName: String`, `water: List<GeoPoint>`, `ports: List<PortRecord>`, `vessels: List<VesselRecord>`
+- nested records `PortRecord(code, name, position)` and `VesselRecord(code, name, cargoType, speedKnots, heading, fuelT, status, position)`
 
 ## FleetOpsException
 
@@ -636,6 +687,17 @@ The fuel settings are stored in `system_settings` under `fuel.burn.default.t_per
 - `-lng: double`
 - `+distanceNmTo(other: GeoPoint): double`
 
+## GeoPolygon
+
+`domain.model`. An immutable polygon that answers geometry questions without a database; used by `NavigableArea` and
+`RestrictedArea`.
+
+- `+GeoPolygon(corners: List<GeoPoint>)` (at least 3 points)
+- `+getVertices(): List<GeoPoint>`
+- `+contains(point: GeoPoint): boolean` (edge counts as inside)
+- `+intersects(from: GeoPoint, to: GeoPoint): boolean`
+- `+distanceNmTo(point: GeoPoint): double`
+
 ## HelpRequestBanner
 
 The notice above the Dispatcher tabs at login: "N help requests are waiting for an answer." with "Show them" (opens the Incidents tab filtered to the open help requests) and a close button (FR-82). Known simplification: it counts every help request still Open, not only those created while no Dispatcher was logged in (`docs/DESIGN_CHANGES.md`, row 19b).
@@ -685,6 +747,12 @@ The notice above the Dispatcher tabs at login: "N help requests are waiting for 
 
 ## HibernateVoyageRepository
 
+
+## Html
+
+`ui.common`. Turns plain text into escaped HTML so Swing labels wrap it.
+
+- `+body(text: String): String` (static)
 
 ## ImportService
 
@@ -848,6 +916,20 @@ Decides which names the map shows at the current zoom (no Swing, unit-tested). E
 - `+PORT_DECLUTTER_BAR_NM: double = 100`, `+declutterPortNames(scaleBarNm: double): boolean` (static; true for a bar longer than 100 NM) and `+placeIfFree(names: List<Alternatives<K>>, obstacles: List<Box>, screen: Box): List<Candidate<K>>` (static; a name with no free alternative is left out) (`feature/map-declutter-selection`: port names zoomed out; the highlighted port's name is always placed first)
 - nested records `Box(x, y, width, height)`, `Candidate<K>(key, kind, box, forced)` and `Alternatives<K>(key, kind, options)`
 
+## PolygonWktConverter
+
+`domain.model`, implements `AttributeConverter<List<GeoPoint>, String>`. Stores polygon corners as WKT text
+(longitude first, as WKT requires; NFR-25) in `navigable_area.polygon_wkt`.
+
+- `+convertToDatabaseColumn(corners: List<GeoPoint>): String`
+- `+convertToEntityAttribute(wkt: String): List<GeoPoint>`
+
+## LogoBadge
+
+`ui.common`, extends `JComponent`. The FleetOps logo drawn with Java2D (no image file).
+
+- `+LogoBadge(size: int)`
+
 ## PortClusterLayout
 
 In `ui.map` (approved extension "Port cluster display", UI only; no Swing, unit-tested). Where the vessels at one port are drawn. Nothing is drawn for a port whose square is off the screen (more than `EDGE_MARGIN_PX` outside). **Tile mode** (the scale bar shows more than 1 NM): one tile "anchor N" beside the square, also for one vessel, no vessel marker. **Ring mode** (1 NM or less): the vessels stand on a ring of `RADIUS_PX` pixels (the same at every zoom), from the top, clockwise, newest arrival first; one vessel stands at the top, next to the square. At most `MAX_ON_RING` are drawn; the next place is a "+N" chip, `OVERFLOW_OFFSET_PX` outside the ring. The selected vessel is always drawn on the ring (it takes the oldest place). Only the first `NAMED` vessels get a name. A ring at the edge moves inward by at most `RADIUS_PX` and turns in steps to avoid overlays.
@@ -880,6 +962,26 @@ In `ui.map` (PR #25, no Swing, unit-tested). The fixed pixel sizes of the port s
 - `+PORT_SQUARE_PX = 8`, `+MARKER_LENGTH_PX = 17`, `+MARKER_WIDTH_PX = 13`, `+BADGE_PX = 9`, `+SELECTION_RADIUS_PX = 13`, `+TILE_PAD_X_PX = 5`, `+TILE_PAD_Y_PX = 3`, `+TILE_ICON_PX = 9`, `+TILE_ICON_GAP_PX = 3`
 - `+tileSize(textWidth: double, textHeight: double): double[]` (static; padding + icon + gap + count + padding wide, count + 2 x 3 px high)
 - `+tileIconCentreX(tileX: double): double`, `+tileTextX(tileX: double): double` (static)
+
+## WrappedLabel
+
+`ui.common`, extends `JLabel`. Wraps plain text at a fixed width and reports the wrapped height, so long messages are
+never cut off (NFR-06).
+
+- `+WrappedLabel(width: int)`, `+WrappedLabel(text: String, width: int)`
+- `+setPlainText(text: String): void`
+
+## StartupWindow
+
+`ui.frame`, extends `JWindow`. The small window shown while FleetOps connects to the database at start-up.
+
+- `+StartupWindow()`
+
+## RoleLabels
+
+`ui.common`. The words every screen uses for a role (FR-02).
+
+- `+displayName(role: Role): String`, `+consoleName(role: Role): String`, `+description(role: Role): String` (static)
 
 ## ZoneEditModel
 
