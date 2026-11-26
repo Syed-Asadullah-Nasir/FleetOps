@@ -125,6 +125,7 @@ locking with a `version` column. More in `docs/ARCHITECTURE.md`.
 | `docs/CLASS_CATALOG.md` | Classes, attributes, methods, relationships |
 | `docs/DATABASE_SCHEMA.md`, `docs/DB_MIGRATIONS.md` | Tables and ENUM values; every table change since Phase 1 |
 | `docs/DESIGN_CHANGES.md` | How the code differs from the Phase 1 design, row by row |
+| `docs/FINAL_CHANGE_LIST.md` | What to update in the Phase 1 SRS, ERD, diagrams and Design Document |
 | `docs/TEST_TRACEABILITY.md`, `docs/TEST_PLAN.md` | Requirement-to-test table; manual demo checklist |
 | `docs/IMPLEMENTATION_PLAN.md`, `docs/GIT_WORKFLOW.md` | Build order; branch and commit rules |
 | `docs/diagrams/`, `docs/mockups/`, `docs/screenshots/` | draw.io diagrams, UI mockups, screenshots |
