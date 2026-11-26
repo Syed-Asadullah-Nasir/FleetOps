@@ -1,10 +1,13 @@
 package com.fleetops.repository.jdbc;
 
 import com.mysql.cj.jdbc.MysqlDataSource;
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
@@ -35,6 +38,9 @@ public class DatabaseManager {
     /** Property with the database password. */
     public static final String PASSWORD_KEY = "db.password";
 
+    /** The byte-order mark some editors write at the start of a UTF-8 file; ignored when reading settings. */
+    private static final int BYTE_ORDER_MARK = '\uFEFF';
+
     private final DataSource dataSource;
     private final ThreadLocal<Connection> transaction = new ThreadLocal<>();
 
@@ -58,7 +64,8 @@ public class DatabaseManager {
     }
 
     /**
-     * Creates a manager for the MySQL database described in a properties file on the classpath.
+     * Creates a manager for the MySQL database described in a properties file on the classpath. The file is
+     * read as UTF-8, and a byte-order mark at its start (as some Windows editors write) is ignored.
      *
      * @param resource name of the properties file, for example {@value #CONFIG_RESOURCE}
      * @return a manager connected to the configured database
@@ -82,7 +89,12 @@ public class DatabaseManager {
                         + "MySQL details.");
             }
             Properties settings = new Properties();
-            settings.load(in);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            reader.mark(1);
+            if (reader.read() != BYTE_ORDER_MARK) {
+                reader.reset();
+            }
+            settings.load(reader);
             return settings;
         } catch (IOException e) {
             throw new IllegalStateException("Database settings in " + resource + " could not be read.", e);
