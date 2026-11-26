@@ -34,12 +34,20 @@ public record ProgressRequest(GeoPoint position, double speedKnots, double fuelT
             this.status = status;
         }
 
-        /** @return the voyage status this choice sets, or {@code null} for no change */
+        /**
+         * Returns the voyage status this choice sets, or {@code null} for no change.
+         *
+         * @return the voyage status this choice sets, or {@code null} for no change
+         */
         public VoyageStatus status() {
             return status;
         }
 
-        /** @return the words shown in the choice box */
+        /**
+         * Returns the words shown in the choice box.
+         *
+         * @return the words shown in the choice box
+         */
         @Override
         public String toString() {
             return label;

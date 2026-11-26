@@ -71,7 +71,11 @@ public final class MapViewport {
             return new Bounds(minLat, minLng, maxLat, maxLng);
         }
 
-        /** @return the point in the middle */
+        /**
+         * Returns the point in the middle.
+         *
+         * @return the point in the middle
+         */
         public GeoPoint center() {
             return new GeoPoint((minLat + maxLat) / 2, (minLng + maxLng) / 2);
         }
@@ -101,22 +105,38 @@ public final class MapViewport {
         }
     }
 
-    /** @return the width of the drawing area in pixels */
+    /**
+     * Returns the width of the drawing area in pixels.
+     *
+     * @return the width of the drawing area in pixels
+     */
     public int getWidth() {
         return width;
     }
 
-    /** @return the height of the drawing area in pixels */
+    /**
+     * Returns the height of the drawing area in pixels.
+     *
+     * @return the height of the drawing area in pixels
+     */
     public int getHeight() {
         return height;
     }
 
-    /** @return the zoom in pixels per degree of latitude */
+    /**
+     * Returns the zoom in pixels per degree of latitude.
+     *
+     * @return the zoom in pixels per degree of latitude
+     */
     public double getScale() {
         return scale;
     }
 
-    /** @return the point in the middle of the drawing area */
+    /**
+     * Returns the point in the middle of the drawing area.
+     *
+     * @return the point in the middle of the drawing area
+     */
     public GeoPoint getCenter() {
         return new GeoPoint(centerLat, centerLng);
     }
@@ -246,14 +266,22 @@ public final class MapViewport {
         version++;
     }
 
-    /** @return the area that is visible now */
+    /**
+     * Returns the area that is visible now.
+     *
+     * @return the area that is visible now
+     */
     public Bounds visibleBounds() {
         GeoPoint topLeft = toGeo(0, 0);
         GeoPoint bottomRight = toGeo(width, height);
         return new Bounds(bottomRight.lat(), topLeft.lng(), topLeft.lat(), bottomRight.lng());
     }
 
-    /** @return nautical miles per pixel, measured north-south */
+    /**
+     * Returns nautical miles per pixel, measured north-south.
+     *
+     * @return nautical miles per pixel, measured north-south
+     */
     public double nmPerPixel() {
         return NM_PER_DEGREE / scale;
     }

@@ -46,7 +46,11 @@ public record CaseRow(Kind kind, int id, int version, Vessel vessel, Enum<?> typ
             this.label = label;
         }
 
-        /** @return for example "Help request" */
+        /**
+         * Returns for example "Help request".
+         *
+         * @return for example "Help request"
+         */
         public String label() {
             return label;
         }
@@ -86,17 +90,29 @@ public record CaseRow(Kind kind, int id, int version, Vessel vessel, Enum<?> typ
                 request.getIncident() == null ? null : request.getIncident().getIncidentId());
     }
 
-    /** @return for example "Help request #2" */
+    /**
+     * Returns for example "Help request #2".
+     *
+     * @return for example "Help request #2"
+     */
     public String label() {
         return kind.label() + " #" + id;
     }
 
-    /** @return whether this is a help request no Dispatcher has answered yet, highlighted for FR-82 */
+    /**
+     * Returns whether this is a help request no Dispatcher has answered yet, highlighted for FR-82.
+     *
+     * @return whether this is a help request no Dispatcher has answered yet, highlighted for FR-82
+     */
     public boolean waiting() {
         return kind == Kind.HELP_REQUEST && status == IncidentStatus.OPEN;
     }
 
-    /** @return whether the record is resolved and can no longer be changed */
+    /**
+     * Returns whether the record is resolved and can no longer be changed.
+     *
+     * @return whether the record is resolved and can no longer be changed
+     */
     public boolean resolved() {
         return status == IncidentStatus.RESOLVED;
     }

@@ -26,7 +26,11 @@ public class OverlappingZoneException extends FleetOpsException {
         this.overlapped = List.copyOf(overlapped);
     }
 
-    /** @return the names of the overlapped active areas, never empty */
+    /**
+     * Returns the names of the overlapped active areas, never empty.
+     *
+     * @return the names of the overlapped active areas, never empty
+     */
     public List<String> getOverlapped() {
         return overlapped;
     }

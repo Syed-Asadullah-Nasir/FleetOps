@@ -77,12 +77,20 @@ public final class EventReload implements FleetEventListener {
         }
     }
 
-    /** @return whether the reload is listening to the publisher now */
+    /**
+     * Returns whether the reload is listening to the publisher now.
+     *
+     * @return whether the reload is listening to the publisher now
+     */
     public boolean isSubscribed() {
         return subscribed;
     }
 
-    /** @return the event types that cause a reload */
+    /**
+     * Returns the event types that cause a reload.
+     *
+     * @return the event types that cause a reload
+     */
     public Set<FleetEventType> types() {
         return EnumSet.copyOf(types);
     }

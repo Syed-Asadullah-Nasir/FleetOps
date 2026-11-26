@@ -86,7 +86,11 @@ public final class UiKit {
         }, done -> onSuccess.run());
     }
 
-    /** @return a filled button for the main action of a panel */
+    /**
+     * Returns a filled button for the main action of a panel.
+     *
+     * @return a filled button for the main action of a panel
+     */
     public static JButton primary(String text) {
         JButton button = new JButton(text);
         button.setBackground(Theme.PRIMARY);
@@ -95,21 +99,33 @@ public final class UiKit {
         return button;
     }
 
-    /** @return a plain button */
+    /**
+     * Returns a plain button.
+     *
+     * @return a plain button
+     */
     public static JButton secondary(String text) {
         JButton button = new JButton(text);
         button.setForeground(Theme.PRIMARY);
         return button;
     }
 
-    /** @return a button for an action that removes or switches something off */
+    /**
+     * Returns a button for an action that removes or switches something off.
+     *
+     * @return a button for an action that removes or switches something off
+     */
     public static JButton danger(String text) {
         JButton button = new JButton(text);
         button.setForeground(Theme.ERROR);
         return button;
     }
 
-    /** @return a section heading as in the mockups */
+    /**
+     * Returns a section heading as in the mockups.
+     *
+     * @return a section heading as in the mockups
+     */
     public static JLabel heading(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.BOLD, 17));
@@ -117,7 +133,11 @@ public final class UiKit {
         return label;
     }
 
-    /** @return a small heading inside a section */
+    /**
+     * Returns a small heading inside a section.
+     *
+     * @return a small heading inside a section
+     */
     public static JLabel subheading(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.BOLD, 14));
@@ -125,14 +145,22 @@ public final class UiKit {
         return label;
     }
 
-    /** @return a muted hint that wraps at {@code width} */
+    /**
+     * Returns a muted hint that wraps at {@code width}.
+     *
+     * @return a muted hint that wraps at {@code width}
+     */
     public static WrappedLabel hint(String text, int width) {
         WrappedLabel label = new WrappedLabel(text, width);
         label.setForeground(Theme.TEXT_MUTED);
         return label;
     }
 
-    /** @return the white card with a border that holds a tab's controls */
+    /**
+     * Returns the white card with a border that holds a tab's controls.
+     *
+     * @return the white card with a border that holds a tab's controls
+     */
     public static JPanel card() {
         JPanel card = new JPanel();
         card.setBackground(Theme.SURFACE);
@@ -140,7 +168,11 @@ public final class UiKit {
         return card;
     }
 
-    /** @return a table for a list, one row selectable at a time, in a scroll pane */
+    /**
+     * Returns a table for a list, one row selectable at a time, in a scroll pane.
+     *
+     * @return a table for a list, one row selectable at a time, in a scroll pane
+     */
     public static JScrollPane scroll(JTable table) {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
@@ -230,6 +262,7 @@ public final class UiKit {
         private static final long serialVersionUID = 1L;
         private int row;
 
+        /** Creates an empty, transparent form; rows are added from the top. */
         public Form() {
             super(new GridBagLayout());
             setOpaque(false);

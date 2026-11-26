@@ -43,7 +43,11 @@ public record OperatorState(Kind kind, Vessel vessel, String message) {
         return new OperatorState(Kind.READY, vessel, null);
     }
 
-    /** @return whether the screen shows the vessel and its actions */
+    /**
+     * Returns whether the screen shows the vessel and its actions.
+     *
+     * @return whether the screen shows the vessel and its actions
+     */
     public boolean isReady() {
         return kind == Kind.READY;
     }

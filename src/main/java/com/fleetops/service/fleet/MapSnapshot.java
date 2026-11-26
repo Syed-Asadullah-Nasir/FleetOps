@@ -109,7 +109,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
             this.label = label;
         }
 
-        /** @return the words used on the map, in the legend and in the tables, for example "Route blocked" */
+        /**
+         * Returns the words used on the map, in the legend and in the tables, for example "Route blocked".
+         *
+         * @return the words used on the map, in the legend and in the tables, for example "Route blocked"
+         */
         public String label() {
             return label;
         }
@@ -124,7 +128,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
      * @param location where the port is
      */
     public record PortMark(int portId, String code, String name, GeoPoint location) {
-        /** @throws NullPointerException if the name or location is {@code null} */
+        /**
+         * Checks the port mark.
+         *
+         * @throws NullPointerException if the name or location is {@code null}
+         */
         public PortMark {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(location, "location");
@@ -139,7 +147,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
      * @param message the alert text
      */
     public record AlertMark(AlertType type, AlertSeverity severity, String message) {
-        /** @throws NullPointerException if the type or severity is {@code null} */
+        /**
+         * Checks the alert mark.
+         *
+         * @throws NullPointerException if the type or severity is {@code null}
+         */
         public AlertMark {
             Objects.requireNonNull(type, "type");
             Objects.requireNonNull(severity, "severity");
@@ -173,7 +185,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
             double heading, double fuelT, VesselStatus status, VesselState state, Integer destinationPortId,
             String destination, VoyageStatus voyageStatus, List<AlertMark> alerts, PortMark atPort, boolean lowFuel,
             String atPortZone, LocalDateTime positionUpdatedAt) {
-        /** @throws NullPointerException if the name, position, status, state or alerts are {@code null} */
+        /**
+         * Checks the vessel mark and copies its alert list.
+         *
+         * @throws NullPointerException if the name, position, status, state or alerts are {@code null}
+         */
         public VesselMark {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(position, "position");
@@ -259,7 +275,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
                     destination, voyageStatus, alerts, atPort, lowFuel, atPortZone, null);
         }
 
-        /** @return the most severe alert, or {@code null} if the vessel has no active alert */
+        /**
+         * Returns the most severe alert, or {@code null} if the vessel has no active alert.
+         *
+         * @return the most severe alert, or {@code null} if the vessel has no active alert
+         */
         public AlertMark worstAlert() {
             return alerts.isEmpty() ? null : alerts.get(0);
         }
@@ -277,7 +297,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
      */
     public record RouteLine(int voyageId, int vesselId, List<GeoPoint> points, int exitLegPoints,
             double distanceNm) {
-        /** @throws IllegalArgumentException if {@code exitLegPoints} is negative or too large */
+        /**
+         * Checks the route line and copies its points.
+         *
+         * @throws IllegalArgumentException if {@code exitLegPoints} is negative or too large
+         */
         public RouteLine {
             points = List.copyOf(points);
             if (exitLegPoints < 0 || exitLegPoints > points.size()) {
@@ -297,7 +321,11 @@ public record MapSnapshot(List<GeoPoint> water, List<PortMark> ports, List<Vesse
      */
     public record ZoneShape(int areaId, String name, String description, RiskLevel riskLevel,
             List<GeoPoint> corners) {
-        /** @throws NullPointerException if the name, risk level or corners are {@code null} */
+        /**
+         * Checks the zone shape and copies its corners.
+         *
+         * @throws NullPointerException if the name, risk level or corners are {@code null}
+         */
         public ZoneShape {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(riskLevel, "riskLevel");

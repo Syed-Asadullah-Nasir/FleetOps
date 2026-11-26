@@ -146,7 +146,11 @@ public class MyReportsPanel extends JPanel {
         return rows;
     }
 
-    /** @return the selected report, or {@code null} */
+    /**
+     * Returns the selected report, or {@code null}.
+     *
+     * @return the selected report, or {@code null}
+     */
     public CaseRow selectedRow() {
         return UiKit.selected(table, model);
     }

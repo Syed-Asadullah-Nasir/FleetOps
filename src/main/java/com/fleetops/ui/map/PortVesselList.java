@@ -217,7 +217,11 @@ public final class PortVesselList extends JPanel {
         return Math.max(1, Math.min(MAX_ROWS, byHeight));
     }
 
-    /** @return the id of the port shown, or -1 */
+    /**
+     * Returns the id of the port shown, or -1.
+     *
+     * @return the id of the port shown, or -1
+     */
     public int portId() {
         return portId;
     }

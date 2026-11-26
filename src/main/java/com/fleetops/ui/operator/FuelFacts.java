@@ -15,12 +15,20 @@ import java.util.Locale;
  */
 public record FuelFacts(double reserveT, double rangeNm) {
 
-    /** @return the reserve, for example "500 t" */
+    /**
+     * Returns the reserve, for example "500 t".
+     *
+     * @return the reserve, for example "500 t"
+     */
     public String reserve() {
         return MapFormat.fuel(reserveT);
     }
 
-    /** @return the range, for example "7,100 NM", "Unlimited" or "0 NM (no fuel above the reserve)" */
+    /**
+     * Returns the range, for example "7,100 NM", "Unlimited" or "0 NM (no fuel above the reserve)".
+     *
+     * @return the range, for example "7,100 NM", "Unlimited" or "0 NM (no fuel above the reserve)"
+     */
     public String range() {
         if (Double.isInfinite(rangeNm)) {
             return "Unlimited: this vessel burns no fuel";
@@ -29,7 +37,11 @@ public record FuelFacts(double reserveT, double rangeNm) {
         return belowReserve() ? nm + " (no fuel above the reserve)" : nm;
     }
 
-    /** @return whether the fuel on board does not exceed the reserve, shown as a warning */
+    /**
+     * Returns whether the fuel on board does not exceed the reserve, shown as a warning.
+     *
+     * @return whether the fuel on board does not exceed the reserve, shown as a warning
+     */
     public boolean belowReserve() {
         return !Double.isInfinite(rangeNm) && rangeNm <= 0;
     }

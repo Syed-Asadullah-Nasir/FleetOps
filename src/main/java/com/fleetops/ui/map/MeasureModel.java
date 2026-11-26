@@ -19,6 +19,11 @@ public final class MeasureModel {
 
     private final List<GeoPoint> points = new ArrayList<>();
 
+    /** Creates a measurement without points (distance 0 NM). */
+    public MeasureModel() {
+        // the point list starts empty
+    }
+
     /**
      * Adds a point at the end.
      *
@@ -40,12 +45,20 @@ public final class MeasureModel {
         points.clear();
     }
 
-    /** @return the points in the order they were clicked */
+    /**
+     * Returns the points in the order they were clicked.
+     *
+     * @return the points in the order they were clicked
+     */
     public List<GeoPoint> points() {
         return List.copyOf(points);
     }
 
-    /** @return the length of each leg in nautical miles, one fewer than the points */
+    /**
+     * Returns the length of each leg in nautical miles, one fewer than the points.
+     *
+     * @return the length of each leg in nautical miles, one fewer than the points
+     */
     public List<Double> legsNm() {
         List<Double> legs = new ArrayList<>();
         for (int i = 1; i < points.size(); i++) {
@@ -54,7 +67,11 @@ public final class MeasureModel {
         return legs;
     }
 
-    /** @return the sum of the legs in nautical miles; 0 with zero or one point */
+    /**
+     * Returns the sum of the legs in nautical miles; 0 with zero or one point.
+     *
+     * @return the sum of the legs in nautical miles; 0 with zero or one point
+     */
     public double totalNm() {
         return legsNm().stream().mapToDouble(Double::doubleValue).sum();
     }
