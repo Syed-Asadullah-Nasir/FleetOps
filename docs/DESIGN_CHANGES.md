@@ -1654,3 +1654,54 @@ check behaviour the unit tests already ran, end to end).
 - Skipped without a display (`GraphicsEnvironment.isHeadless()`): `LoginFrameTest` (9), `FirstAdministratorDialogTest`
   (7), `MainFrameTest` (7), `WrappedLabelTest` (2), `EventReloadTest` (1: `itListensOnlyWhileTheComponentIsShown`).
   Skipped without `src/main/resources/config.properties`: `MySqlConnectionTest` (2).
+
+## Rows 22 and 23: README, JavaDoc and final review (`chore/final-polish`, PR #34)
+
+Both rows on one branch (user's choice); the plan's branch cells say so. **No table change, no `ALTER TABLE`.**
+
+### Behaviour change (small, row 23)
+- **`DatabaseManager.fromConfig`** reads `config.properties` as **UTF-8** through a `Reader` and ignores a leading
+  **byte-order mark**. Before, `Properties.load(InputStream)` decoded ISO-8859-1: a file saved by a Windows editor as
+  "UTF-8 with BOM" hid `db.url` behind the mark (start-up failed with "setting missing"), and a non-ASCII password was
+  read wrongly. It also follows the CLAUDE.md rule that every file read names UTF-8. Test:
+  `DatabaseManagerTest#fromConfigReadsAUtf8FileWithAByteOrderMark` (resource saved with a BOM). The public signature
+  is unchanged.
+
+### Code clean-up (no behaviour change, row 23)
+- Two unused imports in `ChatService`; a JavaDoc line attached to nothing in `DispatcherDashboard`; four unchecked
+  casts in `IncidentForm` and `AssistanceForm` replaced by `JComboBox.getItemAt(getSelectedIndex())` (null without a
+  selection, as before).
+- Explicit, documented no-argument constructors for `MeasureModel`, `OverlayState`, `UnreadTracker` and `UiKit.Form`
+  (they had the implicit default constructor).
+
+### Build (row 22)
+- `maven-javadoc-plugin` gets `-Xmaxwarns 10000`: the tool stopped at 100 warnings, which hid the real count.
+  `mvn javadoc:javadoc` failed on an unknown tag (`<port>` in `DispatcherText`); it now passes with 0 errors and 456
+  warnings, all on members of `ui` classes (every `ui` class has a class comment). The other packages have none.
+
+### Documents (rows 22 and 23)
+- `README.md` rewritten (requirements, database and user, configuration without secrets, build and run, tests and
+  JaCoCo, first start, roles, demo scripts, packages, extensions, known limits, Windows notes, Java note).
+- `docs/ARCHITECTURE.md` brought in line with the code: packages added since Phase 1 (`service.sync`, `AccessControl`,
+  `UnitOfWork`, the newer exceptions and UI classes), the real event listeners, Unit of Work, the eight tables with a
+  `version` column, Jackson also reading the bundled map labels, JPA annotations on the domain entities, the start-up
+  sequence, the refused original fleet file, the scheduled executors.
+- `docs/CLASS_CATALOG.md`: entries for the 14 public classes it never mentioned (`AccessControl`,
+  `AccessDeniedException`, `AppLogging`, `FleetFile`, `FleetFileReader`, `GeoPolygon`, `PolygonWktConverter`,
+  `ErrorDialogs`, `FixedWidthPanel`, `Html`, `LogoBadge`, `RoleLabels`, `StartupWindow`, `WrappedLabel`).
+- `docs/TEST_TRACEABILITY.md`: NFR-17 checked by the JavaDoc build; NFR-18 marked a real gap.
+- `docs/FINAL_CHANGE_LIST.md` (new): what to update in the Phase 1 SRS, ERD, class and package diagrams and Design
+  Document.
+
+### Review results (row 23)
+- **Secrets:** none in the files or the history; `config.properties` is ignored; the example's placeholders are used
+  nowhere as defaults (a missing `db.password` is the empty string).
+- **Left as they are (reported):** 59 javac `-Xlint:all` warnings (45 `this-escape` in Swing constructors, 13 `serial`,
+  1 Hibernate `DATASOURCE` deprecation); the row 21 findings FR-83 (voyage edits from an older screen) and NFR-11
+  (clock-only voyage methods), documented as known limits by the user's decision; **NFR-18** (all commits under one
+  author name), a team matter.
+- **Fresh clone:** `mvn clean verify` on a clone of the branch without `target/` or `config.properties`: 2237 tests,
+  0 failures, 2 skipped (`MySqlConnectionTest`), both coverage checks met.
+- **Java 17:** re-checked on 2026-11-27, all 276 main and 229 test files compile at `--release 17` with zero errors.
+- **Migrations:** M004 confirmed applied on the local database by the user (2026-11-27); every migration M001-M004 is
+  now applied there.
