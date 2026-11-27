@@ -149,7 +149,7 @@ public class ReportData implements Serializable {
         private final int voyageId;
         /** The vessel code and name. */
         private final String vessel;
-        /** The origin port name. */
+        /** The origin port name, or "Current position [lat, lng]" for a voyage that started at sea. */
         private final String origin;
         /** The destination port name. */
         private final String destination;
@@ -177,7 +177,7 @@ public class ReportData implements Serializable {
          *
          * @param voyageId the voyage id
          * @param vessel the vessel code and name
-         * @param origin the origin port name
+         * @param origin the origin port name, or the position a voyage from sea started from
          * @param destination the destination port name
          * @param status the voyage status name
          * @param departureTime the departure time, or null
