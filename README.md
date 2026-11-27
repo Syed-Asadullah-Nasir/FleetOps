@@ -1,160 +1,189 @@
 # FleetOps
 
-FleetOps is a Java Swing desktop system for planning and monitoring ship voyages in the Strait of Hormuz scenario of
-the TA's `fleet.json` (15 vessels, 10 ports, one navigable-water polygon). It calculates its own routes inside the
-navigable water around active restricted areas, checks fuel, raises alerts for route, restricted-area and fuel
-conflicts, and lets Dispatchers and Vessel Operators handle incidents and help requests with a chat. A simulated clock
-moves the vessels on a live map drawn from the stored data (no internet needed).
+**Voyage planning and fleet monitoring for ships in the Strait of Hormuz: a Java Swing desktop application with its
+own routing engine, live map, conflict alerts and dispatcher-to-vessel coordination.**
 
-University project, ITU CodeRush, **Group 3**: Mahrukh Rehman (24L-3037), Asadullah Nasir (24L-3089),
-Hamna Faisal (24L-2551).
+![Java](https://img.shields.io/badge/Java-26%20(17--compatible)-orange)
+![Swing](https://img.shields.io/badge/UI-Swing%20%2B%20Java2D-blue)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
+![Tests](https://img.shields.io/badge/tests-2%2C237%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/line%20coverage-91.7%25-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-![Dispatcher screen](docs/screenshots/main-dispatcher.png)
+![FleetOps Dispatcher dashboard: live fleet map, simulated clock, active alerts and fleet status](docs/screenshots/dispatcher-dashboard.png)
 
-## Requirements
-- **JDK 26** (`JAVA_HOME` must point to it). The build targets Java 26 (`maven.compiler.release` 26); the code uses only
-  Java 17 language features and APIs and also compiles at release 17 (last checked on 2026-11-27).
-- **Maven 3.9** or later.
-- **MySQL 8** running locally (MySQL Workbench is the easiest way to run the SQL below).
-- Git. The tests need no MySQL: they use an H2 database in MySQL mode.
+## Overview
 
-## 1. Create the database and its user
-In MySQL Workbench (or the `mysql` client) as `root`, choose your own password instead of the placeholder:
+FleetOps lets a shipping operations team plan voyages across the Persian Gulf and the Gulf of Oman and keep them safe
+while they sail. A **Dispatcher** plans routes and watches the fleet on a live map, an **Administrator** manages vessels,
+ports and restricted areas, and each **Vessel Operator** reports progress, incidents and requests for help from on board.
+
+The core of the system is its own routing engine. Routes are calculated inside the navigable water and around every
+active restricted area. When a zone closes the strait, FleetOps doesn't draw an unsafe line: it says *"No route
+available"*, explains why, and ranks safe alternatives by distance and fuel.
+
+## Highlights
+
+- **Own routing engine:** a visibility graph with shortest-path search over the navigable-water polygon (JTS geometry).
+  Every voyage of the 15-vessel fleet is planned within the 3-second target.
+- **Clear answers when there is no route:** the cause (blocked by a zone, or no water connection) and ranked options:
+  divert to a reachable port, hold, exit the zone and hold outside, or a recorded override.
+- **Fuel awareness:** fuel estimates with pluggable burn models, reserve checks, the range in nautical miles, and
+  far ports flagged as "override only".
+- **Live conflict detection:** alerts for blocked routes, vessels approaching or inside restricted areas, low fuel,
+  incidents and unanswered help requests, resolved automatically once the condition clears.
+- **Simulated clock:** vessels sail their routes, burn fuel, arrive and run dry in real time or up to 3600× faster.
+- **Coordination:** Operators report incidents and request help; Dispatchers answer, set the status and chat in context.
+- **Several windows, one database:** separate program windows see each other's changes within about a second.
+- **Safe by design:** salted password hashes, login lockout, role checks in every service, optimistic locking against
+  conflicting edits, and one transaction per multi-table change.
+
+## Screens
+
+| Voyage planner: route found | Voyage planner: strait blocked |
+|---|---|
+| ![Planned route with distance, ETA and fuel check](docs/screenshots/dispatcher-voyages-route.png) | ![No route available with ranked diversion options](docs/screenshots/dispatcher-voyages-no-route.png) |
+| Distance, arrival time and fuel check for a planned voyage. | The blocked voyage gets its cause and ranked options; nothing crosses the zone. |
+
+**Incidents and help requests.** Dispatchers see waiting requests at login, respond, assign them to themselves and chat
+with the vessel in the context of the request.
+
+![Incidents and help requests with chat and live map](docs/screenshots/dispatcher-incidents.png)
+
+**Vessel Operator.** Operators see only their own vessel and voyage: status, route progress, fuel range, alerts and the
+Dispatcher's answers.
+
+![Vessel Operator screen: own vessel, route, fuel and reports](docs/screenshots/operator-my-vessel.png)
+
+**Restricted areas.** Administrators draw and reshape zones with the mouse. Overlapping zones are merged into one,
+and vessels already inside a zone must be confirmed first.
+
+![Administrator editing a restricted area with the merge dialog](docs/screenshots/zone-merge-dialog.png)
+
+## How it works
+
+1. **Import the fleet.** The navigable-water polygon, 10 ports and 15 vessels are read from a JSON file and validated:
+   closed polygon, no self-crossing, positions in the water. Records that fail are listed, and the import is all or
+   nothing.
+2. **Plan a voyage.** A voyage starts where the vessel is. The router builds a visibility graph around the active zones
+   and finds the shortest safe path; the fuel check compares the estimate with fuel on board plus the reserve.
+3. **Sail.** The simulated clock moves each vessel along its route in its own transaction. Alerts are raised and cleared
+   as vessels approach zones, run low on fuel or arrive.
+4. **React.** When an area changes, every affected voyage is re-checked. Held voyages are offered a recalculation, and
+   the Dispatcher picks an option or overrides with a written, audited reason.
+
+## Architecture
+
+```
+ui (Swing, Java2D map)  ->  service (rules, permissions)  ->  repository (Hibernate + JDBC)  ->  domain
+                              |                                  |
+                         strategy (routing, fuel)            MySQL 8
+                         observer (events)
+```
+
+- **Strategy:** interchangeable route strategies (visibility graph, exit route) and fuel-burn models.
+- **Observer:** services publish events after their transaction commits; the map, the alert lists and the conflict
+  checks react to them. A change poller carries changes between separate program windows.
+- **Repository and Unit of Work:** services use repository interfaces only. Hibernate maps the entities, and JDBC
+  handles reports, settings snapshots and the audit log. Multi-table changes commit or roll back together.
+- **Layering is enforced:** a test reads every import and fails the build if the UI touches the database or a service
+  uses Swing.
+
+## Quality
+
+- **2,237 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
+  - unit tests for routing, fuel, alerts and the clock;
+  - end-to-end tests that run the whole application on a test database;
+  - a permission matrix that calls all 88 role-limited service methods with every role that must be refused;
+  - two-user concurrency tests;
+  - timing tests for route calculation and window synchronisation.
+- **91.7% line coverage** (JaCoCo). The build fails below 70% for the business layers or for the project as a whole.
+- **Stable:** the suite passes run after run, with and without a display; time-based rules run on a controllable test clock.
+- Every requirement is traced to its tests in [`docs/TEST_TRACEABILITY.md`](docs/TEST_TRACEABILITY.md).
+
+## Getting started
+
+**Requirements:** JDK 26 (the code also compiles at Java 17), Maven 3.9+, MySQL 8.
+
+**1. Create the database** (MySQL Workbench or the `mysql` client, as `root`; choose your own password):
 ```sql
-CREATE DATABASE fleetops CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE fleetops CHARACTER SET utf8mb4;
 CREATE USER 'fleetops'@'localhost' IDENTIFIED BY 'choose-a-password';
 GRANT ALL PRIVILEGES ON fleetops.* TO 'fleetops'@'localhost';
 ```
-Then create the tables from `src/main/resources/db/schema.sql` (18 tables; it already contains every migration):
-- **MySQL Workbench:** File > Open SQL Script > `schema.sql`, select the `fleetops` schema, Execute.
-- **Command line:** `mysql -u fleetops -p fleetops < src/main/resources/db/schema.sql` (in **cmd**; PowerShell has no
-  `<` redirection, use `cmd /c "mysql -u fleetops -p fleetops < src\main\resources\db\schema.sql"` there). On Windows
-  `mysql.exe` is usually not on `PATH`; it is in `C:\Program Files\MySQL\MySQL Server 8.0\bin`.
+Then run `src/main/resources/db/schema.sql` on the `fleetops` database (in Workbench: File > Open SQL Script >
+Execute).
 
-A database created before a table change needs the `ALTER TABLE` statements of `docs/DB_MIGRATIONS.md` (M001 to
-M004) instead; a new database does not.
-
-## 2. Configure the connection
-Copy the example and fill in your own values. `config.properties` is in `.gitignore` and must never be committed;
-there is no default password anywhere in the code.
-```
-copy src\main\resources\config.properties.example src\main\resources\config.properties      (cmd)
-Copy-Item src\main\resources\config.properties.example src\main\resources\config.properties (PowerShell)
-cp src/main/resources/config.properties.example src/main/resources/config.properties         (Linux, Git Bash)
-```
+**2. Configure the connection.** Copy `src/main/resources/config.properties.example` to `config.properties` in the
+same folder and enter your values. The file is git-ignored, so credentials never reach the repository.
 ```properties
 db.url=jdbc:mysql://localhost:3306/fleetops
 db.user=fleetops
-db.password=the password you chose
+db.password=your password
 ```
-The file is read from the class path, so after changing it run `mvn compile` (or `mvn clean verify`) again before
-`mvn exec:java`. It is read as UTF-8; a byte-order mark (Notepad's "UTF-8 with BOM") is ignored.
 
-## 3. Build, test and run
-Run every command from the project folder (the program reads `data/` and writes `logs/fleetops.log` there).
+**3. Build and run** from the project folder:
 ```
-mvn clean verify        # compile, all tests, JaCoCo report and coverage checks
-mvn exec:java           # start FleetOps (main class com.fleetops.Main)
-mvn javadoc:javadoc     # JavaDoc in target/reports/apidocs/index.html
+mvn clean verify     # build, run all tests, coverage report in target/site/jacoco/index.html
+mvn exec:java        # start FleetOps
 ```
-- **Coverage report:** `target/site/jacoco/index.html` (per package, with lines and branches). The build fails if
-  line coverage of `service` + `domain`, or of the whole project, drops below 70 percent (NFR-20).
-- **Tests:** about 2200 JUnit 5 tests (Mockito, H2). Without a display (`-Djava.awt.headless=true`) the 26 window tests
-  are skipped; `MySqlConnectionTest` runs only when `config.properties` exists.
-- On Windows, if `mvn` is not found, add Maven's `bin` folder to `PATH` or call it with its full path; a folder name
-  with spaces must be quoted (`& "C:\path with spaces\mvn.cmd" clean verify` in PowerShell). `JAVA_HOME` must be the
-  JDK 26 folder, not its `bin`; check with `mvn -version`.
 
-## 4. First start
-1. On an empty database FleetOps asks for the **first Administrator** (user name and password, twice). There is no
-   default account.
-2. Log in, open **Data Import** and choose `data/fleet_adjusted.json`. The TA's original `data/fleet.json` is
-   **refused on purpose**: its polygon has a spike and a crossing near Hormuz (FR-13), and the original file is kept
-   unchanged (FR-15). See `docs/DATA_NOTES.md`.
-3. **Users** > New user: create Dispatchers and Vessel Operators, and link each operator to one vessel.
-4. Start a second `mvn exec:java` to log in as another role at the same time; the windows see each other's changes
-   within about a second through the database.
+**4. First start.** FleetOps asks you to create the first Administrator (there is no default account). Then open
+**Data Import**, choose `data/fleet_adjusted.json`, and create Dispatcher and Vessel Operator accounts under **Users**.
+To use two roles side by side, start the program twice.
 
-Five wrong passwords block an account for 5 minutes (NFR-27). Errors are written to `logs/fleetops.log`; the user sees a
-plain message, never a stack trace.
+<details>
+<summary>Windows notes</summary>
 
-## Roles
-| Role | Can do |
+- PowerShell has no `<` redirection: use Workbench, or `cmd /c "mysql -u fleetops -p fleetops < src\main\resources\db\schema.sql"`.
+- `mysql.exe` is usually in `C:\Program Files\MySQL\MySQL Server 8.0\bin`, which is not on `PATH`.
+- `config.properties` is read from the class path: after editing it, run `mvn compile` again before `mvn exec:java`.
+  It is read as UTF-8, and a byte-order mark is ignored.
+- `JAVA_HOME` must point to the JDK folder (not its `bin`); check with `mvn -version`. Quote paths with spaces.
+</details>
+
+## Demo data
+
+[`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) is a step-by-step demo per role. Optional scripts in `docs/demo/` prepare
+interesting situations. Each one has an undo script, and none of them touches anything else.
+
+| Script | What it sets up |
 |---|---|
-| **Administrator** | Accounts (create, edit, deactivate, role, set password), vessels (add, edit, retire), ports (add, edit), restricted areas (draw, edit with the mouse, activate, delete, merge), data import, system limits, fuel settings, alert rules, settings snapshots, reports |
-| **Dispatcher** | Fleet table and live map, voyage planning (route, ETA, fuel check), the "No route available" options (hold, divert, override, exit route), recalculation, the simulated clock, alerts (acknowledge, resolve), incidents and help requests (respond, status, assign to me), chat, reports |
-| **Vessel Operator** | Own vessel and voyage only: status and map, progress updates (position picked on the map), incidents, help requests, the Dispatcher's answers and chat |
+| `edge_cases_demo.sql` | A vessel on land (invalid position), one with no fuel, and one that runs dry while sailing |
+| `dispatcher_alerts_demo.sql` | Incidents, help requests (one already overdue) and chat for the Dispatcher's screens |
+| `port_cluster_demo.sql` | Ten vessels at one port, to show the clustered port display |
 
-Permissions are enforced in the services, not only by hiding buttons (NFR-11).
-
-## Demo
-`docs/TEST_PLAN.md` is a click-through per role with the requirement of every step. Optional demo data, run in MySQL
-Workbench after the import; each script has an undo script and changes nothing else:
-
-| Script | Adds | Undo |
-|---|---|---|
-| `docs/demo/edge_cases_demo.sql` | MV-15 on land (Position Invalid), MV-13 without fuel, MV-6 nearly empty | `edge_cases_demo_undo.sql` |
-| `docs/demo/dispatcher_alerts_demo.sql` | Demo operators with incidents, help requests (one older than 15 minutes), chat and alerts | `dispatcher_alerts_demo_undo.sql` |
-| `docs/demo/port_cluster_demo.sql` | Ten demo vessels at Bandar Abbas | `port_cluster_demo_undo.sql` |
-
-If MySQL Workbench refuses an undo with error 1175, run `SET SQL_SAFE_UPDATES = 0;` first.
+With a restricted area across the strait, a voyage to Muscat shows *"No route available"*: that is the expected, correct
+answer.
 
 ## Project structure
-Layers depend downward only: ui -> service -> repository -> domain (checked by `LayeringTest`).
 
-| Package (`com.fleetops`) | Contents |
-|---|---|
-| (root) | `Main` (start-up), `AppContext` (wires all services), `AppLogging` |
-| `ui` | Swing screens: `frame` (login, main window), `admin`, `dispatcher`, `operator`, `map` (Java2D live map), `common` |
-| `service` | Business logic and permissions: `auth`, `fleet`, `voyage`, `alert`, `admin`, `sync` (change poller) |
-| `strategy` | `route` (visibility graph + shortest path with JTS, exit route) and `fuel` (distance-based, speed-adjusted) |
-| `observer` | `FleetEvent`, `FleetEventPublisher`, `FleetEventListener` |
-| `security` | `PasswordHasher` (salted PBKDF2), `AccessControl` |
-| `repository` | `Repository<T, ID>`, `UnitOfWork`, Hibernate (`hibernate`) and JDBC (`jdbc`) implementations |
-| `domain` | Entities and enums (`model`, `enums`) |
-| `exception` | `FleetOpsException` and its subclasses |
+```
+src/main/java/com/fleetops/
+  ui/          Swing screens: login, Administrator, Dispatcher, Vessel Operator, live map
+  service/     business rules and permissions (auth, fleet, voyage, alert, admin, sync)
+  strategy/    routing (visibility graph, exit route) and fuel models
+  observer/    events between services and screens
+  repository/  Hibernate and JDBC data access, Unit of Work
+  domain/      entities and enums
+src/main/resources/db/schema.sql     database schema
+data/                                fleet data (original and adjusted copy)
+docs/                                requirements, architecture, design notes, test plan, screenshots
+```
 
-Patterns: Strategy (routes, fuel), Observer (alerts, map updates), Repository/DAO with Unit of Work, optimistic
-locking with a `version` column. More in `docs/ARCHITECTURE.md`.
+## Known limitations
+
+- A help request counts as "waiting" at Dispatcher login while it is still open, not only if it arrived while no
+  Dispatcher was logged in.
+- Simultaneous saves of the same voyage are rejected, but an edit made from an outdated voyage screen is not detected.
+- Run the simulated clock in one Dispatcher window at a time.
 
 ## Documentation
-| Document | Content |
-|---|---|
-| `docs/SRS.md` | Requirements FR-01..FR-89, NFR-01..NFR-29 |
-| `docs/ARCHITECTURE.md` | Layers, packages, patterns, routing design |
-| `docs/CLASS_CATALOG.md` | Classes, attributes, methods, relationships |
-| `docs/DATABASE_SCHEMA.md`, `docs/DB_MIGRATIONS.md` | Tables and ENUM values; every table change since Phase 1 |
-| `docs/DESIGN_CHANGES.md` | How the code differs from the Phase 1 design, row by row |
-| `docs/FINAL_CHANGE_LIST.md` | What to update in the Phase 1 SRS, ERD, diagrams and Design Document |
-| `docs/TEST_TRACEABILITY.md`, `docs/TEST_PLAN.md` | Requirement-to-test table; manual demo checklist |
-| `docs/IMPLEMENTATION_PLAN.md`, `docs/GIT_WORKFLOW.md` | Build order; branch and commit rules |
-| `docs/diagrams/`, `docs/mockups/`, `docs/screenshots/` | draw.io diagrams, UI mockups, screenshots |
 
-## Approved extensions beyond the SRS
-Recorded with the requirement they extend in `docs/DESIGN_CHANGES.md`:
-- **Diversion options (FR-90)** for a voyage without a route, including the rules for a vessel inside a zone (no hold
-  at sea inside a zone, up to five shelter ports, exit and hold outside; changes the wording of FR-27 and FR-29).
-- **No overlapping active zones** (changes FR-72): an overlapping zone is refused unless the zones are merged.
-- **Origin rule** (narrows FR-23): a voyage starts where the vessel is, at its position or at the port it is at.
-- **Recalculate all** voyages on request; **edit ports**; **Measure tool** (Dispatcher and Administrator maps).
-- **Port cluster display**, **map declutter and selection sync**, **voyage list filters** (display only).
-- **Change poller**: separate programs on one database see each other's changes within about a second.
-- **Operator tab badges** for new answers and messages.
+[Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Class catalog](docs/CLASS_CATALOG.md) ·
+[Database schema](docs/DATABASE_SCHEMA.md) · [Design changes](docs/DESIGN_CHANGES.md) ·
+[Test traceability](docs/TEST_TRACEABILITY.md) · [Demo test plan](docs/TEST_PLAN.md)
 
-## Known simplifications and limits
-- **FR-82:** at Dispatcher login every help request still Open is highlighted, not only those created while no
-  Dispatcher was logged in (no table records when the last Dispatcher logged out). The 15-minute reminder works as
-  specified.
-- **FR-83 for voyages:** two saves at the same moment are rejected, but a voyage changed by one Dispatcher can be
-  changed again from another Dispatcher's older screen without "please reload" (voyage actions carry no version).
-- **NFR-11, clock actions:** the internal methods the clock uses to complete or hold a voyage need only a login; no
-  screen of another role calls them.
-- Run the clock in **one** Dispatcher window: two running clocks move vessels twice per beat.
-- Linux was not tried; the program uses no Windows-only API.
+## License
 
-## Team
-| Name | Roll no. |
-|---|---|
-| Mahrukh Rehman | 24L-3037 |
-| Asadullah Nasir | 24L-3089 |
-| Hamna Faisal | 24L-2551 |
+MIT License. See [LICENSE](LICENSE).
