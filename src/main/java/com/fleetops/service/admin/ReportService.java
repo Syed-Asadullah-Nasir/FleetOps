@@ -2,6 +2,7 @@ package com.fleetops.service.admin;
 
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.Alert;
+import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.Report;
 import com.fleetops.domain.model.ReportData;
@@ -255,11 +256,24 @@ public class ReportService {
         List<double[]> route = voyage.getRoute().stream().sorted(Comparator.comparingInt(Waypoint::getSeq))
                 .map(w -> new double[] {w.getPoint().lat(), w.getPoint().lng()}).toList();
         return new ReportData.VoyageSection(voyage.getVoyageId(),
-                voyage.getVessel().getCode() + " " + voyage.getVessel().getName(), voyage.getOrigin().getName(),
+                voyage.getVessel().getCode() + " " + voyage.getVessel().getName(), originText(voyage),
                 voyage.getDestination().getName(), voyage.getStatus().name(), voyage.getDepartureTime(),
                 voyage.getEta(), voyage.getDistanceNm(), voyage.getEstFuelT(), voyage.getFuelSufficient(), route,
                 alertLines.getOrDefault(voyage.getVoyageId(), List.of()),
                 incidentLines.getOrDefault(voyage.getVoyageId(), List.of()));
+    }
+
+    /**
+     * The origin as a report shows it: the origin port, or, for a voyage planned from the vessel's current position
+     * (no origin port, origin rule), the position it started from as {@code [latitude, longitude]} (NFR-25).
+     */
+    private static String originText(Voyage voyage) {
+        if (voyage.getOrigin() != null) {
+            return voyage.getOrigin().getName();
+        }
+        GeoPoint from = voyage.getOriginPoint();
+        return from == null ? "Current position"
+                : String.format(Locale.ROOT, "Current position [%.2f, %.2f]", from.lat(), from.lng());
     }
 
     private Map<Integer, List<String>> alertsByVoyage() {

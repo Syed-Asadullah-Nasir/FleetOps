@@ -131,6 +131,25 @@ class ReportServiceTest {
     }
 
     @Test
+    void aVoyagePlannedFromTheVesselsPositionIsReportedWithThatPositionAsOrigin() {
+        Voyage fromSea = new Voyage(first.getVessel(), null, first.getDestination(), DISPATCHER,
+                LocalDateTime.of(2026, 11, 15, 6, 0));
+        fromSea.setOriginPoint(new GeoPoint(26.5, 53.25));
+        voyageStore.save(fromSea);
+        Voyage noPoint = new Voyage(first.getVessel(), null, first.getDestination(), DISPATCHER,
+                LocalDateTime.of(2026, 11, 16, 6, 0));
+        voyageStore.save(noPoint);
+
+        ReportData single = service.open(service.generate(ReportService.TYPE_VOYAGE, voyageParams(fromSea.getVoyageId())));
+        ReportData whole = service.open(service.generate(ReportService.TYPE_PERIOD, period("2026-11-01", "2026-11-30")));
+
+        assertEquals("Current position [26.50, 53.25]", single.getVoyages().get(0).getOrigin());
+        assertEquals(4, whole.getVoyages().size(), "the period report includes the voyages from sea");
+        assertTrue(whole.getVoyages().stream().anyMatch(s -> "Current position".equals(s.getOrigin())),
+                "a voyage without a stored start point still gets an origin");
+    }
+
+    @Test
     void voyageWithoutAlertsOrIncidentsHasEmptyLists() {
         ReportData data = service.open(service.generate(ReportService.TYPE_VOYAGE, voyageParams(second.getVoyageId())));
         assertTrue(data.getVoyages().get(0).getAlerts().isEmpty());
