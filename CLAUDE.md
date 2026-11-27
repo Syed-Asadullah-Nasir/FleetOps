@@ -27,7 +27,7 @@ If code and documents disagree, stop and tell the user which one you think is wr
 ## Tech stack
 Java 26, Maven, Swing, Hibernate 6 (ORM) **and** JDBC (reports, settings snapshots, bulk work), MySQL 8, JTS (geometry), Jackson (reading the fleet JSON file), JUnit 5, Mockito, JaCoCo, JavaDoc. H2 in MySQL mode is allowed for repository tests only. No internet needed at run time: the map is drawn with Java2D from stored data (NFR-26). No SeaRoute, no JXMapViewer, no web tiles.
 
-**Java level (decision of 2026-11-21):** the project stays on Java 26 (`maven.compiler.release` is not changed) until after the evaluation. NFR-26 asks for "JDK 17 or later", so **new code must use only Java 17 language features and APIs** (no pattern matching in `switch`, no record patterns, no `List.getFirst()`/`getLast()`/`reversed()`, no virtual threads, nothing newer than 17), and must **name UTF-8 explicitly for any file I/O** (`StandardCharsets.UTF_8`, never the platform default). A dry run on 2026-11-21 compiled all of `src/main` (245 files) and `src/test` (193 files) at release 17 with zero errors, and all 1745 tests passed on JDK 26 and JDK 21.
+**Java level (decision of 2026-11-21):** the project stays on Java 26 (`maven.compiler.release` is not changed) until after the evaluation. NFR-26 asks for "JDK 17 or later", so **new code must use only Java 17 language features and APIs** (no pattern matching in `switch`, no record patterns, no `List.getFirst()`/`getLast()`/`reversed()`, no virtual threads, nothing newer than 17), and must **name UTF-8 explicitly for any file I/O** (`StandardCharsets.UTF_8`, never the platform default). A dry run on 2026-11-21 compiled all of `src/main` (245 files) and `src/test` (193 files) at release 17 with zero errors, and all 1745 tests passed on JDK 26 and JDK 21. Re-checked on 2026-11-27 after rows 21-23: all of `src/main` (276 files) and `src/test` (229 files) compile at release 17 with zero errors.
 
 ## Architecture rules
 - Package root `com.fleetops`: `ui`, `service`, `strategy`, `observer`, `security`, `exception`, `repository`, `domain` (see `docs/ARCHITECTURE.md`).
@@ -83,7 +83,7 @@ Database setup: see README. Schema script: `src/main/resources/db/schema.sql`. S
 ### Approved extensions beyond the SRS
 The team decided to add these:
 - **FR-90** diversion options for voyages without a route (branch `feature/diversion-recommendation`).
-- The **refuelling ship** (planned, branch `feature/refuel-ship`, only after rows 18-21).
+- The **refuelling ship**: **not built** (deadline); future work, branch `feature/refuel-ship` if it is ever started.
 - The **Measure tool** on the map: straight-line distance between clicked points, UI only, on the Dispatcher and Administrator screens, not the Vessel Operator screen (added on PR #23, branch `feature/ui-dispatcher-voyages`).
 
 - **Diversion rules for a vessel inside a restricted area** (extends **FR-90**, changes the text of **FR-27** and **FR-29**; PR #23): no "Hold position" at sea inside a zone ("Stay at <port>" at a port), up to five shelter ports always listed, "Exit the zone and hold outside" at the point with the least distance inside the zones, "Request exit route" (FR-68) never recommended, "Proceed through the restricted area" (the FR-29 override, least distance inside the zones) never recommended; recommended = least NM inside zones, then total NM, then a port.

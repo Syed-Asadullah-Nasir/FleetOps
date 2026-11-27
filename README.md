@@ -13,7 +13,7 @@ Hamna Faisal (24L-2551).
 
 ## Requirements
 - **JDK 26** (`JAVA_HOME` must point to it). The build targets Java 26 (`maven.compiler.release` 26); the code uses only
-  Java 17 language features and APIs and also compiles at release 17 (checked on 2026-11-21).
+  Java 17 language features and APIs and also compiles at release 17 (last checked on 2026-11-27).
 - **Maven 3.9** or later.
 - **MySQL 8** running locally (MySQL Workbench is the easiest way to run the SQL below).
 - Git. The tests need no MySQL: they use an H2 database in MySQL mode.
