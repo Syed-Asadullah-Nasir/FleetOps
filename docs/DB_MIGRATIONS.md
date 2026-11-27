@@ -11,7 +11,7 @@ Every change to the tables after the Phase 1 schema, as the `ALTER TABLE` statem
 | M001 | 6 (`feature/fleet-data-import`, PR #8) | Vessel and port codes; unknown fuel values and country allowed | `ebd63dc` | Applied (confirmed by the user on 2026-11-15) |
 | M002 | 13 (`feature/simulation-clock`, PR #15) | Time of the last position change | `def4fdd` | Applied (confirmed by the user on 2026-11-15 with `DESCRIBE vessels`) |
 | M003 | 15 (`feature/audit-log`) | Audit entity type `SETTINGS_SNAPSHOT` | `41f8060` | Applied (confirmed by the user on 2026-11-16 with `SHOW COLUMNS FROM audit_log`) |
-| M004 | `feature/admin-ports-passwords-recalc` (approved extension "Edit ports") | Audit entity type `PORT` | this branch | **Not applied yet**: run the statement below |
+| M004 | `feature/admin-ports-passwords-recalc`, PR #26 (approved extension "Edit ports") | Audit entity type `PORT` | `809b257` | Applied (confirmed by the user on 2026-11-27 with `SHOW COLUMNS FROM audit_log`) |
 
 ## M001: vessel and port codes, nullable unknown values (row 6)
 
@@ -66,4 +66,4 @@ ALTER TABLE audit_log MODIFY COLUMN entity_type
 
 Check it with `SHOW COLUMNS FROM audit_log LIKE 'entity_type';`: the type must list all eight values. Without it, saving a port edit fails with a database error and nothing is changed (the edit and its audit entry are one transaction).
 
-**Status:** not applied yet. Claude Code did not run it; the user runs it on the local database.
+**Status:** applied on the local database (confirmed by the user on 2026-11-27: `SHOW COLUMNS FROM audit_log LIKE 'entity_type'` lists all eight values). Claude Code did not run it; the user did.
