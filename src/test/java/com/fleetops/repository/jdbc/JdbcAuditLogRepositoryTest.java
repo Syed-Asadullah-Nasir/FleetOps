@@ -113,6 +113,20 @@ class JdbcAuditLogRepositoryTest {
         assertEquals(0, db.countUnchecked("audit_log"));
     }
 
+    @Test
+    void findRecentGivesTheNewestEntriesFirstWithAnOptionalKindAndALimit() {
+        entry(AuditEntityType.USER, 1, "CREATE", LocalDateTime.of(2026, 11, 16, 9, 0));
+        AuditLog newest = entry(AuditEntityType.VOYAGE, 2, "OVERRIDE", LocalDateTime.of(2026, 11, 16, 11, 0));
+        AuditLog middle = entry(AuditEntityType.USER, 3, "ROLE_CHANGE", LocalDateTime.of(2026, 11, 16, 10, 0));
+
+        assertEquals(List.of(newest.getAuditId(), middle.getAuditId()),
+                repository.findRecent(null, 2).stream().map(AuditLog::getAuditId).toList());
+        assertEquals(List.of("ROLE_CHANGE", "CREATE"),
+                repository.findRecent(AuditEntityType.USER, 10).stream().map(AuditLog::getAction).toList());
+        assertEquals("ada", repository.findRecent(null, 1).get(0).getUser().getUsername());
+        assertThrows(IllegalArgumentException.class, () -> repository.findRecent(null, 0));
+    }
+
     private AuditLog entry(AuditEntityType type, int id, String action, LocalDateTime time) {
         AuditLog entry = new AuditLog(admin, type, id, action, null, null);
         entry.setLoggedAt(time);
