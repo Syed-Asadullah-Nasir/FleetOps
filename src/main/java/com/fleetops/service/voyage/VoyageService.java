@@ -13,6 +13,7 @@ import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.domain.model.VoyageEvent;
+import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ConfirmationRequiredException;
 import com.fleetops.exception.NoRouteAvailableException;
 import com.fleetops.exception.ValidationException;
@@ -63,6 +64,12 @@ public class VoyageService implements FleetEventListener {
 
     /** Longest note of a voyage event; the same as the database column. */
     public static final int MAX_NOTE_LENGTH = 255;
+
+    /**
+     * The version to pass when the caller has no screen copy to compare with (the clock, tests, the batch
+     * recalculation): no stale-copy check is made. Real versions start at 0.
+     */
+    private static final int ANY_VERSION = -1;
 
     private static final Logger LOGGER = Logger.getLogger(VoyageService.class.getName());
 
@@ -239,9 +246,26 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage editVoyage(int voyageId, int originPortId, int destinationId, LocalDateTime departureTime) {
+        return editVoyage(voyageId, ANY_VERSION, originPortId, destinationId, departureTime);
+    }
+
+    /**
+     * Same as {@link #editVoyage(int, int, int, LocalDateTime)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @param originPortId as in the method without a version
+     * @param destinationId as in the method without a version
+     * @param departureTime as in the method without a version
+     * @return the saved voyage
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public Voyage editVoyage(int voyageId, int expectedVersion, int originPortId, int destinationId, LocalDateTime departureTime) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             if (voyage.getStatus() != VoyageStatus.PLANNED || started(voyage)) {
                 throw new ValidationException("status", "Only a planned voyage that has not started can be edited.");
             }
@@ -274,9 +298,22 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public void start(int voyageId) {
+        start(voyageId, ANY_VERSION);
+    }
+
+    /**
+     * Same as {@link #start(int)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public void start(int voyageId, int expectedVersion) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             boolean startable = voyage.getStatus() == VoyageStatus.PLANNED || voyage.getStatus() == VoyageStatus.DIVERTED;
             if (!startable || started(voyage)) {
                 throw new ValidationException("status", "Only a planned voyage that has not started yet can be started.");
@@ -305,9 +342,22 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public void cancel(int voyageId) {
+        cancel(voyageId, ANY_VERSION);
+    }
+
+    /**
+     * Same as {@link #cancel(int)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public void cancel(int voyageId, int expectedVersion) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             voyage.setStatus(VoyageStatus.CANCELLED);
             Vessel vessel = voyage.getVessel();
@@ -331,9 +381,22 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public void hold(int voyageId) {
+        hold(voyageId, ANY_VERSION);
+    }
+
+    /**
+     * Same as {@link #hold(int)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public void hold(int voyageId, int expectedVersion) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             if (voyage.getStatus() == VoyageStatus.HELD) {
                 throw new ValidationException("status", "This voyage is already held.");
@@ -364,10 +427,24 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public void overrideRoute(int voyageId, String reason) {
+        overrideRoute(voyageId, ANY_VERSION, reason);
+    }
+
+    /**
+     * Same as {@link #overrideRoute(int, String)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @param reason as in the method without a version
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public void overrideRoute(int voyageId, int expectedVersion, String reason) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         String text = requireReason(reason);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             applyRoute(voyage, routing.calculateMinExposure(currentStart(voyage), voyage.getDestination()));
             markOverridden(voyage, dispatcher, text);
@@ -453,10 +530,26 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage divert(int voyageId, int portId, String overrideReason) {
+        return divert(voyageId, ANY_VERSION, portId, overrideReason);
+    }
+
+    /**
+     * Same as {@link #divert(int, int, String)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @param portId as in the method without a version
+     * @param overrideReason as in the method without a version
+     * @return the saved voyage
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public Voyage divert(int voyageId, int expectedVersion, int portId, String overrideReason) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         String reason = overrideReason == null || overrideReason.isBlank() ? null : requireReason(overrideReason);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             Port port = loadPort(portId, "portId");
             GeoPoint start = currentStart(voyage);
@@ -579,9 +672,23 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage recalculate(int voyageId) {
+        return recalculate(voyageId, ANY_VERSION);
+    }
+
+    /**
+     * Same as {@link #recalculate(int)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @return the saved voyage
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public Voyage recalculate(int voyageId, int expectedVersion) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             return recalculate(voyage, dispatcher, "Recalculated on request. ");
         });
@@ -601,9 +708,23 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage requestExitRoute(int voyageId) {
+        return requestExitRoute(voyageId, ANY_VERSION);
+    }
+
+    /**
+     * Same as {@link #requestExitRoute(int)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @return the saved voyage
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public Voyage requestExitRoute(int voyageId, int expectedVersion) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             RouteResult route;
             try {
@@ -649,10 +770,25 @@ public class VoyageService implements FleetEventListener {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the voyage meanwhile
      */
     public Voyage exitAndHold(int voyageId, String overrideReason) {
+        return exitAndHold(voyageId, ANY_VERSION, overrideReason);
+    }
+
+    /**
+     * Same as {@link #exitAndHold(int, String)}, but only if the voyage is still the one the user saw: if
+     * it changed since {@code expectedVersion} was read, the action is rejected (FR-83).
+     *
+     * @param voyageId the voyage
+     * @param expectedVersion the version of the voyage the user saw ({@link Voyage#getVersion()})
+     * @param overrideReason as in the method without a version
+     * @return the saved voyage
+     * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed by someone else since
+     *         {@code expectedVersion}; the user is asked to reload it
+     */
+    public Voyage exitAndHold(int voyageId, int expectedVersion, String overrideReason) {
         User dispatcher = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         String reason = overrideReason == null || overrideReason.isBlank() ? null : requireReason(overrideReason);
         Voyage saved = work.inTransaction(() -> {
-            Voyage voyage = loadVoyage(voyageId);
+            Voyage voyage = loadVoyage(voyageId, expectedVersion);
             requireUnfinished(voyage);
             Vessel vessel = voyage.getVessel();
             boolean wasStarted = started(voyage);
@@ -1148,6 +1284,14 @@ public class VoyageService implements FleetEventListener {
             return voyage.getVessel().getPosition();
         }
         return voyage.getOrigin().getLocation();
+    }
+
+    private Voyage loadVoyage(int voyageId, int expectedVersion) {
+        Voyage voyage = loadVoyage(voyageId);
+        if (expectedVersion != ANY_VERSION && voyage.getVersion() != expectedVersion) {
+            throw new ConcurrentUpdateException("voyage");
+        }
+        return voyage;
     }
 
     private Voyage loadVoyage(int voyageId) {

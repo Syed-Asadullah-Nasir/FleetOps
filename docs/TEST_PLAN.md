@@ -111,6 +111,7 @@ Each role runs in its own program: start `mvn exec:java` once per window (sectio
 | ☐ | Administrator: draw an area and press Save as Inactive | The area is listed as Inactive and is not drawn as blocking; Activate asks FR-66 if vessels are inside | FR-17, FR-19, FR-66 |
 | ☐ | Administrator: look at the Vessels inside column, then draw an area over a vessel | The count is red when above zero | FR-66 |
 | ☐ | Any role: read the status bar; stop MySQL for a few seconds | Clock, active areas and database are shown; the database turns to "not reachable" and back | NFR-08 |
+| ☐ | Both Dispatchers (`dina`, `dave`) select the same Planned voyage; Dina holds it; Dave then presses Cancel on his copy | Dave gets "This voyage was changed by someone else. Please reload." and the list reloads; the voyage stays Held | FR-83 |
 | ☐ | Run the clock in one Dispatcher window only | Running it in two windows would move vessels twice per beat (known limit, `DESIGN_CHANGES.md` row 20a) | FR-57 |
 
 ## 5. Robustness and edge cases

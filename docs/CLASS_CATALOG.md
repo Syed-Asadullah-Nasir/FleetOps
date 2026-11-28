@@ -1992,6 +1992,7 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+originPortOf(vesselId: int): Optional<Port>` (PR #25, origin rule, narrows FR-23: the port the vessel is at, or empty at sea; `planVoyage` and `editVoyage` refuse any origin port other than this one)
 - `+start(voyageId: int): void`
 - `+hold(voyageId: int): void`
+- Every Dispatcher action on a voyage also exists with `expectedVersion: int` after `voyageId` (`editVoyage`, `start`, `hold`, `cancel`, `overrideRoute`, `divert`, `recalculate`, `requestExitRoute`, `exitAndHold`; fix `fix/voyage-stale-edit`, FR-83): the screens pass the version they showed, and a voyage changed since gives `ConcurrentUpdateException` ("voyage"). The versions without it do not check (the clock, tests, `recalculateUnfinished`).
 - `+divertOptions(voyageId: int): List<DivertOption>`
 - `+recommendDiversion(voyageId: int): DiversionRecommendation` (Dispatcher only; saves and publishes nothing)
 - `+divert(voyageId: int, portId: int, overrideReason: String): Voyage` (refuses the port the vessel is already at, "<vessel> is already at <port>.", since PR #23; from inside a zone: least-exposure route, the current destination allowed, a reason needed if the route enters a zone after the exit leg)

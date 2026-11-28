@@ -4,6 +4,8 @@ import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.service.fleet.MapSnapshot;
 import com.fleetops.service.voyage.VoyageService;
+import com.fleetops.ui.common.Background;
+import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
@@ -13,7 +15,6 @@ import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.Objects;
 import java.util.function.Consumer;
-import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -134,7 +135,7 @@ public class VoyageDetailPanel extends JPanel {
         add(details, BorderLayout.CENTER);
         add(noRoute, BorderLayout.SOUTH);
 
-        startButton.addActionListener(e -> act(id -> voyages.start(id)));
+        startButton.addActionListener(e -> act((id, version) -> voyages.start(id, version)));
         holdButton.addActionListener(e -> onHold());
         resumeButton.addActionListener(e -> recalculate());
         recalculateButton.addActionListener(e -> recalculate());
@@ -232,17 +233,24 @@ public class VoyageDetailPanel extends JPanel {
         cancelButton.setEnabled(actions.cancel());
     }
 
-    private void act(IntConsumer action) {
+    /** A service call on the voyage shown, with the version the Dispatcher saw (FR-83). */
+    private interface VersionedAction {
+        void run(int voyageId, int version);
+    }
+
+    private void act(VersionedAction action) {
         if (voyage == null) {
             return;
         }
         int voyageId = voyage.getVoyageId();
-        UiKit.call(this, () -> action.accept(voyageId), () -> onChanged.accept(idOnly(voyageId)));
+        int version = voyage.getVersion();
+        RecordAction.run(this, "voyage", () -> action.run(voyageId, version), () -> onChanged.accept(idOnly(voyageId)),
+                () -> onChanged.accept(idOnly(voyageId)), () -> { });
     }
 
     /** Holds the selected voyage: the vessel keeps its position (FR-27). */
     public void onHold() {
-        act(id -> voyages.hold(id));
+        act((id, version) -> voyages.hold(id, version));
     }
 
     /**
@@ -254,9 +262,17 @@ public class VoyageDetailPanel extends JPanel {
             return;
         }
         int voyageId = voyage.getVoyageId();
-        UiKit.run(this, () -> voyages.recalculate(voyageId), result -> {
+        int version = voyage.getVersion();
+        Background.run(() -> voyages.recalculate(voyageId, version), result -> {
             result.setRouteMessage(DispatcherText.recalculated(result));
             onChanged.accept(result);
+        }, error -> {
+            if (IncidentText.isStale(error)) {
+                ErrorDialogs.showMessage(this, IncidentText.staleCopy("voyage"));
+                onChanged.accept(idOnly(voyageId));
+            } else {
+                ErrorDialogs.show(this, error);
+            }
         });
     }
 
@@ -265,7 +281,7 @@ public class VoyageDetailPanel extends JPanel {
             return;
         }
         if (UiKit.confirm(this, "Cancel " + DispatcherText.title(voyage) + "? This cannot be undone.", "Cancel voyage")) {
-            act(id -> voyages.cancel(id));
+            act((id, version) -> voyages.cancel(id, version));
         }
     }
 

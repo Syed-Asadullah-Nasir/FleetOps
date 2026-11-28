@@ -123,16 +123,17 @@ public class RecheckBanner extends JPanel {
 
     /** Recalculates every listed voyage (FR-30, FR-73) and says what happened to each. */
     public void recalculateAll() {
-        List<Integer> ids = shown.stream().map(Voyage::getVoyageId).toList();
-        if (ids.isEmpty()) {
+        List<Voyage> listed = List.copyOf(shown);
+        if (listed.isEmpty()) {
             return;
         }
         recalculateButton.setEnabled(false);
         UiKit.run(this, () -> {
             List<String> lines = new ArrayList<>();
-            for (int id : ids) {
+            for (Voyage voyage : listed) {
+                int id = voyage.getVoyageId();
                 try {
-                    lines.add(DispatcherText.recalculated(voyages.recalculate(id)));
+                    lines.add(DispatcherText.recalculated(voyages.recalculate(id, voyage.getVersion())));
                 } catch (FleetOpsException e) {
                     lines.add("V-" + id + ": " + ErrorMessages.messageFor(e));
                 }

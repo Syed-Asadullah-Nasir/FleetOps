@@ -177,7 +177,6 @@ docs/                                requirements, architecture, design notes, t
 
 - A help request counts as "waiting" at Dispatcher login while it is still open, not only if it arrived while no
   Dispatcher was logged in.
-- Simultaneous saves of the same voyage are rejected, but an edit made from an outdated voyage screen is not detected.
 - Run the simulated clock in one Dispatcher window at a time.
 
 ## Documentation
