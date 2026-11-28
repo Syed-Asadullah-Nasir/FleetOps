@@ -181,3 +181,9 @@ Every edge case of SRS 2.11-2.13 (FR-66..FR-89) has at least one automated test;
    Administrator calling them directly could complete or hold another vessel's voyage or move the whole fleet.
 
 Both are reported to the user with a proposed fix; production code is not changed until the user decides.
+
+## Test categories
+
+Every test class has one of four tags, checked by `TestTagsTest` (`architecture`). Counts at the time of the change:
+`unit` 1,472 tests in 131 classes, `integration` 543 in 37, `ui` 294 in 46, `architecture` 6 in 2. Run one category with
+`mvn test -Punit` (or `-Pintegration`, `-Pui`, `-Parchitecture`, `-Pfast`), see the README section "Running the tests".

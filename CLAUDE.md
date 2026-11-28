@@ -63,12 +63,16 @@ Java 26, Maven, Swing, Hibernate 6 (ORM) **and** JDBC (reports, settings snapsho
 - Keep classes small and single-purpose. No business logic in Swing classes.
 - Every new service method gets a JUnit test in the same commit or the next one. Edge cases from SRS sections 2.11-2.13 need tests (NFR-29). Target at least 70 percent line coverage of `service` and `domain` (NFR-20).
 - Prefer constructor injection and interfaces so tests can use fakes or Mockito.
+- **Every test class carries exactly one category tag**: `@Tag("unit")` (plain JUnit/Mockito), `@Tag("integration")` (H2 or the whole application), `@Tag("ui")` (Swing), `@Tag("architecture")` (source scans). `TestTagsTest` fails the build otherwise. Run a category with `mvn test -P<tag>`.
 
 ## Commands
 ```
 mvn -q compile                 # compile
-mvn -q test                    # unit tests
-mvn verify                     # tests + JaCoCo report in target/site/jacoco/index.html
+mvn -q test                    # every test
+mvn -q test -Pfast             # unit + architecture tests only (also -Punit, -Pintegration, -Pui, -Parchitecture)
+mvn verify                     # tests + JaCoCo report in target/site/jacoco/index.html; checks the 70% minimums
+mvn verify -Punit              # report for one category (the minimums are skipped)
+.\scripts\test.ps1 -Tag fast -Open   # the same through a script that prints test count and coverage
 mvn javadoc:javadoc            # JavaDoc
 mvn exec:java                  # run the app (main class com.fleetops.Main)
 ```
