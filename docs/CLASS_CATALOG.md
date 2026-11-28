@@ -1502,6 +1502,7 @@ FR-66: creating, editing (an active or an inactive area, any change) and activat
 - nested record `MergeProposal(overlapped: List<RestrictedArea>, name, riskLevel, description, vertices)`
 - `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, confirmed: boolean): RestrictedArea`
 - `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, active: boolean, confirmed: boolean): RestrictedArea` ("Save as Inactive", approved extension: an inactive area skips the overlap rule until it is activated; FR-66 still applies)
+- Audit entries (approved extension, branch `feature/area-audit-entries`): `createArea`, `update`, `setActive` and `delete` each save the area and write one `RESTRICTED_AREA` entry in one transaction, and publish the zone-change event after the commit. Actions `ACTION_CREATE`, `ACTION_UPDATE`, `ACTION_ACTIVATE`, `ACTION_DEACTIVATE`, `ACTION_DELETE` (and the older `ACTION_MERGE`). A change that is refused, or that changes nothing, writes none.
 - `+vesselsInsideByArea(): Map<Integer, Integer>` (Administrator only; for every area the number of non-retired vessels inside it; "Vessels inside" column, approved extension)
 - `+setActive(areaId: int, active: boolean, confirmed: boolean): void` (`confirmed` ignored when deactivating)
 - `+getActiveAreas(): List<RestrictedArea>`

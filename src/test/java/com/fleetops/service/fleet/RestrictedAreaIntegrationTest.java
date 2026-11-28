@@ -81,6 +81,25 @@ class RestrictedAreaIntegrationTest {
     }
 
     @Test
+    void everyChangeOfAnAreaIsInTheAuditLogWithTheUserAndTheDeletedAreaToo() {
+        com.fleetops.repository.hibernate.HibernateAuditLogRepository log =
+                new com.fleetops.repository.hibernate.HibernateAuditLogRepository(db.sessionFactory());
+        RestrictedArea reef = service.createArea("Reef", null, RiskLevel.HIGH, SQUARE, false, false);
+        service.setActive(reef.getAreaId(), true, false);
+        RestrictedArea edit = service.getArea(reef.getAreaId());
+        edit.setName("Big reef");
+        service.update(edit, false);
+        service.setActive(reef.getAreaId(), false, false);
+        service.delete(reef.getAreaId());
+
+        List<String> actions = log.findByEntity(com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, reef.getAreaId())
+                .stream().map(e -> e.getAction()).toList();
+
+        assertEquals(List.of("CREATE", "ACTIVATE", "UPDATE", "DEACTIVATE", "DELETE"), actions);
+        assertEquals("ada", log.findRecent(null, 1).get(0).getUser().getUsername());
+    }
+
+    @Test
     void anEditedAreaKeepsItsNewShapeAndDetails() {
         RestrictedArea reef = service.createArea("Reef", "old", RiskLevel.HIGH, SQUARE, false);
         RestrictedArea edit = service.getArea(reef.getAreaId());

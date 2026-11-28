@@ -1746,3 +1746,16 @@ Closes finding 1 of row 21, on the user's request of 2026-11-28 (a bug fix of an
   the list reloads after OK (the wording and `RecordAction` of the Alerts tab).
 - **Tests:** `VoyageServiceStaleCopyTest` (every action rejected and nothing written), the integration test of two
   Dispatchers on one voyage in `ConcurrentUpdateIntegrationTest`, and `VoyageDetailPanelTest` (version sent).
+
+## Audit entries for restricted-area changes (`feature/area-audit-entries`, approved extension)
+
+The Audit Log tab showed nothing for restricted areas, because only a merge was audited. On the user's report of
+2026-11-28, every change of an area is now audited (extends NFR-13; no table change, the type `RESTRICTED_AREA` exists).
+
+- `RestrictedAreaService.createArea` (`CREATE`, new value "name (active)" or "name (inactive)"), `update` (`UPDATE`, old and
+  new value "name, RISK, n corners"), `setActive` (`ACTIVATE` / `DEACTIVATE`, "INACTIVE" to "ACTIVE" and back) and `delete`
+  (`DELETE`, old value the name) save the area and write the entry in **one transaction** (NFR-07); the zone-change event is
+  published after the commit. Refused changes and changes that change nothing (an area already in the wanted state) write
+  no entry, as everywhere else.
+- Older changes are not in the log: they were made before this branch, and nothing records them.
+- The merge still writes its single `MERGE` entry.

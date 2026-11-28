@@ -137,7 +137,9 @@ class RestrictedAreaMergeIntegrationTest {
         assertEquals(List.of(reef.getAreaId()), all.stream().map(RestrictedArea::getAreaId).toList(),
                 "the deleted area is back: the delete was rolled back");
         assertEquals(box(25, 55, 26, 56), all.get(0).getVertices());
-        assertTrue(auditLog.findByEntity(AuditEntityType.RESTRICTED_AREA, reef.getAreaId()).isEmpty());
+        assertEquals(List.of(RestrictedAreaService.ACTION_CREATE),
+                auditLog.findByEntity(AuditEntityType.RESTRICTED_AREA, reef.getAreaId()).stream()
+                        .map(e -> e.getAction()).toList(), "only the creation of Reef is logged, no MERGE entry");
         assertTrue(events.isEmpty(), "nothing is announced, so nothing is re-checked");
     }
 }

@@ -67,6 +67,21 @@ public class RestrictedAreaService {
     /** Audit action of a merge; the old value lists the ids of the areas that were joined. */
     public static final String ACTION_MERGE = "MERGE";
 
+    /** Audit action of a new area; the new value is its name and whether it is active. */
+    public static final String ACTION_CREATE = "CREATE";
+
+    /** Audit action of an edit of the shape or details; the old and new values summarise the area. */
+    public static final String ACTION_UPDATE = "UPDATE";
+
+    /** Audit action of an activation (FR-19). */
+    public static final String ACTION_ACTIVATE = "ACTIVATE";
+
+    /** Audit action of a deactivation (FR-19). */
+    public static final String ACTION_DEACTIVATE = "DEACTIVATE";
+
+    /** Audit action of a deletion (FR-20); the old value is the name of the deleted area. */
+    public static final String ACTION_DELETE = "DELETE";
+
     private final RestrictedAreaRepository areas;
     private final VesselRepository vessels;
     private final AuthService auth;
@@ -146,9 +161,13 @@ public class RestrictedAreaService {
         if (!active) {
             area.deactivate();
         }
-        RestrictedArea saved = areas.save(area);
-        publishChange(saved);
-        return saved;
+        return work.inTransaction(() -> {
+            RestrictedArea saved = areas.save(area);
+            audit.record(admin, AuditEntityType.RESTRICTED_AREA, saved.getAreaId(), ACTION_CREATE, null,
+                    checkedName + (active ? " (active)" : " (inactive)"));
+            work.afterCommit(() -> publishChange(saved));
+            return saved;
+        });
     }
 
     /**
@@ -168,7 +187,7 @@ public class RestrictedAreaService {
      * @throws OverlappingZoneException if the area is active and its new shape overlaps another active area
      */
     public void update(RestrictedArea area, boolean confirmed) {
-        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(area, "area");
         RestrictedArea stored = load(area.getAreaId());
         String checkedName = checkName(area.getName(), stored.getAreaId());
@@ -180,12 +199,19 @@ public class RestrictedAreaService {
             requireNoOverlap(checkedName, checkedVertices, stored.getAreaId());
         }
         requireConfirmation(checkedName, checkedVertices, confirmed);
+        String before = summary(stored);
         stored.setName(checkedName);
         stored.setDescription(checkedDescription);
         stored.setRiskLevel(checkedRisk);
         stored.setVertices(checkedVertices);
         stored.setVersion(area.getVersion());
-        publishChange(areas.save(stored));
+        String after = summary(stored);
+        work.inTransaction(() -> {
+            RestrictedArea saved = areas.save(stored);
+            audit.record(admin, AuditEntityType.RESTRICTED_AREA, saved.getAreaId(), ACTION_UPDATE, before, after);
+            work.afterCommit(() -> publishChange(saved));
+            return saved;
+        });
     }
 
     /**
@@ -204,7 +230,7 @@ public class RestrictedAreaService {
      * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
      */
     public void setActive(int areaId, boolean active, boolean confirmed) {
-        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         RestrictedArea area = load(areaId);
         if (area.isActive() == active) {
             return;
@@ -216,7 +242,14 @@ public class RestrictedAreaService {
         } else {
             area.deactivate();
         }
-        publishChange(areas.save(area));
+        work.inTransaction(() -> {
+            RestrictedArea saved = areas.save(area);
+            audit.record(admin, AuditEntityType.RESTRICTED_AREA, saved.getAreaId(),
+                    active ? ACTION_ACTIVATE : ACTION_DEACTIVATE, active ? "INACTIVE" : "ACTIVE",
+                    active ? "ACTIVE" : "INACTIVE");
+            work.afterCommit(() -> publishChange(saved));
+            return saved;
+        });
     }
 
     /**
@@ -229,10 +262,14 @@ public class RestrictedAreaService {
      * @throws ValidationException if the area does not exist
      */
     public void delete(int areaId) {
-        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         RestrictedArea area = load(areaId);
-        areas.delete(areaId);
-        publishChange(area);
+        work.inTransaction(() -> {
+            areas.delete(areaId);
+            audit.record(admin, AuditEntityType.RESTRICTED_AREA, areaId, ACTION_DELETE, area.getName(), null);
+            work.afterCommit(() -> publishChange(area));
+            return area;
+        });
     }
 
     /**
@@ -512,6 +549,11 @@ public class RestrictedAreaService {
 
     private static String ids(Set<Integer> ids) {
         return String.join(", ", ids.stream().map(String::valueOf).toList());
+    }
+
+    /** A short description of an area for the audit log: name, risk level and number of corners. */
+    private static String summary(RestrictedArea area) {
+        return area.getName() + ", " + area.getRiskLevel().name() + ", " + area.getVertices().size() + " corners";
     }
 
     private RestrictedArea load(int areaId) {
