@@ -24,8 +24,7 @@ case diagram and `FleetOps_Design_Doc.docx`) so they match the delivered code. I
 | 13 | **Refuelling ship** | Not built | Remove from any Phase 1 plan text, or mark as future work. |
 
 **Known simplifications to state in the SRS or the report** (not requirement changes): FR-82 highlights every help
-request still Open at Dispatcher login (no table records when the last Dispatcher logged out); FR-83 for voyages
-rejects two overlapping saves but not an edit from an older screen; the clock-only voyage methods need only a login
+request still Open at Dispatcher login (no table records when the last Dispatcher logged out); the clock-only voyage methods need only a login
 (NFR-11); two Dispatcher windows running the clock move vessels twice per beat; FR-44 across programs can still
 insert the same alert twice in the same few milliseconds.
 
@@ -129,7 +128,7 @@ ConflictDetectionService` are «via events», not calls; the screens reach servi
 - **Change poller (new).** Separate programs share only the database, so the in-process publisher cannot reach them. `ChangePoller` reads one summary row per second (`JdbcChangeStampRepository`: row count, highest id and a change sum per watched table), compares it with the last one and publishes the matching events as **external** events, which the services ignore (no duplicate alerts or audit entries). It runs for every logged-in session and survives database outages.
 - **Repository/DAO.** Services depend only on repository interfaces. Hibernate implements the entity repositories; JDBC (`PreparedStatement` only, NFR-12) implements reports, settings, the audit log for JDBC transactions and the change stamps.
 - **Unit of Work (new pattern).** `UnitOfWork.inTransaction` (Hibernate and JDBC implementations) runs a multi-table change in one transaction with rollback on error (NFR-07); inner units join the outer one; `afterCommit` defers events until the data is committed.
-- **Optimistic locking (FR-83).** `version` columns on eight tables; a stale save throws `ConcurrentUpdateException` and the screens ask the user to reload. Alerts, incidents, help requests and restricted areas carry the version the user saw (`expectedVersion`); voyages are protected only against overlapping saves (known limit). The clock moves each vessel in its own transaction, so a conflict skips only that vessel for one beat.
+- **Optimistic locking (FR-83).** `version` columns on eight tables; a stale save throws `ConcurrentUpdateException` and the screens ask the user to reload. Alerts, incidents, help requests, restricted areas and voyages carry the version the user saw (`expectedVersion`); voyage actions send it too (`expectedVersion` on `VoyageService`). The clock moves each vessel in its own transaction, so a conflict skips only that vessel for one beat.
 - **Permissions (NFR-11).** Every role-limited service method starts with `AccessControl.requireRole`; the services take the logged-in user from `AuthService` instead of a `user` parameter, so nobody acts in someone else's name.
 - **Composition root.** `AppContext` builds and wires everything once; `Main` shows a start-up window, creates the first Administrator on an empty database (`AdminBootstrap`, no default account) and opens the login. The clock starts paused (FR-87); a reminder heartbeat runs every 30 s for Dispatchers.
 - **Map design.** The UI never sees entities: `MapService` builds an immutable, role-filtered `MapSnapshot`, and `LiveMapPanel` draws it with Java2D from stored data (no internet, NFR-26); pure helper classes (viewport, hit testing, label and cluster layout) are unit-tested without a display.
