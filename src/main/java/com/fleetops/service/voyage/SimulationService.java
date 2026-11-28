@@ -101,6 +101,8 @@ public class SimulationService {
     private volatile boolean running;
     private ScheduledExecutorService clockExecutor;
     private ScheduledExecutorService heartbeatExecutor;
+    /** Run at every beat of the heartbeat while a Dispatcher is logged in (FR-82 presence); {@code null} for none. */
+    private volatile Runnable dispatcherBeat;
 
     /**
      * Creates the clock, paused (FR-87).
@@ -260,6 +262,17 @@ public class SimulationService {
     }
 
     /**
+     * Sets what the heartbeat also does at each beat while a Dispatcher is logged in: the record that a
+     * Dispatcher is present (FR-82, see {@code PresenceService}). A failure is logged and does not stop the
+     * reminders.
+     *
+     * @param action the action, or {@code null} for none
+     */
+    public void setDispatcherBeat(Runnable action) {
+        this.dispatcherBeat = action;
+    }
+
+    /**
      * One check of the heartbeat: raises reminders for help requests that stayed unanswered too long
      * (FR-82). Reminders are for the Dispatchers, so the check runs only while a Dispatcher is logged in:
      * with several windows open on one database, a Vessel Operator or Administrator window does not run it,
@@ -270,6 +283,14 @@ public class SimulationService {
         User user = auth.currentUser();
         if (user == null || !user.hasRole(Role.DISPATCHER)) {
             return;
+        }
+        Runnable beat = dispatcherBeat;
+        if (beat != null) {
+            try {
+                beat.run();
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "The Dispatcher heartbeat action failed", e);
+            }
         }
         try {
             alerts.remindUnansweredHelpRequests(LocalDateTime.now(clock));
