@@ -38,6 +38,8 @@
         <coverage.minimum>0.70</coverage.minimum>
         <!-- Row 21: minimum line coverage of the whole project, checked with and without a display. -->
         <coverage.project.minimum>0.70</coverage.project.minimum>
+        <!-- Set by the test profiles below: a run of only some tests cannot reach the coverage minimums. -->
+        <coverage.check.skip>false</coverage.check.skip>
         <!-- Filled in by the JaCoCo agent; must exist so surefire can append to it. -->
         <argLine/>
     </properties>
@@ -164,6 +166,7 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <skip>${coverage.check.skip}</skip>
                             <includes>
                                 <include>com/fleetops/service/**</include>
                                 <include>com/fleetops/domain/**</include>
@@ -189,6 +192,7 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <skip>${coverage.check.skip}</skip>
                             <rules>
                                 <rule>
                                     <element>BUNDLE</element>
@@ -233,4 +237,55 @@
             </plugin>
         </plugins>
     </build>
+
+    <!--
+        Test profiles. Every test class carries one category tag (see TestTagsTest), and surefire runs the tests
+        whose tag matches "groups". Without a profile every test runs. A profile also skips the JaCoCo coverage
+        minimums (NFR-20), which only make sense for the whole suite; the coverage report is still written on
+        "mvn verify".
+
+            mvn test -Punit            plain JUnit and Mockito, no database, no display
+            mvn test -Pintegration     real schema (H2) and the whole application
+            mvn test -Pui              Swing components and the event thread
+            mvn test -Parchitecture    rules read from the sources (layering, tags)
+            mvn test -Pfast            unit and architecture: the quick check before a commit
+            mvn verify -Punit          the same, with the coverage report in target/site/jacoco/index.html
+    -->
+    <profiles>
+        <profile>
+            <id>unit</id>
+            <properties>
+                <groups>unit</groups>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+        <profile>
+            <id>integration</id>
+            <properties>
+                <groups>integration</groups>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+        <profile>
+            <id>ui</id>
+            <properties>
+                <groups>ui</groups>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+        <profile>
+            <id>architecture</id>
+            <properties>
+                <groups>architecture</groups>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+        <profile>
+            <id>fast</id>
+            <properties>
+                <groups>unit | architecture</groups>
+                <coverage.check.skip>true</coverage.check.skip>
+            </properties>
+        </profile>
+    </profiles>
 </project>
