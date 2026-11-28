@@ -664,4 +664,53 @@ class RestrictedAreaServiceTest {
         assertThrows(AccessDeniedException.class, () -> service.overlapsBetweenActiveAreas());
         assertEquals(1, stored.size());
     }
+
+    // "Save as Inactive" and the "Vessels inside" column (approved extensions)
+
+    @Test
+    void anAreaCanBeCreatedInactiveAndIsNotUsedForOverlapChecks() {
+        storedArea("Reef", RiskLevel.HIGH, null, box(25, 55, 26, 56));
+
+        RestrictedArea saved = service.createArea("Draft", "later", RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5), false, false);
+
+        assertFalse(saved.isActive());
+        assertEquals(2, stored.size());
+        assertEquals(FleetEventType.ZONE_CHANGED, events.published.get(0).getType());
+        assertThrows(OverlappingZoneException.class, () -> service.setActive(saved.getAreaId(), true, true));
+    }
+
+    @Test
+    void anInactiveNewAreaWithVesselsInsideStillAsksForTheFr66Confirmation() {
+        vesselsInSquare();
+
+        assertThrows(VesselsInsideAreaException.class,
+                () -> service.createArea("Draft", null, RiskLevel.LOW, SQUARE, false, false));
+        assertTrue(stored.isEmpty());
+
+        RestrictedArea saved = service.createArea("Draft", null, RiskLevel.LOW, SQUARE, false, true);
+
+        assertFalse(saved.isActive());
+    }
+
+    @Test
+    void theShortCreateStillCreatesAnActiveArea() {
+        assertTrue(service.createArea("Bank", null, RiskLevel.LOW, SQUARE, false).isActive());
+    }
+
+    @Test
+    void theVesselsInsideAreCountedForEveryAreaButNotRetiredOnes() {
+        vesselsInSquare();
+        RestrictedArea square = storedArea("Square", RiskLevel.HIGH, null, SQUARE);
+        RestrictedArea far = storedArea("Far", RiskLevel.LOW, null, box(10, 10, 11, 11));
+        far.deactivate();
+
+        assertEquals(java.util.Map.of(square.getAreaId(), 1, far.getAreaId(), 0), service.vesselsInsideByArea());
+    }
+
+    @Test
+    void onlyAnAdministratorCountsTheVesselsInside() {
+        when(auth.currentUser()).thenReturn(DISPATCHER);
+
+        assertThrows(AccessDeniedException.class, () -> service.vesselsInsideByArea());
+    }
 }

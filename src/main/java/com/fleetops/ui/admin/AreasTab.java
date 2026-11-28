@@ -58,6 +58,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
 
     private static final long serialVersionUID = 1L;
     private static final int LEFT_WIDTH = 470;
+    private static final int VESSELS_INSIDE_COLUMN = 3;
     private static final String MAP_TITLE = "Restricted areas";
     private static final Color WARNING_BACKGROUND = new Color(0xFF, 0xF8, 0xE1);
     private static final Color WARNING_BORDER = new Color(0xE0, 0xB4, 0x4C);
@@ -94,6 +95,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private final JButton mergeButton = UiKit.secondary("Merge overlapping");
     /** The active areas that already overlap others (kept until saved again), by id, with the names they overlap. */
     private transient java.util.Map<Integer, List<String>> overlaps = java.util.Map.of();
+    /** How many vessels are inside each area now, by id, for the "Vessels inside" column. */
+    private transient java.util.Map<Integer, Integer> vesselsInside = java.util.Map.of();
     /** Shows the merge dialog and answers the chosen name, or {@code null} to adjust the shape; replaced in tests. */
     private transient java.util.function.Function<RestrictedAreaService.MergeProposal, String> mergeDialog =
             this::askMerge;
@@ -107,6 +110,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private final WrappedLabel shapeProblem = new WrappedLabel(" ", LEFT_WIDTH - 40);
     private String shapeProblemPlain = "";
     private final JButton saveButton = UiKit.primary("Save Area");
+    /** "Save as Inactive" of the mockup: a new area that is not used in routing until it is activated (FR-19). */
+    private final JButton saveInactiveButton = UiKit.secondary("Save as Inactive");
     private final JButton cancelButton = UiKit.secondary("Cancel");
 
     private final JPanel warning = new JPanel();
@@ -138,8 +143,10 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
                 new RowTableModel.Column<>("Name", RestrictedArea::getName),
                 new RowTableModel.Column<>("Risk level", a -> MapFormat.words(a.getRiskLevel())),
                 new RowTableModel.Column<>("Status", this::status),
+                new RowTableModel.Column<>("Vessels inside", a -> vesselsInside.getOrDefault(a.getAreaId(), 0)),
                 new RowTableModel.Column<>("Description", RestrictedArea::getDescription)));
         areaTable = new JTable(model);
+        areaTable.getColumnModel().getColumn(VESSELS_INSIDE_COLUMN).setCellRenderer(new VesselsInsideRenderer());
         riskBox.setRenderer(new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
 
@@ -170,6 +177,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
             }
         });
         saveButton.addActionListener(e -> saveArea());
+        saveInactiveButton.addActionListener(e -> saveAreaAsInactive());
         cancelButton.addActionListener(e -> stopDrawing());
         confirmButton.addActionListener(e -> confirmPending());
         warningCancel.addActionListener(e -> hideWarning());
@@ -203,6 +211,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         JPanel save = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         save.setOpaque(false);
         save.add(saveButton);
+        save.add(Box.createHorizontalStrut(8));
+        save.add(saveInactiveButton);
         save.add(Box.createHorizontalStrut(8));
         save.add(cancelButton);
 
@@ -257,8 +267,10 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     /** Loads all areas, active or not, in the background. */
     public void reload() {
         int keep = editing == null ? 0 : editing.getAreaId();
-        UiKit.run(this, () -> new Loaded(areas.listAreas(), areas.overlapsBetweenActiveAreas()), loaded -> {
+        UiKit.run(this, () -> new Loaded(areas.listAreas(), areas.overlapsBetweenActiveAreas(),
+                areas.vesselsInsideByArea()), loaded -> {
             overlaps = loaded.overlaps();
+            vesselsInside = loaded.vesselsInside();
             List<RestrictedArea> list = loaded.areas();
             model.setRows(list);
             for (int i = 0; i < model.getRowCount(); i++) {
@@ -274,7 +286,26 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     }
 
     /** The areas and the overlaps between active areas, loaded together. */
-    private record Loaded(List<RestrictedArea> areas, java.util.Map<Integer, List<String>> overlaps) {
+    private record Loaded(List<RestrictedArea> areas, java.util.Map<Integer, List<String>> overlaps,
+            java.util.Map<Integer, Integer> vesselsInside) {
+    }
+
+    /** Writes the "Vessels inside" count in the error colour when a vessel is inside the area. */
+    private static final class VesselsInsideRenderer extends javax.swing.table.DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+
+        VesselsInsideRenderer() {
+            setHorizontalAlignment(LEFT);
+        }
+
+        @Override
+        public java.awt.Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                boolean focus, int row, int column) {
+            java.awt.Component c = super.getTableCellRendererComponent(table, value, selected, focus, row, column);
+            boolean any = value instanceof Integer n && n > 0;
+            c.setForeground(selected ? table.getSelectionForeground() : any ? Theme.ERROR : table.getForeground());
+            return c;
+        }
     }
 
     /** The Status column: Active or Inactive, and the areas an active area already overlaps (kept until saved). */
@@ -363,6 +394,8 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         shapeProblemPlain = problem == null ? "" : problem;
         shapeProblem.setPlainText(problem == null ? " " : problem);
         saveButton.setEnabled(drawing && problem == null);
+        // A new area can be saved as inactive; an existing one is activated and deactivated with its own button.
+        saveInactiveButton.setEnabled(drawing && problem == null && editing == null);
     }
 
     private void updateButtons() {
@@ -446,6 +479,20 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
 
     /** Saves the drawn area as a new area or as the changes of the edited area (FR-17, FR-18, FR-66). */
     public void saveArea() {
+        save(true);
+    }
+
+    /**
+     * Saves the drawn new area as inactive: it is not used in routing or conflict checks until it is activated
+     * (FR-19). FR-66 still lists the vessels inside before it is saved.
+     */
+    public void saveAreaAsInactive() {
+        if (editing == null) {
+            save(false);
+        }
+    }
+
+    private void save(boolean active) {
         if (!drawing) {
             return;
         }
@@ -456,8 +503,11 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         RestrictedArea before = editing;
         MergeInput merge = new MergeInput(before == null ? 0 : before.getAreaId(), before == null ? 0 : before.getVersion(),
                 name, description, risk, corners);
-        if (before == null) {
+        if (before == null && active) {
             send("Confirm and save", confirmed -> areas.createArea(name, description, risk, corners, confirmed), merge);
+        } else if (before == null) {
+            send("Confirm and save", confirmed -> areas.createArea(name, description, risk, corners, false, confirmed),
+                    null);
         } else {
             send("Confirm and save", confirmed -> {
                 PolygonValidator.validate(corners, false, "vertices");
@@ -627,6 +677,11 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         return saveButton.isEnabled();
     }
 
+    /** @return whether "Save as Inactive" is enabled, for tests */
+    boolean canSaveInactive() {
+        return saveInactiveButton.isEnabled();
+    }
+
     /**
      * Replaces the merge dialog, for tests.
      *
@@ -659,6 +714,11 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     /** @return the warning text, for tests */
     String warningText() {
         return warningText.getText();
+    }
+
+    /** Clicks Edit, for tests. */
+    void editForTest() {
+        editButton.doClick();
     }
 
     /** Clicks the Activate or Deactivate button, for tests. */

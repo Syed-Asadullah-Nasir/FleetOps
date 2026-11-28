@@ -110,14 +110,43 @@ public class RestrictedAreaService {
      */
     public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices,
             boolean confirmed) {
+        return createArea(name, description, riskLevel, vertices, true, confirmed);
+    }
+
+    /**
+     * Creates a restricted area that is active or inactive (FR-17, FR-19): "Save as Inactive" of the Administrator
+     * mockup (approved extension). An inactive area is not used in route calculation or conflict checks until it is
+     * activated, so it may overlap other areas for now; the overlap rule is checked when it is activated, as for an
+     * edit of an inactive area. FR-66 still applies to a new area that contains vessels, active or not.
+     *
+     * @param name the unique name
+     * @param description what the area is for; may be empty
+     * @param riskLevel the risk level
+     * @param vertices the corners of the polygon, at least 3 points, edges must not cross (FR-72)
+     * @param active {@code true} to create it active, {@code false} to create it inactive
+     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66)
+     * @return the saved area
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws ValidationException if a field is missing or too long, the name is taken or the polygon is not valid
+     * @throws VesselsInsideAreaException if vessels are inside the area and {@code confirmed} is {@code false}
+     * @throws OverlappingZoneException if the area is active and overlaps another active area
+     */
+    public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices,
+            boolean active, boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         String checkedName = checkName(name, 0);
         String checkedDescription = Inputs.optionalText(description, "description", "The description", MAX_DESCRIPTION_LENGTH);
         RiskLevel checkedRisk = checkRisk(riskLevel);
         List<GeoPoint> checkedVertices = checkVertices(vertices);
-        requireNoOverlap(checkedName, checkedVertices, 0);
+        if (active) {
+            requireNoOverlap(checkedName, checkedVertices, 0);
+        }
         requireConfirmation(checkedName, checkedVertices, confirmed);
-        RestrictedArea saved = areas.save(new RestrictedArea(checkedName, checkedDescription, checkedRisk, admin, checkedVertices));
+        RestrictedArea area = new RestrictedArea(checkedName, checkedDescription, checkedRisk, admin, checkedVertices);
+        if (!active) {
+            area.deactivate();
+        }
+        RestrictedArea saved = areas.save(area);
         publishChange(saved);
         return saved;
     }
@@ -387,6 +416,28 @@ public class RestrictedAreaService {
             }
         }
         return overlaps;
+    }
+
+    /**
+     * Counts the vessels that are inside each restricted area now, for the "Vessels inside" column of the
+     * Administrator's area list (approved extension). Active and inactive areas are counted; retired vessels and
+     * vessels without a position are not.
+     *
+     * @return for every area its id and the number of vessels inside it (0 when none)
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     */
+    public Map<Integer, Integer> vesselsInsideByArea() {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        List<GeoPoint> positions = vessels.findAll().stream()
+                .filter(v -> v.getStatus() != VesselStatus.RETIRED && v.getPosition() != null)
+                .map(Vessel::getPosition)
+                .toList();
+        Map<Integer, Integer> counts = new LinkedHashMap<>();
+        for (RestrictedArea area : areas.findAll()) {
+            GeoPolygon shape = new GeoPolygon(area.getVertices());
+            counts.put(area.getAreaId(), (int) positions.stream().filter(shape::contains).count());
+        }
+        return counts;
     }
 
     private RestrictedArea saveWithoutMerge(int areaId, int version, String finalName, MergeProposal merge,

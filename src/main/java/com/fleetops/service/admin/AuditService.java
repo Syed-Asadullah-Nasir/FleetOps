@@ -26,6 +26,9 @@ public class AuditService {
     /** Longest old or new value; the same as the database columns. */
     public static final int MAX_VALUE_LENGTH = 60;
 
+    /** The most entries the Audit Log tab can list at once. */
+    public static final int MAX_LISTED = 1000;
+
     private final AuditLogRepository log;
     private final AuthService auth;
 
@@ -86,6 +89,24 @@ public class AuditService {
     public List<AuditLog> history(AuditEntityType type, int id) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         return log.findByEntity(Objects.requireNonNull(type, "type"), id);
+    }
+
+    /**
+     * Returns the newest audit entries for the Audit Log tab (NFR-13), newest first. Nothing is changed; the log
+     * stays append-only.
+     *
+     * @param type only entries about this kind of record, or {@code null} for every kind
+     * @param limit how many entries at most, from 1 to {@link #MAX_LISTED}; a larger number is cut to the maximum
+     * @return the entries, newest first, possibly empty
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
+     * @throws IllegalArgumentException if {@code limit} is less than 1
+     */
+    public List<AuditLog> recent(AuditEntityType type, int limit) {
+        AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        return log.findRecent(type, Math.min(limit, MAX_LISTED));
     }
 
     private static String cut(String text, int max) {

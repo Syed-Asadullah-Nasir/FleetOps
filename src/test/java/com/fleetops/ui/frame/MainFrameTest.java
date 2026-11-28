@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
+import com.fleetops.service.admin.StatusService;
 import com.fleetops.ui.common.RoleHomePanel;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
@@ -44,6 +45,30 @@ class MainFrameTest {
     private MainFrame open(User user, RoleViews views, Runnable onLogout) throws Exception {
         SwingUtilities.invokeAndWait(() -> frame = new MainFrame(user, views, onLogout));
         return frame;
+    }
+
+    @Test
+    void aStatusBarAtTheBottomIsShownOnlyWhenAStatusServiceIsGiven() throws Exception {
+        StatusService status = org.mockito.Mockito.mock(StatusService.class);
+        org.mockito.Mockito.when(status.current()).thenReturn(new StatusService.Status(false, 600, 1, true));
+
+        open(user(Role.DISPATCHER), RoleViews.placeholders(), () -> { });
+        assertEquals(0, countStatusBars());
+        SwingUtilities.invokeAndWait(frame::dispose);
+        SwingUtilities.invokeAndWait(() -> frame = new MainFrame(user(Role.ADMINISTRATOR), RoleViews.placeholders(),
+                () -> { }, status));
+
+        assertEquals(1, countStatusBars());
+    }
+
+    private int countStatusBars() {
+        int count = 0;
+        for (java.awt.Component c : frame.getContentPane().getComponents()) {
+            if (c instanceof StatusBar) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Test

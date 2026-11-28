@@ -120,6 +120,65 @@ class AreasTabTest {
     }
 
     @Test
+    void saveAsInactiveCreatesTheAreaInactiveAndStillAsksAboutVesselsInside() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        when(areas.listAreas()).thenReturn(List.of());
+        when(areas.createArea(any(), any(), any(), any(), eq(false), eq(false))).thenThrow(new VesselsInsideAreaException(
+                "Draft", List.of("MV-3 Cygnus (On voyage) at 25.50 N, 55.50 E")));
+        open(areas);
+
+        SwingUtilities.invokeAndWait(() -> {
+            tab.drawRestrictedArea();
+            assertFalse(tab.canSaveInactive(), "nothing is drawn yet");
+            host.map().setDraftPolygon(SQUARE, true);
+            tab.polygonChanged(SQUARE);
+            assertTrue(tab.canSaveInactive());
+            tab.setAreaName("Draft");
+            tab.saveAreaAsInactive();
+        });
+        Ui.waitFor(() -> tab.isWarningShown());
+        verify(areas, never()).createArea(any(), any(), any(), any(), eq(false), eq(true));
+
+        SwingUtilities.invokeAndWait(() -> tab.confirmWarning());
+        verify(areas, timeout(5000)).createArea(eq("Draft"), eq(""), eq(RiskLevel.MEDIUM), eq(SQUARE), eq(false), eq(true));
+        verify(areas, never()).createArea(any(), any(), any(), any(), eq(true));
+    }
+
+    @Test
+    void anExistingAreaCannotBeSavedAsInactive() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        RestrictedArea reef = area(5, "Reef", RiskLevel.HIGH, SQUARE);
+        when(areas.listAreas()).thenReturn(List.of(reef));
+        open(areas);
+        Ui.waitFor(() -> tab.table().getRowCount() == 1);
+
+        SwingUtilities.invokeAndWait(() -> {
+            tab.table().setRowSelectionInterval(0, 0);
+            tab.editForTest();
+            tab.polygonChanged(SQUARE);
+            assertFalse(tab.canSaveInactive());
+        });
+    }
+
+    @Test
+    void theListShowsHowManyVesselsAreInsideEachArea() throws Exception {
+        RestrictedAreaService areas = mock(RestrictedAreaService.class);
+        RestrictedArea reef = area(5, "Reef", RiskLevel.HIGH, SQUARE);
+        RestrictedArea bank = area(6, "Bank", RiskLevel.LOW, box(10, 10, 11, 11));
+        when(areas.listAreas()).thenReturn(List.of(reef, bank));
+        when(areas.vesselsInsideByArea()).thenReturn(java.util.Map.of(5, 2, 6, 0));
+
+        open(areas);
+        Ui.waitFor(() -> tab.table().getRowCount() == 2);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Vessels inside", tab.table().getColumnName(3));
+            assertEquals(2, tab.table().getValueAt(0, 3));
+            assertEquals(0, tab.table().getValueAt(1, 3));
+        });
+    }
+
+    @Test
     void theHintExplainsTheMouseAndTheOverlapRule() {
         assertTrue(AreasTab.SHAPE_HINT.contains("drag a corner"));
         assertTrue(AreasTab.SHAPE_HINT.contains("merge"));

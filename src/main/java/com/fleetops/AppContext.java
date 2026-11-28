@@ -34,6 +34,7 @@ import com.fleetops.repository.jdbc.JdbcSettingsRepository;
 import com.fleetops.repository.jdbc.JdbcUnitOfWork;
 import com.fleetops.security.PasswordHasher;
 import com.fleetops.service.admin.AuditService;
+import com.fleetops.service.admin.StatusService;
 import com.fleetops.service.admin.ReportService;
 import com.fleetops.service.admin.SettingsService;
 import com.fleetops.service.alert.AlertService;
@@ -113,6 +114,7 @@ public final class AppContext implements AutoCloseable {
     private final ReportService reports;
     private final SettingsService settings;
     private final AuditService audit;
+    private final StatusService status;
 
     /**
      * Connects to the MySQL database in {@code config.properties} and builds everything.
@@ -207,6 +209,7 @@ public final class AppContext implements AutoCloseable {
         this.chat = new ChatService(new HibernateChatRepository(sessionFactory), vesselRepository,
                 incidentRepository, requestRepository, events, auth);
         this.poller = new ChangePoller(new JdbcChangeStampRepository(db), chat::messagesAfter, events);
+        this.status = new StatusService(auth, areaRepository, simulation, poller::isDatabaseReachable);
 
         this.reports = new ReportService(reportRepository, voyageRepository, alertRepository, incidentRepository,
                 auth);
@@ -468,6 +471,15 @@ public final class AppContext implements AutoCloseable {
      */
     public SettingsService settings() {
         return settings;
+    }
+
+    /**
+     * Returns the service behind the status bar.
+     *
+     * @return the status service
+     */
+    public StatusService status() {
+        return status;
     }
 
     /**

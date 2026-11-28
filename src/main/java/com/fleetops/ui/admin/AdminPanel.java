@@ -12,9 +12,9 @@ import javax.swing.JTabbedPane;
 
 /**
  * The Administrator screen (FR-02, NFR-05): tabs for Users, Fleet, Ports, Restricted Areas, Data Import,
- * Settings and Reports, as in the Administrator console mockup. The mockup's Audit Log tab is left out:
- * the SRS asks for audit entries to be recorded (NFR-13) but not for a screen that shows them. Each main
- * task is at most three clicks away: the tab, the item, the action.
+ * Settings, Reports and Audit Log, as in the Administrator console mockup. The Audit Log tab only shows the
+ * entries recorded under NFR-13 (approved extension). Each main task is at most three clicks away: the tab, the
+ * item, the action.
  *
  * <p>The tabs only call the services in {@link AdminServices}; slow calls run in the background (NFR-03)
  * and errors are shown in plain words (NFR-06, NFR-28). The Fleet, Ports and Restricted Areas tabs share
@@ -57,6 +57,7 @@ public class AdminPanel extends JPanel {
         tabs.addTab("Data Import", importTab);
         tabs.addTab("Settings", settingsTab);
         tabs.addTab("Reports", new ReportsTab(services.reports(), services.voyages()));
+        tabs.addTab("Audit Log", new AuditLogTab(services.audit()));
         add(tabs, BorderLayout.CENTER);
         tabs.addChangeListener(e -> notifyShown());
         notifyShown();

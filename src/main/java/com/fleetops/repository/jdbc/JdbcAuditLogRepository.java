@@ -62,6 +62,31 @@ public class JdbcAuditLogRepository implements AuditLogRepository {
     }
 
     @Override
+    public List<AuditLog> findRecent(AuditEntityType type, int limit) {
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        String where = type == null ? "" : " WHERE a.entity_type = ?";
+        return JdbcSupport.execute(db, "The audit log could not be loaded because of a database problem.", c -> {
+            List<AuditLog> entries = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement(SELECT_ENTRY + where
+                    + " ORDER BY a.logged_at DESC, a.audit_id DESC LIMIT ?")) {
+                int next = 1;
+                if (type != null) {
+                    ps.setString(next++, type.name());
+                }
+                ps.setInt(next, limit);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        entries.add(read(rs));
+                    }
+                }
+            }
+            return entries;
+        });
+    }
+
+    @Override
     public Optional<AuditLog> findById(Integer id) {
         Objects.requireNonNull(id, "id");
         return JdbcSupport.execute(db, "The audit log could not be loaded because of a database problem.", c -> {

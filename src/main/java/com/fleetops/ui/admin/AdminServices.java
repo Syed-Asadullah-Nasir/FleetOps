@@ -1,6 +1,7 @@
 package com.fleetops.ui.admin;
 
 import com.fleetops.observer.FleetEventPublisher;
+import com.fleetops.service.admin.AuditService;
 import com.fleetops.service.admin.ReportService;
 import com.fleetops.service.admin.SettingsService;
 import com.fleetops.service.alert.AlertService;
@@ -34,7 +35,8 @@ import java.util.Objects;
  */
 public record AdminServices(UserService users, VesselService vessels, PortService ports, ImportService imports,
         RestrictedAreaService areas, AlertService alerts, FuelService fuel, SettingsService settings,
-        ReportService reports, VoyageService voyages, MapService map, FleetEventPublisher events) {
+        ReportService reports, VoyageService voyages, MapService map, FleetEventPublisher events,
+        AuditService audit) {
 
     /** @throws NullPointerException if a service is {@code null} */
     public AdminServices {
@@ -50,5 +52,6 @@ public record AdminServices(UserService users, VesselService vessels, PortServic
         Objects.requireNonNull(voyages, "voyages");
         Objects.requireNonNull(map, "map");
         Objects.requireNonNull(events, "events");
+        Objects.requireNonNull(audit, "audit");
     }
 }

@@ -26,4 +26,20 @@ public class HibernateAuditLogRepository extends HibernateRepository<AuditLog, I
         return list("from AuditLog l where l.entityType = :type and l.entityId = :id "
                 + "order by l.loggedAt asc, l.auditId asc", "type", type, "id", id);
     }
+
+    @Override
+    public List<AuditLog> findRecent(AuditEntityType type, int limit) {
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1");
+        }
+        return inTransaction(session -> {
+            String filter = type == null ? "" : "where l.entityType = :type ";
+            org.hibernate.query.Query<AuditLog> query = session.createQuery("select l from AuditLog l join fetch l.user "
+                    + filter + "order by l.loggedAt desc, l.auditId desc", AuditLog.class);
+            if (type != null) {
+                query.setParameter("type", type);
+            }
+            return query.setMaxResults(limit).getResultList();
+        });
+    }
 }

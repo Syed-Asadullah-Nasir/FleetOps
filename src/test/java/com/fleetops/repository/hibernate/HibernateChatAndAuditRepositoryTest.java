@@ -114,6 +114,21 @@ class HibernateChatAndAuditRepositoryTest {
     }
 
     @Test
+    void findRecentGivesTheNewestEntriesFirstWithAnOptionalKindAndALimit() {
+        LocalDateTime t = LocalDateTime.of(2026, 11, 20, 10, 0);
+        log(AuditEntityType.INCIDENT, 7, "OPEN", t);
+        log(AuditEntityType.ALERT, 7, "RESOLVED", t.plusMinutes(7));
+        log(AuditEntityType.INCIDENT, 8, "ACKNOWLEDGED", t.plusMinutes(6));
+
+        assertEquals(List.of("RESOLVED", "ACKNOWLEDGED"),
+                audit.findRecent(null, 2).stream().map(AuditLog::getAction).toList());
+        assertEquals(List.of("ACKNOWLEDGED", "OPEN"),
+                audit.findRecent(AuditEntityType.INCIDENT, 10).stream().map(AuditLog::getAction).toList());
+        assertEquals("dina", audit.findRecent(null, 1).get(0).getUser().getUsername());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> audit.findRecent(null, 0));
+    }
+
+    @Test
     void auditEntriesKeepOldAndNewValues() {
         AuditLog entry = new AuditLog(dispatcher, AuditEntityType.VOYAGE, 3, "OVERRIDE", "NO_ROUTE", "OVERRIDDEN");
         audit.save(entry);

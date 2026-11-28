@@ -115,7 +115,7 @@ public final class Main {
         LOGGER.info("Logged in as " + user.getRole());
         context.startChangePolling();
         MainFrame[] holder = new MainFrame[1];
-        holder[0] = new MainFrame(user, roleViews(context), () -> logout(holder[0]));
+        holder[0] = new MainFrame(user, roleViews(context), () -> logout(holder[0]), context.status());
         endProgramWhenClosed(holder[0]);
         holder[0].setVisible(true);
         closeOtherFrames(holder[0]);
@@ -143,7 +143,7 @@ public final class Main {
     /** Hands the Administrator screen the services it uses. */
     static AdminServices adminServices(AppContext app) {
         return new AdminServices(app.users(), app.vessels(), app.ports(), app.imports(), app.areas(), app.alerts(),
-                app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events());
+                app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events(), app.audit());
     }
 
     /** Hands the Dispatcher screen the services it uses. */

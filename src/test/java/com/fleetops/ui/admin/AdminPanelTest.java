@@ -31,7 +31,8 @@ class AdminPanelTest {
         AdminServices services = new AdminServices(mock(UserService.class), mock(VesselService.class),
                 mock(PortService.class), mock(ImportService.class), mock(RestrictedAreaService.class),
                 mock(AlertService.class), mock(FuelService.class), mock(SettingsService.class),
-                mock(ReportService.class), mock(VoyageService.class), mock(MapService.class), new FleetEventPublisher());
+                mock(ReportService.class), mock(VoyageService.class), mock(MapService.class), new FleetEventPublisher(),
+                mock(com.fleetops.service.admin.AuditService.class));
         when(services.map().snapshot()).thenReturn(MapSnapshot.empty());
         AdminPanel[] panel = new AdminPanel[1];
 
@@ -45,7 +46,7 @@ class AdminPanelTest {
             }
             panel[0].showTab("Restricted Areas");
         });
-        assertEquals(List.of("Users", "Fleet", "Ports", "Restricted Areas", "Data Import", "Settings", "Reports"), titles);
+        assertEquals(List.of("Users", "Fleet", "Ports", "Restricted Areas", "Data Import", "Settings", "Reports", "Audit Log"), titles);
         verify(services.areas(), timeout(5000)).listAreas();
 
         SwingUtilities.invokeAndWait(() -> panel[0].showTab("Settings"));

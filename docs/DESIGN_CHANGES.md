@@ -856,12 +856,12 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 
 | Mockup | Code | Why |
 |---|---|---|
-| Audit Log tab | Not built | NFR-13 only asks for audit entries to be recorded; no FR asks for a viewer. |
-| "Vessels inside" column in the area list | Not built | FR-66 asks for the list when creating, editing or activating, which the warning box shows. |
+| Audit Log tab | Built later (`feature/admin-ui-mockup-gaps`, approved extension) | Read-only list of the audit entries; NFR-13 itself still only asks for them to be recorded. |
+| "Vessels inside" column in the area list | Built later (`feature/admin-ui-mockup-gaps`, approved extension) | A count per area, red when a vessel is inside; the FR-66 warning box stays. |
 | "Draft" row in the area list | The draft is on the map and titled "New area (not saved)" | A draft is not a stored area. |
-| "Save as Inactive" | Not built; new areas are active and can be deactivated afterwards | Row 7 decided new areas are active; the button would also skip the FR-66 confirmation. |
+| "Save as Inactive" | Built later (`feature/admin-ui-mockup-gaps`, approved extension) | For a new area only. It does not skip FR-66: vessels inside are still listed and confirmed. |
 | No Activate/Deactivate button | Added | FR-19. |
-| Status bar (clock, active areas, database) | Not built | As in row 16: the clock is row 19, the rest is not in the SRS. |
+| Status bar (clock, active areas, database) | Built later (`feature/admin-ui-mockup-gaps`, approved extension) | Clock text as on the Dispatcher screen (no simulated date), see the section at the end. |
 | Inactive area grey hatched | Grey dashed outline, no fill | Approved decision; it does not look like a blocking area. |
 | Corners field "4 (drawn on the map)" | Same, read-only, updated while drawing | |
 
@@ -941,7 +941,7 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 | Hold, Divert, Override buttons on dashboard alert cards; a grouped "10 more voyages blocked" card | A read-only alert list; a double click opens the voyage in the Voyages tab | FR-44 alerts are per voyage; the actions live in one place (NFR-05, within three clicks). |
 | Fleet tab | No separate tab; the fleet table is on the dashboard | FR-56. |
 | Severity "High" on a help request | Help requests have no severity (row 19b shows "–") | The schema has no severity column for help requests. |
-| Footer "Database: connected", "Restricted areas active: 1" | Not built | Not in the SRS (as in rows 16 to 18). |
+| Footer "Database: connected", "Restricted areas active: 1" | Built later (`feature/admin-ui-mockup-gaps`, approved extension) | The status bar of the main window, shown for every role. |
 | Chat history as FR-81 | Chat history is FR-48 (row 19b); FR-81 is alerts kept after an auto-resolve | SRS wording. |
 
 ### Changes after testing (on PR #23)
@@ -1706,6 +1706,32 @@ Both rows on one branch (user's choice); the plan's branch cells say so. **No ta
 - **Migrations:** M004 confirmed applied on the local database by the user (2026-11-27); every migration M001-M004 is
   now applied there.
 
+## Mockup gaps closed (`feature/admin-ui-mockup-gaps`, approved extensions)
+
+On the user's request of 2026-11-28 the four items "Not built" in the tables above were built. None changes a table.
+They are approved extensions under the rule "new requests that contradict the SRS" (listed in `CLAUDE.md`).
+
+- **Audit Log tab (extends NFR-13).** `AuditLogRepository.findRecent(type, limit)` (Hibernate and JDBC, newest first,
+  `type` optional) and `AuditService.recent(type, limit)` (Administrator only, at most `MAX_LISTED` = 1000 entries). The
+  log stays append-only. The tab (`AuditLogTab`, texts in `AuditText`) shows time, user, record, action, old and new
+  value, with a record-kind filter, a "Show last" limit and Refresh.
+- **Status bar.** `StatusService.current()` (any logged-in user) gives `Status(clockRunning, clockSpeed, activeAreas,
+  databaseReachable)`. The clock is the one of this program window, because `SimulationService` lives in each program;
+  a window that does not run the clock shows "Paused". The database state is `ChangePoller.isDatabaseReachable()` (the
+  poller reads the database every second while somebody is logged in); if counting the active areas fails, the bar
+  shows "unknown" and "not reachable". `StatusBar` reads it in the background every 2 s while it is on screen.
+  `MainFrame` has a second constructor that takes the service; without it there is no bar (tests, placeholders).
+- **Save as Inactive (extends FR-17, FR-19).** `RestrictedAreaService.createArea(name, description, risk, vertices,
+  active, confirmed)`; the old signature creates an active area. An inactive area skips the overlap rule, which is
+  checked when it is activated (as for an edit of an inactive area); FR-66 still lists the vessels inside, because
+  FR-66 says "creates", so the button does not skip the confirmation (the reason it was left out in row 7). Offered for
+  a new area only; an existing area is activated and deactivated with its own button.
+- **Vessels inside (extends FR-66).** `RestrictedAreaService.vesselsInsideByArea()` counts, for every area, the
+  non-retired vessels with a position inside its polygon (the same test as FR-66). The column sits before Description;
+  a count above zero is written in the error colour.
+- **Tests:** `AuditServiceTest`, `JdbcAuditLogRepositoryTest`, `HibernateChatAndAuditRepositoryTest`, `AuditTextTest`,
+  `AuditLogTabTest`, `AdminPanelTest`, `StatusServiceTest`, `StatusBarTest`, `MainFrameTest`, `ChangePollerTest`,
+  `RestrictedAreaServiceTest`, `AreasTabTest`.
 ## FR-83 for voyage actions (`fix/voyage-stale-edit`)
 
 Closes finding 1 of row 21, on the user's request of 2026-11-28 (a bug fix of an SRS requirement, not an extension).

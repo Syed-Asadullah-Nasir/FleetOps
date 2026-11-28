@@ -17,4 +17,13 @@ public interface AuditLogRepository extends Repository<AuditLog, Integer> {
      * @return the entries, oldest first, possibly empty
      */
     List<AuditLog> findByEntity(AuditEntityType type, int id);
+
+    /**
+     * Returns the newest entries, for the Audit Log tab (NFR-13).
+     *
+     * @param type only entries about this kind of record, or {@code null} for every kind
+     * @param limit the most entries to return, at least 1
+     * @return the entries, newest first, possibly empty
+     */
+    List<AuditLog> findRecent(AuditEntityType type, int limit);
 }

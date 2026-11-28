@@ -107,6 +107,28 @@ class AuditServiceTest {
     }
 
     @Test
+    void theAdministratorListsTheNewestEntriesAndTheLimitIsCapped() {
+        List<AuditLog> entries = List.of(new AuditLog(DISPATCHER, AuditEntityType.VOYAGE, 7, "OVERRIDE", null, null));
+        when(log.findRecent(AuditEntityType.VOYAGE, 50)).thenReturn(entries);
+        when(log.findRecent(null, AuditService.MAX_LISTED)).thenReturn(List.of());
+
+        assertSame(entries, service.recent(AuditEntityType.VOYAGE, 50));
+        assertEquals(List.of(), service.recent(null, 1_000_000));
+        verify(log).findRecent(null, AuditService.MAX_LISTED);
+        assertThrows(IllegalArgumentException.class, () -> service.recent(null, 0));
+    }
+
+    @Test
+    void onlyTheAdministratorListsTheEntries() {
+        when(auth.currentUser()).thenReturn(DISPATCHER);
+        assertThrows(AccessDeniedException.class, () -> service.recent(null, 10));
+
+        when(auth.currentUser()).thenReturn(null);
+        assertThrows(AuthenticationException.class, () -> service.recent(null, 10));
+        verify(log, never()).findRecent(any(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
     void nullConstructorArgumentsAreRejected() {
         assertThrows(NullPointerException.class, () -> new AuditService(null, auth));
         assertThrows(NullPointerException.class, () -> new AuditService(log, null));
