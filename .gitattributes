@@ -1,3 +1,8 @@
 # The fleet data files must stay byte-for-byte identical on every machine (FR-15):
 # never convert their line endings.
 data/*.json -text
+
+# The Maven wrapper scripts keep the line endings their shell needs.
+mvnw text eol=lf
+mvnw.cmd text eol=crlf
+*.ps1 text eol=crlf
