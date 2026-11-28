@@ -2003,9 +2003,9 @@ Implements `FleetEventListener`: on `ZONE_CHANGED` it recalculates planned, in-t
 - `+overrideRoute(voyageId: int, reason: String): void`
 - `+updateProgress(position: GeoPoint, speedKnots: double, fuelT: double, status: VoyageStatus, confirmed: boolean): Vessel` (the operator's own vessel; status In Transit, Held or null)
 - `+myActiveVoyage(): Optional<Voyage>` (row 20b; Vessel Operator only: the active voyage of the own vessel, for the status card; an unlinked or retired vessel gives the FR-85 message)
-- `+completeArrival(voyageId: int): Voyage` (for the clock; needs only a login)
-- `+holdOutOfFuel(voyageId: int): Voyage` (for the clock; needs only a login)
-- `+holdAtSafePoint(voyageId: int): Voyage` (for the clock at the end of an exit-and-hold leg; needs only a login)
+- `+completeArrival(voyageId: int): Voyage` (for the clock; Dispatcher only since `fix/clock-actions-role`, NFR-11)
+- `+holdOutOfFuel(voyageId: int): Voyage` (for the clock; Dispatcher only, NFR-11)
+- `+holdAtSafePoint(voyageId: int): Voyage` (for the clock at the end of an exit-and-hold leg; Dispatcher only, NFR-11)
 - `+cancel(voyageId: int): void`
 - `+recalculate(voyageId: int): Voyage`
 - `+recalculateUnfinished(progress: BiConsumer<Integer, Integer>): RecalculationSummary` ("Recalculate all", approved extension: `recalculate(int)` for every Planned, In Transit and Diverted voyage and every Held voyage without a route, each in its own transaction; overridden voyages and voyages held with a route are left as they are; Dispatchers only)

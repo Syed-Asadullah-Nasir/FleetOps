@@ -25,8 +25,7 @@ case diagram and `FleetOps_Design_Doc.docx`) so they match the delivered code. I
 | 14 |**Audit Log tab, status bar, Save as Inactive, Vessels inside column** (mockup items) | Built as approved extensions (`feature/admin-ui-mockup-gaps`) | Optional notes: NFR-13, "The Administrator shall be able to read the audit log"; FR-17/FR-19, "A new area may be saved as inactive"; FR-66, "The area list shows how many vessels are inside each area". The status bar and the mockup's simulation date are not in the SRS. |
 
 **Known simplifications to state in the SRS or the report** (not requirement changes): FR-82 highlights every help
-request still Open at Dispatcher login (no table records when the last Dispatcher logged out); the clock-only voyage methods need only a login
-(NFR-11); two Dispatcher windows running the clock move vessels twice per beat; FR-44 across programs can still
+request still Open at Dispatcher login (no table records when the last Dispatcher logged out); two Dispatcher windows running the clock move vessels twice per beat; FR-44 across programs can still
 insert the same alert twice in the same few milliseconds.
 
 ## (b) ERD: tables and columns
