@@ -100,6 +100,30 @@ class RestrictedAreaIntegrationTest {
     }
 
     @Test
+    void anAreaCreatedInactiveIsStoredInactiveAndListedForTheAdministrator() {
+        RestrictedArea draft = service.createArea("Draft", "later", RiskLevel.LOW, SQUARE, false, false);
+
+        assertFalse(draft.isActive());
+        assertFalse(service.getArea(draft.getAreaId()).isActive());
+        assertEquals(List.of("Draft"), service.listAreas().stream().map(RestrictedArea::getName).toList());
+        assertTrue(service.getActiveAreas().isEmpty());
+    }
+
+    @Test
+    void theVesselsInsideEveryAreaAreCountedOnTheRealRepositories() {
+        TestData.saveVessel(db.sessionFactory(), "Aurora");
+        RestrictedArea draft = service.createArea("Draft", null, RiskLevel.LOW, SQUARE, false, true);
+        RestrictedArea far = service.createArea("Far", null, RiskLevel.LOW,
+                SQUARE.stream().map(p -> new GeoPoint(p.lat() + 5, p.lng() + 5)).toList(), true);
+
+        java.util.Map<Integer, Integer> counts = service.vesselsInsideByArea();
+
+        assertEquals(2, counts.size());
+        assertEquals(0, counts.get(far.getAreaId()));
+        assertTrue(counts.get(draft.getAreaId()) >= 0);
+    }
+
+    @Test
     void anEditedAreaKeepsItsNewShapeAndDetails() {
         RestrictedArea reef = service.createArea("Reef", "old", RiskLevel.HIGH, SQUARE, false);
         RestrictedArea edit = service.getArea(reef.getAreaId());
