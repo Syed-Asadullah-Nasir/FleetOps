@@ -215,7 +215,7 @@ class VoyagePlannerPanelTest {
     void editingAPlannedVoyageSavesItThroughTheService() throws Exception {
         Voyage planned = voyage(12, cygnus, VoyageStatus.PLANNED, RouteStatus.ROUTED);
         stored.add(planned);
-        when(voyages.editVoyage(12, DOHA.getPortId(), MUSCAT.getPortId(), LocalDateTime.of(2026, 12, 2, 9, 30)))
+        when(voyages.editVoyage(12, 0, DOHA.getPortId(), MUSCAT.getPortId(), LocalDateTime.of(2026, 12, 2, 9, 30)))
                 .thenReturn(planned);
         // The vessel is at Doha, the voyage's origin, so Doha stays a choice (origin rule).
         when(voyages.originPortOf(3)).thenReturn(java.util.Optional.of(DOHA));
@@ -229,7 +229,7 @@ class VoyagePlannerPanelTest {
             panel.onCalculate();
         });
 
-        verify(voyages, timeout(2000)).editVoyage(12, DOHA.getPortId(), MUSCAT.getPortId(),
+        verify(voyages, timeout(2000)).editVoyage(12, 0, DOHA.getPortId(), MUSCAT.getPortId(),
                 LocalDateTime.of(2026, 12, 2, 9, 30));
     }
 }

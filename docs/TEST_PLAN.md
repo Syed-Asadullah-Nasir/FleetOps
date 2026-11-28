@@ -107,6 +107,7 @@ Each role runs in its own program: start `mvn exec:java` once per window (sectio
 | ☐ | Start two programs: `dina` (Dispatcher) and `olga` (Operator). Olga reports an incident | Dina's alert list and map show it within about one second (the change poller reads the database every second) | FR-43, NFR-02, extension "change poller" |
 | ☐ | Start a second Dispatcher program as `dave`. Both open the same alert; Dina acknowledges; Dave then resolves the copy he still sees | Dave gets "This alert was changed by someone else. Please reload." and the list reloads | FR-83 |
 | ☐ | Same with an incident (Respond in both windows) and with a restricted area (two Administrator windows, edit the same area) | The second save is refused with "please reload" | FR-83 |
+| ☐ | Both Dispatchers (`dina`, `dave`) select the same Planned voyage; Dina holds it; Dave then presses Cancel on his copy | Dave gets "This voyage was changed by someone else. Please reload." and the list reloads; the voyage stays Held | FR-83 |
 | ☐ | Run the clock in one Dispatcher window only | Running it in two windows would move vessels twice per beat (known limit, `DESIGN_CHANGES.md` row 20a) | FR-57 |
 
 ## 5. Robustness and edge cases

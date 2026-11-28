@@ -1634,7 +1634,7 @@ code is painting detail in `MapPainter` and `LiveMapPanel` and dialog branches o
 check behaviour the unit tests already ran, end to end).
 
 ### Findings (reported to the user; production code not changed in this row)
-1. **FR-83, voyages edited from a stale screen.** `VoyageService` actions take only the voyage id and read the voyage
+1. **FR-83, voyages edited from a stale screen (fixed on `fix/voyage-stale-edit`, see the last section).** `VoyageService` actions take only the voyage id and read the voyage
    again in their own transaction, so two overlapping saves are rejected, but a Dispatcher acting on a screen copy
    older than another Dispatcher's change overwrites it without "please reload" (shown with a throwaway test: Dina's
    edit from version 0 replaced Dave's new destination). Status changes stay guarded by their rules. Proposed fix: an
@@ -1705,3 +1705,18 @@ Both rows on one branch (user's choice); the plan's branch cells say so. **No ta
 - **Java 17:** re-checked on 2026-11-27, all 276 main and 229 test files compile at `--release 17` with zero errors.
 - **Migrations:** M004 confirmed applied on the local database by the user (2026-11-27); every migration M001-M004 is
   now applied there.
+
+## FR-83 for voyage actions (`fix/voyage-stale-edit`)
+
+Closes finding 1 of row 21, on the user's request of 2026-11-28 (a bug fix of an SRS requirement, not an extension).
+
+- **Service:** every Dispatcher action on a voyage (`editVoyage`, `start`, `hold`, `cancel`, `overrideRoute`, `divert`,
+  `recalculate`, `requestExitRoute`, `exitAndHold`) has an overload with `expectedVersion` after `voyageId`, as
+  `AlertService` has. If the stored voyage has another version, `ConcurrentUpdateException("voyage")` is thrown inside
+  the transaction before anything is changed. The old signatures stay and delegate with a "no check" value, for callers
+  without a screen copy (the clock, `recalculateUnfinished`, tests).
+- **Screens:** the Voyages tab (detail panel, the no-route box, the planner's "Save changes") and the FR-73 banner send
+  the version of the voyage they show. A stale copy gives "This voyage was changed by someone else. Please reload." and
+  the list reloads after OK (the wording and `RecordAction` of the Alerts tab).
+- **Tests:** `VoyageServiceStaleCopyTest` (every action rejected and nothing written), the integration test of two
+  Dispatchers on one voyage in `ConcurrentUpdateIntegrationTest`, and `VoyageDetailPanelTest` (version sent).

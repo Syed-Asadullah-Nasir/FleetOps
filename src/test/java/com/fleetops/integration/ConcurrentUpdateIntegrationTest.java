@@ -219,4 +219,25 @@ class ConcurrentUpdateIntegrationTest {
         assertEquals(0, stored.getHistory().stream().filter(e -> e.getEventType().name().equals("HELD")).count(),
                 "nothing of Dina's rejected hold was written");
     }
+
+    @Test
+    void aVoyageEditedFromAScreenThatIsOutOfDateIsRejectedAndTheOtherChangeStands() {
+        int voyageId = dave.voyages().planVoyage(world.vessel("MV-3").getVesselId(), 0, world.port("DOH-1").getPortId(),
+                FleetWorld.START).getVoyageId();
+        Voyage seenByDina = dina.voyages().listVoyages().stream().filter(v -> v.getVoyageId() == voyageId).findFirst()
+                .orElseThrow();
+        int versionDinaSaw = seenByDina.getVersion();
+
+        dave.voyages().hold(voyageId, versionDinaSaw);
+
+        assertThrows(ConcurrentUpdateException.class, () -> dina.voyages().cancel(voyageId, versionDinaSaw));
+        Voyage stored = dina.voyages().listVoyages().stream().filter(v -> v.getVoyageId() == voyageId).findFirst()
+                .orElseThrow();
+        assertEquals(VoyageStatus.HELD, stored.getStatus(), "Dave's hold stands; Dina's cancellation was not applied");
+
+        dina.voyages().cancel(voyageId, stored.getVersion());
+        assertEquals(VoyageStatus.CANCELLED, dina.voyages().listVoyages().stream()
+                .filter(v -> v.getVoyageId() == voyageId).findFirst().orElseThrow().getStatus(),
+                "after reloading, Dina's action works");
+    }
 }

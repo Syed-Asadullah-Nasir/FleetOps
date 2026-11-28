@@ -315,16 +315,17 @@ public class NoRoutePanel extends JPanel {
             return;
         }
         int voyageId = voyage.getVoyageId();
+        int version = voyage.getVersion();
         String why = reason;
-        UiKit.call(this, () -> {
+        change(() -> {
             switch (option.kind()) {
-                case PORT -> voyages.divert(voyageId, option.port().getPortId(), why);
-                case EXIT_AND_HOLD -> voyages.exitAndHold(voyageId, why);
-                case HOLD_HERE, STAY_AT_PORT -> voyages.hold(voyageId);
-                case REQUEST_EXIT_ROUTE -> voyages.requestExitRoute(voyageId);
-                case PROCEED_THROUGH -> voyages.overrideRoute(voyageId, why);
+                case PORT -> voyages.divert(voyageId, version, option.port().getPortId(), why);
+                case EXIT_AND_HOLD -> voyages.exitAndHold(voyageId, version, why);
+                case HOLD_HERE, STAY_AT_PORT -> voyages.hold(voyageId, version);
+                case REQUEST_EXIT_ROUTE -> voyages.requestExitRoute(voyageId, version);
+                case PROCEED_THROUGH -> voyages.overrideRoute(voyageId, version, why);
             }
-        }, () -> onChanged.accept(voyageId));
+        });
     }
 
     /** Overrides "No route available" with a written reason (FR-29). */
@@ -339,17 +340,30 @@ public class NoRoutePanel extends JPanel {
             return;
         }
         int voyageId = voyage.getVoyageId();
-        UiKit.call(this, () -> voyages.overrideRoute(voyageId, reason.get()), () -> onChanged.accept(voyageId));
+        int version = voyage.getVersion();
+        change(() -> voyages.overrideRoute(voyageId, version, reason.get()));
     }
 
     private void requestExitRoute() {
         int voyageId = voyage.getVoyageId();
-        UiKit.call(this, () -> voyages.requestExitRoute(voyageId), () -> onChanged.accept(voyageId));
+        int version = voyage.getVersion();
+        change(() -> voyages.requestExitRoute(voyageId, version));
     }
 
     private void recalculate() {
         int voyageId = voyage.getVoyageId();
-        UiKit.call(this, () -> voyages.recalculate(voyageId), () -> onChanged.accept(voyageId));
+        int version = voyage.getVersion();
+        change(() -> voyages.recalculate(voyageId, version));
+    }
+
+    /**
+     * Runs a change of the voyage shown in the background. If someone else changed the voyage since this copy
+     * was loaded, it says so and reloads the voyage instead of overwriting the change (FR-83).
+     */
+    private void change(Runnable work) {
+        int voyageId = voyage.getVoyageId();
+        RecordAction.run(this, "voyage", work, () -> onChanged.accept(voyageId), () -> onChanged.accept(voyageId),
+                () -> { });
     }
 
     /** @return the recommendation shown, or {@code null} while it loads, for tests */

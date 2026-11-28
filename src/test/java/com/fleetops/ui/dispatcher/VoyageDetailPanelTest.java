@@ -67,7 +67,7 @@ class VoyageDetailPanelTest {
     void resumingAHeldVoyageWithoutARouteKeepsItHeldAndGivesTheCauseAsAMessage() throws Exception {
         Voyage stillHeld = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.NO_ROUTE);
         stillHeld.setRouteMessage("Blocked by an active restricted area: Red Zone.");
-        when(voyages.recalculate(12)).thenReturn(stillHeld);
+        when(voyages.recalculate(12, 0)).thenReturn(stillHeld);
         VoyageDetailPanel panel = create();
         Voyage voyage = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.NO_ROUTE);
         SwingUtilities.invokeAndWait(() -> panel.show(voyage, null));
@@ -77,6 +77,34 @@ class VoyageDetailPanelTest {
         Ui.waitFor(() -> changed.get() != null);
         assertEquals("V-12 MV-3: still no route, stays held. Blocked by an active restricted area: Red Zone.",
                 changed.get().getRouteMessage());
+    }
+
+    @Test
+    void startAndHoldCarryTheVersionTheDispatcherSaw() throws Exception {
+        VoyageDetailPanel panel = create();
+        Voyage voyage = voyage(12, vessel(3), VoyageStatus.PLANNED, RouteStatus.ROUTED);
+        voyage.setVersion(5);
+        SwingUtilities.invokeAndWait(() -> panel.show(voyage, null));
+
+        SwingUtilities.invokeAndWait(() -> panel.startButton().doClick());
+        verify(voyages, timeout(2000)).start(12, 5);
+
+        SwingUtilities.invokeAndWait(panel::onHold);
+        verify(voyages, timeout(2000)).hold(12, 5);
+    }
+
+    @Test
+    void recalculatingCarriesTheVersionTheDispatcherSaw() throws Exception {
+        Voyage routed = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.ROUTED);
+        when(voyages.recalculate(12, 7)).thenReturn(routed);
+        VoyageDetailPanel panel = create();
+        Voyage voyage = voyage(12, vessel(3), VoyageStatus.HELD, RouteStatus.NO_ROUTE);
+        voyage.setVersion(7);
+        SwingUtilities.invokeAndWait(() -> panel.show(voyage, null));
+
+        SwingUtilities.invokeAndWait(panel::resume);
+
+        verify(voyages, timeout(2000)).recalculate(12, 7);
     }
 
     @Test
