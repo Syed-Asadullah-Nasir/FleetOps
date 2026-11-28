@@ -1640,7 +1640,7 @@ check behaviour the unit tests already ran, end to end).
    edit from version 0 replaced Dave's new destination). Status changes stay guarded by their rules. Proposed fix: an
    `expectedVersion` parameter on the Dispatcher's voyage actions (as `AlertService` and `IncidentService` have), the
    planner sending the version it shows and answering "This voyage was changed by someone else. Please reload."
-2. **NFR-11, clock actions.** `VoyageService.completeArrival`, `holdOutOfFuel`, `holdAtSafePoint`,
+2. **NFR-11, clock actions (fixed on `fix/clock-actions-role`, see the last section).** `VoyageService.completeArrival`, `holdOutOfFuel`, `holdAtSafePoint`,
    `arriveIfAtDestination` and `SimulationService.tick` need only a login (row 13: "the clock acts as the system").
    Only the clock calls them and only a Dispatcher can start it, but an Operator or Administrator calling them could
    complete or hold another vessel's voyage or move the fleet. Proposed fix: the four methods require the Dispatcher
@@ -1759,3 +1759,18 @@ The Audit Log tab showed nothing for restricted areas, because only a merge was 
   no entry, as everywhere else.
 - Older changes are not in the log: they were made before this branch, and nothing records them.
 - The merge still writes its single `MERGE` entry.
+
+## NFR-11 for the clock's methods (`fix/clock-actions-role`)
+
+Closes finding 2 of row 21, on the user's request of 2026-11-28 (a fix of an SRS requirement, not an extension).
+
+- `VoyageService.completeArrival`, `arriveIfAtDestination`, `holdOutOfFuel` and `holdAtSafePoint` now require the
+  Dispatcher role (`AccessDeniedException` for others, `AuthenticationException` for nobody). They are called only by
+  the clock, which a Dispatcher alone can start (FR-57) and which is paused when that Dispatcher logs out, so the clock
+  keeps working as before.
+- `SimulationService.tick()` does nothing unless a Dispatcher is logged in, as `checkReminders` already did: a beat in an
+  Administrator or Operator window cannot move a vessel or complete a voyage. It returns quietly instead of throwing,
+  because the clock thread calls it on a timer and a logout can race with a beat.
+- The row 13 decision "the clock acts as the system" is replaced by "the clock acts for the Dispatcher who runs it".
+- **Tests:** `PermissionMatrixIntegrationTest` lists the four methods as Dispatcher-only (92 role-limited methods now),
+  `VoyageServiceClockActionsTest`, `SimulationTickTest`.
