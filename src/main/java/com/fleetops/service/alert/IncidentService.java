@@ -64,9 +64,12 @@ public class IncidentService {
     private final UnitOfWork work;
     private final FleetEventPublisher events;
     private final AuthService auth;
+    /** Tells when a Dispatcher was last present before this login (FR-82); empty means every open request counts. */
+    private final java.util.function.Supplier<java.util.Optional<LocalDateTime>> previousPresence;
 
     /**
-     * Creates the service.
+     * Creates the service. Without a record of when a Dispatcher was last present, the login notice counts every
+     * open help request.
      *
      * @param incidents where incidents are stored
      * @param requests where help requests are stored
@@ -82,6 +85,31 @@ public class IncidentService {
     public IncidentService(IncidentRepository incidents, AssistanceRequestRepository requests, VesselRepository vessels,
             VoyageRepository voyages, UserRepository users, AlertService alerts, AuditService audit, UnitOfWork work,
             FleetEventPublisher events, AuthService auth) {
+        this(incidents, requests, vessels, voyages, users, alerts, audit, work, events, auth,
+                java.util.Optional::empty);
+    }
+
+    /**
+     * Creates the service with the time a Dispatcher was last present, for the login notice (FR-82).
+     *
+     * @param incidents where incidents are stored
+     * @param requests where help requests are stored
+     * @param vessels finds the vessel of an operator
+     * @param voyages finds the active voyage of a vessel
+     * @param users finds the Dispatcher a request is assigned to
+     * @param alerts raises the alerts for new incidents and help requests, and resolves them
+     * @param audit records status changes (FR-52)
+     * @param work saves a record and its alert in one transaction (NFR-07)
+     * @param events told about new and changed records
+     * @param auth tells who is logged in
+     * @param previousPresence the latest time a Dispatcher was present before the current one logged in, or
+     *        empty if there is none ({@code PresenceService::previousPresence})
+     */
+    public IncidentService(IncidentRepository incidents, AssistanceRequestRepository requests, VesselRepository vessels,
+            VoyageRepository voyages, UserRepository users, AlertService alerts, AuditService audit, UnitOfWork work,
+            FleetEventPublisher events, AuthService auth,
+            java.util.function.Supplier<java.util.Optional<LocalDateTime>> previousPresence) {
+        this.previousPresence = Objects.requireNonNull(previousPresence, "previousPresence");
         this.incidents = Objects.requireNonNull(incidents, "incidents");
         this.requests = Objects.requireNonNull(requests, "requests");
         this.vessels = Objects.requireNonNull(vessels, "vessels");
@@ -203,16 +231,21 @@ public class IncidentService {
     }
 
     /**
-     * Counts the help requests that no Dispatcher has answered yet (status Open), for the notice shown at
-     * Dispatcher login (FR-82, simple reading: every request that is still Open is shown, not only those
-     * created while no Dispatcher was logged in).
+     * Counts the help requests that were created while no Dispatcher was logged in and that no Dispatcher has
+     * answered yet (status Open), for the notice shown at Dispatcher login (FR-82). "While no Dispatcher was
+     * logged in" means after the latest time a Dispatcher was present before this login (see
+     * {@code PresenceService}); if no such time is known, every open help request counts.
      *
-     * @return the number of open help requests
+     * @return the number of help requests to highlight
      * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher
      */
     public int countWaitingHelpRequests() {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
-        return (int) requests.findOpen().stream().filter(r -> r.getStatus() == IncidentStatus.OPEN).count();
+        java.util.Optional<LocalDateTime> lastSeen = previousPresence.get();
+        return (int) requests.findOpen().stream()
+                .filter(r -> r.getStatus() == IncidentStatus.OPEN)
+                .filter(r -> lastSeen.isEmpty() || r.getCreatedAt().isAfter(lastSeen.get()))
+                .count();
     }
 
     /**

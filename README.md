@@ -175,8 +175,6 @@ docs/                                requirements, architecture, design notes, t
 
 ## Known limitations
 
-- A help request counts as "waiting" at Dispatcher login while it is still open, not only if it arrived while no
-  Dispatcher was logged in.
 - Run the simulated clock in one Dispatcher window at a time.
 
 ## Documentation

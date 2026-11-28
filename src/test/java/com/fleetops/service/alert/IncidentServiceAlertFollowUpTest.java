@@ -161,6 +161,29 @@ class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
     }
 
     @Test
+    void onlyHelpRequestsCreatedWhileNoDispatcherWasLoggedInAreHighlightedAtLogin() {
+        AssistanceRequest missed = requestAsOperator(AssistanceType.TOWING);
+        java.time.LocalDateTime createdAt = missed.getCreatedAt();
+        IncidentService afterAGap = withPresence(createdAt.minusMinutes(10));
+        IncidentService whileSomeoneWasThere = withPresence(createdAt.plusMinutes(10));
+
+        assertEquals(1, afterAGap.countWaitingHelpRequests(), "created after the last Dispatcher left");
+        assertEquals(0, whileSomeoneWasThere.countWaitingHelpRequests(), "created while a Dispatcher was logged in");
+    }
+
+    @Test
+    void withoutAKnownPresenceEveryOpenHelpRequestIsHighlighted() {
+        requestAsOperator(AssistanceType.TOWING);
+
+        assertEquals(1, withPresence(null).countWaitingHelpRequests());
+    }
+
+    private IncidentService withPresence(java.time.LocalDateTime lastSeen) {
+        return new IncidentService(incidents, requests, vessels, voyages, users, service, audit, work, new com.fleetops.observer.FleetEventPublisher(), auth,
+                () -> java.util.Optional.ofNullable(lastSeen));
+    }
+
+    @Test
     void onlyHelpRequestsThatAreStillOpenAreCountedForTheLoginNotice() {
         requestAsOperator(AssistanceType.TOWING);
         AssistanceRequest answered = requestAsOperator(AssistanceType.MEDICAL);

@@ -1400,7 +1400,7 @@ Before this row, resolving an incident or help request auto-resolved its alert, 
 - **Chat (FR-48).** By default the messages of the selected record; "Show all messages of this vessel" shows the whole history with the record of each message ("Incident #3", "Help request #2", "General"). A new message is linked to the selected record. Messages of the Dispatcher have a light blue background. The chat reloads on `CHAT_MESSAGE` events about its vessel.
 - **Map selection.** Selecting a row in the Alerts or Incidents list selects its vessel on the shared map and centres on it (`LiveMapPanel.selectVessel(id, true)`), also when its voyage has no route. After an action the tab reloads its list and calls `map.refresh()`; the services publish `ALERT_RAISED` or `INCIDENT_REPORTED` as well, which the map already follows.
 - **FR-83.** Every action sends the version the Dispatcher saw. A stale copy gets the message above and the list reloads after OK, so the Dispatcher sees the other change before trying again.
-- **FR-82, known simplification.** At Dispatcher login, `HelpRequestBanner` says "N help requests are waiting for an answer." with "Show them" (Incidents tab, All help requests, status Open) and a close button; rows of help requests still Open are highlighted while they stay Open. **The strict reading of FR-82** ("help requests created while no Dispatcher is logged in") would need the time the last Dispatcher logged out, which no table records; every request still Open at login is shown instead. The critical reminder after the configured time (default 15 minutes) is unchanged (row 13).
+- **FR-82, known simplification (closed on `fix/help-request-login-highlight`, see the last section).** At Dispatcher login, `HelpRequestBanner` says "N help requests are waiting for an answer." with "Show them" (Incidents tab, All help requests, status Open) and a close button; rows of help requests still Open are highlighted while they stay Open. **The strict reading of FR-82** ("help requests created while no Dispatcher is logged in") would need the time the last Dispatcher logged out, which no table records; every request still Open at login is shown instead. The critical reminder after the configured time (default 15 minutes) is unchanged (row 13).
 - **Thin Swing classes and permissions (NFR-11).** The tabs call only the services in `DispatcherServices`, in the background (`UiKit`, `RecordAction`, NFR-03); the services check every rule and role. `CaseActions` only keeps buttons that would be refused from being offered.
 
 ### Demo data
@@ -1760,6 +1760,27 @@ The Audit Log tab showed nothing for restricted areas, because only a merge was 
 - Older changes are not in the log: they were made before this branch, and nothing records them.
 - The merge still writes its single `MERGE` entry.
 
+## FR-82: highlight only the requests created while no Dispatcher was logged in (`fix/help-request-login-highlight`)
+
+Closes the FR-82 simplification of row 19b, on the user's request of 2026-11-28 (a fix of an SRS requirement, not an extension).
+**This branch changes a table: migration M005**, see `docs/DB_MIGRATIONS.md`; the `ALTER TABLE` is for the user to run.
+
+- **Column:** `users.last_seen_at DATETIME NULL`: the last moment a Dispatcher's window was open. It is not mapped by
+  Hibernate and written only by `JdbcPresenceRepository`, so it takes no part in optimistic locking (FR-83) and the
+  heartbeat never conflicts with an edit of the account. The change poller does not watch `users`, so it causes no events.
+- **Who writes it:** `PresenceService` listens to `AuthService` (new `SessionListener`): at a Dispatcher's login, every 30 s
+  through the reminder heartbeat (`SimulationService.setDispatcherBeat`, only while a Dispatcher is logged in) and at logout.
+- **What the notice counts:** at login `PresenceService` remembers the latest `last_seen_at` of any Dispatcher
+  (`previousPresence`). `IncidentService.countWaitingHelpRequests` counts Open help requests created after it. If no
+  presence is known (first Dispatcher ever, or the column is missing) every open request counts, the old reading.
+- **A Dispatcher who is there right now:** if the latest presence is at most 45 s old (one and a half heartbeats), another
+  Dispatcher is logged in, nothing was missed and the time is taken as now. A window closed without logging out is noticed
+  to be gone only after those 45 s (a request made in that gap is not highlighted); a request made in the last seconds
+  before such a window closed is highlighted although a Dispatcher was there. Both gaps are shorter than a minute.
+- **Without the migration:** the presence calls fail, a warning is logged and the notice counts every open request. Login,
+  logout and the heartbeat are not affected.
+- **Tests:** `PresenceServiceTest`, `JdbcPresenceRepositoryTest`, `AuthServiceTest`, `SimulationControlTest`,
+  `IncidentServiceAlertFollowUpTest`, and `PresenceIntegrationTest` (real application and database).
 ## NFR-11 for the clock's methods (`fix/clock-actions-role`)
 
 Closes finding 2 of row 21, on the user's request of 2026-11-28 (a fix of an SRS requirement, not an extension).

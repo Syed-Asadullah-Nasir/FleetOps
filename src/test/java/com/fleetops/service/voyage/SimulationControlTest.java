@@ -258,6 +258,31 @@ class SimulationControlTest extends VoyageServiceFixture {
     }
 
     @Test
+    void theDispatcherBeatRunsWithTheHeartbeatOfADispatcherOnly() {
+        java.util.concurrent.atomic.AtomicInteger beats = new java.util.concurrent.atomic.AtomicInteger();
+        simulation.setDispatcherBeat(beats::incrementAndGet);
+
+        simulation.checkReminders();
+        when(auth.currentUser()).thenReturn(OPERATOR);
+        simulation.checkReminders();
+        when(auth.currentUser()).thenReturn(null);
+        simulation.checkReminders();
+
+        assertEquals(1, beats.get(), "only while a Dispatcher is logged in");
+    }
+
+    @Test
+    void aFailingDispatcherBeatDoesNotStopTheReminders() {
+        simulation.setDispatcherBeat(() -> {
+            throw new IllegalStateException("no column");
+        });
+
+        assertDoesNotThrow(() -> simulation.checkReminders());
+
+        verify(alerts).remindUnansweredHelpRequests(any());
+    }
+
+    @Test
     void aFailingReminderCheckDoesNotStopTheHeartbeat() {
         when(alerts.remindUnansweredHelpRequests(any())).thenThrow(new IllegalStateException("database gone"));
 

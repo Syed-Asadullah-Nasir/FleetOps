@@ -29,6 +29,7 @@ import com.fleetops.repository.hibernate.HibernateVoyageRepository;
 import com.fleetops.repository.jdbc.DatabaseManager;
 import com.fleetops.repository.jdbc.JdbcAuditLogRepository;
 import com.fleetops.repository.jdbc.JdbcChangeStampRepository;
+import com.fleetops.repository.jdbc.JdbcPresenceRepository;
 import com.fleetops.repository.jdbc.JdbcReportRepository;
 import com.fleetops.repository.jdbc.JdbcSettingsRepository;
 import com.fleetops.repository.jdbc.JdbcUnitOfWork;
@@ -42,6 +43,7 @@ import com.fleetops.service.alert.ChatService;
 import com.fleetops.service.alert.IncidentService;
 import com.fleetops.service.auth.AdminBootstrap;
 import com.fleetops.service.auth.AuthService;
+import com.fleetops.service.auth.PresenceService;
 import com.fleetops.service.auth.UserService;
 import com.fleetops.service.fleet.ImportService;
 import com.fleetops.service.fleet.MapService;
@@ -114,6 +116,7 @@ public final class AppContext implements AutoCloseable {
     private final ReportService reports;
     private final SettingsService settings;
     private final AuditService audit;
+    private final PresenceService presence;
     private final StatusService status;
 
     /**
@@ -177,6 +180,7 @@ public final class AppContext implements AutoCloseable {
         UnitOfWork jdbcWork = new JdbcUnitOfWork(db);
 
         this.auth = new AuthService(userRepository, hasher, clock);
+        this.presence = new PresenceService(new JdbcPresenceRepository(db), auth, clock);
         this.audit = new AuditService(new HibernateAuditLogRepository(sessionFactory), auth);
         AuditService jdbcAudit = new AuditService(new JdbcAuditLogRepository(db), auth);
 
@@ -203,9 +207,11 @@ public final class AppContext implements AutoCloseable {
                 routing, advisor);
         this.simulation = new SimulationService(voyageRepository, vesselRepository, voyages, fuel, alerts,
                 hibernateWork, events, auth, clock);
+        this.simulation.setDispatcherBeat(presence::touch);
 
         this.incidents = new IncidentService(incidentRepository, requestRepository, vesselRepository,
-                voyageRepository, userRepository, alerts, audit, hibernateWork, events, auth);
+                voyageRepository, userRepository, alerts, audit, hibernateWork, events, auth,
+                presence::previousPresence);
         this.chat = new ChatService(new HibernateChatRepository(sessionFactory), vesselRepository,
                 incidentRepository, requestRepository, events, auth);
         this.poller = new ChangePoller(new JdbcChangeStampRepository(db), chat::messagesAfter, events);

@@ -22,11 +22,12 @@ case diagram and `FleetOps_Design_Doc.docx`) so they match the delivered code. I
 | 11 | **Port cluster display**, map declutter, voyage list filters, Operator tab badges | Display only, no SRS row needed | Optional note under FR-53/FR-55: vessels at one port are drawn on a ring with a "+N" list; names are decluttered when zoomed out; the voyage list can be filtered and sorted. |
 | 12 | **Use case rename** (use case diagram) | Label | "View own reports and dispatcher responses" becomes **"View own incidents, help requests and responses"** (not the generated reports of FR-61). |
 | 13 | **Refuelling ship** | Not built | Remove from any Phase 1 plan text, or mark as future work. |
+| 15 | **`users.last_seen_at`** (migration M005, FR-82) | New nullable column, not versioned | ERD and Design Document: add `last_seen_at DATETIME NULL` to `users`; FR-82 is now met in full (help requests created while no Dispatcher was logged in are highlighted at the next Dispatcher login). |
 | 14 |**Audit Log tab, status bar, Save as Inactive, Vessels inside column** (mockup items) | Built as approved extensions (`feature/admin-ui-mockup-gaps`) | Optional notes: NFR-13, "The Administrator shall be able to read the audit log"; FR-17/FR-19, "A new area may be saved as inactive"; FR-66, "The area list shows how many vessels are inside each area". The status bar and the mockup's simulation date are not in the SRS. |
 
-**Known simplifications to state in the SRS or the report** (not requirement changes): FR-82 highlights every help
-request still Open at Dispatcher login (no table records when the last Dispatcher logged out); two Dispatcher windows running the clock move vessels twice per beat; FR-44 across programs can still
-insert the same alert twice in the same few milliseconds.
+**Known simplifications to state in the SRS or the report** (not        
+  requirement changes): two Dispatcher windows running the clock move     
+  vessels twice per beat; FR-44 across programs can still
 
 ## (b) ERD: tables and columns
 

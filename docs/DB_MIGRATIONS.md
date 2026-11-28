@@ -67,3 +67,15 @@ ALTER TABLE audit_log MODIFY COLUMN entity_type
 Check it with `SHOW COLUMNS FROM audit_log LIKE 'entity_type';`: the type must list all eight values. Without it, saving a port edit fails with a database error and nothing is changed (the edit and its audit entry are one transaction).
 
 **Status:** applied on the local database (confirmed by the user on 2026-11-27: `SHOW COLUMNS FROM audit_log LIKE 'entity_type'` lists all eight values). Claude Code did not run it; the user did.
+
+## M005: when a Dispatcher was last present (FR-82)
+
+FR-82 says help requests created while no Dispatcher is logged in are highlighted at the next Dispatcher login. Until now the notice counted every help request that was still Open, because nothing recorded when a Dispatcher was last there. The column `users.last_seen_at` records it: set at a Dispatcher's login, refreshed every 30 seconds by the reminder heartbeat while the Dispatcher is logged in, and set again at logout. At the next Dispatcher login the notice counts the Open help requests created after the latest `last_seen_at` of any Dispatcher.
+
+```sql
+ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL AFTER locked_until;
+```
+
+Check it with `SHOW COLUMNS FROM users LIKE 'last_seen_at';`. Existing rows get `NULL`, which means "never seen", so the first Dispatcher login after the migration still lists every open request. Without the column the program keeps working: the presence calls fail, a warning goes to the log and the notice falls back to counting every open help request (the old reading).
+
+**Status:** not applied yet. Run the statement on the local database in Workbench; Claude Code does not run it.

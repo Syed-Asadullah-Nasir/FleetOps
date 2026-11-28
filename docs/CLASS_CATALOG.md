@@ -281,8 +281,10 @@ tested without waiting; the two-argument constructor keeps the system clock.
 - `+AuthService(users: UserRepository, hasher: PasswordHasher)`
 - `+AuthService(users: UserRepository, hasher: PasswordHasher, clock: Clock)`
 - `+login(username: String, password: String): User`
-- `+logout(): void`
+- `+logout(): void` (tells the session listeners just before it ends)
 - `+currentUser(): User`
+- `+addSessionListener(listener: SessionListener): void` (fix `fix/help-request-login-highlight`, FR-82; a listener that throws is logged and stops nothing)
+- nested `«interface» SessionListener`: `+loggedIn(user: User): void`, `+loggingOut(user: User): void`
 - `-registerFailure(user: User): void`
 
 ## ChangeDetector
@@ -812,7 +814,8 @@ The vessel, position, time and active voyage of a report come from the Vessel Op
 - `+requestAssistance(request: AssistanceRequest): AssistanceRequest` (only assistance type and optional incident are used)
 - `+assign(requestId: int, expectedVersion: int, dispatcherId: int): AssistanceRequest`
 - `+assignToMe(requestId: int, expectedVersion: int): AssistanceRequest` (row 19b; help requests only, incidents have no assignee)
-- `+countWaitingHelpRequests(): int` (row 19b; help requests still Open, for the FR-82 notice)
+- `+IncidentService(..., auth: AuthService, previousPresence: Supplier<Optional<LocalDateTime>>)` (the ten-argument constructor passes an empty supplier, so every open request counts)
+- `+countWaitingHelpRequests(): int` (FR-82 notice at Dispatcher login: help requests still Open that were created after the latest time a Dispatcher was present before this login; every open request if that time is unknown)
 - `+respondToIncident(incidentId: int, expectedVersion: int, text: String): Incident`
 - `+respondToRequest(requestId: int, expectedVersion: int, text: String): AssistanceRequest`
 - `+updateIncidentStatus(incidentId: int, expectedVersion: int, status: IncidentStatus): Incident`
@@ -1716,6 +1719,30 @@ Starts paused (FR-87). Each tick moves the vessels under way, one transaction pe
 - `+startHeartbeat(): void`
 - `+shutdownHeartbeat(): void`
 - `+checkReminders(): void`
+- `+setDispatcherBeat(action: Runnable): void` (what the heartbeat also does while a Dispatcher is logged in: `PresenceService::touch`, FR-82)
+
+## «interface» PresenceRepository
+
+`repository`, FR-82. The time a Dispatcher was last present, outside the entity model (not versioned).
+
+- `+latestDispatcherPresence(): Optional<LocalDateTime>`
+- `+recordPresence(userId: int, at: LocalDateTime): void`
+
+## JdbcPresenceRepository
+
+Implements `PresenceRepository` over the column `users.last_seen_at` (migration M005) with prepared statements; it never touches `users.version`, so the heartbeat cannot conflict with an edit of the account (FR-83).
+
+- `+JdbcPresenceRepository(db: DatabaseManager)`
+
+## PresenceService
+
+`service.auth`, FR-82. Listens to `AuthService` (`SessionListener`): at a Dispatcher's login it remembers the latest presence of any Dispatcher as `previousPresence()` (taken as now when it is at most `STILL_PRESENT` = 45 s old, because another Dispatcher is then logged in) and records the new presence; the reminder heartbeat refreshes it every 30 s through `touch()`; logout records it again. Other roles are ignored. A database problem is logged and never stops a login or logout; without a time every open help request is highlighted.
+
+- `+STILL_PRESENT: Duration = 45 s`
+- `+PresenceService(presence: PresenceRepository, auth: AuthService, clock: Clock)`
+- `+loggedIn(user: User): void`, `+loggingOut(user: User): void`
+- `+touch(): void`
+- `+previousPresence(): Optional<LocalDateTime>`
 
 ## RouteProgress
 
