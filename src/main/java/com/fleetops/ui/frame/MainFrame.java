@@ -2,6 +2,7 @@ package com.fleetops.ui.frame;
 
 import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
+import com.fleetops.service.admin.StatusService;
 import com.fleetops.ui.common.LogoBadge;
 import com.fleetops.ui.common.RoleLabels;
 import com.fleetops.ui.common.Theme;
@@ -50,6 +51,19 @@ public class MainFrame extends JFrame {
      *        shows the login window again
      */
     public MainFrame(User user, RoleViews views, Runnable onLogout) {
+        this(user, views, onLogout, null);
+    }
+
+    /**
+     * Creates the main window with a status bar at the bottom (approved extension): the simulation clock, the
+     * active restricted areas and the database state.
+     *
+     * @param user the logged-in user
+     * @param views builds the screen of each role
+     * @param onLogout called on the Swing thread when the user presses Log out
+     * @param status where the status bar reads its state, or {@code null} for a window without a status bar
+     */
+    public MainFrame(User user, RoleViews views, Runnable onLogout, StatusService status) {
         super();
         this.currentUser = Objects.requireNonNull(user, "user");
         this.views = Objects.requireNonNull(views, "views");
@@ -60,6 +74,9 @@ public class MainFrame extends JFrame {
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
         add(buildHeader(), BorderLayout.NORTH);
+        if (status != null) {
+            add(new StatusBar(status), BorderLayout.SOUTH);
+        }
         logoutButton.addActionListener(e -> onLogout());
         showRoleView(user.getRole());
     }

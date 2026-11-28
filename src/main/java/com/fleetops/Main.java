@@ -115,7 +115,7 @@ public final class Main {
         LOGGER.info("Logged in as " + user.getRole());
         context.startChangePolling();
         MainFrame[] holder = new MainFrame[1];
-        holder[0] = new MainFrame(user, roleViews(context), () -> logout(holder[0]));
+        holder[0] = new MainFrame(user, roleViews(context), () -> logout(holder[0]), context.status());
         endProgramWhenClosed(holder[0]);
         holder[0].setVisible(true);
         closeOtherFrames(holder[0]);
