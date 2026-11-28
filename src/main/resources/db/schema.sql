@@ -19,6 +19,7 @@ CREATE TABLE users (
     created_at      DATETIME     NOT NULL,
     failed_attempts INT          NOT NULL,
     locked_until    DATETIME     NULL,
+    last_seen_at    DATETIME     NULL,
     version         INT          NOT NULL,
     CONSTRAINT pk_users PRIMARY KEY (user_id),
     CONSTRAINT uk_users_username UNIQUE (username)
