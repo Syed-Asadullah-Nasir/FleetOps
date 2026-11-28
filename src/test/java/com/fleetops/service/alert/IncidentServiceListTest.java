@@ -18,9 +18,11 @@ import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.ValidationException;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The Dispatcher's lists and the operator's own reports (FR-49, FR-51, FR-85). */
+@Tag("unit")
 class IncidentServiceListTest extends IncidentServiceFixture {
 
     private static final LocalDateTime T = LocalDateTime.of(2026, 12, 1, 8, 0);

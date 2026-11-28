@@ -23,10 +23,12 @@ import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.NoRouteAvailableException;
 import com.fleetops.exception.ValidationException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Hold and override when no route is available (FR-27, FR-29, NFR-13). */
+@Tag("unit")
 class VoyageServiceHoldOverrideTest extends VoyageServiceFixture {
 
     private static void assertField(String field, Executable action) {

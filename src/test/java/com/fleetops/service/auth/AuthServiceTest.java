@@ -18,8 +18,10 @@ import com.fleetops.testsupport.MutableClock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class AuthServiceTest {
 
     private final PasswordHasher hasher = new PasswordHasher(4);

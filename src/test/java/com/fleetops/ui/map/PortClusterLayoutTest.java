@@ -11,9 +11,11 @@ import com.fleetops.ui.map.PortClusterLayout.Cluster;
 import com.fleetops.ui.map.PortClusterLayout.Slot;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The layout of the vessels at one port: ring, "+N" chip, selection, names and the collapsed chip. */
+@Tag("unit")
 class PortClusterLayoutTest {
 
     private static final Box SCREEN = new Box(0, 0, 1000, 700);

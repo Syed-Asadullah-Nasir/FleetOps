@@ -34,8 +34,10 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class VoyagePlannerPanelTest {
 
     private final VoyageService voyages = mock(VoyageService.class);

@@ -17,9 +17,11 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The status panel texts, with the Dispatcher's wording and docked rules (FR-51, FR-55). */
+@Tag("unit")
 class OperatorStatusTest {
 
     private final Vessel vessel = vessel(9);

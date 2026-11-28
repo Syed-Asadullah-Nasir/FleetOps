@@ -21,9 +21,11 @@ import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The extra lines of the status card: voyage, progress, fuel check, route check, alerts (FR-37, FR-51, FR-55). */
+@Tag("unit")
 class OperatorDetailsTest {
 
     private final Vessel vessel = vessel(9);

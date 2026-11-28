@@ -16,8 +16,10 @@ import com.fleetops.domain.model.RestrictedArea;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class RouteGraphBuilderTest {
 
     private final RouteGraphBuilder builder = new RouteGraphBuilder();

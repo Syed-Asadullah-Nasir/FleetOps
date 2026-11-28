@@ -23,10 +23,12 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventType;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Recalculation on demand and after a restricted area changes, and exit routes (FR-30, FR-36, FR-68). */
+@Tag("unit")
 class VoyageServiceRecalculateTest extends VoyageServiceFixture {
 
     /** A zone in the west basin around the vessel's default position (2, 2). */

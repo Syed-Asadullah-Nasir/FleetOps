@@ -23,8 +23,10 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("integration")
 class HibernateAlertIncidentRepositoryTest {
 
     private final TestDatabase db = TestDatabase.get();

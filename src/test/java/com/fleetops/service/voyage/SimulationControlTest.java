@@ -33,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -40,6 +41,7 @@ import org.mockito.ArgumentCaptor;
  * Starting, stopping and speeding up the clock, and the reminder heartbeat (FR-57, FR-82, FR-87).
  * The executors are handed in by the test, so the scheduled beats can be run by hand.
  */
+@Tag("unit")
 class SimulationControlTest extends VoyageServiceFixture {
 
     private final Deque<ScheduledExecutorService> nextExecutors = new ArrayDeque<>();

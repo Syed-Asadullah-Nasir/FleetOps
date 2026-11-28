@@ -22,9 +22,11 @@ import org.hibernate.StaleStateException;
 import org.hibernate.Transaction;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Tests the behaviour every Hibernate repository inherits, using {@link HibernateUserRepository}. */
+@Tag("integration")
 class HibernateRepositoryTest {
 
     private final TestDatabase db = TestDatabase.get();

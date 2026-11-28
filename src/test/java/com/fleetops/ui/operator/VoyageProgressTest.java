@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Distance still to go and share sailed along a route, for the status card (FR-51). */
+@Tag("unit")
 class VoyageProgressTest {
 
     private static final GeoPoint A = new GeoPoint(0, 0);

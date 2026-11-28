@@ -33,10 +33,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /** The help request form (FR-46, FR-48): the schema's kinds of help, an optional incident and an optional note. */
+@Tag("ui")
 class AssistanceFormTest {
 
     private final Vessel vessel = vessel(9);

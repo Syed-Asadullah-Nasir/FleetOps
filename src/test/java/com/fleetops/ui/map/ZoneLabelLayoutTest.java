@@ -8,9 +8,11 @@ import com.fleetops.ui.map.LabelLayout.Box;
 import com.fleetops.ui.map.ZoneLabelLayout.Label;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Tests where a restricted area's name goes inside the area, how large it is, and when it is left out. */
+@Tag("unit")
 class ZoneLabelLayoutTest {
 
     /** About the width of "Hormuz Red Zone" per point in an italic font. */

@@ -17,9 +17,11 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The collapsible overlays of the live map: headers, chips, Layers, stacking and click routing. */
+@Tag("ui")
 class MapOverlaysTest {
 
     private static final int WIDTH = 1280;

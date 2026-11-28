@@ -12,9 +12,11 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.exception.NoRouteAvailableException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Uses the two basins of {@link RouteFixtures}: west lng 0-4, east lng 6-10, corridor at lat 1.8-2.2. */
+@Tag("unit")
 class LeastExposureRouterTest {
 
     /** A zone in the middle of the west basin. */

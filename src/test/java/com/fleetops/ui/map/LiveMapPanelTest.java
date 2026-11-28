@@ -39,12 +39,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * The live map panel: modes (FR-17, FR-23, FR-55), drawing (FR-22, FR-53, FR-54), live updates
  * (NFR-02, NFR-03) and its subscription. Runs without a window; painting goes into an image.
  */
+@Tag("ui")
 class LiveMapPanelTest {
 
     private static final int WIDTH = 1280;

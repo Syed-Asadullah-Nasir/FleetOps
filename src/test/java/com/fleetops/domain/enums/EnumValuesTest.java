@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * follow the order of docs/CLASS_CATALOG.md; for alert_type the schema lists the same names in a
  * different order, which does not matter because enums are stored by name.
  */
+@Tag("unit")
 class EnumValuesTest {
 
     private static <E extends Enum<E>> List<String> names(E[] values) {

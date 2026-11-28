@@ -24,12 +24,14 @@ import com.fleetops.domain.model.Incident;
 import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.ConcurrentUpdateException;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * The alert of an incident or help request follows the record's status (FR-42, FR-81, NFR-13), the
  * "Assign to me" action and the count of waiting help requests for the login notice (FR-82).
  */
+@Tag("unit")
 class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
 
     private Alert alertOf(String prefix) {

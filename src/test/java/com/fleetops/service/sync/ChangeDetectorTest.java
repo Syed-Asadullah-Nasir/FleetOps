@@ -10,8 +10,10 @@ import com.fleetops.repository.ChangeStamp;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class ChangeDetectorTest {
 
     static ChangeStamp stamp(Object... sourceAndCountPairs) {

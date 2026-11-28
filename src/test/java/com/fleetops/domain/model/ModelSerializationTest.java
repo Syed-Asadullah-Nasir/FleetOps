@@ -19,11 +19,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** Serialization checks for NFR-24: fixed serialVersionUID so that incompatible files are detected. */
+@Tag("unit")
 class ModelSerializationTest {
 
     static Stream<Class<?>> serializableClasses() {

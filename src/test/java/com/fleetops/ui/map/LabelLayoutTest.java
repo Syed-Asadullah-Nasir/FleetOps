@@ -9,9 +9,11 @@ import com.fleetops.ui.map.LabelLayout.Candidate;
 import com.fleetops.ui.map.MapLabel.Kind;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Which names the map shows at which zoom, so they do not overlap or clutter. */
+@Tag("unit")
 class LabelLayoutTest {
 
     private static final Box SCREEN = new Box(0, 0, 800, 600);

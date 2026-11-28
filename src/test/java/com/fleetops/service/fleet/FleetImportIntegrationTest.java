@@ -35,10 +35,12 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** The whole import on the real schema (H2), the real repositories and the real data files. */
+@Tag("integration")
 class FleetImportIntegrationTest {
 
     private static final File ORIGINAL = new File("data/fleet.json");

@@ -17,9 +17,11 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.ui.common.Theme;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The status card shows what {@link OperatorStatus} says, with the docked box only when there is a reason. */
+@Tag("ui")
 class StatusPanelTest {
 
     private final Vessel vessel = vessel(9);

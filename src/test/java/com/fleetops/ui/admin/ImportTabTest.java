@@ -13,8 +13,10 @@ import com.fleetops.ui.common.Ui;
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class ImportTabTest {
 
     @Test

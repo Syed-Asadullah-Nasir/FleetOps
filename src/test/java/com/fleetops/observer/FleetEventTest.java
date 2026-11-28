@@ -14,8 +14,10 @@ import com.fleetops.domain.model.Vessel;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class FleetEventTest {
 
     private static Alert alert() {

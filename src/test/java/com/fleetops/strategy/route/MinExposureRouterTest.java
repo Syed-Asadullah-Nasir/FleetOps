@@ -11,9 +11,11 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.exception.NoRouteAvailableException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The route that crosses the restricted areas as little as possible (approved extension FR-90, FR-29). */
+@Tag("unit")
 class MinExposureRouterTest {
 
     private final MinExposureRouter router = new MinExposureRouter();

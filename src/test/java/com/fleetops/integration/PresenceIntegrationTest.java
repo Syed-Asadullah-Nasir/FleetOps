@@ -9,12 +9,14 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * FR-82 on the real application and database: help requests created while no Dispatcher was logged in are
  * highlighted at the next Dispatcher login; requests created while a Dispatcher was logged in are not.
  */
+@Tag("integration")
 class PresenceIntegrationTest {
 
     private FleetWorld world;

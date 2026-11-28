@@ -42,9 +42,11 @@ import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The map data of every role (FR-53 to FR-55, FR-60) and the colour states (FR-54, FR-67, FR-68). */
+@Tag("unit")
 class MapServiceTest {
 
     private static final NavigableArea WATER = new NavigableArea("Gulf",

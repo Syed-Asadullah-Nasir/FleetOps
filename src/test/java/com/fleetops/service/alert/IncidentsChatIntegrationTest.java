@@ -47,12 +47,14 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * Incidents, help requests, alerts and chat on the real schema (H2) with real Hibernate transactions:
  * an operator reports, a Dispatcher answers, the audit log and the alerts follow.
  */
+@Tag("integration")
 class IncidentsChatIntegrationTest {
 
     private final TestDatabase db = TestDatabase.get();

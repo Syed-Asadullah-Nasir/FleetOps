@@ -19,8 +19,10 @@ import com.fleetops.ui.common.Ui;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class AlertRulesPanelTest {
 
     private static List<AlertRule> defaults() {

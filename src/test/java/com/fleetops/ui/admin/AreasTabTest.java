@@ -24,8 +24,10 @@ import com.fleetops.ui.map.MapHost;
 import com.fleetops.ui.map.MapMode;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class AreasTabTest {
 
     private static final List<GeoPoint> SQUARE =

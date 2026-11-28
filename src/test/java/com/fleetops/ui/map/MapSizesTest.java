@@ -3,9 +3,11 @@ package com.fleetops.ui.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The fixed pixel sizes of the map's markers and the size of a port's count tile. */
+@Tag("unit")
 class MapSizesTest {
 
     @Test

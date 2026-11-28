@@ -37,6 +37,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -45,6 +46,7 @@ import org.junit.jupiter.api.Test;
  * of a help request from the Operator to the Dispatcher and back. Every step goes through the public services of a
  * real window, as the screens call them.
  */
+@Tag("integration")
 class FlowIntegrationTest {
 
     private FleetWorld world;

@@ -7,8 +7,10 @@ import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.AuditLog;
 import com.fleetops.domain.model.User;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class AuditTextTest {
 
     private static AuditLog entry(String action, String oldValue, String newValue) {

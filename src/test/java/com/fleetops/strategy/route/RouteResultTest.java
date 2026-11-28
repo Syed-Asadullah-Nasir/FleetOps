@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Waypoint;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class RouteResultTest {
 
     private static final GeoPoint A = new GeoPoint(25, 55);

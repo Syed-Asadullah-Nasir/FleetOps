@@ -40,6 +40,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
  * database and comes back (FR-62, FR-63), a restore is one JDBC transaction (NFR-07), and a rejected file
  * leaves the stored data unchanged (FR-65).
  */
+@Tag("integration")
 class ReportsSnapshotsIntegrationTest {
 
     private final TestDatabase db = TestDatabase.get();

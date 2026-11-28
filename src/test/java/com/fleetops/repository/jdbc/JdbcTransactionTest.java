@@ -22,9 +22,11 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** NFR-07 (one transaction over several tables) and NFR-12 (parameterized SQL) for the JDBC repositories. */
+@Tag("integration")
 class JdbcTransactionTest {
 
     private final TestDatabase db = TestDatabase.get();

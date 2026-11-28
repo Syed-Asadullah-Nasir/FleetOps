@@ -9,8 +9,10 @@ import com.fleetops.exception.AuthenticationException;
 import com.fleetops.exception.ValidationException;
 import java.net.ConnectException;
 import java.sql.SQLException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class ErrorMessagesTest {
 
     @Test

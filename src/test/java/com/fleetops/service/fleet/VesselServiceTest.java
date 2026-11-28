@@ -32,9 +32,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
+@Tag("unit")
 class VesselServiceTest {
 
     /** Water from (24, 51) to (27, 57); 0.01 degree of latitude is 0.6 NM. */

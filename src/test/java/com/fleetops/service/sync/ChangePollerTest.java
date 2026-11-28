@@ -41,10 +41,12 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /** The change poller (FR-43, NFR-02, NFR-08): baseline, events, skipped cycles, outages and its life cycle. */
+@Tag("unit")
 class ChangePollerTest {
 
     /** A probe that hands out prepared stamps, or fails for a prepared reading. */

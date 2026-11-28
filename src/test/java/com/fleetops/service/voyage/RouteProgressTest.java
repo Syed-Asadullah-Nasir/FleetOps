@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class RouteProgressTest {
 
     /** West Harbour, the corridor corners and East Harbour of the two-basin map. */

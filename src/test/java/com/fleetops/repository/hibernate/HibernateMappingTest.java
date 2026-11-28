@@ -62,12 +62,14 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * Loads the real schema.sql into an in-memory H2 database (MySQL mode) and checks that every
  * entity mapping matches it: save, reload, optimistic locking and the ON DELETE rules.
  */
+@Tag("integration")
 class HibernateMappingTest {
 
     private static final List<String> TABLES = List.of("users", "vessels", "ports", "navigable_area",

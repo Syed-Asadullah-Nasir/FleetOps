@@ -16,9 +16,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Tests of {@link JdbcUnitOfWork}: several JDBC repositories commit or roll back together (NFR-07). */
+@Tag("integration")
 class JdbcUnitOfWorkTest {
 
     private final TestDatabase db = TestDatabase.get();

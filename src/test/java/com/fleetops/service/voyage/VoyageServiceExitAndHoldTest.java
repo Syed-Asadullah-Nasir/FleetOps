@@ -23,9 +23,11 @@ import com.fleetops.observer.FleetEventType;
 import com.fleetops.service.alert.AlertService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Exit and hold: the exit leg alone, and the clock holds the voyage at the safe point (FR-68, FR-73, FR-79). */
+@Tag("unit")
 class VoyageServiceExitAndHoldTest extends VoyageServiceFixture {
 
     private Voyage voyage;

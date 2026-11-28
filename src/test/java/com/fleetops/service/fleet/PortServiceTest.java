@@ -23,9 +23,11 @@ import com.fleetops.repository.PortRepository;
 import com.fleetops.service.auth.AuthService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+@Tag("unit")
 class PortServiceTest {
 
     private static final User ADMIN = new User("ada", "h", "Ada", Role.ADMINISTRATOR);

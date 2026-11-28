@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.ui.dispatcher.DispatcherText;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The words of the fuel panel, from the service's reserve and range (FR-33, FR-34). */
+@Tag("unit")
 class FuelFactsTest {
 
     @Test

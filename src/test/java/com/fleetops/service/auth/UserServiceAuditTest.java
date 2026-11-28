@@ -23,10 +23,12 @@ import com.fleetops.security.PasswordHasher;
 import com.fleetops.service.admin.AuditService;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /** The audit entries that {@link UserService} writes for account changes (NFR-13). */
+@Tag("unit")
 class UserServiceAuditTest {
 
     private final PasswordHasher hasher = new PasswordHasher(4);

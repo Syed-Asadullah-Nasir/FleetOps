@@ -23,9 +23,11 @@ import com.fleetops.service.admin.AuditService;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+@Tag("unit")
 class AdminBootstrapTest {
 
     private final PasswordHasher hasher = new PasswordHasher(4);

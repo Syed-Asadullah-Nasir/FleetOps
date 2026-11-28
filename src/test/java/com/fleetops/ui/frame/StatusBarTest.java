@@ -9,8 +9,10 @@ import com.fleetops.service.admin.StatusService;
 import com.fleetops.service.admin.StatusService.Status;
 import com.fleetops.ui.common.Ui;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class StatusBarTest {
 
     @Test

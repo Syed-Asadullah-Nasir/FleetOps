@@ -17,9 +17,11 @@ import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.ui.dispatcher.CaseRow;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The details of the selected report, with the whole response (FR-51). */
+@Tag("ui")
 class ReportDetailPanelTest {
 
     private final Vessel vessel = vessel(9);

@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.Test;
  * change is the one that is stored, and after a reload the second user can act. Every user works in a window of
  * their own ({@link FleetWorld}), as two programs on one database.
  */
+@Tag("integration")
 class ConcurrentUpdateIntegrationTest {
 
     private FleetWorld world;

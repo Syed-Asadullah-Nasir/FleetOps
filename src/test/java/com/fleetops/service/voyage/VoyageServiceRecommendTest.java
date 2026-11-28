@@ -16,9 +16,11 @@ import com.fleetops.domain.model.Voyage;
 import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.service.voyage.DiversionRecommendation.Situation;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** VoyageService.recommendDiversion: Dispatcher only, and it never changes anything (FR-27 to FR-30, NFR-11). */
+@Tag("unit")
 class VoyageServiceRecommendTest extends VoyageServiceFixture {
 
     @Test

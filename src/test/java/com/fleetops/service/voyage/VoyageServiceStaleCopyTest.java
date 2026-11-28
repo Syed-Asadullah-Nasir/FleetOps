@@ -7,10 +7,12 @@ import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.exception.ConcurrentUpdateException;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** A voyage action on a screen copy that is out of date is rejected (FR-83). */
+@Tag("unit")
 class VoyageServiceStaleCopyTest extends VoyageServiceFixture {
 
     private static final int STALE = 3;

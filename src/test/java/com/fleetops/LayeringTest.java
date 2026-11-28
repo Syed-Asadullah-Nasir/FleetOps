@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
  * (ui, service, repository, domain). The imports of every main source file are read and checked, so a forbidden
  * dependency fails the build instead of waiting for a review.
  */
+@Tag("architecture")
 class LayeringTest {
 
     private static final Path MAIN = Path.of("src", "main", "java", "com", "fleetops");

@@ -13,12 +13,14 @@ import com.fleetops.service.voyage.DiversionOption.Kind;
 import com.fleetops.service.voyage.DiversionRecommendation.Situation;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * The start lies inside an active zone (FR-68, FR-69, FR-90): shelter ports, exiting to hold outside,
  * requesting the exit route and proceeding through. A vessel cannot hold position inside a zone at sea.
  */
+@Tag("unit")
 class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
 
     /** Inside {@link #WEST_ZONE}, about 29 NM from its east edge, like MV-4 Dragon in the Hormuz zone. */

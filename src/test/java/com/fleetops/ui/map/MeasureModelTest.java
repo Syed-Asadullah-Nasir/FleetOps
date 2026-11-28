@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.strategy.route.RouteResult;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class MeasureModelTest {
 
     private static final GeoPoint DOHA = new GeoPoint(25.46, 51.95);

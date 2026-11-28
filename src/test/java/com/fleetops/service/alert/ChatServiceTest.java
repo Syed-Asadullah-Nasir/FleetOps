@@ -37,10 +37,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Chat between Dispatchers and the operator of a vessel (FR-48, NFR-11). */
+@Tag("unit")
 class ChatServiceTest {
 
     private static final User ADMIN = user("ada", Role.ADMINISTRATOR, 10);

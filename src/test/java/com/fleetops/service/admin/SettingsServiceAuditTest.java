@@ -33,10 +33,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** The audit entries that {@link SettingsService} writes for snapshot restores (NFR-13, NFR-07). */
+@Tag("unit")
 class SettingsServiceAuditTest {
 
     private static final String TOLERANCE = "position.tolerance.nm";

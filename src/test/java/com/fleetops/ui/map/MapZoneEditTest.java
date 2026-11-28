@@ -15,9 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Editing a closed polygon with the mouse on the map (approved extension "Edit a zone with the mouse"). */
+@Tag("ui")
 class MapZoneEditTest {
 
     private static final List<GeoPoint> WATER = List.of(new GeoPoint(29.8, 48.6), new GeoPoint(26.3, 55.0),

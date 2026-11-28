@@ -20,12 +20,14 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * Routing on the TA's data ({@code data/fleet_adjusted.json}: 10 ports, 15 vessels, the Persian Gulf and
  * the Gulf of Oman joined by the Strait of Hormuz).
  */
+@Tag("unit")
 class FleetDataRoutingTest {
 
     /** NFR-01: one route calculation must finish within 3 seconds. */

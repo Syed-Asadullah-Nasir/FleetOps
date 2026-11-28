@@ -36,10 +36,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Tests of {@link ReportService} with in-memory repositories (FR-61, FR-62, FR-65, FR-88, NFR-11, NFR-24). */
+@Tag("unit")
 class ReportServiceTest {
 
     private static final User DISPATCHER = saved(new User("dina", "h", "Dina Dispatcher", Role.DISPATCHER), 2);

@@ -47,6 +47,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.Test;
  * requests and updates reaches the Dispatcher without a reload; what the Dispatcher answers reaches the operator;
  * and an operator never sees or touches another vessel (FR-45 to FR-51, FR-58, FR-60, FR-85, NFR-02, NFR-11).
  */
+@Tag("integration")
 class OperatorFlowIntegrationTest {
 
     private final TestDatabase db = TestDatabase.get();

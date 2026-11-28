@@ -42,6 +42,7 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.TestFactory;
  * <p>The table is written by hand from the SRS roles (FR-02 to FR-89) and checked against the code; a method
  * missing here is a gap in this test, so new service methods must be added.
  */
+@Tag("integration")
 class PermissionMatrixIntegrationTest {
 
     /** A service call with the roles that may make it. */

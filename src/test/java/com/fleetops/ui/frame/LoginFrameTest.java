@@ -21,9 +21,11 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The login window with the real {@link AuthService}; skipped when there is no display. */
+@Tag("ui")
 class LoginFrameTest {
 
     private final PasswordHasher hasher = new PasswordHasher(4);
