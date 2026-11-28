@@ -10,6 +10,8 @@ import com.fleetops.service.fleet.MapSnapshot.VesselMark;
 import com.fleetops.service.fleet.PortService;
 import com.fleetops.service.fleet.VesselService;
 import com.fleetops.service.voyage.VoyageService;
+import com.fleetops.ui.common.Background;
+import com.fleetops.ui.common.ErrorDialogs;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.map.MapFormat;
@@ -461,17 +463,27 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         }
         int originId = origin instanceof Port p ? p.getPortId() : 0;
         calculateButton.setEnabled(false);
-        UiKit.run(this, () -> {
+        Background.run(() -> {
             LocalDateTime time = DispatcherText.parseDeparture(departure);
             return edited == null
                     ? voyages.planVoyage(vessel.getVesselId(), originId, destination.getPortId(), time)
-                    : voyages.editVoyage(edited.getVoyageId(), originId, destination.getPortId(), time);
+                    : voyages.editVoyage(edited.getVoyageId(), edited.getVersion(), originId, destination.getPortId(), time);
         }, saved -> {
+            calculateButton.setEnabled(true);
             if (edited != null) {
                 stopEditing();
             }
             voyageChanged(saved);
-        }, () -> calculateButton.setEnabled(true));
+        }, error -> {
+            calculateButton.setEnabled(true);
+            if (IncidentText.isStale(error) && edited != null) {
+                ErrorDialogs.showMessage(this, IncidentText.staleCopy("voyage"));
+                stopEditing();
+                list.select(edited.getVoyageId());
+            } else {
+                ErrorDialogs.show(this, error);
+            }
+        });
     }
 
     /** Holds the selected voyage (FR-27). */
