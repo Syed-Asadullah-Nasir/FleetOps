@@ -35,6 +35,8 @@ available"*, explains why, and ranks safe alternatives by distance and fuel.
 - **Simulated clock:** vessels sail their routes, burn fuel, arrive and run dry in real time or up to 3600× faster.
 - **Coordination:** Operators report incidents and request help; Dispatchers answer, set the status and chat in context.
 - **Several windows, one database:** separate program windows see each other's changes within about a second.
+- **Audit trail and status bar:** the Administrator reads every recorded override, alert action and account change in
+  the Audit Log tab; every window shows the simulation clock, the active zones and the database state at the bottom.
 - **Safe by design:** salted password hashes, login lockout, role checks in every service, optimistic locking against
   conflicting edits, and one transaction per multi-table change.
 

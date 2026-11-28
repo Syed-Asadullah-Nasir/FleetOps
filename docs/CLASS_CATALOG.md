@@ -50,7 +50,7 @@ Creates the first Administrator when the system has no account at all (FR-03): n
 
 ## AdminPanel
 
-The Administrator screen (FR-02, NFR-05): tabs Users, Fleet, Ports, Restricted Areas, Data Import, Settings and Reports. No Audit Log tab: the SRS records audit entries (NFR-13) but asks for no screen that shows them. It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost`; each tab is an `AdminTab` and is told when it is selected. The Phase 1 fields moved into the tabs (`userTable` to `UsersTab`, `vesselTable` to `FleetTab`, the drawn corners are the map's draft polygon); the four Phase 1 methods are kept and select the tab first.
+The Administrator screen (FR-02, NFR-05): tabs Users, Fleet, Ports, Restricted Areas, Data Import, Settings, Reports and Audit Log (the Audit Log tab, `AuditLogTab`, is an approved extension that only shows the entries recorded under NFR-13). It creates one `LiveMapPanel` (`services.map()::snapshot`, `services.events()`) and a `MapHost`; each tab is an `AdminTab` and is told when it is selected. The Phase 1 fields moved into the tabs (`userTable` to `UsersTab`, `vesselTable` to `FleetTab`, the drawn corners are the map's draft polygon); the four Phase 1 methods are kept and select the tab first.
 
 - `-tabs: JTabbedPane`
 - `+AdminPanel(services: AdminServices)`
@@ -64,7 +64,7 @@ The Administrator screen (FR-02, NFR-05): tabs Users, Fleet, Ports, Restricted A
 
 Record in `ui.admin`: the services the Administrator screen calls, so the screen never sees `AppContext`, a repository or Hibernate. `Main.adminServices(context)` fills it.
 
-- `+AdminServices(users: UserService, vessels: VesselService, ports: PortService, imports: ImportService, areas: RestrictedAreaService, alerts: AlertService, fuel: FuelService, settings: SettingsService, reports: ReportService, voyages: VoyageService, map: MapService, events: FleetEventPublisher)`
+- `+AdminServices(users: UserService, vessels: VesselService, ports: PortService, imports: ImportService, areas: RestrictedAreaService, alerts: AlertService, fuel: FuelService, settings: SettingsService, reports: ReportService, voyages: VoyageService, map: MapService, events: FleetEventPublisher, audit: AuditService)`
 
 ## «interface» AdminTab
 
@@ -251,6 +251,14 @@ The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), as in the mockup: list,
 ## «interface» AuditLogRepository
 
 - `+findByEntity(type: AuditEntityType, id: int): List<AuditLog>`
+- `+findRecent(type: AuditEntityType, limit: int): List<AuditLog>` (newest first; `type` may be `null` for every kind; implemented by `HibernateAuditLogRepository` and `JdbcAuditLogRepository`; approved extension, Audit Log tab)
+
+## AuditLogTab
+
+The Audit Log tab of the Administrator screen (approved extension, NFR-13): a read-only table of the newest audit entries with a record filter, a "Show last" limit and Refresh. Loads in the background through `AuditService.recent`. An `AdminTab`.
+
+- `+AuditLogTab(audit: AuditService)`
+- `+shown(): void`, `+reload(): void`
 
 ## AuditService
 
@@ -259,6 +267,7 @@ Writes the audit entries of NFR-13. The other services call `record` inside thei
 - `+record(user: User, type: AuditEntityType, id: int, action: String): void`
 - `+record(user: User, type: AuditEntityType, id: int, action: String, oldValue: String, newValue: String): void`
 - `+history(type: AuditEntityType, id: int): List<AuditLog>`
+- `+recent(type: AuditEntityType, limit: int): List<AuditLog>` (Administrator only; newest first; `type` may be `null`; the limit is cut to `MAX_LISTED` = 1000; approved extension, Audit Log tab)
 
 ## AuthenticationException
 
@@ -289,6 +298,10 @@ Record in `observer`, row 20a. The payload of an external event: which group of 
 
 - `+source: ChangeSource`
 
+## AuditText
+
+Package-private helper of `AuditLogTab`, no Swing: writes the time, user, record ("Voyage #7"), action ("Role change") and values of an audit entry, and the names of the record filter.
+
 ## ChangePoller
 
 `service.sync`, row 20a. Lets several windows (programs) on one database see each other's changes (FR-43, NFR-02): about once a second, on its own daemon thread, it reads a `ChangeStamp`, compares it with the previous one and publishes an external `FleetEvent` for each changed group. The first reading is only the baseline; a cycle is skipped while the previous probe runs; a database outage is logged once per outage and ends silently (NFR-08). Runs from login to logout.
@@ -296,6 +309,7 @@ Record in `observer`, row 20a. The payload of an external event: which group of 
 - `+INTERVAL_MS: long = 1000`
 - `+ChangePoller(probe: ChangeStampRepository, messages: NewMessages, events: FleetEventPublisher)`
 - `+start(): void` (idempotent), `+stop(): void` (idempotent, waits up to 3 s), `+isRunning(): boolean`
+- `+isDatabaseReachable(): boolean` (false while the last reading failed; for the status bar)
 - `~pollOnce(): void` (one cycle; package-private, for tests)
 - Nested `«interface» NewMessages`: `+after(lastMessageId: int): List<ChatMessage>` (`ChatService::messagesAfter`)
 
@@ -971,6 +985,21 @@ never cut off (NFR-06).
 - `+WrappedLabel(width: int)`, `+WrappedLabel(text: String, width: int)`
 - `+setPlainText(text: String): void`
 
+## StatusBar
+
+The bar at the bottom of `MainFrame` (approved extension, as in the mockups): "Simulation clock: ...", "Restricted areas active: N" and "Database: connected" or "not reachable". Reads `StatusService` in the background every 2 s while it is on screen and keeps the last texts if a reading fails.
+
+- `+StatusBar(service: StatusService)`
+- `+refresh(): void`
+
+## StatusService
+
+`service.admin`. What the status bar shows; any logged-in user. The clock is the one of this program window; the database state comes from `ChangePoller::isDatabaseReachable`. A database problem gives `activeAreas = -1` and `databaseReachable = false`, not an exception.
+
+- nested record `Status(clockRunning: boolean, clockSpeed: double, activeAreas: int, databaseReachable: boolean)`
+- `+StatusService(auth: AuthService, areas: RestrictedAreaRepository, simulation: SimulationService, databaseReachable: BooleanSupplier)`
+- `+current(): Status`
+
 ## StartupWindow
 
 `ui.frame`, extends `JWindow`. The small window shown while FleetOps connects to the database at start-up.
@@ -1092,6 +1121,7 @@ The window after login (FR-02, FR-06): a header with "Signed in as X (Role)" and
 - `-currentUser: User`
 - `-views: RoleViews`
 - `+MainFrame(user: User, views: RoleViews, onLogout: Runnable)`
+- `+MainFrame(user: User, views: RoleViews, onLogout: Runnable, status: StatusService)` (adds the `StatusBar` at the bottom; `null` gives no bar)
 - `+showRoleView(role: Role): void`
 - `+onLogout(): void`
 
@@ -1471,6 +1501,8 @@ FR-66: creating, editing (an active or an inactive area, any change) and activat
 - `+ACTION_MERGE: String = "MERGE"`
 - nested record `MergeProposal(overlapped: List<RestrictedArea>, name, riskLevel, description, vertices)`
 - `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, confirmed: boolean): RestrictedArea`
+- `+createArea(name: String, description: String, riskLevel: RiskLevel, vertices: List<GeoPoint>, active: boolean, confirmed: boolean): RestrictedArea` ("Save as Inactive", approved extension: an inactive area skips the overlap rule until it is activated; FR-66 still applies)
+- `+vesselsInsideByArea(): Map<Integer, Integer>` (Administrator only; for every area the number of non-retired vessels inside it; "Vessels inside" column, approved extension)
 - `+setActive(areaId: int, active: boolean, confirmed: boolean): void` (`confirmed` ignored when deactivating)
 - `+getActiveAreas(): List<RestrictedArea>`
 - `+listAreas(): List<RestrictedArea>`
