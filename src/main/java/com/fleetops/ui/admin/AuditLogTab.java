@@ -86,8 +86,8 @@ public class AuditLogTab extends JPanel implements AdminTab {
         bar.add(summary);
         card.add(bar, BorderLayout.NORTH);
         card.add(UiKit.scroll(table), BorderLayout.CENTER);
-        card.add(UiKit.hint("Every override, alert action, incident status change and account change is recorded with "
-                + "the user and the time (NFR-13). The log cannot be edited.", 900), BorderLayout.SOUTH);
+        card.add(UiKit.hint("Every override, alert action, incident status change, account change and change of a "
+                + "restricted area is recorded with the user and the time (NFR-13). The log cannot be edited.", 900), BorderLayout.SOUTH);
         add(card, BorderLayout.CENTER);
 
         kindBox.addActionListener(e -> reload());
