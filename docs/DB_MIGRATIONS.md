@@ -78,4 +78,4 @@ ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL AFTER locked_until;
 
 Check it with `SHOW COLUMNS FROM users LIKE 'last_seen_at';`. Existing rows get `NULL`, which means "never seen", so the first Dispatcher login after the migration still lists every open request. Without the column the program keeps working: the presence calls fail, a warning goes to the log and the notice falls back to counting every open help request (the old reading).
 
-**Status:** not applied yet. Run the statement on the local database in Workbench; Claude Code does not run it.
+**Status:** applied on the local database (confirmed by the user on 2026-11-28: `SHOW COLUMNS FROM users LIKE 'last_seen_at'` lists a nullable `datetime`; every migration M001-M005 is now applied there). Claude Code did not run it; the user did.
