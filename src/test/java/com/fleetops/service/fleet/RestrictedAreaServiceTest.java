@@ -650,6 +650,69 @@ class RestrictedAreaServiceTest {
         RestrictedArea saved = service.mergeArea(0, 0, "Bank", null, RiskLevel.LOW, box(25, 55, 26, 56), "Bank", false);
 
         assertEquals("Bank", saved.getName());
+        verify(audit, never()).record(any(), any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(
+                RestrictedAreaService.ACTION_MERGE), any(), any());
+        verify(audit).record(ADMIN, com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, saved.getAreaId(),
+                RestrictedAreaService.ACTION_CREATE, null, "Bank (active)");
+    }
+
+    // Audit entries for every change of an area (NFR-13, approved extension "Audit Log tab")
+
+    private void assertAudited(int areaId, String action, String oldValue, String newValue) {
+        verify(audit).record(ADMIN, com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, areaId, action, oldValue,
+                newValue);
+    }
+
+    @Test
+    void creatingAnAreaIsAuditedWithItsNameAndState() {
+        RestrictedArea active = service.createArea("Bank", null, RiskLevel.LOW, SQUARE, true);
+        RestrictedArea inactive = service.createArea("Draft", null, RiskLevel.LOW, shifted(SQUARE, 4), false, false);
+
+        assertAudited(active.getAreaId(), RestrictedAreaService.ACTION_CREATE, null, "Bank (active)");
+        assertAudited(inactive.getAreaId(), RestrictedAreaService.ACTION_CREATE, null, "Draft (inactive)");
+    }
+
+    @Test
+    void editingAnAreaIsAuditedWithTheOldAndNewSummary() {
+        RestrictedArea reef = storedArea("Reef", RiskLevel.HIGH, null, SQUARE);
+        RestrictedArea edit = new RestrictedArea("Big reef", null, RiskLevel.MEDIUM, ADMIN, SQUARE);
+        edit.setAreaId(reef.getAreaId());
+
+        service.update(edit, false);
+
+        assertAudited(reef.getAreaId(), RestrictedAreaService.ACTION_UPDATE, "Reef, HIGH, 4 corners",
+                "Big reef, MEDIUM, 4 corners");
+    }
+
+    @Test
+    void activatingAndDeactivatingAreAuditedAndAChangeThatChangesNothingIsNot() {
+        RestrictedArea reef = storedArea("Reef", RiskLevel.HIGH, null, SQUARE);
+
+        service.setActive(reef.getAreaId(), true, false);
+        verify(audit, never()).record(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any());
+
+        service.setActive(reef.getAreaId(), false, false);
+        service.setActive(reef.getAreaId(), true, false);
+
+        assertAudited(reef.getAreaId(), RestrictedAreaService.ACTION_DEACTIVATE, "ACTIVE", "INACTIVE");
+        assertAudited(reef.getAreaId(), RestrictedAreaService.ACTION_ACTIVATE, "INACTIVE", "ACTIVE");
+    }
+
+    @Test
+    void deletingAnAreaIsAuditedWithItsName() {
+        RestrictedArea reef = storedArea("Reef", RiskLevel.HIGH, null, SQUARE);
+
+        service.delete(reef.getAreaId());
+
+        assertAudited(reef.getAreaId(), RestrictedAreaService.ACTION_DELETE, "Reef", null);
+    }
+
+    @Test
+    void aRefusedChangeWritesNoAuditEntry() {
+        vesselsInSquare();
+
+        assertThrows(VesselsInsideAreaException.class, () -> service.createArea("Reef", null, RiskLevel.LOW, SQUARE, false));
+
         verify(audit, never()).record(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any(), any(), any());
     }
 
