@@ -9,9 +9,11 @@ import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.exception.AccessDeniedException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The voyages offered for a recalculation after a restricted area was deactivated or deleted (FR-73). */
+@Tag("unit")
 class VoyageServiceRecheckTest extends VoyageServiceFixture {
 
     @Test

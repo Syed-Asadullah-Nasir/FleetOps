@@ -11,8 +11,10 @@ import com.fleetops.service.voyage.DiversionOption.Kind;
 import com.fleetops.service.voyage.DiversionRecommendation.Situation;
 import com.fleetops.strategy.route.RouteResult;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class DiversionOptionTest {
 
     private static final GeoPoint AT = new GeoPoint(25, 53);

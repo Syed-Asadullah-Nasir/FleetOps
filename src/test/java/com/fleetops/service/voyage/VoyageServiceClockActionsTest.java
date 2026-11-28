@@ -18,10 +18,12 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** The two actions the simulated clock takes as the system: arrival (FR-59) and out of fuel (FR-78). */
+@Tag("unit")
 class VoyageServiceClockActionsTest extends VoyageServiceFixture {
 
     private Voyage voyage;

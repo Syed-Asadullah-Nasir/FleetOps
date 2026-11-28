@@ -26,9 +26,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The diversion options on the TA's data, with a red zone over the Strait of Hormuz. */
+@Tag("unit")
 class DiversionAdvisorFleetDataTest {
 
     /** NFR-01: the options for one voyage within 3 seconds. */

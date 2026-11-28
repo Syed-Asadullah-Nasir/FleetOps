@@ -21,9 +21,11 @@ import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Texts of the Alerts and Incidents tabs and the chat. */
+@Tag("unit")
 class IncidentTextTest {
 
     private final Vessel iris = DispatcherFixtures.vessel(9);

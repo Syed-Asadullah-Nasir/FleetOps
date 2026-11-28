@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Overlap and union of restricted areas for the merge rule. */
+@Tag("unit")
 class ZoneGeometryTest {
 
     static List<GeoPoint> box(double south, double west, double north, double east) {

@@ -9,9 +9,11 @@ import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Point in polygon and click hit-testing (FR-22, FR-55). */
+@Tag("unit")
 class MapHitTesterTest {
 
     /** A U shape open to the north: the middle (26.5, 55) is outside. */

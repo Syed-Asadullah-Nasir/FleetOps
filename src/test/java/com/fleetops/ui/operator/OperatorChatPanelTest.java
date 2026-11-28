@@ -31,9 +31,11 @@ import com.fleetops.ui.common.Ui;
 import com.fleetops.ui.dispatcher.CaseRow;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The operator's chat (FR-48): the own vessel only, by report or as a whole, with the help request note first. */
+@Tag("ui")
 class OperatorChatPanelTest {
 
     private final Vessel vessel = vessel(9);

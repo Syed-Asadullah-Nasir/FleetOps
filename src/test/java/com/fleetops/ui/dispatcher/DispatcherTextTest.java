@@ -25,8 +25,10 @@ import com.fleetops.service.voyage.FuelCheck;
 import com.fleetops.strategy.route.RouteResult;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class DispatcherTextTest {
 
     private static final Port DOHA = port(1, "Doha", 25.29, 51.53);

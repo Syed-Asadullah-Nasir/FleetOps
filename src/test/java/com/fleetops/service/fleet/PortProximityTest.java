@@ -8,8 +8,10 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.domain.model.Port;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class PortProximityTest {
 
     private static final double TOLERANCE_NM = 0.5;

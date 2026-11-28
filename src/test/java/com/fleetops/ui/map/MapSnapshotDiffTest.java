@@ -13,9 +13,11 @@ import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** What the map repaints after a refresh (NFR-02). */
+@Tag("unit")
 class MapSnapshotDiffTest {
 
     private static final List<GeoPoint> WATER = List.of(new GeoPoint(24, 51), new GeoPoint(24, 57),

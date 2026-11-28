@@ -15,9 +15,11 @@ import com.fleetops.domain.model.Incident;
 import com.fleetops.domain.model.Vessel;
 import com.fleetops.ui.dispatcher.CaseRow;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The columns and messages of "My reports" (FR-51). */
+@Tag("unit")
 class OperatorTextTest {
 
     private final Vessel vessel = vessel(9);

@@ -26,6 +26,7 @@ import com.fleetops.service.alert.AlertService;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -33,6 +34,7 @@ import org.mockito.ArgumentCaptor;
  * Fuel on the simulated clock (FR-35, FR-38, FR-57, FR-78). The default settings apply: 1 t/NM for a vessel
  * without its own rate and a 100 t reserve. One beat at 14 knots is 14 / 6 NM.
  */
+@Tag("unit")
 class SimulationFuelTest extends VoyageServiceFixture {
 
     private static final double STEP_NM = 14.0 / 6;

@@ -39,9 +39,11 @@ import java.util.List;
 import java.util.Optional;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The two pages of the Operator screen: one shared map, quick actions, badges and divider memory (NFR-04, NFR-05). */
+@Tag("ui")
 class OperatorPagesTest {
 
     private final VesselService vessels = mock(VesselService.class);

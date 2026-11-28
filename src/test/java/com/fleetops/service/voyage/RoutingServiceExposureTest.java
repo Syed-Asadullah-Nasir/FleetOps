@@ -28,9 +28,11 @@ import com.fleetops.strategy.route.RouteResult;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The RoutingService calls used for diversion options: least exposure, exit from a point, zone checks. */
+@Tag("unit")
 class RoutingServiceExposureTest {
 
     /** Tolerance for distances measured to an edge: the safe point lies 0.005 degrees beyond it. */

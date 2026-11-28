@@ -46,12 +46,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * ConflictDetectionService with the real AlertService and RoutingService on the two-basin map of
  * {@link RoutingServiceTest} and in-memory repositories.
  */
+@Tag("unit")
 class ConflictDetectionServiceTest {
 
     private final List<Alert> storedAlerts = new ArrayList<>();

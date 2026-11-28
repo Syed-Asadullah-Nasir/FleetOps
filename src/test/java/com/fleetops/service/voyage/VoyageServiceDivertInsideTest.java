@@ -18,9 +18,11 @@ import com.fleetops.domain.model.Voyage;
 import com.fleetops.domain.model.VoyageEvent;
 import com.fleetops.exception.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Confirming a diversion option for a vessel inside an active restricted area (FR-27, FR-29, FR-68, FR-69). */
+@Tag("unit")
 class VoyageServiceDivertInsideTest extends VoyageServiceFixture {
 
     private Voyage voyage;

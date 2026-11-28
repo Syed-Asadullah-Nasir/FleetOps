@@ -32,12 +32,14 @@ import com.fleetops.strategy.route.RouteStrategy;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * RoutingService with the real strategies on two square basins joined by a corridor
  * (west basin lng 0-4, corridor lat 1.8-2.2 lng 4-6, east basin lng 6-10, lat 0-4).
  */
+@Tag("unit")
 class RoutingServiceTest {
 
     static final User DISPATCHER = new User("dina", "h", "Dina", Role.DISPATCHER);

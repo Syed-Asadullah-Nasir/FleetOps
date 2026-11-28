@@ -11,8 +11,10 @@ import com.fleetops.domain.enums.AlertSeverity;
 import com.fleetops.domain.enums.AlertStatus;
 import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.Role;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class AlertTest {
 
     private static final User DISPATCHER = new User("dina", "h", "Dina", Role.DISPATCHER);

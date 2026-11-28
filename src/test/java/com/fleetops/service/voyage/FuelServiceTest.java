@@ -27,9 +27,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+@Tag("unit")
 class FuelServiceTest {
 
     private static final User ADMIN = new User("ada", "h", "Ada", Role.ADMINISTRATOR);

@@ -17,9 +17,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The list of vessels at a port: header, scrolling, selection, keyboard and in-place updates. */
+@Tag("ui")
 class PortVesselListTest {
 
     private static final PortMark BANDAR = new PortMark(1, "BND-1", "Bandar Abbas", new GeoPoint(26.5, 56.0));

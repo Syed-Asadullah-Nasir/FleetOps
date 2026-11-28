@@ -27,9 +27,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** FuelService on the real JDBC settings repository (H2, real schema) and on the TA's fleet data. */
+@Tag("integration")
 class FuelServiceIntegrationTest {
 
     private final TestDatabase db = TestDatabase.get();

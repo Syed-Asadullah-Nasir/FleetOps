@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.strategy.route.RouteResult;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class SpeedAdjustedFuelStrategyTest {
 
     private final SpeedAdjustedFuelStrategy strategy = new SpeedAdjustedFuelStrategy(() -> 1.0);

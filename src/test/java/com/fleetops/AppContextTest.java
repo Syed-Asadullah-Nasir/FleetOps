@@ -22,9 +22,11 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The start-up wiring on the real schema (H2): subscriptions, paused clock, heartbeat, shutdown. */
+@Tag("integration")
 class AppContextTest {
 
     private static final String CLOCK_THREAD = "fleetops-clock";

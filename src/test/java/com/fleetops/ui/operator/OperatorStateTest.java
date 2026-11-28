@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.enums.VesselStatus;
 import com.fleetops.domain.model.Vessel;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** FR-85: an operator without a usable vessel can log in, sees why, and is offered no action. */
+@Tag("unit")
 class OperatorStateTest {
 
     @Test

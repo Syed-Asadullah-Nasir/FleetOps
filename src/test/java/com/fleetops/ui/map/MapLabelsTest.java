@@ -8,9 +8,11 @@ import com.fleetops.ui.map.MapLabel.Kind;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The place names shipped with FleetOps (NFR-26). */
+@Tag("unit")
 class MapLabelsTest {
 
     @Test

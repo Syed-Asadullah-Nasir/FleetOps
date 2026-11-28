@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
  *       is one polling interval plus 500 ms for reading the database and delivering the event.</li>
  * </ul>
  */
+@Tag("integration")
 class TimingIntegrationTest {
 
     /** NFR-01. */

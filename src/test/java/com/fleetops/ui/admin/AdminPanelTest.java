@@ -22,8 +22,10 @@ import com.fleetops.service.voyage.VoyageService;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class AdminPanelTest {
 
     @Test

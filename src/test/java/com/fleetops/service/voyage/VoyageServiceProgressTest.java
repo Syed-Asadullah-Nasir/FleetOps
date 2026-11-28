@@ -27,6 +27,7 @@ import com.fleetops.testsupport.MutableClock;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.function.Executable;
  * Progress updates of the Vessel Operator (FR-58, FR-71, FR-80, FR-83, FR-85). A {@link MutableClock}
  * stands in for real time, so the elapsed-time check runs without waiting.
  */
+@Tag("unit")
 class VoyageServiceProgressTest extends VoyageServiceFixture {
 
     private Voyage voyage;

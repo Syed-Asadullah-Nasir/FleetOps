@@ -9,9 +9,11 @@ import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Voyage;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The column orders of the voyage list. */
+@Tag("unit")
 class VoyageSortTest {
 
     private final Voyage v9 = voyage(9, vessel(2), VoyageStatus.IN_TRANSIT, RouteStatus.ROUTED);

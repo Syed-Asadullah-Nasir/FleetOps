@@ -38,6 +38,7 @@ import java.sql.SQLException;
 import java.util.List;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Hibernate, snapshot restores through JDBC, and the rollback of the change when its audit entry cannot be
  * written.
  */
+@Tag("integration")
 class AuditIntegrationTest {
 
     private static final String RESERVE = "fuel.reserve.min.t";

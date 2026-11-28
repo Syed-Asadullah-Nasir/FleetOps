@@ -19,9 +19,11 @@ import com.fleetops.ui.map.PortClusters.PortCluster;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Grouping the vessels at ports: order, positions, selection and the chip border colour. */
+@Tag("unit")
 class PortClustersTest {
 
     private static final PortMark BANDAR = new PortMark(1, "BND-1", "Bandar Abbas", new GeoPoint(26.5, 56.0));

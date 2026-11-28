@@ -25,9 +25,11 @@ import com.fleetops.ui.map.LiveMapPanel;
 import com.fleetops.ui.map.MapHost;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The Alerts tab: filters (FR-41), acknowledge and resolve with a comment (FR-42), the history (FR-81). */
+@Tag("ui")
 class AlertPanelTest {
 
     private final AlertService alerts = mock(AlertService.class);

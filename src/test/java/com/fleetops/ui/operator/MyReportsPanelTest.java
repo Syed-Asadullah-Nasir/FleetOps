@@ -26,9 +26,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** "My reports" (FR-51): own incidents and help requests, newest first, with status and the Dispatcher's response. */
+@Tag("ui")
 class MyReportsPanelTest {
 
     private final Vessel vessel = vessel(9);

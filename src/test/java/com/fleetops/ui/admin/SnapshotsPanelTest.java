@@ -19,8 +19,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class SnapshotsPanelTest {
 
     private static SettingsSnapshot snapshot(int id, String name) {

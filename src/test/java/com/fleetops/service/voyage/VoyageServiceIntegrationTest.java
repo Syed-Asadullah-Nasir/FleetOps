@@ -49,12 +49,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * VoyageService on the real Hibernate repositories, one real transaction per action (H2, real schema),
  * with the TA's adjusted fleet data.
  */
+@Tag("integration")
 class VoyageServiceIntegrationTest {
 
     private static final LocalDateTime DEPARTURE = LocalDateTime.of(2026, 12, 1, 8, 0);

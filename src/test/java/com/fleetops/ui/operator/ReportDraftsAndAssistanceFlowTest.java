@@ -33,10 +33,12 @@ import com.fleetops.service.alert.IncidentService;
 import com.fleetops.ui.dispatcher.CaseRow;
 import com.fleetops.ui.dispatcher.ChatThread;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /** The drafts the screen sends, and the help request with its note (FR-45, FR-46, FR-48, NFR-07). */
+@Tag("unit")
 class ReportDraftsAndAssistanceFlowTest {
 
     private final Vessel vessel = vessel(9);

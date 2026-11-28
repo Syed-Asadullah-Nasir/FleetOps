@@ -28,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.Test;
  * window's services do not repeat any work for it (no duplicate alerts, no duplicate audit entries; FR-44,
  * NFR-13). The poller runs for real here, on the H2 test database.
  */
+@Tag("integration")
 class TwoWindowsTest {
 
     private final TestDatabase db = TestDatabase.get();

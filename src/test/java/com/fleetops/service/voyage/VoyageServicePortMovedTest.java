@@ -12,9 +12,11 @@ import com.fleetops.domain.model.VoyageEvent;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventType;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A moved port (approved extension "Edit ports"): the voyages that use it follow, as after a zone change. */
+@Tag("unit")
 class VoyageServicePortMovedTest extends VoyageServiceFixture {
 
     private static VoyageEvent lastEvent(Voyage voyage) {

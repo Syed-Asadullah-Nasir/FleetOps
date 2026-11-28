@@ -19,9 +19,11 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.ui.dispatcher.CaseRow;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The counts behind the tab badges (FR-43, FR-48, FR-51). */
+@Tag("unit")
 class UnreadTrackerTest {
 
     private final Vessel vessel = vessel(9);

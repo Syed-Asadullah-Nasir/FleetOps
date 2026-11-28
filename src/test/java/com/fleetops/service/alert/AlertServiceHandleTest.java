@@ -25,10 +25,12 @@ import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Acknowledging, resolving and auto-resolving alerts (FR-42, FR-81, FR-83, NFR-13). */
+@Tag("unit")
 class AlertServiceHandleTest extends AlertServiceFixture {
 
     private static void assertField(String field, Executable action) {

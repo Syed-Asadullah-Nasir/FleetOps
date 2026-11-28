@@ -10,9 +10,11 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.ui.map.MapViewport.Bounds;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Projection, pan, zoom and fit of the map (FR-55); no Swing involved. */
+@Tag("unit")
 class MapViewportTest {
 
     private static final double EPS = 1e-6;

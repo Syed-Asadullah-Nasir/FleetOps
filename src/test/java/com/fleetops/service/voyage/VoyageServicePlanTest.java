@@ -25,10 +25,12 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
 import java.time.Duration;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Planning, editing, starting and cancelling voyages (FR-23 to FR-26, FR-31, FR-32, FR-74, FR-76, FR-77). */
+@Tag("unit")
 class VoyageServicePlanTest extends VoyageServiceFixture {
 
     private static void assertField(String field, Executable action) {

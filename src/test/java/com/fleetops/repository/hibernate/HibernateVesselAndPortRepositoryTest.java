@@ -17,8 +17,10 @@ import com.fleetops.repository.TestDatabase;
 import java.sql.SQLException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("integration")
 class HibernateVesselAndPortRepositoryTest {
 
     private final TestDatabase db = TestDatabase.get();

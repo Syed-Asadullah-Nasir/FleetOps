@@ -13,8 +13,10 @@ import com.fleetops.domain.enums.VoyageStatus;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class VoyageTest {
 
     private static Voyage voyage() {

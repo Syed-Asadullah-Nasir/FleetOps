@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.service.fleet.MarkerRules.Facts;
 import com.fleetops.service.fleet.MarkerRules.Marker;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class MarkerRulesTest {
 
     /** Builds the facts; the arguments read like the record's fields. */

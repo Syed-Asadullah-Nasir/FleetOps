@@ -16,9 +16,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The status entries, the vessel and text filters, their combinations and the counts of the voyage list. */
+@Tag("unit")
 class VoyageFilterTest {
 
     private final Vessel aurora = named(1, "Aurora");

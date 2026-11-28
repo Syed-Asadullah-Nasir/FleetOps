@@ -36,9 +36,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The merge of overlapping restricted areas against the database: one transaction, audit, alerts, one event. */
+@Tag("integration")
 class RestrictedAreaMergeIntegrationTest {
 
     private final TestDatabase db = TestDatabase.get();

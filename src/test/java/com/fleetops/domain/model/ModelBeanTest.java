@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -23,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * Generic checks for all entities: every getter returns what its setter stored, and objects
  * with an id are equal exactly when their saved ids match.
  */
+@Tag("unit")
 class ModelBeanTest {
 
     /** Entity class and the name of its id property. */

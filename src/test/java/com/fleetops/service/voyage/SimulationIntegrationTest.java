@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -61,6 +62,7 @@ import org.junit.jupiter.api.Test;
  * data. All services share one publisher, as the application wires them, and {@code tick()} is called
  * directly with a hand-moved clock, so no real time passes.
  */
+@Tag("integration")
 class SimulationIntegrationTest {
 
     private final TestDatabase db = TestDatabase.get();

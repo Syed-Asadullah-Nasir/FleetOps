@@ -9,8 +9,10 @@ import com.fleetops.domain.model.ReportData;
 import com.fleetops.ui.map.MapFormat;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class ReportTextTest {
 
     private static final LocalDateTime AT = LocalDateTime.of(2026, 11, 18, 9, 30);

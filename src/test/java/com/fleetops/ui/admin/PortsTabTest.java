@@ -13,8 +13,10 @@ import com.fleetops.ui.map.LiveMapPanel;
 import com.fleetops.ui.map.MapHost;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class PortsTabTest {
 
     @Test

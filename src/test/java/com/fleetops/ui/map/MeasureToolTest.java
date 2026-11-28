@@ -14,9 +14,11 @@ import java.awt.event.KeyEvent;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The measure tool of the live map (approved extension, UI only). */
+@Tag("ui")
 class MeasureToolTest {
 
     private LiveMapPanel panel;

@@ -25,10 +25,12 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /** The incident form (FR-45): the schema's types and severities, a description, the service decides the rest. */
+@Tag("ui")
 class IncidentFormTest {
 
     private final IncidentService incidents = mock(IncidentService.class);

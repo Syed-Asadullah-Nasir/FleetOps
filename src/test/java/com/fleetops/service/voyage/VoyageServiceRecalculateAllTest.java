@@ -18,9 +18,11 @@ import com.fleetops.exception.AccessDeniedException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** "Recalculate all" on the Voyages tab: which voyages, what happens to them, the summary and the permission. */
+@Tag("unit")
 class VoyageServiceRecalculateAllTest extends VoyageServiceFixture {
 
     private int nextVesselId = 10;

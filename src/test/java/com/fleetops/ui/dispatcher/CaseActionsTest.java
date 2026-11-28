@@ -23,9 +23,11 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventType;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Which buttons are offered (CaseActions) and which chat messages are shown (ChatThread). */
+@Tag("unit")
 class CaseActionsTest {
 
     private final Vessel iris = DispatcherFixtures.vessel(9);

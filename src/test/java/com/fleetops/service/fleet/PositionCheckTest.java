@@ -14,8 +14,10 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.repository.SettingsRepository;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class PositionCheckTest {
 
     private SettingsRepository settings;

@@ -10,9 +10,11 @@ import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
 import java.util.List;
 import java.util.Locale;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The texts on the map: positions in [lat, lng] order (NFR-25), distances, details (FR-55). */
+@Tag("unit")
 class MapFormatTest {
 
     @Test

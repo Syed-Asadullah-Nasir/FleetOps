@@ -17,10 +17,12 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Tests of {@link SerialCodec}: round trip and the rejection of bad data (FR-65, NFR-24, NFR-28). */
+@Tag("unit")
 class SerialCodecTest {
 
     private static final LocalDateTime TIME = LocalDateTime.of(2026, 11, 16, 9, 30);

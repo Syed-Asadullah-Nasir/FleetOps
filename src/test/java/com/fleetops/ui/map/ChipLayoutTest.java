@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fleetops.ui.map.LabelLayout.Box;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The layout of the zone label chips (FR-22): no overlaps, always inside the map, never dropped. */
+@Tag("unit")
 class ChipLayoutTest {
 
     private static final Box AREA = new Box(10, 50, 780, 440);

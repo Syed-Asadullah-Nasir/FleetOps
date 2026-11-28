@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
  * (FR-57, FR-59, FR-70, FR-83). {@code tick()} is called directly and the {@link MutableClock} only moves
  * when a test moves it, so no real time passes.
  */
+@Tag("unit")
 class SimulationTickTest extends VoyageServiceFixture {
 
     /**

@@ -27,10 +27,12 @@ import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Responding, assigning and changing the status of incidents and help requests (FR-50, FR-52, FR-81, FR-83). */
+@Tag("unit")
 class IncidentServiceHandleTest extends IncidentServiceFixture {
 
     private static void assertField(String field, Executable action) {

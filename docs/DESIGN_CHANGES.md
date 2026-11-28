@@ -1808,3 +1808,25 @@ Closes finding 2 of row 21, on the user's request of 2026-11-28 (a fix of an SRS
 - The row 13 decision "the clock acts as the system" is replaced by "the clock acts for the Dispatcher who runs it".
 - **Tests:** `PermissionMatrixIntegrationTest` lists the four methods as Dispatcher-only (92 role-limited methods now),
   `VoyageServiceClockActionsTest`, `SimulationTickTest`.
+
+## Test tags, profiles and coverage runs (`chore/test-tags-and-coverage`)
+
+On the user's request of 2026-11-28 ("I am not able to run JUnit tests, I want to see the coverage and to add tags for
+different purposes"). No production code and no table changed.
+
+- **Tags:** one category tag on each of the 215 test classes: `unit` (131), `integration` (37), `ui` (46), `architecture`
+  (2). A class is `integration` if it uses the test database or the whole application, `ui` if it uses Swing components or
+  the event thread, `architecture` if it reads the sources, otherwise `unit`. Logic-only tests in the `ui` packages (texts,
+  layout, filters) are `unit`. `TestTagsTest` fails the build when a class has no category tag or has two.
+- **Profiles in `pom.xml`:** `unit`, `integration`, `ui`, `architecture` and `fast` (`unit | architecture`) set the surefire
+  property `groups`. They also set `coverage.check.skip`, which the two JaCoCo `check` executions read: a part of the suite
+  cannot reach the 70% minimums of NFR-20, so only the full run enforces them. The report is written on `verify` either way.
+- **Running:** `scripts/test.ps1` (category, `-Coverage`, `-Open`, `-Test`), the Maven wrapper (`mvnw`, `mvnw.cmd`, Maven 3.9.14,
+  no `mvn` on the PATH needed) and shared IntelliJ run configurations in `.run` (Maven goals, so the pom's JVM options
+  apply). `.idea` stays untracked; `.run` is tracked.
+- **Why a plain IDE run can fail:** the pom hands surefire `-XX:+EnableDynamicAgentLoading` (Mockito attaches an agent on
+  newer JDKs) and the JaCoCo agent. IntelliJ's own JUnit runner ignores both; the Maven run configurations, or the setting
+  "Delegate IDE build/run actions to Maven", use them.
+- **Not verified:** the `.run` files were written by hand from the IntelliJ format; I could not open IntelliJ here. If one
+  does not appear, create the same configuration once through *Run > Edit Configurations > Maven* with the command line
+  from its name (for example `test -Punit`).

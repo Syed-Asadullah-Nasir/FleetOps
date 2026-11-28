@@ -9,8 +9,10 @@ import com.fleetops.domain.enums.Role;
 import com.fleetops.domain.model.User;
 import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.AuthenticationException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class AccessControlTest {
 
     private static User user(Role role) {

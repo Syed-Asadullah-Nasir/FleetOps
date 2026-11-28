@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Run it alone with {@code mvn test -Dtest=MySqlConnectionTest}.
  */
+@Tag("integration")
 class MySqlConnectionTest {
 
     private static String jdbcVersion;

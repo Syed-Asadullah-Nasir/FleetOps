@@ -19,8 +19,10 @@ import com.fleetops.service.fleet.VesselService;
 import com.fleetops.ui.common.Ui;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("ui")
 class UsersTabTest {
 
     private static User user(int id, String name, Role role) {

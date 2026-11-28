@@ -17,9 +17,11 @@ import com.fleetops.domain.enums.IncidentStatus;
 import com.fleetops.domain.enums.IncidentType;
 import com.fleetops.domain.enums.Role;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Checks the defaults that the convenience constructors give new objects. */
+@Tag("unit")
 class ModelConstructorsTest {
 
     private static final User USER = new User("u", "h", "User", Role.DISPATCHER);

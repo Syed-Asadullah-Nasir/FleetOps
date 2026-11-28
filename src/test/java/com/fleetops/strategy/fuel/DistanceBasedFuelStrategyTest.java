@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.fleetops.domain.model.GeoPoint;
 import com.fleetops.strategy.route.RouteResult;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class DistanceBasedFuelStrategyTest {
 
     private final DistanceBasedFuelStrategy strategy = new DistanceBasedFuelStrategy(() -> 1.0);

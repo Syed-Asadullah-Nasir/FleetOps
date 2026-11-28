@@ -36,12 +36,14 @@ import com.fleetops.ui.map.MapHost;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * The Incidents tab: one filtered list (FR-49), the detail with Respond, statuses and "Assign to me" (FR-50),
  * the highlight and notice of waiting help requests (FR-82) and the chat with the vessel (FR-48).
  */
+@Tag("ui")
 class IncidentsTabTest {
 
     private final IncidentService incidents = mock(IncidentService.class);

@@ -43,9 +43,11 @@ import com.fleetops.ui.map.MapMode;
 import java.util.List;
 import java.util.Optional;
 import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The Operator screen as a whole (FR-45 to FR-51, FR-58, FR-60, FR-85), on mocked services. */
+@Tag("ui")
 class OperatorConsoleTest {
 
     private final VesselService vessels = mock(VesselService.class);

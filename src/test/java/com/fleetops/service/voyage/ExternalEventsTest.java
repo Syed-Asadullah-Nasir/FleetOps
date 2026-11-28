@@ -17,6 +17,7 @@ import com.fleetops.repository.RestrictedAreaRepository;
 import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
 import com.fleetops.service.alert.AlertService;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
  * recalculated the voyages and checked the conflicts. These are the only two services subscribed in
  * {@code AppContext}; the screens only reload.
  */
+@Tag("integration")
 class ExternalEventsTest extends VoyageServiceFixture {
 
     private static FleetEvent external(FleetEventType type) {

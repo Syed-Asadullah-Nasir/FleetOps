@@ -12,8 +12,10 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("integration")
 class JdbcPresenceRepositoryTest {
 
     private static final LocalDateTime T = LocalDateTime.of(2026, 11, 28, 10, 0);

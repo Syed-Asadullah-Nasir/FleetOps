@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.fleetops.domain.enums.RouteStatus;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Voyage;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class VoyageActionsTest {
 
     private static Voyage voyage(VoyageStatus status, RouteStatus route) {

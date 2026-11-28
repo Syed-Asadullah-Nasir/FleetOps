@@ -29,10 +29,12 @@ import com.fleetops.exception.AuthenticationException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** Reporting incidents and sending help requests (FR-45 to FR-47, FR-85, NFR-07). */
+@Tag("unit")
 class IncidentServiceReportTest extends IncidentServiceFixture {
 
     private static void assertField(String field, Executable action) {

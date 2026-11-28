@@ -51,6 +51,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -58,6 +59,7 @@ import org.junit.jupiter.api.Test;
  * ConflictDetectionService and RestrictedAreaService connected through one event publisher, as the
  * application wires them.
  */
+@Tag("integration")
 class AlertsIntegrationTest {
 
     private static final LocalDateTime DEPARTURE = LocalDateTime.of(2026, 12, 1, 8, 0);

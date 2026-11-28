@@ -19,8 +19,10 @@ import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.domain.model.Waypoint;
 import com.fleetops.exception.NoRouteAvailableException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class ExitRouteStrategyTest {
 
     private static final double M = RouteGraphBuilder.DEFAULT_ZONE_MARGIN_DEG;

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fleetops.domain.model.Port;
 import com.fleetops.service.voyage.DiversionOption.Kind;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
  * option in range only holding is recommended. The fuel settings are 1 t per NM and a 100 t reserve, so the
  * range is the fuel on board minus 100 t, in NM.
  */
+@Tag("unit")
 class DiversionAdvisorFuelTest extends DiversionAdvisorFixture {
 
     @Test

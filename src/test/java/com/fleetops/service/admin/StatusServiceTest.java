@@ -19,8 +19,10 @@ import com.fleetops.service.voyage.SimulationService;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class StatusServiceTest {
 
     private AuthService auth;

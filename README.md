@@ -6,8 +6,8 @@ own routing engine, live map, conflict alerts and dispatcher-to-vessel coordinat
 ![Java](https://img.shields.io/badge/Java-26%20(17--compatible)-orange)
 ![Swing](https://img.shields.io/badge/UI-Swing%20%2B%20Java2D-blue)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
-![Tests](https://img.shields.io/badge/tests-2%2C237%20passing-brightgreen)
-![Coverage](https://img.shields.io/badge/line%20coverage-91.7%25-brightgreen)
+![Tests](https://img.shields.io/badge/tests-2%2C315%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/line%20coverage-91.8%25-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ![FleetOps Dispatcher dashboard: live fleet map, simulated clock, active alerts and fleet status](docs/screenshots/dispatcher-dashboard.png)
@@ -93,15 +93,56 @@ ui (Swing, Java2D map)  ->  service (rules, permissions)  ->  repository (Hibern
 
 ## Quality
 
-- **2,237 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
+- **2,315 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
   - unit tests for routing, fuel, alerts and the clock;
   - end-to-end tests that run the whole application on a test database;
-  - a permission matrix that calls all 88 role-limited service methods with every role that must be refused;
+  - a permission matrix that calls all 92 role-limited service methods with every role that must be refused;
   - two-user concurrency tests;
   - timing tests for route calculation and window synchronisation.
 - **91.7% line coverage** (JaCoCo). The build fails below 70% for the business layers or for the project as a whole.
 - **Stable:** the suite passes run after run, with and without a display; time-based rules run on a controllable test clock.
 - Every requirement is traced to its tests in [`docs/TEST_TRACEABILITY.md`](docs/TEST_TRACEABILITY.md).
+
+## Running the tests
+
+Every test class carries one category tag (a test checks that none is missing):
+
+| Tag | What it is | Needs |
+|---|---|---|
+| `unit` | plain JUnit 5 and Mockito: services, rules, strategies, text and layout logic | nothing |
+| `integration` | the real schema on H2 in MySQL mode, repositories, the whole application, two windows on one database | nothing (H2 is in-memory) |
+| `ui` | Swing components and the event thread | a display for a few; most run headless |
+| `architecture` | rules read from the sources: layering, tags | nothing |
+
+**From a terminal (PowerShell):** `mvnw.cmd` in the project root downloads Maven by itself, so `mvn` need not be on the PATH.
+`JAVA_HOME` must point to a JDK 17 or later (the project is built with JDK 26).
+
+```powershell
+.\scripts\test.ps1                        # every test
+.\scripts\test.ps1 -Tag fast              # unit + architecture: the quick check before a commit
+.\scripts\test.ps1 -Tag unit              # also: integration, ui, architecture
+.\scripts\test.ps1 -Tag unit -Open        # run, print the line coverage and open the report in the browser
+.\scripts\test.ps1 -Coverage              # every test, coverage report, and the 70% minimums are checked
+.\scripts\test.ps1 -Test AuditLogTabTest  # one class, or "VoyageService*Test#hold*"
+```
+
+The same with Maven directly: `mvnw.cmd test -Punit`, `mvnw.cmd test -Pfast`, `mvnw.cmd verify -Punit` (profiles `unit`,
+`integration`, `ui`, `architecture`, `fast`). A category run skips the coverage minimums, because a part of the suite cannot
+reach them; `verify` without a profile still enforces them.
+
+**Coverage:** `verify` writes `target/site/jacoco/index.html` (open it in a browser: packages, classes, and the lines that were
+not run). `target/site/jacoco/jacoco.csv` has the same numbers for a spreadsheet.
+
+**From IntelliJ IDEA:** the folder `.run` holds shared run configurations. Open the run-configuration list at the top right and
+choose `Tests - fast`, `Tests - unit`, `Tests - integration`, `Tests - ui`, `Tests - architecture`, `Tests - all`, or
+`Coverage - all`, `Coverage - unit`, `Coverage - integration` (these write the report). They run Maven, so the JVM options
+of the build (the JaCoCo agent, Mockito's agent flag for new JDKs) are the ones the pom sets. To run a single test class or
+method from the editor gutter, first turn on *Settings > Build, Execution, Deployment > Build Tools > Maven > Runner >
+Delegate IDE build/run actions to Maven*; without it IntelliJ uses its own runner, which ignores those options. To see
+coverage in the editor, use *Run with Coverage* on a test class (choose the JaCoCo runner when asked).
+
+**Adding a test:** put `@Tag("unit")` (or `integration`, `ui`, `architecture`) above the class, with
+`import org.junit.jupiter.api.Tag;`. `TestTagsTest` fails the build if a test class has none or has two.
 
 ## Getting started
 

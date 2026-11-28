@@ -10,9 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The geometry of editing a restricted area with the mouse. */
+@Tag("unit")
 class ZoneEditModelTest {
 
     private static final ZoneEditModel SQUARE = new ZoneEditModel(List.of(new GeoPoint(25, 55), new GeoPoint(25, 56),

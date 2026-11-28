@@ -14,8 +14,10 @@ import com.fleetops.domain.model.RestrictedArea;
 import com.fleetops.domain.model.Waypoint;
 import com.fleetops.exception.NoRouteAvailableException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unit")
 class VisibilityGraphRouteStrategyTest {
 
     private final VisibilityGraphRouteStrategy strategy = new VisibilityGraphRouteStrategy();

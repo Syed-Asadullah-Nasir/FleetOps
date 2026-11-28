@@ -24,10 +24,12 @@ import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.NoRouteAvailableException;
 import com.fleetops.exception.ValidationException;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 /** The divert list and diverting a voyage (FR-27, FR-28, FR-79). */
+@Tag("unit")
 class VoyageServiceDivertTest extends VoyageServiceFixture {
 
     private static void assertField(String field, Executable action) {
