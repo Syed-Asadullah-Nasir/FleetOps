@@ -29,8 +29,11 @@ public class HelpRequestBanner extends JPanel {
     private static final Color BACKGROUND = new Color(0xE3, 0xEE, 0xFB);
 
     private final transient IncidentService incidents;
+    /** Shows the text. */
     private final JLabel text = new JLabel(" ");
+    /** The "Show them" button. */
     private final JButton showButton = UiKit.primary("Show them");
+    /** The "×" button. */
     private final JButton closeButton = new JButton("×");
 
     /**

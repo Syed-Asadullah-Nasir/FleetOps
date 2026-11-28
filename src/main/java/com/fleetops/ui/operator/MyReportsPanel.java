@@ -43,6 +43,7 @@ public class MyReportsPanel extends JPanel {
 
     private final transient IncidentService incidents;
     private final transient Consumer<CaseRow> onSelected;
+    /** The case rows shown in the table. */
     private final RowTableModel<CaseRow> model = new RowTableModel<>(List.of(
             new RowTableModel.Column<>("ID", OperatorText::reportId),
             new RowTableModel.Column<>("Type", OperatorText::type),
@@ -50,9 +51,13 @@ public class MyReportsPanel extends JPanel {
             new RowTableModel.Column<>("Submitted", row -> OperatorText.submitted(row.created())),
             new RowTableModel.Column<>("Status", row -> OperatorText.status(row.status())),
             new RowTableModel.Column<>("Dispatcher response", OperatorText::response)));
+    /** The table. */
     private final JTable table = new JTable(model);
+    /** Shows the empty. */
     private final JLabel empty = new JLabel("You have not reported anything yet.");
+    /** Shows the summary. */
     private final JLabel summary = new JLabel(" ");
+    /** The detail. */
     private final ReportDetailPanel detail = new ReportDetailPanel();
     private transient Consumer<List<CaseRow>> onLoaded = rows -> { };
 

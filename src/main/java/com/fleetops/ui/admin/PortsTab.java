@@ -40,19 +40,31 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
 
     private final transient PortService ports;
     private final transient MapHost host;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    /** The ports shown in the table. */
     private final RowTableModel<Port> model;
+    /** The port table. */
     private final JTable portTable;
+    /** The code text field. */
     private final JTextField codeField = new JTextField();
+    /** The name text field. */
     private final JTextField nameField = new JTextField();
+    /** The country text field. */
     private final JTextField countryField = new JTextField();
+    /** The position label. */
     private final JLabel positionLabel = new JLabel("Not chosen yet");
+    /** The "Pick on map" button. */
     private final JButton pickButton = UiKit.secondary("Pick on map");
+    /** The "Add port" button. */
     private final JButton addButton = UiKit.primary("Add port");
+    /** The "New port" button. */
     private final JButton newButton = UiKit.secondary("New port");
+    /** Shows the form title. */
     private final JLabel formTitle = UiKit.subheading("New port");
     private transient GeoPoint position;
     private transient Port editing;
+    /** Whether picking. */
     private boolean picking;
     /** Asks the Administrator to confirm moving a port that voyages use; replaced in tests. */
     private transient java.util.function.Predicate<String> confirmMove =

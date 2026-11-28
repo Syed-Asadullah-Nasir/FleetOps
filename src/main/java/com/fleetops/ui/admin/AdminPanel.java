@@ -24,10 +24,15 @@ public class AdminPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
+    /** The tabs. */
     private final JTabbedPane tabs = new JTabbedPane();
+    /** The users tab. */
     private final UsersTab usersTab;
+    /** The areas tab. */
     private final AreasTab areasTab;
+    /** The import tab. */
     private final ImportTab importTab;
+    /** The settings tab. */
     private final SettingsTab settingsTab;
 
     /**

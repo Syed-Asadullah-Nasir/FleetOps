@@ -32,6 +32,7 @@ public class AuditLogTab extends JPanel implements AdminTab {
     private static final Integer[] LIMITS = {100, 250, 500, AuditService.MAX_LISTED};
 
     private final transient AuditService audit;
+    /** The audit logs shown in the table. */
     private final RowTableModel<AuditLog> model = new RowTableModel<>(List.of(
             new RowTableModel.Column<>("Time", AuditText::time),
             new RowTableModel.Column<>("User", AuditText::user),
@@ -39,10 +40,15 @@ public class AuditLogTab extends JPanel implements AdminTab {
             new RowTableModel.Column<>("Action", AuditText::action),
             new RowTableModel.Column<>("Old value", e -> AuditText.value(e.getOldValue())),
             new RowTableModel.Column<>("New value", e -> AuditText.value(e.getNewValue()))));
+    /** The table. */
     private final JTable table = new JTable(model);
+    /** The kind combo box. */
     private final JComboBox<AuditEntityType> kindBox = new JComboBox<>();
+    /** The limit combo box. */
     private final JComboBox<Integer> limitBox = new JComboBox<>(LIMITS);
+    /** The "Refresh" button. */
     private final JButton refreshButton = UiKit.secondary("Refresh");
+    /** Shows the summary. */
     private final JLabel summary = new JLabel(" ");
 
     /**

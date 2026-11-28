@@ -35,14 +35,21 @@ public class IncidentForm extends JPanel {
 
     private final transient IncidentService incidents;
     private final transient Runnable onSent;
+    /** The type combo box. */
     private final JComboBox<Choice<IncidentType>> typeBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("Choose the type", IncidentType.values())));
+    /** The severity combo box. */
     private final JComboBox<Choice<IncidentSeverity>> severityBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("Choose the severity", IncidentSeverity.values())));
+    /** The description text area. */
     private final JTextArea description = new JTextArea(3, 24);
+    /** The "Submit incident" button. */
     private final JButton submitButton = UiKit.primary("Submit incident");
+    /** The "Request assistance" button. */
     private final JButton assistanceButton = UiKit.danger("Request assistance");
+    /** Shows the result. */
     private final JLabel result = new JLabel(" ");
+    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Report incident");
 
     /**

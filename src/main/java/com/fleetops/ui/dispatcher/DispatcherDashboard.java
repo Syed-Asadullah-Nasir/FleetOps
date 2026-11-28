@@ -34,13 +34,21 @@ public class DispatcherDashboard extends JPanel {
     static final String INCIDENTS = "Incidents";
     static final String REPORTS = "Reports";
 
+    /** The tabs. */
     private final JTabbedPane tabs = new JTabbedPane();
+    /** The dashboard. */
     private final DashboardTab dashboard;
+    /** The planner. */
     private final VoyagePlannerPanel planner;
+    /** The alert panel. */
     private final AlertPanel alertPanel;
+    /** The incidents tab. */
     private final IncidentsTab incidentsTab;
+    /** The reports. */
     private final ReportsTab reports;
+    /** The recheck. */
     private final RecheckBanner recheck;
+    /** The help banner. */
     private final HelpRequestBanner helpBanner;
     private final transient MapHost host;
 

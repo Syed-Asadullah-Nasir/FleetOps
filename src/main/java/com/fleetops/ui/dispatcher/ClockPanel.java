@@ -25,12 +25,18 @@ public class ClockPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private final transient SimulationService simulation;
+    /** The state label. */
     private final JLabel stateLabel = new JLabel(" ");
+    /** The "Start" button. */
     private final JButton runButton = UiKit.primary("Start");
+    /** The speed spinner. */
     private final JSpinner speedField = new JSpinner(new SpinnerNumberModel(SimulationService.DEFAULT_SPEED,
             SimulationService.MIN_SPEED, SimulationService.MAX_SPEED, 60.0));
+    /** The "Set speed" button. */
     private final JButton speedButton = UiKit.secondary("Set speed");
+    /** Whether running. */
     private boolean running;
+    /** Whether started once. */
     private boolean startedOnce;
 
     /**

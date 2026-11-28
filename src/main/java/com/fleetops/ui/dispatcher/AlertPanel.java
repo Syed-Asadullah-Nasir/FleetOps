@@ -62,24 +62,41 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
     private final transient AlertService alerts;
     private final transient VesselService vessels;
     private final transient MapHost host;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    /** The type combo box. */
     private final JComboBox<Choice<AlertType>> typeBox =
             new JComboBox<>(vector(Choice.ofEnum("All types", AlertType.values())));
+    /** The severity combo box. */
     private final JComboBox<Choice<AlertSeverity>> severityBox =
             new JComboBox<>(vector(Choice.ofEnum("All severities", AlertSeverity.values())));
+    /** The vessel combo box. */
     private final JComboBox<Choice<Integer>> vesselBox = new JComboBox<>(vector(Choice.ofVessels(List.of())));
+    /** The status combo box. */
     private final JComboBox<Choice<AlertStatus>> statusBox = new JComboBox<>(vector(STATUSES));
+    /** The alerts shown in the table. */
     private final RowTableModel<Alert> model;
+    /** The alert table. */
     private final JTable alertTable;
+    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Alerts");
+    /** Shows the detail. */
     private final WrappedLabel detail = new WrappedLabel("Select an alert to see it here.", LEFT_WIDTH - 40);
+    /** The comment text field. */
     private final JTextField commentField = new JTextField();
+    /** The "Acknowledge" button. */
     private final JButton acknowledgeButton = UiKit.primary("Acknowledge");
+    /** The "Resolve" button. */
     private final JButton resolveButton = UiKit.secondary("Resolve");
+    /** The split pane. */
     private final JSplitPane split;
+    /** The left. */
     private final JComponent left;
+    /** Whether divider placed. */
     private boolean dividerPlaced;
+    /** Whether updating. */
     private boolean updating;
+    /** Whether busy. */
     private boolean busy;
 
     /**

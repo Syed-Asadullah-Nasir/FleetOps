@@ -38,30 +38,50 @@ public class VoyageDetailPanel extends JPanel {
     private final transient VoyageService voyages;
     private final transient Consumer<Voyage> onChanged;
     private final transient Consumer<Voyage> onEdit;
+    /** Shows the title. */
     private final JLabel title = UiKit.subheading("No voyage selected");
+    /** The status label. */
     private final JLabel statusValue = new JLabel();
+    /** The route label. */
     private final JLabel routeValue = new JLabel();
+    /** The location label. */
     private final JLabel locationValue = new JLabel();
     private final transient IntFunction<MapSnapshot.VesselMark> markOf;
+    /** The departure label. */
     private final JLabel departureValue = new JLabel();
+    /** The distance label. */
     private final JLabel distanceValue = new JLabel();
+    /** The ETA label. */
     private final JLabel etaValue = new JLabel();
+    /** The fuel label. */
     private final JLabel fuelValue = new JLabel();
+    /** The message label. */
     private final WrappedLabel messageLabel = new WrappedLabel(" ", WIDTH - 10);
     /** The blue box that says why the vessel is docked (not the red no-route box). */
     private final WrappedLabel dockedLabel = new WrappedLabel(" ", WIDTH - 40);
+    /** The docked box. */
     private final JPanel dockedBox = new JPanel(new BorderLayout());
+    /** The docked text. */
     private String dockedText;
+    /** The "Start" button. */
     private final JButton startButton = UiKit.primary("Start");
+    /** The "Hold" button. */
     private final JButton holdButton = UiKit.secondary("Hold");
+    /** The "Resume" button. */
     private final JButton resumeButton = UiKit.secondary("Resume");
+    /** The "Recalculate" button. */
     private final JButton recalculateButton = UiKit.secondary("Recalculate");
+    /** The "Edit" button. */
     private final JButton editButton = UiKit.secondary("Edit");
+    /** The "Cancel voyage" button. */
     private final JButton cancelButton = UiKit.danger("Cancel voyage");
+    /** The details. */
     private final JPanel details = new JPanel();
     private static final java.awt.Color DOCKED_BACKGROUND = new java.awt.Color(0xE8, 0xF0, 0xFB);
+    /** The no route. */
     private final NoRoutePanel noRoute;
     private transient Voyage voyage;
+    /** The message. */
     private String message = "";
 
     /**

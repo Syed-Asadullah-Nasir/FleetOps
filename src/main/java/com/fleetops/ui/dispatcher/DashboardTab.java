@@ -53,14 +53,23 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
     private final transient MapHost host;
     private final transient Consumer<Alert> openAlert;
     private final transient IntConsumer openVessel;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    /** The clock. */
     private final ClockPanel clock;
+    /** The alerts shown in the table. */
     private final RowTableModel<Alert> alertModel;
+    /** The alert table. */
     private final JTable alertTable;
+    /** Shows the alert heading. */
     private final JLabel alertHeading = UiKit.heading("Active Alerts");
+    /** The vessel marks shown in the table. */
     private final RowTableModel<VesselMark> fleetModel;
+    /** The fleet table. */
     private final JTable fleetTable;
+    /** Shows the fleet count. */
     private final JLabel fleetCount = new JLabel(" ");
+    /** Whether syncing. */
     private boolean syncing;
 
     /**

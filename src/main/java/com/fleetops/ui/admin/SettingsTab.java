@@ -22,8 +22,11 @@ public class SettingsTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
 
+    /** The rules. */
     private final AlertRulesPanel rules;
+    /** The limits. */
     private final SystemLimitsPanel limits;
+    /** The snapshots. */
     private final SnapshotsPanel snapshots;
 
     /**

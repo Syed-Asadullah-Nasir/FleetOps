@@ -42,13 +42,21 @@ public class FirstAdministratorDialog extends JDialog {
     private static final int TEXT_WIDTH = 380;
 
     private final transient AdminBootstrap bootstrap;
+    /** The username text field. */
     private final JTextField usernameField = new JTextField();
+    /** The password password field. */
     private final JPasswordField passwordField = new JPasswordField();
+    /** The confirmation password field. */
     private final JPasswordField confirmationField = new JPasswordField();
+    /** The error label. */
     private final WrappedLabel errorLabel = new WrappedLabel(TEXT_WIDTH);
+    /** The error row. */
     private final JComponent errorRow = new FixedWidthPanel(errorLabel, TEXT_WIDTH);
+    /** The "Create Administrator" button. */
     private final JButton createButton = new JButton("Create Administrator");
+    /** The "Cancel" button. */
     private final JButton cancelButton = new JButton("Cancel");
+    /** Whether created. */
     private boolean created;
 
     /**

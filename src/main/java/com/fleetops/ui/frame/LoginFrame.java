@@ -47,10 +47,15 @@ public class LoginFrame extends JFrame {
 
     private final transient AuthService auth;
     private final transient Consumer<User> onLoggedIn;
+    /** The username text field. */
     private final JTextField usernameField = new JTextField();
+    /** The password password field. */
     private final JPasswordField passwordField = new JPasswordField();
+    /** The error label. */
     private final WrappedLabel errorLabel = new WrappedLabel(TEXT_WIDTH);
+    /** The error row. */
     private final JComponent errorRow = new FixedWidthPanel(errorLabel, TEXT_WIDTH);
+    /** The "Sign In" button. */
     private final JButton signInButton = new JButton("Sign In");
 
     /**

@@ -37,8 +37,11 @@ public class MainFrame extends JFrame {
     private final transient User currentUser;
     private final transient RoleViews views;
     private final transient Runnable onLogoutAction;
+    /** The "Log out" button. */
     private final JButton logoutButton = new JButton("Log out");
+    /** The role view. */
     private JComponent roleView;
+    /** Whether logging out. */
     private boolean loggingOut;
 
     /**

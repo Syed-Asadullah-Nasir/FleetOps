@@ -47,13 +47,21 @@ public class OperatorChatPanel extends JPanel {
     private static final int INDENT = 48;
 
     private final transient ChatService chat;
+    /** Shows the title. */
     private final JLabel title = UiKit.heading("Messages with the Dispatcher");
+    /** The chat messages shown in the list. */
     private final DefaultListModel<ChatMessage> messages = new DefaultListModel<>();
+    /** The message list. */
     private final JList<ChatMessage> messageList = new JList<>(messages);
+    /** Shows the empty. */
     private final JLabel empty = new JLabel("No messages yet.");
+    /** The "Show all messages" check box. */
     private final JCheckBox allBox = new JCheckBox("Show all messages");
+    /** The input text field. */
     private final HintTextField inputField = new HintTextField("Type a message to the Dispatcher and press Enter");
+    /** The "Send" button. */
     private final JButton sendButton = UiKit.primary("Send");
+    /** The target label. */
     private final JLabel targetLabel = new JLabel(" ");
     private transient volatile Integer vesselId;
     private transient volatile CaseRow row;

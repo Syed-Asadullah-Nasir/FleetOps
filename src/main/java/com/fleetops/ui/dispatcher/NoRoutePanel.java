@@ -54,25 +54,43 @@ public class NoRoutePanel extends JPanel {
 
     private final transient VoyageService voyages;
     private final transient IntConsumer onChanged;
+    /** The cause label. */
     private final WrappedLabel causeLabel = new WrappedLabel(" ", WIDTH - 30);
+    /** The message label. */
     private final WrappedLabel messageLabel = new WrappedLabel(" ", WIDTH - 30);
+    /** The range label. */
     private final WrappedLabel rangeLabel = new WrappedLabel(" ", WIDTH - 30);
+    /** The assistance label. */
     private final WrappedLabel assistanceLabel = new WrappedLabel(" ", WIDTH - 30);
+    /** The diversion options shown in the table. */
     private final RowTableModel<DiversionOption> model;
+    /** The option table. */
     private final JTable optionTable;
+    /** The reason label. */
     private final WrappedLabel reasonLabel = new WrappedLabel(" ", WIDTH - 30);
+    /** The "Confirm option" button. */
     private final JButton confirmButton = UiKit.primary("Confirm option");
+    /** The "Dispatcher override... (reason required)" button. */
     private final JButton overrideButton = UiKit.danger("Dispatcher override... (reason required)");
+    /** The "Request exit route" button. */
     private final JButton exitButton = UiKit.primary("Request exit route");
+    /** The "Recalculate route" button. */
     private final JButton recalculateButton = UiKit.primary("Recalculate route");
+    /** The "Work out again" button. */
     private final JButton refreshButton = UiKit.secondary("Work out again");
+    /** The scroll pane. */
     private final JScrollPane scroll;
+    /** Shows the title. */
     private final JLabel title = new JLabel(NO_ROUTE_TITLE);
+    /** The box. */
     private final JPanel box = new JPanel();
+    /** The option rows. */
     private final java.util.List<JComponent> optionRows = new java.util.ArrayList<>();
+    /** Whether at destination. */
     private boolean atDestination;
     private transient Voyage voyage;
     private transient DiversionRecommendation recommendation;
+    /** The loaded key. */
     private String loadedKey;
 
     /**
