@@ -287,6 +287,20 @@ class ChangePollerTest {
     }
 
     @Test
+    void theDatabaseCountsAsReachableUntilAReadingFailsAndAgainAfterOneThatWorks() {
+        assertTrue(poller.isDatabaseReachable());
+        probe.script.add(new FleetOpsException("down"));
+        poller.pollOnce();
+        assertFalse(poller.isDatabaseReachable());
+        probe.script.clear();
+        probe.script.add(stamp());
+
+        poller.pollOnce();
+
+        assertTrue(poller.isDatabaseReachable());
+    }
+
+    @Test
     void aSecondOutageIsLoggedAgainAfterARecovery() {
         probe.script.add(new FleetOpsException("down"));
         poller.pollOnce();

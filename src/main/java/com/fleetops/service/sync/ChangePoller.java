@@ -142,6 +142,16 @@ public class ChangePoller {
     }
 
     /**
+     * Tells whether the database could be reached at the last reading, for the status bar. It is {@code true}
+     * until a reading fails and again after the next one that works.
+     *
+     * @return {@code false} while the last reading failed
+     */
+    public boolean isDatabaseReachable() {
+        return !databaseDown;
+    }
+
+    /**
      * Tells whether the poller is running.
      *
      * @return {@code true} between {@link #start()} and {@link #stop()}
