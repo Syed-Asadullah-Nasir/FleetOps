@@ -62,8 +62,8 @@ import java.util.logging.Logger;
  * runs on its own executor, never on the Swing thread. A separate heartbeat checks for unanswered help
  * requests (FR-82), also while the clock is stopped.
  *
- * <p>The clock acts as the system: its actions are recorded for the logged-in user. While nobody is
- * logged in the clock does nothing.
+ * <p>The clock acts for the Dispatcher who runs it (NFR-11): its actions are recorded for that Dispatcher, and
+ * it does nothing while nobody, or somebody who is not a Dispatcher, is logged in.
  */
 public class SimulationService {
 
@@ -101,6 +101,8 @@ public class SimulationService {
     private volatile boolean running;
     private ScheduledExecutorService clockExecutor;
     private ScheduledExecutorService heartbeatExecutor;
+    /** Run at every beat of the heartbeat while a Dispatcher is logged in (FR-82 presence); {@code null} for none. */
+    private volatile Runnable dispatcherBeat;
 
     /**
      * Creates the clock, paused (FR-87).
@@ -260,6 +262,17 @@ public class SimulationService {
     }
 
     /**
+     * Sets what the heartbeat also does at each beat while a Dispatcher is logged in: the record that a
+     * Dispatcher is present (FR-82, see {@code PresenceService}). A failure is logged and does not stop the
+     * reminders.
+     *
+     * @param action the action, or {@code null} for none
+     */
+    public void setDispatcherBeat(Runnable action) {
+        this.dispatcherBeat = action;
+    }
+
+    /**
      * One check of the heartbeat: raises reminders for help requests that stayed unanswered too long
      * (FR-82). Reminders are for the Dispatchers, so the check runs only while a Dispatcher is logged in:
      * with several windows open on one database, a Vessel Operator or Administrator window does not run it,
@@ -270,6 +283,14 @@ public class SimulationService {
         User user = auth.currentUser();
         if (user == null || !user.hasRole(Role.DISPATCHER)) {
             return;
+        }
+        Runnable beat = dispatcherBeat;
+        if (beat != null) {
+            try {
+                beat.run();
+            } catch (RuntimeException e) {
+                LOGGER.log(Level.WARNING, "The Dispatcher heartbeat action failed", e);
+            }
         }
         try {
             alerts.remindUnansweredHelpRequests(LocalDateTime.now(clock));
@@ -310,11 +331,14 @@ public class SimulationService {
 
     /**
      * Runs one beat: moves every vessel that is under way by its speed times the simulated time of one beat
-     * ({@value #TICK_SECONDS} real second times the speed). Does nothing while nobody is logged in.
-     * Problems with one vessel are logged and do not stop the others.
+     * ({@value #TICK_SECONDS} real second times the speed). Only a Dispatcher can start the clock (FR-57), so a
+     * beat does something only while a Dispatcher is logged in; for nobody and for any other role it does
+     * nothing (NFR-11), as {@link #checkReminders()} does. Problems with one vessel are logged and do not stop
+     * the others.
      */
     public synchronized void tick() {
-        if (auth.currentUser() == null) {
+        User user = auth.currentUser();
+        if (user == null || !user.hasRole(Role.DISPATCHER)) {
             return;
         }
         double stepHours = TICK_SECONDS * speed / 3600.0;

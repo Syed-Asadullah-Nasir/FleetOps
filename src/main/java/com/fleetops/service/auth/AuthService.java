@@ -37,6 +37,35 @@ public class AuthService {
     /** A hash that is checked when the user name is unknown, so unknown users cost the same time. */
     private final String timingHash;
     private volatile User current;
+    private final java.util.List<SessionListener> sessionListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Told when somebody logs in and just before somebody logs out; for example {@link PresenceService} (FR-82). */
+    public interface SessionListener {
+
+        /**
+         * Called after a successful login, on the thread that logged in.
+         *
+         * @param user the user who logged in
+         */
+        void loggedIn(User user);
+
+        /**
+         * Called at logout, while the user is still the current user.
+         *
+         * @param user the user who is logging out
+         */
+        void loggingOut(User user);
+    }
+
+    /**
+     * Adds a listener that is told about logins and logouts. A listener that throws is logged and does not stop
+     * the login or the logout.
+     *
+     * @param listener the listener
+     */
+    public void addSessionListener(SessionListener listener) {
+        sessionListeners.add(java.util.Objects.requireNonNull(listener, "listener"));
+    }
 
     /**
      * Creates the service with the system clock.
@@ -96,6 +125,7 @@ public class AuthService {
             throw new AuthenticationException("This account is deactivated. Please contact an Administrator.");
         }
         current = clearFailures(user);
+        notifyListeners(listener -> listener.loggedIn(current));
         return current;
     }
 
@@ -103,7 +133,22 @@ public class AuthService {
      * Logs the current user out (FR-06). Does nothing if nobody is logged in.
      */
     public void logout() {
+        User leaving = current;
+        if (leaving != null) {
+            notifyListeners(listener -> listener.loggingOut(leaving));
+        }
         current = null;
+    }
+
+    private void notifyListeners(java.util.function.Consumer<SessionListener> call) {
+        for (SessionListener listener : sessionListeners) {
+            try {
+                call.accept(listener);
+            } catch (RuntimeException e) {
+                java.util.logging.Logger.getLogger(AuthService.class.getName())
+                        .log(java.util.logging.Level.WARNING, "A session listener failed", e);
+            }
+        }
     }
 
     /**

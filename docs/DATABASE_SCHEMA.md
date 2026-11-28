@@ -196,7 +196,10 @@ Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of tru
 |  | created_at | DATETIME NOT NULL |
 |  | failed_attempts | INT NOT NULL |
 |  | locked_until | DATETIME NULL |
+|  | last_seen_at | DATETIME NULL |
 |  | version | INT NOT NULL |
+
+`last_seen_at` (migration M005, FR-82): the last moment a Dispatcher's window was open (set at login, every 30 s by the reminder heartbeat and at logout). It is not mapped by Hibernate and not versioned; only `JdbcPresenceRepository` reads and writes it.
 
 ## vessels
 

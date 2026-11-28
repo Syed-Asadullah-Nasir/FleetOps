@@ -212,6 +212,12 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("VoyageService.start", DISPATCHER, w -> w.voyages().start(voyageId)));
         c.add(new Call("VoyageService.cancel", DISPATCHER, w -> w.voyages().cancel(voyageId)));
         c.add(new Call("VoyageService.hold", DISPATCHER, w -> w.voyages().hold(voyageId)));
+        // The clock's methods: only the Dispatcher's clock calls them (NFR-11, finding 2 of row 21).
+        c.add(new Call("VoyageService.completeArrival", DISPATCHER, w -> w.voyages().completeArrival(voyageId)));
+        c.add(new Call("VoyageService.arriveIfAtDestination", DISPATCHER,
+                w -> w.voyages().arriveIfAtDestination(voyageId)));
+        c.add(new Call("VoyageService.holdOutOfFuel", DISPATCHER, w -> w.voyages().holdOutOfFuel(voyageId)));
+        c.add(new Call("VoyageService.holdAtSafePoint", DISPATCHER, w -> w.voyages().holdAtSafePoint(voyageId)));
         c.add(new Call("VoyageService.overrideRoute", DISPATCHER, w -> w.voyages().overrideRoute(voyageId, "Escorted")));
         c.add(new Call("VoyageService.divertOptions", DISPATCHER, w -> w.voyages().divertOptions(voyageId)));
         c.add(new Call("VoyageService.recommendDiversion", DISPATCHER, w -> w.voyages().recommendDiversion(voyageId)));
@@ -284,9 +290,6 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("FuelService.minimumReserveT", all, w -> w.fuel().minimumReserveT()));
         c.add(new Call("AlertService.approachDistanceNm", all, w -> w.alerts().approachDistanceNm()));
         c.add(new Call("AlertService.reminderMinutes", all, w -> w.alerts().reminderMinutes()));
-        c.add(new Call("VoyageService.completeArrival", all, w -> w.voyages().completeArrival(voyageId)));
-        c.add(new Call("VoyageService.holdOutOfFuel", all, w -> w.voyages().holdOutOfFuel(voyageId)));
-        c.add(new Call("VoyageService.holdAtSafePoint", all, w -> w.voyages().holdAtSafePoint(voyageId)));
         return c;
     }
 
@@ -365,7 +368,7 @@ class PermissionMatrixIntegrationTest {
     void theMatrixNamesEveryRoleLimitedMethodOnce() {
         List<String> names = calls().stream().map(Call::name).toList();
         assertEquals(names.size(), names.stream().distinct().count(), "no method is listed twice");
-        assertEquals(88, names.size(), "update this count when a role-limited service method is added");
+        assertEquals(92, names.size(), "update this count when a role-limited service method is added");
     }
 
     @Test
@@ -376,6 +379,16 @@ class PermissionMatrixIntegrationTest {
 
         loggedOut.simulation().tick();
         loggedOut.simulation().checkReminders();
+
+        assertEquals(before, fingerprint());
+    }
+
+    @Test
+    void aClockBeatInAnAdministratorOrOperatorWindowDoesNothing() throws Exception {
+        Map<String, Long> before = fingerprint();
+
+        windows.get(Role.ADMINISTRATOR).simulation().tick();
+        windows.get(Role.VESSEL_OPERATOR).simulation().tick();
 
         assertEquals(before, fingerprint());
     }

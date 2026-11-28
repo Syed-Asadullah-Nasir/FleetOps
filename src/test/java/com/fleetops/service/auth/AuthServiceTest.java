@@ -46,6 +46,61 @@ class AuthServiceTest {
     }
 
     @Test
+    void sessionListenersAreToldAboutLoginAndLogoutAndAFailingOneStopsNothing() {
+        java.util.List<String> told = new java.util.ArrayList<>();
+        auth.addSessionListener(new AuthService.SessionListener() {
+            @Override
+            public void loggedIn(User user) {
+                throw new IllegalStateException("a listener that fails");
+            }
+
+            @Override
+            public void loggingOut(User user) {
+                throw new IllegalStateException("a listener that fails");
+            }
+        });
+        auth.addSessionListener(new AuthService.SessionListener() {
+            @Override
+            public void loggedIn(User user) {
+                told.add("in " + user.getUsername() + " current=" + auth.currentUser().getUsername());
+            }
+
+            @Override
+            public void loggingOut(User user) {
+                told.add("out " + user.getUsername() + " current=" + auth.currentUser().getUsername());
+            }
+        });
+
+        auth.login("dina", "dina-pw");
+        auth.logout();
+        auth.logout();
+
+        assertEquals(java.util.List.of("in dina current=dina", "out dina current=dina"), told,
+                "told once each, and at logout the user is still the current user");
+        assertNull(auth.currentUser());
+    }
+
+    @Test
+    void aRefusedLoginTellsNoListener() {
+        java.util.List<String> told = new java.util.ArrayList<>();
+        auth.addSessionListener(new AuthService.SessionListener() {
+            @Override
+            public void loggedIn(User user) {
+                told.add("in");
+            }
+
+            @Override
+            public void loggingOut(User user) {
+                told.add("out");
+            }
+        });
+
+        assertThrows(AuthenticationException.class, () -> auth.login("dina", "wrong"));
+
+        assertTrue(told.isEmpty());
+    }
+
+    @Test
     void aValidLoginReturnsTheUserAndRemembersIt() {
         User user = auth.login("dina", "dina-pw");
 
