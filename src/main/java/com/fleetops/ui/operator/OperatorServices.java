@@ -26,7 +26,11 @@ import java.util.Objects;
 public record OperatorServices(VesselService vessels, VoyageService voyages, FuelService fuel,
         IncidentService incidents, ChatService chat, MapService map, FleetEventPublisher events) {
 
-    /** @throws NullPointerException if a service is {@code null} */
+    /**
+     * Checks that every service is given.
+     *
+     * @throws NullPointerException if a service is {@code null}
+     */
     public OperatorServices {
         Objects.requireNonNull(vessels, "vessels");
         Objects.requireNonNull(voyages, "voyages");

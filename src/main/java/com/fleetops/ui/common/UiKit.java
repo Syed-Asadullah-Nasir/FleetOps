@@ -89,6 +89,7 @@ public final class UiKit {
     /**
      * Returns a filled button for the main action of a panel.
      *
+     * @param text the text of the button
      * @return a filled button for the main action of a panel
      */
     public static JButton primary(String text) {
@@ -102,6 +103,7 @@ public final class UiKit {
     /**
      * Returns a plain button.
      *
+     * @param text the text of the button
      * @return a plain button
      */
     public static JButton secondary(String text) {
@@ -113,6 +115,7 @@ public final class UiKit {
     /**
      * Returns a button for an action that removes or switches something off.
      *
+     * @param text the text of the button
      * @return a button for an action that removes or switches something off
      */
     public static JButton danger(String text) {
@@ -124,6 +127,7 @@ public final class UiKit {
     /**
      * Returns a section heading as in the mockups.
      *
+     * @param text the text of the heading
      * @return a section heading as in the mockups
      */
     public static JLabel heading(String text) {
@@ -136,6 +140,7 @@ public final class UiKit {
     /**
      * Returns a small heading inside a section.
      *
+     * @param text the text of the heading
      * @return a small heading inside a section
      */
     public static JLabel subheading(String text) {
@@ -148,6 +153,8 @@ public final class UiKit {
     /**
      * Returns a muted hint that wraps at {@code width}.
      *
+     * @param text the text of the hint
+     * @param width the width in pixels at which the text wraps
      * @return a muted hint that wraps at {@code width}
      */
     public static WrappedLabel hint(String text, int width) {
@@ -171,6 +178,7 @@ public final class UiKit {
     /**
      * Returns a table for a list, one row selectable at a time, in a scroll pane.
      *
+     * @param table the table to put in the scroll pane
      * @return a table for a list, one row selectable at a time, in a scroll pane
      */
     public static JScrollPane scroll(JTable table) {
@@ -260,6 +268,7 @@ public final class UiKit {
     public static final class Form extends JPanel {
 
         private static final long serialVersionUID = 1L;
+        /** The row. */
         private int row;
 
         /** Creates an empty, transparent form; rows are added from the top. */

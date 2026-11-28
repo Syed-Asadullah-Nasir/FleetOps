@@ -53,15 +53,24 @@ public final class PortVesselList extends JPanel {
 
     private final transient IntConsumer onSelect;
     private final transient Runnable onClose;
+    /** The vessel marks shown in the list. */
     private final DefaultListModel<VesselMark> model = new DefaultListModel<>();
+    /** The list. */
     private final JList<VesselMark> list = new JList<>(model);
+    /** The scroll pane. */
     private final JScrollPane scroll = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
             ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+    /** Shows the title. */
     private final JLabel title = new JLabel();
+    /** The zoom button. */
     private final javax.swing.JButton zoomButton = new javax.swing.JButton("Zoom to port");
+    /** The close button. */
     private final javax.swing.JButton closeButton = new javax.swing.JButton(new CloseIcon());
+    /** Whether programmatic. */
     private boolean programmatic;
+    /** The map height. */
     private int mapHeight = 600;
+    /** The port id. */
     private int portId = -1;
 
     /**

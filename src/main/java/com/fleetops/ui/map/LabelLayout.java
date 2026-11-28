@@ -57,6 +57,8 @@ public final class LabelLayout {
         }
 
         /**
+         * Tells whether this box overlaps another one.
+         *
          * @param other another box
          * @return whether the two boxes share any area
          */
@@ -66,6 +68,8 @@ public final class LabelLayout {
         }
 
         /**
+         * Makes a larger box with the same middle.
+         *
          * @param pad pixels to add on every side
          * @return a larger box with the same middle
          */

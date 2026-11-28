@@ -29,7 +29,11 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
     /** The filters when the screen opens and after "Clear filters": the active voyages of every vessel. */
     public static final VoyageFilter DEFAULT = new VoyageFilter(Status.ACTIVE, null, "");
 
-    /** @throws NullPointerException if the status or the text is {@code null} */
+    /**
+     * Checks the status and the search text.
+     *
+     * @throws NullPointerException if the status or the text is {@code null}
+     */
     public VoyageFilter {
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(text, "text");
@@ -102,6 +106,8 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
         }
 
         /**
+         * Writes the label of the entry with the number of voyages it shows.
+         *
          * @param count how many voyages the entry would show
          * @return the dropdown label, for example "Planned (3)"
          */
@@ -160,6 +166,8 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
     }
 
     /**
+     * Changes the status entry.
+     *
      * @param newStatus the status entry
      * @return this filter with another status entry
      */
@@ -168,6 +176,8 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
     }
 
     /**
+     * Changes the vessel.
+     *
      * @param newVesselId the vessel, or {@code null} for all vessels
      * @return this filter with another vessel
      */
@@ -176,6 +186,8 @@ public record VoyageFilter(Status status, Integer vesselId, String text) {
     }
 
     /**
+     * Changes the search text.
+     *
      * @param newText the search text
      * @return this filter with another search text
      */

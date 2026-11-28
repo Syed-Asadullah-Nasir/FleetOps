@@ -25,13 +25,18 @@ public class RowTableModel<T> extends AbstractTableModel {
      * @param value what the column shows for a row
      */
     public record Column<T>(String name, Function<T, Object> value) {
-        /** @throws NullPointerException if the name or the value function is {@code null} */
+        /**
+         * Checks the name and the value function of the column.
+         *
+         * @throws NullPointerException if the name or the value function is {@code null}
+         */
         public Column {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(value, "value");
         }
     }
 
+    /** The columns. */
     private final List<Column<T>> columns;
     private final transient List<T> rows = new ArrayList<>();
 

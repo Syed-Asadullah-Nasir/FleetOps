@@ -81,6 +81,8 @@ public final class MapViewport {
         }
 
         /**
+         * Tells whether a point is inside this area.
+         *
          * @param point a point
          * @return whether the point lies inside or on the edge of this area
          */
@@ -152,6 +154,8 @@ public final class MapViewport {
     }
 
     /**
+     * Converts a longitude to a screen position.
+     *
      * @param lng a longitude in degrees
      * @return the screen x of that longitude
      */
@@ -160,6 +164,8 @@ public final class MapViewport {
     }
 
     /**
+     * Converts a latitude to a screen position.
+     *
      * @param lat a latitude in degrees
      * @return the screen y of that latitude
      */

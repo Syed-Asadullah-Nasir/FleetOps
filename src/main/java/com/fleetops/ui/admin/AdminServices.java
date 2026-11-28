@@ -32,13 +32,18 @@ import java.util.Objects;
  * @param voyages the voyages to choose for a voyage report (FR-61)
  * @param map what the live map draws
  * @param events the events the live map listens to while it is shown
+ * @param audit the audit log, for the Audit Log tab (NFR-13)
  */
 public record AdminServices(UserService users, VesselService vessels, PortService ports, ImportService imports,
         RestrictedAreaService areas, AlertService alerts, FuelService fuel, SettingsService settings,
         ReportService reports, VoyageService voyages, MapService map, FleetEventPublisher events,
         AuditService audit) {
 
-    /** @throws NullPointerException if a service is {@code null} */
+    /**
+     * Checks that every service is given.
+     *
+     * @throws NullPointerException if a service is {@code null}
+     */
     public AdminServices {
         Objects.requireNonNull(users, "users");
         Objects.requireNonNull(vessels, "vessels");
