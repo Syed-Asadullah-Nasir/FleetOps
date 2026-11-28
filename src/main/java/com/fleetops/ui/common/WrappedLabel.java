@@ -15,6 +15,7 @@ public class WrappedLabel extends JLabel {
 
     private static final long serialVersionUID = 1L;
 
+    /** The width. */
     private final int width;
 
     /**

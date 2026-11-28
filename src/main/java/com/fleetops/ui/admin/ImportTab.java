@@ -41,11 +41,17 @@ public class ImportTab extends JPanel implements AdminTab {
 
     private final transient ImportService imports;
     private final transient Runnable afterImport;
+    /** The file label. */
     private final JLabel fileLabel = new JLabel("No file chosen");
+    /** The "Choose file..." button. */
     private final JButton chooseButton = UiKit.secondary("Choose file...");
+    /** The "Skip records whose ID already exists" option. */
     private final JRadioButton skipButton = new JRadioButton("Skip records whose ID already exists", true);
+    /** The "Update records whose ID already exists" option. */
     private final JRadioButton updateButton = new JRadioButton("Update records whose ID already exists");
+    /** The "Import" button. */
     private final JButton importButton = UiKit.primary("Import");
+    /** The summary text area. */
     private final JTextArea summary = new JTextArea(18, 60);
     private transient File file;
 

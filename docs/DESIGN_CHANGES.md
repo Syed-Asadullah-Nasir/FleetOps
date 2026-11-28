@@ -1760,6 +1760,19 @@ The Audit Log tab showed nothing for restricted areas, because only a merge was 
 - Older changes are not in the log: they were made before this branch, and nothing records them.
 - The merge still writes its single `MERGE` entry.
 
+## JavaDoc: no warnings left (`docs/javadoc-ui-members`)
+
+Closes the last JavaDoc item of rows 22 and 23 (456 warnings on `ui` members), on the user's request of 2026-11-28.
+`mvn javadoc:javadoc` now reports **0 warnings** (it was 467 after the Audit Log tab and the status bar were added).
+
+- **What the warnings were:** 423 were "no comment" on the non-transient private fields of Swing classes. Swing
+  components are `Serializable`, so the tool lists those fields in the serialized form and wants a comment on each. The
+  rest were 35 comments that had only tags and no sentence ("no main description") and 9 missing `@param` tags.
+- **What was done (comments only, no code change):** a one-line comment on each field, worded from its type and name
+  (`The "Start" button.`, `The vessel combo box.`, `The ports shown in the table.`, `Whether running.`), a first sentence
+  for the 35 tag-only comments (record constructors, `CaseActions`, `MapFormat`, `MapStyle`, `VoyageFilter`, ...), and
+  the `@param` tags of `UiKit` and of the `audit` component of `AdminServices`.
+- **Limit:** the field comments say what a field is, not why it exists; the class comments still carry the reasoning.
 ## FR-82: highlight only the requests created while no Dispatcher was logged in (`fix/help-request-login-highlight`)
 
 Closes the FR-82 simplification of row 19b, on the user's request of 2026-11-28 (a fix of an SRS requirement, not an extension).

@@ -32,7 +32,11 @@ public record DispatcherServices(VoyageService voyages, VesselService vessels, P
         IncidentService incidents, ChatService chat, SimulationService simulation, MapService map, ReportService reports,
         FleetEventPublisher events) {
 
-    /** @throws NullPointerException if a service is {@code null} */
+    /**
+     * Checks that every service is given.
+     *
+     * @throws NullPointerException if a service is {@code null}
+     */
     public DispatcherServices {
         Objects.requireNonNull(voyages, "voyages");
         Objects.requireNonNull(vessels, "vessels");

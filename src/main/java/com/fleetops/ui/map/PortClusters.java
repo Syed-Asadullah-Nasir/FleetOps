@@ -47,6 +47,8 @@ public final class PortClusters {
      */
     public record Placement(List<PortCluster> clusters, Map<Integer, double[]> positions) {
         /**
+         * Finds the cluster of a port.
+         *
          * @param portId a port id
          * @return the cluster of that port, or {@code null}
          */

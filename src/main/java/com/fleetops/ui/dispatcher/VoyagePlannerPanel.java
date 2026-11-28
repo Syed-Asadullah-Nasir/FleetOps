@@ -71,37 +71,61 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private final transient VesselService vessels;
     private final transient PortService ports;
     private final transient MapHost host;
+    /** The vessel combo box. */
     private final JComboBox<Vessel> vesselCombo = new JComboBox<>();
+    /** The origin combo box. */
     private final JComboBox<Object> originCombo = new JComboBox<>();
+    /** The destination combo box. */
     private final JComboBox<Port> destCombo = new JComboBox<>();
+    /** The departure text field. */
     private final JTextField departureField = new JTextField();
+    /** The speed label. */
     private final JLabel speedValue = new JLabel("-");
+    /** The fuel label. */
     private final JLabel fuelValue = new JLabel("-");
+    /** Shows the form title. */
     private final JLabel formTitle = UiKit.heading("Plan Voyage");
     /** The origin of a vessel at sea: its current position only, as a read-only line (origin rule). */
     private final JLabel originLine = new JLabel(AT_SEA);
+    /** The origin row. */
     private final JPanel originRow = new JPanel(new java.awt.CardLayout());
+    /** The "Pick on map" button. */
     private final JButton pickDestButton = UiKit.secondary("Pick on map");
+    /** The "Calculate Route" button. */
     private final JButton calculateButton = UiKit.primary("Calculate Route");
+    /** The "Stop editing" button. */
     private final JButton stopEditButton = UiKit.secondary("Stop editing");
+    /** The "Recalculate all" button. */
     private final JButton recalculateAllButton = UiKit.secondary("Recalculate all");
+    /** The recalculate progress. */
     private final javax.swing.JProgressBar recalculateProgress = new javax.swing.JProgressBar();
+    /** Shows the recalculate status. */
     private final JLabel recalculateStatus = new JLabel(" ");
     private transient com.fleetops.service.voyage.RecalculationSummary lastRecalculation;
+    /** Whether show summary dialog. */
     private boolean showSummaryDialog = true;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    /** The form map split pane. */
     private final JSplitPane formMapSplit;
+    /** The map list split pane. */
     private final JSplitPane mapListSplit;
+    /** The list. */
     private final VoyageListPanel list;
+    /** The detail. */
     private final VoyageDetailPanel detail;
     private final transient Map<Integer, String> routeMessages = new HashMap<>();
+    /** The voyage card. */
     private JPanel voyageCard;
     private transient List<Port> portChoices = List.of();
     private transient Voyage editing;
+    /** The pending vessel id. */
     private Integer pendingVesselId;
     /** The origin port to select once the origins of the vessel are loaded (editing a voyage), or {@code null}. */
     private transient Port pendingOrigin;
+    /** The origin request. */
     private int originRequest;
+    /** The picking. */
     private Pick picking = Pick.NONE;
 
     /** What a click on the map chooses (the destination only; the origin is where the vessel is). */

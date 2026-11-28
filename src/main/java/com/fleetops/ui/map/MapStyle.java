@@ -143,6 +143,8 @@ public final class MapStyle {
     }
 
     /**
+     * Lists the rows of the map legend.
+     *
      * @param withInactiveAreas whether the map shows inactive areas
      * @return the legend rows for the map
      */
@@ -156,6 +158,8 @@ public final class MapStyle {
     }
 
     /**
+     * Gives the colour of a vessel marker.
+     *
      * @param state a vessel colour state (FR-54)
      * @return its colour
      */
@@ -170,6 +174,8 @@ public final class MapStyle {
     }
 
     /**
+     * Gives the colour of the mark in the alert badge.
+     *
      * @param severity an alert severity
      * @return the colour of the "!" in the alert badge
      */

@@ -46,20 +46,35 @@ public class UsersTab extends JPanel implements AdminTab {
     private final transient UserService users;
     private final transient VesselService vessels;
 
+    /** The users shown in the table. */
     private final RowTableModel<User> model;
+    /** The user table. */
     private final JTable userTable;
+    /** The username text field. */
     private final JTextField usernameField = new JTextField(18);
+    /** The full name text field. */
     private final JTextField fullNameField = new JTextField(18);
+    /** The role combo box. */
     private final JComboBox<Role> roleBox = new JComboBox<>(Role.values());
+    /** The password password field. */
     private final JPasswordField passwordField = new JPasswordField(18);
+    /** Shows the form title. */
     private final JLabel formTitle = UiKit.subheading("New user");
+    /** The "New user" button. */
     private final JButton newButton = UiKit.secondary("New user");
+    /** The "Create user" button. */
     private final JButton saveButton = UiKit.primary("Create user");
+    /** The "Change role" button. */
     private final JButton roleButton = UiKit.secondary("Change role");
+    /** The "Deactivate" button. */
     private final JButton activeButton = UiKit.danger("Deactivate");
+    /** The "Set password" button. */
     private final JButton passwordButton = UiKit.secondary("Set password");
+    /** The vessel combo box. */
     private final JComboBox<Vessel> vesselBox = new JComboBox<>();
+    /** The "Save vessel link" button. */
     private final JButton linkButton = UiKit.secondary("Save vessel link");
+    /** Shows the link hint. */
     private final JLabel linkHint = new JLabel(" ");
 
     private transient Map<Integer, Vessel> vesselOfOperator = new HashMap<>();
@@ -325,6 +340,7 @@ public class UsersTab extends JPanel implements AdminTab {
     }
 
     private transient String passwordMessage;
+    /** Whether show password dialog. */
     private boolean showPasswordDialog = true;
 
     /** @return the message after the last password was set, or {@code null}, for tests */

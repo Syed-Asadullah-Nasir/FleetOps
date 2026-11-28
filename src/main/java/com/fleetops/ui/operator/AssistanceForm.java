@@ -44,13 +44,20 @@ public class AssistanceForm extends JPanel {
     private final transient ChatService chat;
     private final transient Consumer<AssistanceRequest> onSent;
     private final transient Runnable onClear;
+    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Request assistance");
+    /** The type combo box. */
     private final JComboBox<Choice<AssistanceType>> typeBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("Choose the kind of help", AssistanceType.values())));
+    /** The incident combo box. */
     private final JComboBox<Choice<Incident>> incidentBox = new JComboBox<>();
+    /** The note text area. */
     private final JTextArea note = new JTextArea(3, 28);
+    /** The "Send request" button. */
     private final JButton sendButton = UiKit.danger("Send request");
+    /** The "Clear" button. */
     private final JButton clearButton = UiKit.secondary("Clear");
+    /** Shows the result. */
     private final JLabel result = new JLabel(" ");
 
     /**

@@ -45,7 +45,11 @@ public record OperatorDetails(String vesselStatus, String positionUpdated, Strin
      * @param critical whether it is critical, shown in red
      */
     public record AlertLine(String text, boolean critical) {
-        /** @throws NullPointerException if the text is {@code null} */
+        /**
+         * Checks the text of the alert line.
+         *
+         * @throws NullPointerException if the text is {@code null}
+         */
         public AlertLine {
             Objects.requireNonNull(text, "text");
         }

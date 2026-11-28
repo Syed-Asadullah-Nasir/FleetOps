@@ -37,11 +37,17 @@ public class RecheckBanner extends JPanel {
 
     private final transient VoyageService voyages;
     private final transient Runnable onRecalculated;
+    /** Shows the text. */
     private final WrappedLabel text = new WrappedLabel(" ", TEXT_WIDTH);
+    /** The summary. */
     private final javax.swing.JLabel summary = new javax.swing.JLabel(" ");
+    /** The expand button. */
     private final javax.swing.JToggleButton expandButton = new javax.swing.JToggleButton();
+    /** The "Recalculate all" button. */
     private final JButton recalculateButton = UiKit.primary("Recalculate all");
+    /** The "Show in Voyages" button. */
     private final JButton showButton = UiKit.secondary("Show in Voyages");
+    /** The "Dismiss" button. */
     private final JButton dismissButton = UiKit.secondary("Dismiss");
     private transient List<Voyage> shown = List.of();
 

@@ -41,15 +41,23 @@ public class ChatPanel extends JPanel implements FleetEventListener {
 
     private final transient ChatService chat;
     private final transient FleetEventPublisher events;
+    /** Shows the title. */
     private final JLabel title = UiKit.subheading("Chat");
+    /** The chat messages shown in the list. */
     private final DefaultListModel<ChatMessage> messages = new DefaultListModel<>();
+    /** The message list. */
     private final JList<ChatMessage> messageList = new JList<>(messages);
+    /** Shows the empty. */
     private final JLabel empty = new JLabel(NOTHING_SELECTED);
+    /** The "Show all messages of this vessel" check box. */
     private final JCheckBox allBox = new JCheckBox("Show all messages of this vessel");
+    /** The input text field. */
     private final JTextField inputField = new JTextField();
+    /** The "Send" button. */
     private final JButton sendButton = UiKit.primary("Send");
     private transient volatile CaseRow row;
     private transient List<ChatMessage> history = List.of();
+    /** Whether subscribed. */
     private boolean subscribed;
 
     /**

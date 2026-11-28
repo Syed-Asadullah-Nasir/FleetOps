@@ -47,6 +47,8 @@ public final class MapSizes {
     }
 
     /**
+     * Works out where the icon of a count tile is centred.
+     *
      * @param tileX the left edge of a tile
      * @return the x of the middle of its anchor icon
      */
@@ -55,6 +57,8 @@ public final class MapSizes {
     }
 
     /**
+     * Works out where the count of a count tile starts.
+     *
      * @param tileX the left edge of a tile
      * @return the x where its count starts
      */

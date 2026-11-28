@@ -14,6 +14,8 @@ public final class CaseActions {
     }
 
     /**
+     * Tells whether a response can be sent for the selected record.
+     *
      * @param row the selected row, or {@code null}
      * @return whether a response can be sent (FR-50): not for a resolved record
      */
@@ -22,6 +24,8 @@ public final class CaseActions {
     }
 
     /**
+     * Tells whether the selected record can be given a status.
+     *
      * @param row the selected row, or {@code null}
      * @param status the status of the button
      * @return whether the record can get this status (FR-50): any other status, unless it is resolved
@@ -31,6 +35,8 @@ public final class CaseActions {
     }
 
     /**
+     * Tells whether "Assign to me" is offered for the selected record.
+     *
      * @param row the selected row, or {@code null}
      * @return whether "Assign to me" is offered: only for a help request that is not resolved
      */
@@ -39,6 +45,8 @@ public final class CaseActions {
     }
 
     /**
+     * Tells whether the selected alert can be acknowledged.
+     *
      * @param alert the selected alert, or {@code null}
      * @return whether it can be acknowledged (FR-42): only an open alert
      */
@@ -47,6 +55,8 @@ public final class CaseActions {
     }
 
     /**
+     * Tells whether the selected alert can be resolved.
+     *
      * @param alert the selected alert, or {@code null}
      * @return whether it can be resolved (FR-42): an open or acknowledged alert
      */

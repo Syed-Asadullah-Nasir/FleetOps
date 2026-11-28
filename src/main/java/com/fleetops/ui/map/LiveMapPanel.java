@@ -116,38 +116,59 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private final transient FleetEventPublisher publisher;
     private final transient MapViewport viewport = new MapViewport();
     private final transient List<MapListener> listeners = new CopyOnWriteArrayList<>();
+    /** The timer of the refresh timer. */
     private final Timer refreshTimer;
+    /** The title label. */
     private final JLabel titleLabel = new JLabel();
+    /** The toolbar. */
     private JPanel toolbar;
     private final transient OverlayState overlays = new OverlayState();
     private final transient MeasureModel measure = new MeasureModel();
+    /** The measure button. */
     private final javax.swing.JToggleButton measureButton = new javax.swing.JToggleButton("Measure");
+    /** Whether press on overlay. */
     private boolean pressOnOverlay;
 
     private transient MapSnapshot snapshot = MapSnapshot.empty();
     private transient List<MapLabel> placeLabels = List.of();
     private transient MapMode mode = MapMode.VIEW;
+    /** The selected vessel id. */
     private Integer selectedVesselId;
+    /** The selected port id. */
     private Integer selectedPortId;
+    /** The selected zone id. */
     private Integer selectedZoneId;
+    /** Whether place selection. */
     private boolean placeSelection;
     private final transient List<GeoPoint> draft = new ArrayList<>();
+    /** Whether draft closed. */
     private boolean draftClosed;
     private transient GeoPoint picked;
     private transient GeoPoint cursor;
+    /** The message. */
     private String message;
+    /** The title. */
     private String title = DEFAULT_TITLE;
+    /** Whether fitted. */
     private boolean fitted;
+    /** Whether loading. */
     private boolean loading;
+    /** Whether reload pending. */
     private boolean reloadPending;
+    /** Whether subscribed. */
     private boolean subscribed;
     private transient Runnable afterApply = () -> { };
 
     private transient BufferedImage background;
+    /** The background version. */
     private long backgroundVersion = -1;
+    /** The background scale. */
     private double backgroundScale;
+    /** Whether background stale. */
     private boolean backgroundStale = true;
+    /** The background builds. */
     private int backgroundBuilds;
+    /** The layout version. */
     private long layoutVersion = -1;
     private transient List<Candidate<String>> staticNames = List.of();
     private transient List<Candidate<String>> portNames = List.of();
@@ -155,7 +176,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     /** The snapshot {@link #placement} was worked out for; a different snapshot means it is out of date. */
     private transient MapSnapshot placementFor;
     private transient Integer openListPortId;
+    /** The port list. */
     private final PortVesselList portList = new PortVesselList(this::selectFromList, this::closeList, this::zoomToOpenPort);
+    /** The list host. */
     private final JPanel listHost = new JPanel(null);
     private transient List<ZoneName> zoneNames = List.of();
     private transient List<Box> zoneLabelBoxes = List.of();
@@ -163,6 +186,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
     private transient Point pressPoint;
     private transient Point lastDrag;
+    /** Whether dragging. */
     private boolean dragging;
 
     /**
@@ -1784,7 +1808,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     /** How far from a corner or an edge handle a press still grabs it, in pixels. */
     static final double HANDLE_TOLERANCE_PX = 8;
 
+    /** The shape drag. */
     private ShapeDrag shapeDrag = ShapeDrag.NONE;
+    /** The shape corner. */
     private int shapeCorner = -1;
     private transient GeoPoint shapeLast;
 

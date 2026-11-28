@@ -37,32 +37,59 @@ public class StatusPanel extends JPanel {
     private static final Color DOCKED_BACKGROUND = new Color(0xE8, 0xF1, 0xFB);
     private static final int BAR_SCALE = 1000;
 
+    /** Shows the vessel name. */
     private final JLabel vesselName = new JLabel(" ");
+    /** Shows the cargo. */
     private final JLabel cargo = new JLabel(" ");
+    /** Shows the marker chip. */
     private final JLabel markerChip = new JLabel(" ");
+    /** The position label. */
     private final JLabel positionValue = new JLabel();
+    /** The updated label. */
     private final JLabel updatedValue = new JLabel();
+    /** The speed label. */
     private final JLabel speedValue = new JLabel();
+    /** The location label. */
     private final JLabel locationValue = new JLabel();
+    /** The vessel status label. */
     private final JLabel vesselStatusValue = new JLabel();
+    /** The route label. */
     private final WrappedLabel routeValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
+    /** The departure label. */
     private final JLabel departureValue = new JLabel();
+    /** The status label. */
     private final JLabel statusValue = new JLabel();
+    /** The ETA label. */
     private final JLabel etaValue = new JLabel();
+    /** The distance label. */
     private final JLabel distanceValue = new JLabel();
+    /** The progress bar. */
     private final JProgressBar progressBar = new JProgressBar(0, BAR_SCALE);
+    /** The remaining label. */
     private final JLabel remainingValue = new JLabel();
+    /** The route check label. */
     private final WrappedLabel routeCheckValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
+    /** The fuel bar. */
     private final JProgressBar fuelBar = new JProgressBar(0, BAR_SCALE);
+    /** The fuel label. */
     private final JLabel fuelValue = new JLabel();
+    /** The fuel check label. */
     private final WrappedLabel fuelCheckValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
+    /** The reserve label. */
     private final JLabel reserveValue = new JLabel("-");
+    /** The range label. */
     private final JLabel rangeValue = new JLabel("-");
+    /** The alert list. */
     private final JPanel alertList = new JPanel();
+    /** The docked label. */
     private final WrappedLabel dockedLabel = new WrappedLabel(" ", TEXT_WIDTH - 20);
+    /** The docked box. */
     private final JPanel dockedBox = new JPanel(new BorderLayout());
+    /** The content. */
     private final JPanel content = new JPanel();
+    /** The docked text. */
     private String dockedText;
+    /** The alert texts. */
     private final List<String> alertTexts = new ArrayList<>();
 
     /** Creates the card, empty. Called on the Swing thread. */

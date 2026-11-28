@@ -63,22 +63,37 @@ public class ReportsTab extends JPanel implements AdminTab {
     private final transient ReportService reports;
     private final transient VoyageService voyages;
 
+    /** The "Voyage report" option. */
     private final JRadioButton voyageChoice = new JRadioButton("Voyage report", true);
+    /** The "Period report" option. */
     private final JRadioButton periodChoice = new JRadioButton("Period report");
+    /** The voyage combo box. */
     private final JComboBox<Voyage> voyageBox = new JComboBox<>();
+    /** The from spinner. */
     private final JSpinner fromSpinner = dateSpinner();
+    /** The to spinner. */
     private final JSpinner toSpinner = dateSpinner();
+    /** The "Generate" button. */
     private final JButton generateButton = UiKit.primary("Generate");
 
+    /** The reports shown in the table. */
     private final RowTableModel<Report> model;
+    /** The report table. */
     private final JTable reportTable;
+    /** The "Open" button. */
     private final JButton openButton = UiKit.secondary("Open");
+    /** The "Export..." button. */
     private final JButton exportSavedButton = UiKit.secondary("Export...");
+    /** The "Open file..." button. */
     private final JButton openFileButton = UiKit.secondary("Open file...");
 
+    /** Shows the report title. */
     private final JLabel reportTitle = UiKit.subheading("Report");
+    /** The report text area. */
     private final JTextArea reportArea = new JTextArea();
+    /** The "Save in database" button. */
     private final JButton saveButton = UiKit.primary("Save in database");
+    /** The "Export to file..." button. */
     private final JButton exportButton = UiKit.secondary("Export to file...");
 
     /** The generated report that is shown and not saved yet, or {@code null}. */

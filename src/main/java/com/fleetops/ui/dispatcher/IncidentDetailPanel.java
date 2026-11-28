@@ -34,13 +34,20 @@ public class IncidentDetailPanel extends JPanel {
     private final transient IncidentService incidents;
     private final transient Runnable changed;
     private final transient Runnable reload;
+    /** Shows the title. */
     private final JLabel title = UiKit.subheading("Details");
+    /** Shows the facts. */
     private final WrappedLabel facts;
+    /** The response text area. */
     private final JTextArea responseArea = new JTextArea(2, 30);
+    /** The "Respond" button. */
     private final JButton respondButton = UiKit.primary("Respond");
+    /** The "Assign to me" button. */
     private final JButton assignButton = UiKit.secondary("Assign to me");
+    /** The status buttons. */
     private final Map<IncidentStatus, JButton> statusButtons = new EnumMap<>(IncidentStatus.class);
     private transient CaseRow row;
+    /** Whether busy. */
     private boolean busy;
 
     /**

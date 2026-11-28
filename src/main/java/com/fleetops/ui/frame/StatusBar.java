@@ -26,9 +26,13 @@ public class StatusBar extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private final transient StatusService service;
+    /** Shows the clock. */
     private final JLabel clock = new JLabel(" ");
+    /** Shows the areas. */
     private final JLabel areas = new JLabel(" ");
+    /** Shows the database. */
     private final JLabel database = new JLabel(" ");
+    /** The timer of the timer. */
     private final Timer timer = new Timer(REFRESH_MS, e -> refresh());
 
     /**

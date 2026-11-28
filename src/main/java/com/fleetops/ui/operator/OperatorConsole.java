@@ -67,36 +67,61 @@ public class OperatorConsole extends JPanel {
 
     private final transient OperatorServices services;
     private final transient User user;
+    /** The cards. */
     private final CardLayout cards = new CardLayout();
+    /** The stack. */
     private final JPanel stack = new JPanel(cards);
+    /** The map. */
     private final LiveMapPanel map;
+    /** The status. */
     private final StatusPanel status = new StatusPanel();
+    /** The progress. */
     private final ProgressPanel progress;
+    /** The incident form. */
     private final IncidentForm incidentForm;
+    /** The assistance form. */
     private final AssistanceForm assistanceForm;
+    /** The actions. */
     private final ActionsPanel actions;
+    /** The reports. */
     private final MyReportsPanel reports;
+    /** The chat panel. */
     private final OperatorChatPanel chatPanel;
+    /** The "Show my voyage" button. */
     private final JButton voyageButton = UiKit.secondary("Show my voyage");
+    /** The "Show my voyage" button. */
     private final JButton pickVoyageButton = UiKit.secondary("Show my voyage");
+    /** The "Report incident" button. */
     private final JButton quickIncident = UiKit.secondary("Report incident");
+    /** The "Request assistance" button. */
     private final JButton quickRequest = UiKit.danger("Request assistance");
+    /** The pages. */
     private final JTabbedPane pages = new JTabbedPane();
+    /** The overview map slot. */
     private final JPanel overviewMapSlot = new JPanel(new BorderLayout());
+    /** The actions map slot. */
     private final JPanel actionsMapSlot = new JPanel(new BorderLayout());
     private final transient MapHost host;
     private final transient MapListener mapListener;
     private final transient UnreadTracker unread = new UnreadTracker();
+    /** The forms split pane. */
     private JSplitPane formsSplit;
+    /** Whether actions map placed. */
     private boolean actionsMapPlaced;
+    /** The splits. */
     private final List<JSplitPane> splits = new ArrayList<>();
+    /** The message card. */
     private final JPanel messageCard = UiKit.card();
+    /** The message label. */
     private final WrappedLabel messageText = new WrappedLabel(" ", 560);
+    /** Shows the message heading. */
     private final JLabel messageHeading = UiKit.heading(" ");
     private transient volatile Vessel vessel;
     private transient volatile Voyage voyage;
     private transient Integer chatVesselId;
+    /** Whether map placed. */
     private boolean mapPlaced;
+    /** The shown card. */
     private String shownCard = LOADING;
 
     /**

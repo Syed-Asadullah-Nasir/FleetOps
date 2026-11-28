@@ -58,22 +58,36 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
     private final transient IncidentService incidents;
     private final transient VesselService vessels;
     private final transient MapHost host;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    /** The type combo box. */
     private final JComboBox<CaseFilter.TypeChoice> typeBox = new JComboBox<>(new Vector<>(CaseFilter.choices()));
+    /** The status combo box. */
     private final JComboBox<Choice<IncidentStatus>> statusBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("All statuses", IncidentStatus.values())));
+    /** The severity combo box. */
     private final JComboBox<Choice<IncidentSeverity>> severityBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("All severities", IncidentSeverity.values())));
+    /** The vessel combo box. */
     private final JComboBox<Choice<Integer>> vesselBox = new JComboBox<>(new Vector<>(Choice.ofVessels(List.of())));
+    /** The case rows shown in the table. */
     private final RowTableModel<CaseRow> model;
+    /** The table. */
     private final JTable table;
+    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Incidents and help requests");
+    /** The detail. */
     private final IncidentDetailPanel detail;
+    /** The chat panel. */
     private final ChatPanel chatPanel;
     private transient CaseRow chatRow;
+    /** The split pane. */
     private final JSplitPane split;
+    /** The left. */
     private final JComponent left;
+    /** Whether divider placed. */
     private boolean dividerPlaced;
+    /** Whether updating. */
     private boolean updating;
 
     /**

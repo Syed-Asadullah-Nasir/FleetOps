@@ -51,31 +51,54 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
 
     private final transient VesselService vessels;
     private final transient MapHost host;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
 
+    /** The vessels shown in the table. */
     private final RowTableModel<Vessel> model;
+    /** The vessel table. */
     private final JTable vesselTable;
+    /** The name filter text field. */
     private final JTextField nameFilter = new JTextField(10);
+    /** The status filter combo box. */
     private final JComboBox<Object> statusFilter = new JComboBox<>();
+    /** The cargo filter text field. */
     private final JTextField cargoFilter = new JTextField(10);
+    /** Shows the invalid note. */
     private final WrappedLabel invalidNote = new WrappedLabel(" ", LEFT_WIDTH - 40);
+    /** The "Correct position on map" button. */
     private final JButton correctButton = UiKit.secondary("Correct position on map");
 
+    /** Shows the form title. */
     private final JLabel formTitle = UiKit.subheading("New vessel");
+    /** The code text field. */
     private final JTextField codeField = new JTextField();
+    /** The name text field. */
     private final JTextField nameField = new JTextField();
+    /** The cargo text field. */
     private final JTextField cargoField = new JTextField();
+    /** The speed text field. */
     private final JTextField speedField = new JTextField();
+    /** The fuel text field. */
     private final JTextField fuelField = new JTextField();
+    /** The capacity text field. */
     private final JTextField capacityField = new JTextField();
+    /** The burn text field. */
     private final JTextField burnField = new JTextField();
+    /** The heading text field. */
     private final JTextField headingField = new JTextField();
+    /** The new status combo box. */
     private final JComboBox<VesselStatus> newStatusBox = new JComboBox<>(new VesselStatus[] {VesselStatus.IDLE,
         VesselStatus.RETIRED});
+    /** The position label. */
     private final JLabel positionLabel = new JLabel("Not chosen yet");
+    /** The "Pick on map" button. */
     private final JButton pickButton = UiKit.secondary("Pick on map");
+    /** The "Add vessel" button. */
     private final JButton saveButton = UiKit.primary("Add vessel");
+    /** The "New vessel" button. */
     private final JButton newButton = UiKit.secondary("New vessel");
+    /** The "Retire" button. */
     private final JButton retireButton = UiKit.danger("Retire");
 
     private transient Vessel editing;

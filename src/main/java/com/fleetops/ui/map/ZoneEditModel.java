@@ -20,7 +20,11 @@ public record ZoneEditModel(List<GeoPoint> corners) {
     /** The fewest corners a restricted area may have (FR-72). */
     public static final int MIN_CORNERS = 3;
 
-    /** @throws NullPointerException if the list or a corner is {@code null} */
+    /**
+     * Checks the corners and keeps a copy of them.
+     *
+     * @throws NullPointerException if the list or a corner is {@code null}
+     */
     public ZoneEditModel {
         corners = List.copyOf(Objects.requireNonNull(corners, "corners"));
     }
@@ -96,6 +100,8 @@ public record ZoneEditModel(List<GeoPoint> corners) {
     }
 
     /**
+     * Finds the middle of an edge.
+     *
      * @param index a corner
      * @return the middle of the edge from that corner to the next one (the handle that inserts a corner there)
      */

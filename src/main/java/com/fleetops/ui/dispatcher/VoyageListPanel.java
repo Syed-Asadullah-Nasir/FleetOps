@@ -66,24 +66,39 @@ public class VoyageListPanel extends JPanel {
     private final transient VoyageService voyages;
     private final transient Consumer<Voyage> onSelect;
     private final transient IntFunction<MapSnapshot.VesselMark> markOf;
+    /** The status combo box. */
     private final JComboBox<Status> statusBox = new JComboBox<>(Status.values());
+    /** The vessel combo box. */
     private final JComboBox<Object> vesselBox = new JComboBox<>(new Object[] {ALL_VESSELS});
+    /** The search text field. */
     private final JTextField searchField = new JTextField(12);
+    /** The "Clear filters" button. */
     private final JButton clearButton = UiKit.secondary("Clear filters");
+    /** The voyages shown in the table. */
     private final RowTableModel<Voyage> model;
+    /** The table. */
     private final JTable table;
+    /** Shows the count. */
     private final JLabel count = new JLabel(" ");
     private transient List<Voyage> loaded = List.of();
     private transient VoyageFilter filter = VoyageFilter.DEFAULT;
     private transient Map<Status, Integer> counts = new EnumMap<>(Status.class);
+    /** The sort column. */
     private int sortColumn = -1;
+    /** Whether ascending. */
     private boolean ascending = true;
+    /** The selected id. */
     private Integer selectedId;
+    /** The pending vessel id. */
     private Integer pendingVesselId;
+    /** Whether pending show. */
     private boolean pendingShow;
     private transient Voyage notified;
+    /** The last request. */
     private int lastRequest;
+    /** Whether reloading. */
     private boolean reloading;
+    /** Whether updating controls. */
     private boolean updatingControls;
 
     /**

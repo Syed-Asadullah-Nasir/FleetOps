@@ -16,6 +16,7 @@ public class FixedWidthPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private final transient JComponent child;
+    /** The width. */
     private final int width;
 
     /**

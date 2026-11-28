@@ -27,6 +27,8 @@ public record MapLabel(String text, Kind kind, GeoPoint position) {
     }
 
     /**
+     * Checks the text and the position of the label.
+     *
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the text is blank
      */

@@ -25,6 +25,8 @@ public final class MapFormat {
     }
 
     /**
+     * Writes a latitude for display.
+     *
      * @param lat a latitude in degrees
      * @return the latitude with two decimals and N or S, for example {@code 26.55°N}
      */
@@ -33,6 +35,8 @@ public final class MapFormat {
     }
 
     /**
+     * Writes a longitude for display.
+     *
      * @param lng a longitude in degrees
      * @return the longitude with two decimals and E or W, for example {@code 56.20°E}
      */
@@ -57,6 +61,8 @@ public final class MapFormat {
     }
 
     /**
+     * Writes a distance for display.
+     *
      * @param nm a distance in nautical miles
      * @return whole miles from 10 on, otherwise one decimal; for example {@code 322 NM} or {@code 2.5 NM}
      */
@@ -67,6 +73,8 @@ public final class MapFormat {
     }
 
     /**
+     * Writes a heading for display.
+     *
      * @param heading degrees clockwise from north
      * @return for example {@code 105°}
      */
@@ -75,6 +83,8 @@ public final class MapFormat {
     }
 
     /**
+     * Writes a speed for display.
+     *
      * @param knots a speed
      * @return for example {@code 14 kn} or {@code 9.5 kn}
      */
@@ -85,6 +95,8 @@ public final class MapFormat {
     }
 
     /**
+     * Writes an amount of fuel for display.
+     *
      * @param tons fuel in tons
      * @return whole tons with a thousands separator, for example {@code 6,800 t}
      */

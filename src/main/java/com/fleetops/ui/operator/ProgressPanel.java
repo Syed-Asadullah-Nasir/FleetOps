@@ -37,19 +37,29 @@ public class ProgressPanel extends JPanel {
     private final transient VoyageService voyages;
     private final transient Consumer<Boolean> pickMode;
     private final transient Runnable onSaved;
+    /** The position label. */
     private final JLabel positionValue = new JLabel("-");
+    /** The "Pick on map" toggle button. */
     private final JToggleButton pickButton = new JToggleButton("Pick on map");
+    /** The "Use current position" button. */
     private final JButton currentButton = UiKit.secondary("Use current position");
+    /** The speed text field. */
     private final JTextField speedField = new JTextField(8);
+    /** The fuel text field. */
     private final JTextField fuelField = new JTextField(8);
+    /** The status combo box. */
     private final JComboBox<ProgressRequest.StatusChoice> statusBox = new JComboBox<>(ProgressRequest.StatusChoice.values());
+    /** The "Submit progress update" button. */
     private final JButton submitButton = UiKit.primary("Submit progress update");
+    /** Shows the result. */
     private final JLabel result = new JLabel(" ");
+    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Update voyage progress");
     private transient GeoPoint position;
     private transient GeoPoint current;
     /** Whether the operator changed the form since it was filled from the vessel; a reload then leaves it alone. */
     private boolean edited;
+    /** Whether filling. */
     private boolean filling;
 
     /**

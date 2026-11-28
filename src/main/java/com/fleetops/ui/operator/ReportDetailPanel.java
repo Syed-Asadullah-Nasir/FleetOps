@@ -33,17 +33,29 @@ public class ReportDetailPanel extends JPanel {
     private static final String DETAIL_CARD = "detail";
     static final String NOTHING_SELECTED = "Select a report to see its details and the Dispatcher's response.";
 
+    /** The cards. */
     private final CardLayout cards = new CardLayout();
+    /** The stack. */
     private final JPanel stack = new JPanel(cards);
+    /** Shows the title. */
     private final JLabel title = UiKit.subheading(" ");
+    /** The type label. */
     private final JLabel typeValue = new JLabel();
+    /** The severity label. */
     private final JLabel severityValue = new JLabel();
+    /** The status label. */
     private final JLabel statusValue = new JLabel();
+    /** The submitted label. */
     private final JLabel submittedValue = new JLabel();
+    /** The closed label. */
     private final JLabel closedValue = new JLabel();
+    /** The related label. */
     private final JLabel relatedValue = new JLabel();
+    /** The description label. */
     private final WrappedLabel descriptionValue = new WrappedLabel(" ", TEXT_WIDTH);
+    /** The response label. */
     private final WrappedLabel responseValue = new WrappedLabel(" ", TEXT_WIDTH - 20);
+    /** Whether showing detail. */
     private boolean showingDetail;
 
     /** Creates the panel, showing nothing. Called on the Swing thread. */

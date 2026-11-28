@@ -84,14 +84,22 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
 
     private final transient RestrictedAreaService areas;
     private final transient MapHost host;
+    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
+    /** The restricted areas shown in the table. */
     private final RowTableModel<RestrictedArea> model;
+    /** The area table. */
     private final JTable areaTable;
 
+    /** The "Draw New Area" button. */
     private final JButton drawButton = UiKit.primary("Draw New Area");
+    /** The "Edit" button. */
     private final JButton editButton = UiKit.secondary("Edit");
+    /** The "Deactivate" button. */
     private final JButton activeButton = UiKit.secondary("Deactivate");
+    /** The "Delete" button. */
     private final JButton deleteButton = UiKit.danger("Delete");
+    /** The "Merge overlapping" button. */
     private final JButton mergeButton = UiKit.secondary("Merge overlapping");
     /** The active areas that already overlap others (kept until saved again), by id, with the names they overlap. */
     private transient java.util.Map<Integer, List<String>> overlaps = java.util.Map.of();
@@ -101,27 +109,41 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private transient java.util.function.Function<RestrictedAreaService.MergeProposal, String> mergeDialog =
             this::askMerge;
 
+    /** Shows the details title. */
     private final JLabel detailsTitle = UiKit.subheading("Area details");
+    /** The name text field. */
     private final JTextField nameField = new JTextField();
+    /** The risk combo box. */
     private final JComboBox<RiskLevel> riskBox = new JComboBox<>(RiskLevel.values());
+    /** The description text field. */
     private final JTextField descriptionField = new JTextField();
+    /** The corners label. */
     private final JLabel cornersLabel = new JLabel("0");
     /** Why the drawn shape cannot be saved, in the warning colour; empty while it can. */
     private final WrappedLabel shapeProblem = new WrappedLabel(" ", LEFT_WIDTH - 40);
+    /** The shape problem plain. */
     private String shapeProblemPlain = "";
+    /** The "Save Area" button. */
     private final JButton saveButton = UiKit.primary("Save Area");
     /** "Save as Inactive" of the mockup: a new area that is not used in routing until it is activated (FR-19). */
     private final JButton saveInactiveButton = UiKit.secondary("Save as Inactive");
+    /** The "Cancel" button. */
     private final JButton cancelButton = UiKit.secondary("Cancel");
 
+    /** The warning. */
     private final JPanel warning = new JPanel();
+    /** Shows the warning title. */
     private final JLabel warningTitle = new JLabel();
+    /** The warning label. */
     private final WrappedLabel warningText = new WrappedLabel(" ", LEFT_WIDTH - 70);
+    /** The "Confirm and save" button. */
     private final JButton confirmButton = new JButton("Confirm and save");
+    /** The "Cancel" button. */
     private final JButton warningCancel = UiKit.secondary("Cancel");
 
     /** The area being edited, or {@code null} while a new one is drawn or nothing is edited. */
     private transient RestrictedArea editing;
+    /** Whether drawing. */
     private boolean drawing;
     /** True while a click on the map selects the row, so the map is not moved again. */
     private boolean fromMap;
