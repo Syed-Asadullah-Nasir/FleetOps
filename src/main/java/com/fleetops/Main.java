@@ -143,7 +143,7 @@ public final class Main {
     /** Hands the Administrator screen the services it uses. */
     static AdminServices adminServices(AppContext app) {
         return new AdminServices(app.users(), app.vessels(), app.ports(), app.imports(), app.areas(), app.alerts(),
-                app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events());
+                app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events(), app.audit());
     }
 
     /** Hands the Dispatcher screen the services it uses. */
