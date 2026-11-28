@@ -833,18 +833,18 @@ public class VoyageService implements FleetEventListener {
      * voyage and the vessel become Held; the voyage keeps the route status No route until the Dispatcher
      * recalculates, diverts or overrides. Nothing changes if the voyage is already held.
      *
-     * <p>The clock acts as the system, so only a login is needed; the logged-in user is recorded on the
-     * voyage event. Inside the clock's transaction for the vessel, the change is published only after that
-     * transaction commits.
+     * <p>Only the Dispatcher's clock calls this (NFR-11); the Dispatcher is recorded on the voyage event. Inside
+     * the clock's transaction for the vessel, the change is published only after that transaction commits.
      *
      * @param voyageId the voyage
      * @return the saved voyage
      * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
      * @throws ValidationException if the voyage does not exist or is finished
      * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
      */
     public Voyage holdAtSafePoint(int voyageId) {
-        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        User user = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         return work.inTransaction(() -> {
             Voyage voyage = loadVoyage(voyageId);
             requireUnfinished(voyage);
@@ -1018,19 +1018,19 @@ public class VoyageService implements FleetEventListener {
      * Completes a voyage whose vessel has reached its destination port, for the simulated clock (FR-59).
      * The voyage becomes Completed and the vessel Idle (unless it is under assistance).
      *
-     * <p>The clock acts as the system, so only a login is needed, not the Dispatcher role; the logged-in
-     * user is recorded on the voyage event. The clock does nothing while nobody is logged in, so this method
-     * is never reached without a user. Inside the clock's transaction for the vessel, the voyage change is
-     * published only after that transaction commits.
+     * <p>Only the Dispatcher's clock calls this (NFR-11): the clock runs while a Dispatcher is logged in and
+     * does nothing for any other role. The Dispatcher is recorded on the voyage event. Inside the clock's
+     * transaction for the vessel, the voyage change is published only after that transaction commits.
      *
      * @param voyageId the voyage
      * @return the saved voyage
      * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
      * @throws ValidationException if the voyage does not exist or is not under way (In Transit or Diverted)
      * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
      */
     public Voyage completeArrival(int voyageId) {
-        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        User user = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         return work.inTransaction(() -> {
             Voyage voyage = loadVoyage(voyageId);
             if (voyage.getStatus() != VoyageStatus.IN_TRANSIT && voyage.getStatus() != VoyageStatus.DIVERTED) {
@@ -1048,17 +1048,18 @@ public class VoyageService implements FleetEventListener {
      * already at). The voyage must have started and be In transit, Diverted or Held; it becomes Completed and
      * the vessel Idle (unless it is under assistance).
      *
-     * <p>The clock acts as the system, so only a login is needed. Inside the clock's transaction, the change
-     * is published only after that transaction commits.
+     * <p>Only the Dispatcher's clock calls this (NFR-11). Inside the clock's transaction, the change is
+     * published only after that transaction commits.
      *
      * @param voyageId the voyage
      * @return {@code true} if the voyage arrived now
      * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
      * @throws ValidationException if the voyage does not exist
      * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
      */
     public boolean arriveIfAtDestination(int voyageId) {
-        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        User user = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         return work.inTransaction(() -> {
             Voyage voyage = loadVoyage(voyageId);
             VoyageStatus status = voyage.getStatus();
@@ -1104,19 +1105,19 @@ public class VoyageService implements FleetEventListener {
      * Held with its fuel check marked insufficient, and the vessel Held (unless it is under assistance).
      * Nothing changes if the voyage is already held.
      *
-     * <p>The clock acts as the system, so only a login is needed, not the Dispatcher role; the logged-in
-     * user is recorded on the voyage event. The clock does nothing while nobody is logged in, so this method
-     * is never reached without a user. Inside the clock's transaction for the vessel, the voyage change is
-     * published only after that transaction commits.
+     * <p>Only the Dispatcher's clock calls this (NFR-11): the clock runs while a Dispatcher is logged in and
+     * does nothing for any other role. The Dispatcher is recorded on the voyage event. Inside the clock's
+     * transaction for the vessel, the voyage change is published only after that transaction commits.
      *
      * @param voyageId the voyage
      * @return the saved voyage
      * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
+     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher (NFR-11)
      * @throws ValidationException if the voyage does not exist or is finished
      * @throws com.fleetops.exception.ConcurrentUpdateException if the voyage was changed at the same time
      */
     public Voyage holdOutOfFuel(int voyageId) {
-        User user = AccessControl.requireLoggedIn(auth.currentUser());
+        User user = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER);
         return work.inTransaction(() -> {
             Voyage voyage = loadVoyage(voyageId);
             requireUnfinished(voyage);

@@ -179,6 +179,16 @@ class SimulationTickTest extends VoyageServiceFixture {
     }
 
     @Test
+    void onlyADispatchersClockMovesTheFleet() {
+        westToEast();
+        when(auth.currentUser()).thenReturn(OPERATOR);
+        assertDoesNotMove();
+
+        when(auth.currentUser()).thenReturn(ADMIN);
+        assertDoesNotMove();
+    }
+
+    @Test
     void nothingHappensWhileNobodyIsLoggedIn() {
         westToEast();
         when(auth.currentUser()).thenReturn(null);

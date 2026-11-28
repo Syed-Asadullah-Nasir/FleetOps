@@ -12,9 +12,11 @@ import com.fleetops.domain.enums.VoyageEventType;
 import com.fleetops.domain.enums.VoyageStatus;
 import com.fleetops.domain.model.Voyage;
 import com.fleetops.domain.model.VoyageEvent;
+import com.fleetops.exception.AccessDeniedException;
 import com.fleetops.exception.AuthenticationException;
 import com.fleetops.exception.ValidationException;
 import com.fleetops.observer.FleetEventType;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -116,12 +118,24 @@ class VoyageServiceClockActionsTest extends VoyageServiceFixture {
     // --- who may do it -------------------------------------------------------------------------------
 
     @Test
-    void anyLoggedInUserIsRecordedAsTheOneWhoDidIt() {
-        when(auth.currentUser()).thenReturn(OPERATOR);
-
+    void theDispatcherIsRecordedAsTheOneWhoDidIt() {
         service.holdOutOfFuel(voyage.getVoyageId());
 
-        assertSame(OPERATOR, lastEvent(voyage).getPerformedBy());
+        assertSame(DISPATCHER, lastEvent(voyage).getPerformedBy());
+    }
+
+    @Test
+    void anAdministratorOrAnOperatorCannotCallTheClockMethods() {
+        int id = voyage.getVoyageId();
+        for (com.fleetops.domain.model.User other : List.of(ADMIN, OPERATOR)) {
+            when(auth.currentUser()).thenReturn(other);
+
+            assertThrows(AccessDeniedException.class, () -> service.completeArrival(id));
+            assertThrows(AccessDeniedException.class, () -> service.arriveIfAtDestination(id));
+            assertThrows(AccessDeniedException.class, () -> service.holdOutOfFuel(id));
+            assertThrows(AccessDeniedException.class, () -> service.holdAtSafePoint(id));
+        }
+        assertEquals(VoyageStatus.IN_TRANSIT, voyage.getStatus());
     }
 
     @Test
