@@ -60,38 +60,11 @@ import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.ToolTipManager;
 
-/**
- * The live map (FR-53 to FR-55), drawn with Java2D from stored data only (NFR-26): the navigable
- * water, ports, vessels turned to their heading and coloured by state, routes with exit legs, active
- * restricted areas with name and risk level (FR-22), and active alerts as badges. Place names come
- * from the bundled label file.
- *
- * <p>The panel has no business logic and never touches a repository or Hibernate: it draws the
- * {@link MapSnapshot} its {@link MapDataSource} returns (in the application the map service, which
- * also decides what a Vessel Operator may see, FR-60). The Administrator, Dispatcher and Vessel
- * Operator screens embed the same panel and use its {@link MapMode modes}:
- * <ul>
- *   <li>{@link MapMode#VIEW}: click a vessel to see its details (FR-55);</li>
- *   <li>{@link MapMode#PICK_POINT}: click to pick a position (FR-23);</li>
- *   <li>{@link MapMode#DRAW_POLYGON}: click corners, double-click to close (FR-17).</li>
- * </ul>
- * In every mode dragging pans and the mouse wheel zooms around the cursor; "Fit to water" shows the
- * whole navigable water again.
- *
- * <p>Live updates (NFR-02, NFR-03): while the panel is on screen it listens to the
- * {@link FleetEventPublisher}. Events arrive on the thread that published them; the panel moves them to
- * the Swing thread, merges a burst (one clock step moves every vessel) with a short timer, and reloads
- * the snapshot in a {@link SwingWorker}. The background (land, grid, water, areas, routes, ports and
- * place names) is drawn once into a cached picture; when only vessels changed, only their old and new
- * places are repainted.
- */
+/** The live map, drawn with Java2D from stored data only (FR-53 to FR-55, NFR-26). */
 public class LiveMapPanel extends JPanel implements FleetEventListener {
 
-    /** How long events are collected before the map reloads, in milliseconds. */
     public static final int REFRESH_DELAY_MS = 150;
-    /** The default title in the header. */
     public static final String DEFAULT_TITLE = "Live fleet map";
-    /** Shown when there is nothing to draw yet (NFR-06). */
     public static final String NO_DATA_MESSAGE =
             "No navigable water has been imported yet. An Administrator can import the fleet file.";
 
@@ -106,79 +79,51 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
     private static final int HEADER_HEIGHT = 46;
     private static final double SCALE_BAR_PX = 130;
 
-    /**
-     * The longest scale bar, in nautical miles, at which the vessels at a port stand on a ring around it; with a
-     * longer bar (zoomed out further) each port with vessels shows one tile "anchor N" instead.
-     */
     public static final double RING_MAX_BAR_NM = 1.0;
 
     private final transient MapDataSource source;
     private final transient FleetEventPublisher publisher;
     private final transient MapViewport viewport = new MapViewport();
     private final transient List<MapListener> listeners = new CopyOnWriteArrayList<>();
-    /** The timer of the refresh timer. */
     private final Timer refreshTimer;
-    /** The title label. */
     private final JLabel titleLabel = new JLabel();
-    /** The toolbar. */
     private JPanel toolbar;
     private final transient OverlayState overlays = new OverlayState();
     private final transient MeasureModel measure = new MeasureModel();
-    /** The measure button. */
     private final javax.swing.JToggleButton measureButton = new javax.swing.JToggleButton("Measure");
-    /** Whether press on overlay. */
     private boolean pressOnOverlay;
 
     private transient MapSnapshot snapshot = MapSnapshot.empty();
     private transient List<MapLabel> placeLabels = List.of();
     private transient MapMode mode = MapMode.VIEW;
-    /** The selected vessel id. */
     private Integer selectedVesselId;
-    /** The selected port id. */
     private Integer selectedPortId;
-    /** The selected zone id. */
     private Integer selectedZoneId;
-    /** Whether place selection. */
     private boolean placeSelection;
     private final transient List<GeoPoint> draft = new ArrayList<>();
-    /** Whether draft closed. */
     private boolean draftClosed;
     private transient GeoPoint picked;
     private transient GeoPoint cursor;
-    /** The message. */
     private String message;
-    /** The title. */
     private String title = DEFAULT_TITLE;
-    /** Whether fitted. */
     private boolean fitted;
-    /** Whether loading. */
     private boolean loading;
-    /** Whether reload pending. */
     private boolean reloadPending;
-    /** Whether subscribed. */
     private boolean subscribed;
     private transient Runnable afterApply = () -> { };
 
     private transient BufferedImage background;
-    /** The background version. */
     private long backgroundVersion = -1;
-    /** The background scale. */
     private double backgroundScale;
-    /** Whether background stale. */
     private boolean backgroundStale = true;
-    /** The background builds. */
     private int backgroundBuilds;
-    /** The layout version. */
     private long layoutVersion = -1;
     private transient List<Candidate<String>> staticNames = List.of();
     private transient List<Candidate<String>> portNames = List.of();
     private transient PortClusters.Placement placement = new PortClusters.Placement(List.of(), Map.of());
-    /** The snapshot {@link #placement} was worked out for; a different snapshot means it is out of date. */
     private transient MapSnapshot placementFor;
     private transient Integer openListPortId;
-    /** The port list. */
     private final PortVesselList portList = new PortVesselList(this::selectFromList, this::closeList, this::zoomToOpenPort);
-    /** The list host. */
     private final JPanel listHost = new JPanel(null);
     private transient List<ZoneName> zoneNames = List.of();
     private transient List<Box> zoneLabelBoxes = List.of();
@@ -186,16 +131,9 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
 
     private transient Point pressPoint;
     private transient Point lastDrag;
-    /** Whether dragging. */
     private boolean dragging;
 
-    /**
-     * Creates the map.
-     *
-     * @param source where the map gets what it draws; in the application {@code context.map()::snapshot}
-     * @param publisher the events that trigger a reload while the map is on screen, or {@code null} for a
-     *        map that only reloads on {@link #refresh()}
-     */
+    /** Creates the map. */
     public LiveMapPanel(MapDataSource source, FleetEventPublisher publisher) {
         super(new BorderLayout());
         this.source = Objects.requireNonNull(source, "source");
@@ -217,13 +155,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         updateTitle();
     }
 
-    // --- public API ---------------------------------------------------------------------------------
-
-    /**
-     * Sets what a click does. Switching clears the picked point and the polygon being drawn.
-     *
-     * @param newMode the mode
-     */
+    /** Sets what a click does. */
     public void setMode(MapMode newMode) {
         Objects.requireNonNull(newMode, "newMode");
         if (newMode == mode) {
@@ -245,12 +177,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /**
-     * Offers the Measure toggle in the toolbar (approved extension, UI only). The Dispatcher and
-     * Administrator screens turn it on; the Vessel Operator screen does not. Turning it off ends a measurement.
-     *
-     * @param enabled whether the toolbar has the Measure toggle
-     */
+    /** Offers the Measure toggle in the toolbar (approved extension, UI only). */
     public void setMeasureEnabled(boolean enabled) {
         measureButton.setVisible(enabled);
         if (!enabled && mode == MapMode.MEASURE) {
@@ -258,56 +185,33 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /**
-     * Returns the points and distances being measured, for the screens and tests.
-     *
-     * @return the points and distances being measured, for the screens and tests
-     */
+    /** Returns the points and distances being measured, for the screens and tests. */
     public MeasureModel getMeasure() {
         return measure;
     }
 
-    /**
-     * Returns what a click does now.
-     *
-     * @return what a click does now
-     */
+    /** Returns what a click does now. */
     public MapMode getMode() {
         return mode;
     }
 
-    /**
-     * Sets the title shown in the header, before the vessel and port counts.
-     *
-     * @param newTitle the title, for example "Restricted areas"
-     */
+    /** Sets the title shown in the header, before the vessel and port counts. */
     public void setTitle(String newTitle) {
         title = Objects.requireNonNull(newTitle, "newTitle");
         updateTitle();
     }
 
-    /**
-     * Adds a listener for selections, picked points and drawn polygons.
-     *
-     * @param listener the listener
-     */
+    /** Adds a listener for selections, picked points and drawn polygons. */
     public void addMapListener(MapListener listener) {
         listeners.add(Objects.requireNonNull(listener, "listener"));
     }
 
-    /**
-     * Removes a listener; does nothing if it was not added.
-     *
-     * @param listener the listener
-     */
+    /** Removes a listener; does nothing if it was not added. */
     public void removeMapListener(MapListener listener) {
         listeners.remove(listener);
     }
 
-    /**
-     * Reloads the map soon, in the background. Screens call this after a change that publishes no event,
-     * for example resolving an alert. Call it on the Swing thread.
-     */
+    /** Reloads the map soon, in the background. */
     public void refresh() {
         if (!refreshTimer.isRunning()) {
             refreshTimer.start();
@@ -325,13 +229,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /**
-     * Shows some points as large as fits, with the usual margin, for example a vessel and its route (the Operator
-     * screen's "Show my voyage"). Display only. Does nothing while the panel has no size yet or without points.
-     *
-     * @param points the positions to show
-     * @return {@code true} if the map moved
-     */
+    /** Zooms to fit the given points. */
     public boolean fitTo(java.util.Collection<GeoPoint> points) {
         MapViewport.Bounds bounds = MapViewport.Bounds.of(points);
         if (bounds == null || getWidth() <= 1 || getHeight() <= 1) {
@@ -344,35 +242,17 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return true;
     }
 
-    /**
-     * Returns what the map shows now.
-     *
-     * @return what the map shows now
-     */
+    /** Returns what the map shows now. */
     public MapSnapshot getSnapshot() {
         return snapshot;
     }
 
-    /**
-     * Returns the selected vessel, or {@code null} if none is selected.
-     *
-     * @return the selected vessel, or {@code null} if none is selected
-     */
+    /** Returns the selected vessel, or null if none is selected. */
     public VesselMark getSelectedVessel() {
         return selectedVesselId == null ? null : snapshot.vessel(selectedVesselId);
     }
 
-    /**
-     * Selects a vessel from the screen around the map, for example when a voyage or a fleet table row is
-     * clicked: the vessel gets the highlight ring and its info card, and the map can centre on it while the zoom
-     * stays as it is. The listeners are not told, because the screen asked for it; that keeps a list and the map
-     * from selecting each other in a loop. A vessel the map does not show (another role's view, or not loaded
-     * yet) is not selected. No business logic.
-     *
-     * @param vesselId the vessel
-     * @param centre whether the map moves so the vessel is in the middle
-     * @return {@code true} if the map shows the vessel and it is selected now
-     */
+    /** Selects a vessel, optionally centring the map on it. */
     public boolean selectVessel(int vesselId, boolean centre) {
         VesselMark vessel = snapshot.vessel(vesselId);
         if (vessel == null) {
@@ -390,15 +270,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return true;
     }
 
-    /**
-     * Highlights a port from the screen around the map, for example when a row of the Administrator's port table
-     * is selected: a ring around its square, its name always drawn, and the map centred on it at the current
-     * zoom. A highlighted restricted area loses its highlight. The listeners are not told, so the table and the
-     * map do not select each other in a loop. Display only.
-     *
-     * @param portId the port
-     * @return {@code true} if the map shows the port and it is highlighted now
-     */
+    /** Highlights a port and centres the map on it. */
     public boolean selectPort(int portId) {
         PortMark port = portById(portId);
         if (port == null) {
@@ -410,15 +282,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return true;
     }
 
-    /**
-     * Highlights a restricted area from the screen around the map, for example when a row of the Administrator's
-     * area table is selected: a thicker outline, and the map zooms so the whole area fits (never closer than
-     * {@link #ZONE_FIT_MAX_SCALE}). A highlighted port loses its highlight. The listeners are not told. The mode
-     * is not changed, so a drawing in progress is kept; the screens call this only in view mode. Display only.
-     *
-     * @param areaId the area, active or inactive
-     * @return {@code true} if the map shows the area and it is highlighted now
-     */
+    /** Highlights a restricted area and zooms to fit it. */
     public boolean selectZone(int areaId) {
         ZoneShape zone = zoneById(areaId);
         if (zone == null) {
@@ -434,10 +298,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return true;
     }
 
-    /**
-     * The closest zoom {@link #selectZone} goes to for a small area, in pixels per degree of latitude (the scale
-     * bar then shows about 5 NM).
-     */
     public static final double ZONE_FIT_MAX_SCALE = 1500;
 
     /** Removes the highlight of a port or restricted area, if there is one. */
@@ -445,31 +305,17 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         highlight(null, null);
     }
 
-    /**
-     * Returns the highlighted port's id, or {@code null}.
-     *
-     * @return the highlighted port's id, or {@code null}
-     */
+    /** Returns the highlighted port's id, or null. */
     public Integer getSelectedPortId() {
         return selectedPortId;
     }
 
-    /**
-     * Returns the highlighted restricted area's id, or {@code null}.
-     *
-     * @return the highlighted restricted area's id, or {@code null}
-     */
+    /** Returns the highlighted restricted area's id, or null. */
     public Integer getSelectedZoneId() {
         return selectedZoneId;
     }
 
-    /**
-     * Lets a click on a port or a restricted area in view mode highlight it and tell the listeners
-     * ({@link MapListener#portSelected}, {@link MapListener#zoneSelected}), so the Administrator's tables can
-     * select its row. Off by default: on the other screens such a click only clears the vessel selection.
-     *
-     * @param enabled whether clicks on places select them
-     */
+    /** Enables highlighting ports and areas by clicking them. */
     public void setPlaceSelectionEnabled(boolean enabled) {
         placeSelection = enabled;
     }
@@ -479,7 +325,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         selectedPortId = portId;
         selectedZoneId = zoneId;
         if (portChanged) {
-            // The highlighted port's name is always drawn, also where the names are decluttered.
             layoutVersion = -1;
         }
         repaint();
@@ -495,30 +340,17 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return all.stream().filter(z -> z.areaId() == areaId).findFirst().orElse(null);
     }
 
-    /**
-     * Returns the corners of the polygon being drawn, possibly empty.
-     *
-     * @return the corners of the polygon being drawn, possibly empty
-     */
+    /** Returns the corners of the polygon being drawn, possibly empty. */
     public List<GeoPoint> getDraftPolygon() {
         return List.copyOf(draft);
     }
 
-    /**
-     * Returns whether the polygon being drawn was closed with a double click.
-     *
-     * @return whether the polygon being drawn was closed with a double click
-     */
+    /** Returns whether the polygon being drawn was closed with a double click. */
     public boolean isDraftClosed() {
         return draftClosed;
     }
 
-    /**
-     * Shows an existing polygon for editing, for example a restricted area being changed (FR-18).
-     *
-     * @param corners the corners
-     * @param closed whether it is shown as closed
-     */
+    /** Shows an existing polygon for editing, for example a restricted area being changed (FR-18). */
     public void setDraftPolygon(List<GeoPoint> corners, boolean closed) {
         draft.clear();
         draft.addAll(corners);
@@ -534,11 +366,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /**
-     * Returns the picked position, or {@code null}.
-     *
-     * @return the picked position, or {@code null}
-     */
+    /** Returns the picked position, or null. */
     public GeoPoint getPickedPoint() {
         return picked;
     }
@@ -549,23 +377,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /**
-     * Returns the geographic position under a point of this panel.
-     *
-     * @param point a point in panel coordinates
-     * @return the position as [latitude, longitude]
-     */
+    /** Returns the geographic position under a point of this panel. */
     public GeoPoint toGeoPoint(Point point) {
         viewport.setSize(getWidth(), getHeight());
         return viewport.toGeo(point.getX(), point.getY());
     }
 
-    /**
-     * Receives fleet events on the publisher's thread and reloads the map on the Swing thread when the
-     * event changes what it shows (vessel moves, voyages, alerts, areas, incidents and help requests).
-     *
-     * @param fleetEvent the event
-     */
     @Override
     public void onEvent(FleetEvent fleetEvent) {
         if (fleetEvent != null && MAP_EVENTS.contains(fleetEvent.getType())) {
@@ -573,9 +390,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    // --- lifecycle ------------------------------------------------------------------------------------
-
-    /** Starts listening to events and loads the map when the panel is put on screen. */
     @Override
     public void addNotify() {
         super.addNotify();
@@ -586,7 +400,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         refresh();
     }
 
-    /** Stops listening to events when the panel is taken off screen, so it can be garbage collected. */
     @Override
     public void removeNotify() {
         if (publisher != null && subscribed) {
@@ -596,8 +409,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         refreshTimer.stop();
         super.removeNotify();
     }
-
-    // --- loading --------------------------------------------------------------------------------------
 
     private record Loaded(MapSnapshot snapshot, List<MapLabel> labels) {
     }
@@ -637,12 +448,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }.execute();
     }
 
-    /**
-     * Shows a new snapshot and repaints only what changed. Runs on the Swing thread.
-     *
-     * @param next the new snapshot
-     * @param labels the place names
-     */
     void apply(MapSnapshot next, List<MapLabel> labels) {
         viewport.setSize(getWidth(), getHeight());
         if (getWidth() > 1 && layoutVersion != viewport.version()) {
@@ -681,8 +486,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         } else if (!diff.changedVessels().isEmpty()) {
             PortClusters.Placement after = computePlacement();
             if (samePlacement(placementBefore, after)) {
-                // Vessels at sea moved: their drawn positions come from the new placement (the bug of PR #24:
-                // the old placement was kept, so they were drawn where they had been until the map was dragged).
+                // Recompute the placement, so moved vessels are drawn at their new positions.
                 setPlacement(after);
                 repaintVessels(before, diff.changedVessels());
             } else {
@@ -737,35 +541,22 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /** @return the message shown in the middle of the map, or {@code null}; for tests */
     String message() {
         return message;
     }
 
-    /** @return how often the cached background was drawn; for tests */
     int backgroundBuilds() {
         return backgroundBuilds;
     }
 
-    /** Lets a test wait until a load has finished, successfully or not. */
     void setAfterApply(Runnable hook) {
         afterApply = hook == null ? () -> { } : hook;
     }
 
-    /** @return the projection, for tests */
     MapViewport viewport() {
         return viewport;
     }
 
-    // --- painting -------------------------------------------------------------------------------------
-
-    /**
-     * Paints the cached background and then everything that changes often: the selected route,
-     * vessels, their names, the polygon being drawn, the picked point, the legend, scale bar, north
-     * arrow, cursor position and the details of the selected vessel.
-     *
-     * @param g the graphics
-     */
     @Override
     public void paintComponent(Graphics g) {
         super.paintComponent(g);
@@ -797,8 +588,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                             .orElse(null);
             MapPainter.paintSelectedRoute(g, viewport, route, destination);
         }
-        // The ring lines go under the ports; ports go after the zones, their labels and the routes and before the
-        // vessels, so a port is always seen.
+        // Draw order matters: ports go above zones and routes but below vessels.
         ZoneShape zone = selectedZoneId == null ? null : zoneById(selectedZoneId);
         if (zone != null) {
             MapPainter.paintZoneHighlight(g, viewport, zone, snapshot.zones().contains(zone));
@@ -907,7 +697,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         backgroundStale = false;
     }
 
-    /** Recomputes which names are shown when the view or the data changed. */
     private void ensureLayout() {
         if (layoutVersion == viewport.version()) {
             return;
@@ -969,12 +758,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         staticNames = LabelLayout.choose(candidates, obstacles, viewport.getScale(), screenBox());
     }
 
-    /**
-     * Places the port names. Up to {@link LabelLayout#PORT_DECLUTTER_BAR_NM} on the scale bar a name is
-     * never dropped: when its first place is taken it moves to another side of the port. Zoomed out further, the
-     * names that would collide are hidden (the port's tooltip gives the name); the tiles stay. The highlighted
-     * port's name is always drawn, placed first.
-     */
     private List<Candidate<String>> placePortNames(List<LabelLayout.Alternatives<String>> ports, List<Box> obstacles,
             int selected) {
         if (!declutteredPortNames()) {
@@ -993,7 +776,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return names;
     }
 
-    /** @return whether the map is zoomed out so far that colliding port names are hidden */
     boolean declutteredPortNames() {
         return LabelLayout.declutterPortNames(viewport.scaleBarNm(SCALE_BAR_PX));
     }
@@ -1003,22 +785,16 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         placementFor = snapshot;
     }
 
-    /**
-     * Makes sure the drawn positions belong to the snapshot on screen. Called before painting and hit testing,
-     * so a new snapshot always moves the vessels, even when nothing else of the layout changed.
-     */
     private void ensurePlacement() {
         if (placementFor != snapshot) {
             setPlacement(computePlacement());
         }
     }
 
-    /** @return whether the drawn positions belong to the snapshot on screen, for tests */
     boolean placementIsCurrent() {
         return placementFor == snapshot;
     }
 
-    /** Works out where each vessel is drawn: on its own position, or on the ring of the port it is at. */
     private PortClusters.Placement computePlacement() {
         FontMetrics fm = getFontMetrics(MapPainter.BOX_BOLD_FONT);
         List<Box> obstacles = reservedBoxes();
@@ -1027,32 +803,16 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 MapPainter.overflowChipSize(fm, 999), count -> MapPainter.portChipSize(fm, count));
     }
 
-    /**
-     * Whether the vessels at ports stand on rings: the scale bar, with the same function that draws it, shows
-     * {@link #RING_MAX_BAR_NM} or less.
-     *
-     * @return {@code true} in ring mode, {@code false} in tile mode
-     */
     boolean ringMode() {
         return viewport.scaleBarNm(SCALE_BAR_PX) <= RING_MAX_BAR_NM;
     }
 
-    /**
-     * The zoom at which the scale bar first shows {@link #RING_MAX_BAR_NM}: the bar is the longest round length
-     * that fits {@code SCALE_BAR_PX}, so it shows 1 NM once {@code SCALE_BAR_PX} pixels are less than 2 NM.
-     */
     private static double ringScale() {
         double scale = SCALE_BAR_PX * MapViewport.NM_PER_DEGREE / (2 * RING_MAX_BAR_NM) * 1.05;
         return Math.min(MapViewport.MAX_SCALE, scale);
     }
 
-    /**
-     * Zooms in on a port so far that its vessels stand on a ring (the scale bar shows 1 NM), with the port in the
-     * middle. A map that is zoomed in further keeps its zoom.
-     *
-     * @param portId the port
-     * @return {@code true} if the map shows that port
-     */
+    /** Zooms in on a port until its vessels stand on a ring. */
     public boolean zoomToPort(int portId) {
         PortMark port = snapshot.ports().stream().filter(p -> p.portId() == portId).findFirst().orElse(null);
         if (port == null) {
@@ -1073,18 +833,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /**
-     * Whether two placements draw the vessels at ports and their chips in the same places. Vessels at sea
-     * move every clock step and do not count.
-     */
     private static boolean samePlacement(PortClusters.Placement a, PortClusters.Placement b) {
         return a.clusters().equals(b.clusters());
     }
 
-    /**
-     * Called after the selection changed: when the selected vessel moves a ring (it was in the overflow) the
-     * whole layout is redone, otherwise only the vessel names.
-     */
     private void selectionChanged() {
         PortClusters.Placement next = computePlacement();
         if (samePlacement(placement, next)) {
@@ -1145,7 +897,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         vesselNames = chosen;
     }
 
-    /** The ports that have a vessel at them; their names move to the left of the vessel. */
     private static Set<Integer> occupiedPorts(MapSnapshot data) {
         Set<Integer> ids = new HashSet<>();
         for (VesselMark vessel : data.vessels()) {
@@ -1156,63 +907,46 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return ids;
     }
 
-    /** A restricted area's name where it is written inside the area. */
     record ZoneName(ZoneShape zone, java.awt.Color color, ZoneLabelLayout.Label label) {
     }
 
-    /** @return where the vessels are drawn, for tests */
     PortClusters.Placement placement() {
         return placement;
     }
 
-    /** @return the id of the port whose list is open, or {@code null}, for tests */
     Integer openListPortId() {
         return openListPortId;
     }
 
-    /** @return the list of vessels at a port, for tests */
     PortVesselList portList() {
         return portList;
     }
 
-    /** @return the zone names written inside their areas now, for tests */
     List<ZoneName> zoneNames() {
         ensureLayout();
         return zoneNames;
     }
 
-    /** @return the port names drawn now, for tests */
     List<String> portNameTexts() {
         return portNames.stream().map(Candidate::key).toList();
     }
 
-    /** @return where the port names are drawn (one per port unless decluttered), for tests */
     List<Box> portNameBoxes() {
         return portNames.stream().map(Candidate::box).toList();
     }
 
-    /** @return the legend's box, for tests */
     Rectangle2D legendBoxForTest() {
         return legendBox();
     }
 
-    /** @return the cursor readout's box, for tests */
     Rectangle2D readoutBoxForTest() {
         return readoutBox();
     }
 
-    /** @return the box of the scale bar and north arrow area, for tests */
     Box scaleAndArrowBox() {
         return new Box(scaleAreaLeft(), getHeight() - 120.0, getWidth() - scaleAreaLeft(), 120);
     }
 
-    /**
-     * The names of the restricted areas written inside them, like the sea names (FR-22): at a point inside each
-     * polygon, in a font scaled to its width on the screen, or centred on a polygon too small for it in a small
-     * fixed font ({@link ZoneLabelLayout}); only while the scale bar shows {@link ZoneLabelLayout#MAX_BAR_NM} or
-     * less. Below the header, never as a chip over the map; the full "name · risk" text is
-     * the tooltip. Empty while the zone labels are switched off in Layers or all overlays are hidden.
-     */
     private List<ZoneName> layoutZoneNames() {
         if (!overlays.isOpen(Overlay.ZONE_LABELS) || !ZoneLabelLayout.showNames(viewport.scaleBarNm(SCALE_BAR_PX))) {
             return List.of();
@@ -1236,7 +970,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return names;
     }
 
-    /** The font size the zone names are measured at; other sizes scale from it. */
     private static final int ZONE_MEASURE_POINTS = 20;
 
     private List<Box> reservedBoxes() {
@@ -1263,7 +996,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return MapStyle.legend(!snapshot.inactiveZones().isEmpty());
     }
 
-    /** The legend, or its chip when collapsed, in the bottom-left corner. */
     private Rectangle2D legendBox() {
         Rectangle2D size = overlays.isCollapsed(Overlay.LEGEND)
                 ? MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), Overlay.LEGEND.label())
@@ -1272,10 +1004,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 size.getWidth(), size.getHeight());
     }
 
-    /**
-     * The cursor readout, or its chip, at the bottom in the middle; to the right of the legend if they would
-     * overlap, and above the legend if there is no room before the scale bar and north arrow.
-     */
     private Rectangle2D readoutBox() {
         Rectangle2D size = overlays.isCollapsed(Overlay.READOUT)
                 ? MapPainter.chipSize(getFontMetrics(MapPainter.BOX_BOLD_FONT), Overlay.READOUT.label())
@@ -1294,11 +1022,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return box;
     }
 
-    /**
-     * The left edge of the scale bar and north arrow area: 170 px from the map's edge, or from the open vessel
-     * card's left side when the card reaches down to that area (see {@link #scaleRight}). Uses the card's open
-     * size directly, so it does not depend on the readout.
-     */
     private double scaleAreaLeft() {
         VesselMark selected = getSelectedVessel();
         if (selected != null && overlays.isOpen(Overlay.VESSEL_CARD)) {
@@ -1310,18 +1033,10 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return getWidth() - 170.0;
     }
 
-    /**
-     * The vessel card, or its chip, in the top-right corner below the header; below the chips of the top-left
-     * corner if the map is too narrow for both side by side.
-     */
     private Rectangle2D cardBox(VesselMark vessel) {
         return cardBox(vessel, vessel != null && cardShownOpen(vessel));
     }
 
-    /**
-     * Tells whether the card is drawn in full: it is open and fits above the overlays at the bottom. On a map
-     * too short for it, the card is drawn as its chip until there is room again; it stays open in the state.
-     */
     private boolean cardShownOpen(VesselMark vessel) {
         if (!overlays.isOpen(Overlay.VESSEL_CARD)) {
             return false;
@@ -1345,10 +1060,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return overlaps ? new Rectangle2D.Double(box.getX(), below, box.getWidth(), box.getHeight()) : box;
     }
 
-    /**
-     * The right edge for the scale bar and north arrow: the map's edge, or the left of the open vessel card when
-     * the card reaches down to them, so the card never covers them.
-     */
     private double scaleRight(VesselMark selected) {
         if (selected != null && cardShownOpen(selected)) {
             Rectangle2D card = cardBox(selected);
@@ -1363,7 +1074,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return Overlay.VESSEL_CARD.label() + " " + (vessel.code() == null ? vessel.name() : vessel.code());
     }
 
-    /** The chips and panels stacked in the top-left corner below the header, top to bottom. */
     private List<Rectangle2D> topLeftStack() {
         List<Rectangle2D> stack = new ArrayList<>();
         if (mode == MapMode.MEASURE && !overlays.isHidden()) {
@@ -1372,7 +1082,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return stack;
     }
 
-    /** The measure overlay, or its chip, in the top-left corner below the header. */
     private Rectangle2D measureBox() {
         double y = HEADER_HEIGHT + 4.0;
         Rectangle2D size = overlays.isCollapsed(Overlay.MEASURE)
@@ -1382,23 +1091,14 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return new Rectangle2D.Double(MapPainter.MARGIN, y, size.getWidth(), size.getHeight());
     }
 
-    /** Where the "Clear" link of the measure overlay is: on the total line, at the right. */
     private Rectangle2D measureClearBox() {
         Rectangle2D box = measureBox();
         return new Rectangle2D.Double(box.getMaxX() - 50, box.getY() + 22, 50, 20);
     }
 
-    /**
-     * Where an overlay is and which part of it is its clickable header.
-     *
-     * @param overlay the overlay
-     * @param area the whole overlay; clicks on it never reach the map underneath
-     * @param header the part that opens or collapses it
-     */
     record OverlayHit(Overlay overlay, Rectangle2D area, Rectangle2D header) {
     }
 
-    /** @return the overlays drawn on the map now, with their clickable headers (the title chip is a label) */
     List<OverlayHit> overlayHits() {
         List<OverlayHit> hits = new ArrayList<>();
         if (overlays.isHidden()) {
@@ -1435,14 +1135,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return found;
     }
 
-    /**
-     * Handles a click on an overlay: its header opens or collapses it. Clicks anywhere on an overlay never
-     * pan the map or select a vessel underneath.
-     *
-     * @param x the x in panel coordinates
-     * @param y the y in panel coordinates
-     * @return {@code true} if the click was on an overlay
-     */
     boolean overlayClick(double x, double y) {
         OverlayHit hit = overlayAt(x, y);
         if (hit == null) {
@@ -1456,11 +1148,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return true;
     }
 
-    /**
-     * Opens a collapsed overlay or collapses an open one.
-     *
-     * @param overlay the overlay
-     */
+    /** Opens a collapsed overlay or collapses an open one. */
     public void toggleOverlay(Overlay overlay) {
         overlays.toggle(overlay);
         overlaysChanged();
@@ -1484,25 +1172,15 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         overlaysChanged();
     }
 
-    /** The Layers menu item that shows or hides the restricted-area names. */
     static final String ZONE_LABELS_ITEM = "Restricted area names";
 
-    /**
-     * Shows or hides the names written inside the restricted areas (Layers menu). Hidden names leave no chip;
-     * the tooltip of an area still gives its name and risk.
-     *
-     * @param shown whether the names are written
-     */
+    /** Shows or hides the names written inside the restricted areas (Layers menu). */
     public void setZoneLabelsShown(boolean shown) {
         overlays.setOpen(Overlay.ZONE_LABELS, shown);
         overlaysChanged();
     }
 
-    /**
-     * Returns which overlays are open, collapsed or hidden; for the screens and tests.
-     *
-     * @return which overlays are open, collapsed or hidden; for the screens and tests
-     */
+    /** Returns which overlays are open, collapsed or hidden; for the screens and tests. */
     public OverlayState overlays() {
         return overlays;
     }
@@ -1533,8 +1211,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return MapViewport.Bounds.of(all);
     }
 
-    // --- header ---------------------------------------------------------------------------------------
-
     private JComponent header() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setOpaque(false);
@@ -1555,7 +1231,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
                 toggleOverlay(Overlay.TITLE);
             }
         });
-        // The title takes the room the toolbar leaves and shortens with "..." instead of covering the buttons.
         JPanel left = new JPanel();
         left.setLayout(new javax.swing.BoxLayout(left, javax.swing.BoxLayout.X_AXIS));
         left.setOpaque(false);
@@ -1605,7 +1280,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return b;
     }
 
-    /** The small arrow of the title chip, drawn with Java2D (no font character needed). */
     private static final class ArrowIcon implements javax.swing.Icon {
 
         private final boolean open;
@@ -1636,17 +1310,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /**
-     * Lays out the map and then makes the title chip fit: the counts are dropped when the toolbar leaves too
-     * little room (a map beside a table), so the title is never cut to "Voyag...".
-     */
     @Override
     public void doLayout() {
         super.doLayout();
         updateTitle();
     }
 
-    /** The room the title chip has: the map's width less the toolbar, the margins and a gap. */
     private int titleRoom() {
         int buttons = toolbar == null ? 0 : toolbar.getPreferredSize().width;
         return getWidth() - 20 - buttons - 8;
@@ -1667,22 +1336,18 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         titleLabel.setToolTipText(open ? "Click to collapse the title" : "Click to show the vessel and port counts");
     }
 
-    /** The width the title chip needs for a text: the text, the arrow, the gap and the padding. */
     private int textWidth(String text) {
         return getFontMetrics(titleLabel.getFont()).stringWidth(text) + 10 + 8 + 22;
     }
 
-    /** @return the text of the title chip, for tests */
     String titleText() {
         return titleLabel.getText();
     }
 
-    /** @return the title chip, for tests */
     JLabel titleLabel() {
         return titleLabel;
     }
 
-    /** @return whether the title chip is shown, for tests */
     boolean titleTextVisible() {
         return titleLabel.isVisible();
     }
@@ -1696,8 +1361,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         viewport.zoom(factor);
         repaint();
     }
-
-    // --- mouse and keys -------------------------------------------------------------------------------
 
     private void installMouse() {
         MouseAdapter mouse = new MouseAdapter() {
@@ -1802,19 +1465,14 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         addMouseWheelListener(mouse);
     }
 
-    /** What a drag on the closed polygon being edited does. */
     private enum ShapeDrag { NONE, CORNER, ALL }
 
-    /** How far from a corner or an edge handle a press still grabs it, in pixels. */
     static final double HANDLE_TOLERANCE_PX = 8;
 
-    /** The shape drag. */
     private ShapeDrag shapeDrag = ShapeDrag.NONE;
-    /** The shape corner. */
     private int shapeCorner = -1;
     private transient GeoPoint shapeLast;
 
-    /** The corners of the polygon being drawn, on the screen. */
     private List<double[]> draftOnScreen() {
         viewport.setSize(getWidth(), getHeight());
         List<double[]> screen = new ArrayList<>();
@@ -1824,17 +1482,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return screen;
     }
 
-    /**
-     * A press on the closed polygon being drawn or edited (approved extension "Edit a zone with the mouse"): on a
-     * corner it starts moving that corner, on an edge's midpoint handle it inserts a corner there and moves it, inside
-     * the shape it starts moving the whole shape; a right press on a corner deletes it (never below 3 corners). A
-     * press anywhere else pans the map as usual. The geometry is {@link ZoneEditModel}'s.
-     *
-     * @param x the x in panel coordinates
-     * @param y the y in panel coordinates
-     * @param right whether it is the right button
-     * @return {@code true} if the press was taken by the shape
-     */
     boolean shapePress(double x, double y, boolean right) {
         if (mode != MapMode.DRAW_POLYGON || !draftClosed || draft.size() < 3) {
             return false;
@@ -1869,13 +1516,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return false;
     }
 
-    /**
-     * Moves the grabbed corner or the whole shape while the mouse is dragged; the listeners hear each change, so the
-     * screen can show at once whether the shape is valid.
-     *
-     * @param x the x in panel coordinates
-     * @param y the y in panel coordinates
-     */
     void shapeDrag(double x, double y) {
         viewport.setSize(getWidth(), getHeight());
         GeoPoint at = viewport.toGeo(x, y);
@@ -1888,7 +1528,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /** Ends a drag on the shape. */
     void shapeRelease() {
         shapeDrag = ShapeDrag.NONE;
         shapeCorner = -1;
@@ -1903,7 +1542,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /** The cursor over the closed polygon: a hand on a handle, a move cross inside, the crosshair elsewhere. */
     private int shapeCursor(double x, double y) {
         List<double[]> screen = draftOnScreen();
         if (draft.size() >= 3 && (ZoneEditModel.cornerAt(screen, x, y, HANDLE_TOLERANCE_PX) >= 0
@@ -1913,20 +1551,12 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return draft.size() >= 3 && ZoneEditModel.inside(screen, x, y) ? Cursor.MOVE_CURSOR : Cursor.CROSSHAIR_CURSOR;
     }
 
-    /**
-     * Returns whether the polygon being drawn can be saved (at least 3 corners, no crossing edges).
-     *
-     * @return whether the polygon being drawn can be saved (at least 3 corners, no crossing edges)
-     */
+    /** Returns whether the polygon being drawn can be saved (at least 3 corners, no crossing edges). */
     public boolean isDraftValid() {
         return new ZoneEditModel(draft).isValid();
     }
 
-    /**
-     * Returns why the polygon being drawn cannot be saved, or {@code null}.
-     *
-     * @return why the polygon being drawn cannot be saved, or {@code null}
-     */
+    /** Returns why the polygon being drawn cannot be saved, or null. */
     public String draftProblem() {
         return new ZoneEditModel(draft).problem();
     }
@@ -1954,13 +1584,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         });
     }
 
-    /**
-     * Handles a click as the mouse does: selects a vessel, picks a point or adds a corner, by mode.
-     *
-     * @param x the x in panel coordinates
-     * @param y the y in panel coordinates
-     * @param clickCount 2 for the second click of a double click
-     */
     void clickAt(double x, double y, int clickCount) {
         viewport.setSize(getWidth(), getHeight());
         if (mode != MapMode.VIEW) {
@@ -2004,11 +1627,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /**
-     * A click in view mode while clicks on places are enabled: the port square under the click is highlighted,
-     * else the restricted area under it, else nothing; the listeners hear of a new highlight. The map does not
-     * move. {@code x} is NaN when the click was on a vessel, which only clears the highlight.
-     */
     private void clickPlace(double x, double y) {
         if (Double.isNaN(x)) {
             highlight(null, null);
@@ -2049,12 +1667,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /**
-     * Handles a key as the keyboard does: Backspace removes the last corner, Escape clears the drawing,
-     * the picked point or the selection.
-     *
-     * @param keyCode {@link KeyEvent#VK_BACK_SPACE} or {@link KeyEvent#VK_ESCAPE}
-     */
     void pressKey(int keyCode) {
         if (keyCode == KeyEvent.VK_BACK_SPACE && mode == MapMode.MEASURE) {
             measure.removeLast();
@@ -2089,7 +1701,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /** A row of the port list was clicked: the same as clicking that vessel on the map. */
     private void selectFromList(int vesselId) {
         select(snapshot.vessel(vesselId));
     }
@@ -2113,7 +1724,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return best;
     }
 
-    /** @return the port whose "+N" chip or collapsed chip is at the position, or {@code null} */
     private PortClusters.PortCluster chipAt(double x, double y) {
         ensureLayout();
         ensurePlacement();
@@ -2127,13 +1737,7 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return null;
     }
 
-    /**
-     * Opens the list of the vessels at a port, as clicking its chip does. Nothing happens if fewer than two
-     * vessels are at the port.
-     *
-     * @param portId the port
-     * @return {@code true} if the list is open now
-     */
+    /** Opens the list of the vessels at a port, as clicking its chip does. */
     public boolean openPortList(int portId) {
         viewport.setSize(getWidth(), getHeight());
         ensureLayout();
@@ -2152,7 +1756,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         closeList();
     }
 
-    /** Opens the list of the port, or closes it when it is open already. */
     private void toggleList(PortClusters.PortCluster cluster) {
         if (Objects.equals(openListPortId, cluster.port().portId())) {
             closeList();
@@ -2164,7 +1767,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /** A click on the map outside the list closes it. */
     private void closeListIfOpen() {
         if (openListPortId != null) {
             closeList();
@@ -2178,7 +1780,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         repaint();
     }
 
-    /** Shows the open list again with the latest vessels, beside its port, inside the map. */
     private void refreshList() {
         if (openListPortId == null) {
             portList.setVisible(false);
@@ -2193,8 +1794,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         portList.show(cluster.port(), cluster.vessels(), selectedVesselId, getHeight());
         int w = portList.getWidth();
         int h = portList.getHeight();
-        // Beside the ring and its "+N" chip: right, left, below or above, whichever covers least of them once kept
-        // inside the map.
         double reach = PortClusterLayout.RADIUS_PX + PortClusterLayout.OVERFLOW_OFFSET_PX + 40;
         Box ring = Box.centred(cluster.x(), cluster.y(), 2 * reach, 2 * reach);
         double[][] wishes = {
@@ -2224,13 +1823,6 @@ public class LiveMapPanel extends JPanel implements FleetEventListener {
         return max < min ? min : Math.max(min, Math.min(max, value));
     }
 
-    /**
-     * Shows the vessel, port or restricted area under the mouse: a vessel's code, name and state, a
-     * port's name, or an area's name, risk level and description (FR-22).
-     *
-     * @param e the mouse event
-     * @return the tooltip, or {@code null} for none
-     */
     @Override
     public String getToolTipText(MouseEvent e) {
         viewport.setSize(getWidth(), getHeight());

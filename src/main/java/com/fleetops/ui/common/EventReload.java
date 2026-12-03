@@ -12,17 +12,9 @@ import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
-/**
- * Reloads a part of a screen when the services announce a change (FR-43, NFR-02). It listens to the
- * {@link FleetEventPublisher} only while its component is on screen, so a hidden tab or a closed window
- * neither leaks nor keeps loading. Events of the chosen types are moved to the Swing thread and a burst
- * (one clock step moves every vessel) is merged into one reload by a short timer.
- *
- * <p>The reload itself is the screen's own code, normally a background call through {@link UiKit}.
- */
+/** Reloads a part of a screen when the services announce a change (FR-43, NFR-02). */
 public final class EventReload implements FleetEventListener {
 
-    /** How long a burst of events is merged before the reload runs, in milliseconds. */
     public static final int DELAY_MS = 200;
 
     private final FleetEventPublisher publisher;
@@ -37,16 +29,7 @@ public final class EventReload implements FleetEventListener {
         this.timer.setRepeats(false);
     }
 
-    /**
-     * Makes a component reload while it is on screen.
-     *
-     * @param owner the component; the subscription follows whether it is showing
-     * @param publisher the publisher the services announce changes to; {@code null} turns the reload off
-     *        (for tests)
-     * @param reload runs on the Swing thread after one or more events of the chosen types
-     * @param types the event types that cause a reload, at least one
-     * @return the reload, so it can be triggered by hand
-     */
+    /** Makes a component reload while it is on screen. */
     public static EventReload attach(JComponent owner, FleetEventPublisher publisher, Runnable reload,
             FleetEventType... types) {
         Objects.requireNonNull(owner, "owner");
@@ -77,29 +60,16 @@ public final class EventReload implements FleetEventListener {
         }
     }
 
-    /**
-     * Returns whether the reload is listening to the publisher now.
-     *
-     * @return whether the reload is listening to the publisher now
-     */
+    /** Returns whether the reload is listening to the publisher now. */
     public boolean isSubscribed() {
         return subscribed;
     }
 
-    /**
-     * Returns the event types that cause a reload.
-     *
-     * @return the event types that cause a reload
-     */
+    /** Returns the event types that cause a reload. */
     public Set<FleetEventType> types() {
         return EnumSet.copyOf(types);
     }
 
-    /**
-     * Schedules a reload if the event has one of the chosen types. May be called on any thread.
-     *
-     * @param fleetEvent the event
-     */
     @Override
     public void onEvent(FleetEvent fleetEvent) {
         if (fleetEvent != null && types.contains(fleetEvent.getType())) {

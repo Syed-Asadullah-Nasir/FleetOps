@@ -19,20 +19,13 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Audit Log tab of the Administrator screen, as in the Administrator mockup (approved extension, NFR-13): a
- * read-only list of the audit entries, newest first, with who changed what and when (overrides, alert actions,
- * incident status changes, account changes and the other recorded changes). A filter chooses one kind of record
- * and how many entries to load. The log itself stays append-only; this tab only reads it, in the background
- * (NFR-03). {@link AuditService} lets only Administrators read the log (NFR-11).
- */
+/** The read-only Audit Log tab of the Administrator screen (NFR-13). */
 public class AuditLogTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
     private static final Integer[] LIMITS = {100, 250, 500, AuditService.MAX_LISTED};
 
     private final transient AuditService audit;
-    /** The audit logs shown in the table. */
     private final RowTableModel<AuditLog> model = new RowTableModel<>(List.of(
             new RowTableModel.Column<>("Time", AuditText::time),
             new RowTableModel.Column<>("User", AuditText::user),
@@ -40,22 +33,13 @@ public class AuditLogTab extends JPanel implements AdminTab {
             new RowTableModel.Column<>("Action", AuditText::action),
             new RowTableModel.Column<>("Old value", e -> AuditText.value(e.getOldValue())),
             new RowTableModel.Column<>("New value", e -> AuditText.value(e.getNewValue()))));
-    /** The table. */
     private final JTable table = new JTable(model);
-    /** The kind combo box. */
     private final JComboBox<AuditEntityType> kindBox = new JComboBox<>();
-    /** The limit combo box. */
     private final JComboBox<Integer> limitBox = new JComboBox<>(LIMITS);
-    /** The "Refresh" button. */
     private final JButton refreshButton = UiKit.secondary("Refresh");
-    /** Shows the summary. */
     private final JLabel summary = new JLabel(" ");
 
-    /**
-     * Creates the tab.
-     *
-     * @param audit the audit log service
-     */
+    /** Creates the tab. */
     public AuditLogTab(AuditService audit) {
         super(new BorderLayout(0, 10));
         this.audit = Objects.requireNonNull(audit, "audit");
@@ -116,21 +100,14 @@ public class AuditLogTab extends JPanel implements AdminTab {
         });
     }
 
-    /** @return the table, for tests */
     JTable table() {
         return table;
     }
 
-    /** @return the summary text, for tests */
     String summaryText() {
         return summary.getText();
     }
 
-    /**
-     * Chooses the kind of record to show, for tests.
-     *
-     * @param type the kind, or {@code null} for all
-     */
     void chooseKind(AuditEntityType type) {
         kindBox.setSelectedItem(type);
     }

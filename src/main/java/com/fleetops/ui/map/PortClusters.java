@@ -12,13 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
 
-/**
- * Groups the vessels of a snapshot by the port they are at and works out where each is drawn on the screen
- * (approved extension "Port cluster display", UI only). No Swing; the panel passes the projection in.
- */
+/** Groups vessels by port and works out where each is drawn. */
 public final class PortClusters {
 
-    /** Newest arrival first: the latest position change, vessels without one last, then by vessel id. */
     public static final Comparator<VesselMark> NEWEST_FIRST = Comparator
             .comparing(VesselMark::positionUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparingInt(VesselMark::vesselId);
@@ -26,73 +22,25 @@ public final class PortClusters {
     private PortClusters() {
     }
 
-    /**
-     * The vessels at one port and where they are drawn.
-     *
-     * @param port the port
-     * @param x the screen x of the port
-     * @param y the screen y of the port
-     * @param vessels the vessels at the port, newest arrival first (all of them, drawn or not)
-     * @param layout the layout of the ring or the collapsed chip
-     */
+    /** The vessels at one port and where they are drawn. */
     public record PortCluster(PortMark port, double x, double y, List<VesselMark> vessels, Cluster layout) {
     }
 
-    /**
-     * Where everything is drawn.
-     *
-     * @param clusters one entry per port that has vessels at it
-     * @param positions the screen position of each vessel that is drawn (the middle of its marker); a vessel
-     *        that is not in this map is not drawn on the map but is in its port's list
-     */
+    /** Where everything is drawn. */
     public record Placement(List<PortCluster> clusters, Map<Integer, double[]> positions) {
-        /**
-         * Finds the cluster of a port.
-         *
-         * @param portId a port id
-         * @return the cluster of that port, or {@code null}
-         */
+        /** Finds the cluster of a port. */
         public PortCluster cluster(int portId) {
             return clusters.stream().filter(c -> c.port().portId() == portId).findFirst().orElse(null);
         }
     }
 
-    /**
-     * Groups the vessels at ports and lays each group out. Vessels at sea are drawn where they are; a vessel at
-     * a port is drawn on its port's ring in ring mode and not at all in tile mode or when the port is off the
-     * screen (its port's list still shows it).
-     *
-     * @param snapshot what the map shows
-     * @param viewport the projection
-     * @param selectedId the selected vessel, or {@code null}
-     * @param screen the drawing area
-     * @param obstacles overlays the rings should not cover
-     * @param ringMode {@code true} to stand the vessels on rings, {@code false} for one tile per port
-     * @param overflowSize the size of the "+N" chip
-     * @param portChipSize the size of every tile
-     * @return the placement
-     */
+    /** Groups the vessels at ports and lays each group out. */
     public static Placement place(MapSnapshot snapshot, MapViewport viewport, Integer selectedId, Box screen,
             List<Box> obstacles, boolean ringMode, double[] overflowSize, double[] portChipSize) {
         return place(snapshot, viewport, selectedId, screen, obstacles, ringMode, overflowSize, count -> portChipSize);
     }
 
-    /**
-     * Groups the vessels at ports and lays each group out, as {@link #place(MapSnapshot, MapViewport, Integer, Box,
-     * List, boolean, double[], double[])}, with each tile as wide as its count needs. In tile mode, tiles that would
-     * cover another tile or another port's square are moved apart with {@link ChipLayout} (the nearest free spot,
-     * stacked above or below or beside); a moved tile keeps its count and is joined to its port by a thin line.
-     *
-     * @param snapshot what the map shows
-     * @param viewport the projection
-     * @param selectedId the selected vessel, or {@code null}
-     * @param screen the drawing area
-     * @param obstacles overlays the rings and tiles should not cover
-     * @param ringMode {@code true} to stand the vessels on rings, {@code false} for one tile per port
-     * @param overflowSize the size of the "+N" chip
-     * @param tileSize the size of a tile for a number of vessels
-     * @return the placement
-     */
+    /** Groups the vessels at ports and lays each group out, as place(), with each tile as wide as its count needs. */
     public static Placement place(MapSnapshot snapshot, MapViewport viewport, Integer selectedId, Box screen,
             List<Box> obstacles, boolean ringMode, double[] overflowSize, IntFunction<double[]> tileSize) {
         Map<Integer, List<VesselMark>> byPort = new HashMap<>();
@@ -128,10 +76,6 @@ public final class PortClusters {
         return new Placement(spreadTiles(clusters, snapshot, viewport, screen, obstacles), positions);
     }
 
-    /**
-     * Moves tiles that would cover another tile or another port's square to the nearest free spot, in the order of
-     * the ports; a tile that is free stays beside its port.
-     */
     static List<PortCluster> spreadTiles(List<PortCluster> clusters, MapSnapshot snapshot, MapViewport viewport,
             Box screen, List<Box> obstacles) {
         List<Integer> withTile = new ArrayList<>();

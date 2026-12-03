@@ -46,100 +46,52 @@ import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Voyages tab of the Dispatcher screen, laid out as in the voyage planner mockup. On the left the form to
- * plan a voyage: vessel, origin (the vessel's current position or a port), destination port and departure
- * time (FR-23); origin and destination can be chosen by clicking near a port on the map, never by typing
- * coordinates. "Calculate route" plans the voyage with {@link VoyageService#planVoyage}, which saves it as
- * Planned with its route, distance, arrival time and fuel check (FR-25, FR-33 to FR-37), or with the route
- * status No route and the cause (FR-26, FR-75). Below the form the selected voyage with its actions and,
- * without a route, the options (FR-27 to FR-29, FR-68). On the right the live map and the list of voyages.
- *
- * <p>Every check is done by {@link VoyageService} (one active voyage per vessel, not retired, fuel on board,
- * origin and destination different, ...); the form shows its messages as they are (NFR-06, NFR-11). Slow calls
- * run in the background (NFR-01, NFR-03).
- */
+/** The Voyages tab of the Dispatcher screen, laid out as in the voyage planner mockup. */
 public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapListener {
 
     private static final long serialVersionUID = 1L;
     private static final int LEFT_WIDTH = 500;
     private static final String MAP_TITLE = "Voyage planner";
-    /** The origin "current position" of a vessel at sea (shown as a read-only line). */
     static final String AT_SEA = "Current position, at sea";
 
     private final transient VoyageService voyages;
     private final transient VesselService vessels;
     private final transient PortService ports;
     private final transient MapHost host;
-    /** The vessel combo box. */
     private final JComboBox<Vessel> vesselCombo = new JComboBox<>();
-    /** The origin combo box. */
     private final JComboBox<Object> originCombo = new JComboBox<>();
-    /** The destination combo box. */
     private final JComboBox<Port> destCombo = new JComboBox<>();
-    /** The departure text field. */
     private final JTextField departureField = new JTextField();
-    /** The speed label. */
     private final JLabel speedValue = new JLabel("-");
-    /** The fuel label. */
     private final JLabel fuelValue = new JLabel("-");
-    /** Shows the form title. */
     private final JLabel formTitle = UiKit.heading("Plan Voyage");
-    /** The origin of a vessel at sea: its current position only, as a read-only line (origin rule). */
     private final JLabel originLine = new JLabel(AT_SEA);
-    /** The origin row. */
     private final JPanel originRow = new JPanel(new java.awt.CardLayout());
-    /** The "Pick on map" button. */
     private final JButton pickDestButton = UiKit.secondary("Pick on map");
-    /** The "Calculate Route" button. */
     private final JButton calculateButton = UiKit.primary("Calculate Route");
-    /** The "Stop editing" button. */
     private final JButton stopEditButton = UiKit.secondary("Stop editing");
-    /** The "Recalculate all" button. */
     private final JButton recalculateAllButton = UiKit.secondary("Recalculate all");
-    /** The recalculate progress. */
     private final javax.swing.JProgressBar recalculateProgress = new javax.swing.JProgressBar();
-    /** Shows the recalculate status. */
     private final JLabel recalculateStatus = new JLabel(" ");
     private transient com.fleetops.service.voyage.RecalculationSummary lastRecalculation;
-    /** Whether show summary dialog. */
     private boolean showSummaryDialog = true;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-    /** The form map split pane. */
     private final JSplitPane formMapSplit;
-    /** The map list split pane. */
     private final JSplitPane mapListSplit;
-    /** The list. */
     private final VoyageListPanel list;
-    /** The detail. */
     private final VoyageDetailPanel detail;
     private final transient Map<Integer, String> routeMessages = new HashMap<>();
-    /** The voyage card. */
     private JPanel voyageCard;
     private transient List<Port> portChoices = List.of();
     private transient Voyage editing;
-    /** The pending vessel id. */
     private Integer pendingVesselId;
-    /** The origin port to select once the origins of the vessel are loaded (editing a voyage), or {@code null}. */
     private transient Port pendingOrigin;
-    /** The origin request. */
     private int originRequest;
-    /** The picking. */
     private Pick picking = Pick.NONE;
 
-    /** What a click on the map chooses (the destination only; the origin is where the vessel is). */
     private enum Pick { NONE, DESTINATION }
 
-    /**
-     * Creates the tab. Called on the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param vessels the vessel service (the vessels to choose from)
-     * @param ports the port service (origin and destination)
-     * @param host the shared map
-     * @param events where the services announce changes; {@code null} for tests
-     */
+    /** Creates the tab. */
     public VoyagePlannerPanel(VoyageService voyages, VesselService vessels, PortService ports, MapHost host,
             FleetEventPublisher events) {
         super(new BorderLayout());
@@ -173,8 +125,6 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         listCard.setLayout(new BorderLayout(0, 8));
         listCard.add(list, BorderLayout.CENTER);
         listCard.add(recalculateBar(), BorderLayout.SOUTH);
-        // Both splitters can be dragged or folded with their arrows; a JSplitPane keeps its divider while the
-        // screen is open, also when the shared map moves to another tab and back.
         mapListSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, mapSlot, listCard);
         mapListSplit.setResizeWeight(0.62);
         mapListSplit.setOneTouchExpandable(true);
@@ -227,17 +177,12 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         column.add(Box.createVerticalStrut(12));
         column.add(voyageCard);
         this.voyageCard = voyageCard;
-        // At the top of the scroll pane, so the cards keep their height when the column is shorter than the view.
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(column, BorderLayout.NORTH);
         return top;
     }
 
-    /**
-     * The bar under the voyage list with "Recalculate all" (approved extension): it recalculates every unfinished
-     * voyage on request, never automatically, with a progress bar while it runs.
-     */
     private JComponent recalculateBar() {
         JPanel bar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 8, 0));
         bar.setOpaque(false);
@@ -258,15 +203,10 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         return bar;
     }
 
-    /** The question asked before "Recalculate all". */
     static final String RECALCULATE_QUESTION = "Recalculate the routes of all unfinished voyages? Planned, in-transit "
             + "and diverted voyages get a fresh route; held voyages without a route continue when a route is found. "
             + "Overridden voyages and voyages held with a route are left as they are.";
 
-    /**
-     * Recalculates every unfinished voyage in a background worker (NFR-03), shows the progress and then the
-     * summary; the list and the map are loaded again. The service decides which voyages and checks the role.
-     */
     void recalculateAll() {
         recalculateAllButton.setEnabled(false);
         recalculateProgress.setValue(0);
@@ -311,17 +251,14 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         }.execute();
     }
 
-    /** @return the summary of the last "Recalculate all", or {@code null}, for tests */
     com.fleetops.service.voyage.RecalculationSummary lastRecalculation() {
         return lastRecalculation;
     }
 
-    /** @return the text beside "Recalculate all", for tests */
     String recalculateStatusText() {
         return recalculateStatus.getText();
     }
 
-    /** Leaves out the summary dialog, for tests. */
     void hideSummaryDialogForTest() {
         showSummaryDialog = false;
     }
@@ -346,7 +283,6 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private record Choices(List<Vessel> vessels, List<Port> ports) {
     }
 
-    /** Loads the vessels and ports to choose from in the background (FR-23). */
     private void reloadChoices() {
         UiKit.run(this, () -> new Choices(
                 vessels.searchVessels(null, null, null).stream().filter(v -> v.getStatus() != VesselStatus.RETIRED).toList(),
@@ -366,11 +302,6 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         loadOrigins();
     }
 
-    /**
-     * Loads the origins the selected vessel may start from (origin rule, approved extension, narrows FR-23): only
-     * its current position at sea (a read-only line), its current position or the port it is at when docked. The
-     * service checks the same rule when the voyage is saved.
-     */
     private void loadOrigins() {
         Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
         int request = ++originRequest;
@@ -387,7 +318,6 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         });
     }
 
-    /** Shows the allowed origins: a line "at sea", or the choice of the current position and the port. */
     private void showOrigins(Port at) {
         DefaultComboBoxModel<Object> origins = new DefaultComboBoxModel<>();
         String current = at == null ? AT_SEA : DispatcherText.atPortOrigin(at.getName());
@@ -453,14 +383,12 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     public void vesselSelected(VesselMark vessel) {
         if (vessel != null && editing == null) {
             selectVessel(vessel.vesselId());
-            // Select its active voyage in the list; switch to the active voyages only if the list does not show it.
             if (!list.selectVoyageOfVessel(vessel.vesselId()) && vesselHasActiveVoyage(vessel)) {
                 list.showVoyageOfVessel(vessel.vesselId());
             }
         }
     }
 
-    /** The map shows a new snapshot: the status and location texts follow it (nothing is loaded). */
     @Override
     public void snapshotLoaded(com.fleetops.service.fleet.MapSnapshot snapshot) {
         list.repaintRows();
@@ -471,10 +399,7 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         return vessel.voyageStatus() != null;
     }
 
-    /**
-     * Plans the voyage in the form, or saves the voyage being edited (FR-23 to FR-25, FR-32). The service
-     * checks everything; a voyage without a route is saved too and shows the options (FR-26, FR-27).
-     */
+    /** Plans the voyage in the form, or saves the voyage being edited (FR-23 to FR-25, FR-32). */
     public void onCalculate() {
         Vessel vessel = (Vessel) vesselCombo.getSelectedItem();
         Object origin = originCombo.getSelectedItem();
@@ -523,9 +448,8 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
     private void voyageSelected(Voyage voyage) {
         detail.show(voyage, voyage == null ? null : routeMessages.get(voyage.getVoyageId()));
         if (voyage != null) {
-            // Select the voyage's vessel on the map too; the map does not call back, so there is no loop.
+            // The map does not call back, so there is no loop.
             host.map().selectVessel(voyage.getVessel().getVesselId(), true);
-            // Bring the selected voyage and its options into view: its card at the top of the column.
             SwingUtilities.invokeLater(this::scrollToVoyage);
         }
     }
@@ -553,8 +477,6 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         formTitle.setText("Edit Voyage V-" + voyage.getVoyageId());
         calculateButton.setText("Save changes");
         stopEditButton.setVisible(true);
-        // The origins of the vessel load in the background; the voyage's origin port is selected if it is still
-        // allowed (the vessel is at it), otherwise the current position.
         pendingOrigin = voyage.getOrigin();
         selectVessel(voyage.getVessel().getVesselId());
         vesselCombo.setEnabled(false);
@@ -571,22 +493,14 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         vesselCombo.setEnabled(true);
     }
 
-    /**
-     * Opens the voyages of a vessel: selects it in the form and its active voyage in the list.
-     *
-     * @param vesselId the vessel
-     */
+    /** Opens the voyages of a vessel: selects it in the form and its active voyage in the list. */
     public void openVessel(int vesselId) {
         pendingVesselId = vesselId;
         selectVessel(vesselId);
         list.showVoyageOfVessel(vesselId);
     }
 
-    /**
-     * Opens a voyage in the list and shows its details and options.
-     *
-     * @param voyageId the voyage
-     */
+    /** Opens a voyage in the list and shows its details and options. */
     public void openVoyage(int voyageId) {
         list.showActive();
         list.select(voyageId);
@@ -597,71 +511,54 @@ public class VoyagePlannerPanel extends JPanel implements DispatcherTab, MapList
         list.showHeldAndBlocked();
     }
 
-    /**
-     * Starts editing a voyage as its Edit button does, for tests.
-     *
-     * @param voyage the voyage
-     */
     void startEditingForTest(Voyage voyage) {
         startEditing(voyage);
     }
 
-    /** Lets the next click on the map choose the destination, for tests. */
     void startPickingDestination() {
         pickDestButton.doClick();
     }
 
-    /** @return the read-only origin line shown for a vessel at sea, for tests */
     JLabel originLine() {
         return originLine;
     }
 
-    /** @return whether the origin is shown as the read-only line (vessel at sea), for tests */
     boolean originIsReadOnly() {
         return originLine.isVisible();
     }
 
-    /** @return the splitter between the plan form and the map, for tests */
     JSplitPane formMapSplit() {
         return formMapSplit;
     }
 
-    /** @return the splitter between the map and the voyage list, for tests */
     JSplitPane mapListSplit() {
         return mapListSplit;
     }
 
-    /** @return the voyage list, for tests */
     VoyageListPanel voyageList() {
         return list;
     }
 
-    /** @return the selected voyage's panel, for tests */
     VoyageDetailPanel detail() {
         return detail;
     }
 
-    /** @return the vessel choice, for tests */
     JComboBox<Vessel> vesselCombo() {
         return vesselCombo;
     }
 
-    /** @return the origin choice, for tests */
     JComboBox<Object> originCombo() {
         return originCombo;
     }
 
-    /** @return the destination choice, for tests */
     JComboBox<Port> destCombo() {
         return destCombo;
     }
 
-    /** @return the departure field, for tests */
     JTextField departureField() {
         return departureField;
     }
 
-    /** Shows vessels and ports by name. */
     private static final class Renderer extends DefaultListCellRenderer {
 
         private static final long serialVersionUID = 1L;

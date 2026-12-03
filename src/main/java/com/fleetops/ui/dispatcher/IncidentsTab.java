@@ -37,68 +37,36 @@ import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 
-/**
- * The Incidents tab of the Dispatcher screen: one list of the incidents and help requests, newest first, with
- * filters for type, status, severity and vessel (FR-49; severity applies to incidents only, help requests show
- * "-"). Below the list the detail of the selected record with Respond, the four statuses and "Assign to me"
- * (FR-50, FR-52); on the right the shared map and the chat with the record's vessel (FR-48).
- *
- * <p>Help requests that no Dispatcher has answered yet (status Open) are highlighted (FR-82, simple reading).
- * Selecting a row selects its vessel on the map and centres on it. The list reloads when a record or an alert
- * changes (FR-43).
- */
+/** The Incidents tab: filtered list of incidents and help requests (FR-49). */
 public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
 
     private static final long serialVersionUID = 1L;
     private static final int LEFT_WIDTH = 640;
     private static final String MAP_TITLE = "Live fleet map";
-    /** The background of a help request that waits for an answer (FR-82). */
     static final Color WAITING = new Color(0xFF, 0xF1, 0xD6);
 
     private final transient IncidentService incidents;
     private final transient VesselService vessels;
     private final transient MapHost host;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-    /** The type combo box. */
     private final JComboBox<CaseFilter.TypeChoice> typeBox = new JComboBox<>(new Vector<>(CaseFilter.choices()));
-    /** The status combo box. */
     private final JComboBox<Choice<IncidentStatus>> statusBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("All statuses", IncidentStatus.values())));
-    /** The severity combo box. */
     private final JComboBox<Choice<IncidentSeverity>> severityBox =
             new JComboBox<>(new Vector<>(Choice.ofEnum("All severities", IncidentSeverity.values())));
-    /** The vessel combo box. */
     private final JComboBox<Choice<Integer>> vesselBox = new JComboBox<>(new Vector<>(Choice.ofVessels(List.of())));
-    /** The case rows shown in the table. */
     private final RowTableModel<CaseRow> model;
-    /** The table. */
     private final JTable table;
-    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Incidents and help requests");
-    /** The detail. */
     private final IncidentDetailPanel detail;
-    /** The chat panel. */
     private final ChatPanel chatPanel;
     private transient CaseRow chatRow;
-    /** The split pane. */
     private final JSplitPane split;
-    /** The left. */
     private final JComponent left;
-    /** Whether divider placed. */
     private boolean dividerPlaced;
-    /** Whether updating. */
     private boolean updating;
 
-    /**
-     * Creates the tab. Called on the Swing thread.
-     *
-     * @param incidents the incident service
-     * @param chat the chat service
-     * @param vessels the vessels for the vessel filter
-     * @param host the shared map
-     * @param events where the services announce changes; {@code null} for tests
-     */
+    /** Creates the tab. */
     public IncidentsTab(IncidentService incidents, ChatService chat, VesselService vessels, MapHost host,
             FleetEventPublisher events) {
         super(new BorderLayout());
@@ -153,7 +121,7 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
         split.setBorder(null);
         split.setOpaque(false);
         split.setDividerSize(10);
-        // The map's own minimum width would otherwise push the divider to the left edge.
+        // The map's minimum width would otherwise push the divider to the left edge.
         mapSlot.setMinimumSize(new Dimension(200, 150));
         chatPanel.setMinimumSize(new Dimension(200, 120));
         add(split, BorderLayout.CENTER);
@@ -319,37 +287,30 @@ public class IncidentsTab extends JPanel implements DispatcherTab, MapListener {
         return choice == null ? null : choice.value();
     }
 
-    /** @return the list, for tests */
     JTable table() {
         return table;
     }
 
-    /** @return the Type filter, for tests */
     JComboBox<CaseFilter.TypeChoice> typeBox() {
         return typeBox;
     }
 
-    /** @return the Status filter, for tests */
     JComboBox<Choice<IncidentStatus>> statusBox() {
         return statusBox;
     }
 
-    /** @return the Severity filter, for tests */
     JComboBox<Choice<IncidentSeverity>> severityBox() {
         return severityBox;
     }
 
-    /** @return the detail view, for tests */
     IncidentDetailPanel detail() {
         return detail;
     }
 
-    /** @return the chat, for tests */
     ChatPanel chatPanel() {
         return chatPanel;
     }
 
-    /** Highlights help requests that are waiting for an answer (FR-82). */
     private final class WaitingRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;

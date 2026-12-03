@@ -37,24 +37,13 @@ import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 
-/**
- * The Alerts tab of the Dispatcher screen. It lists the active alerts, most severe and newest first (FR-41),
- * filtered by type, severity, vessel and status; the status "Resolved" shows the history, including the alerts
- * the system resolved itself with the note "auto-resolved" (FR-81). The Dispatcher acknowledges or resolves the
- * selected alert with an optional comment; the service records who did it and when (FR-42). A copy that someone
- * else changed meanwhile is refused with "This alert was changed by someone else. Please reload." and the list
- * is reloaded (FR-83). New alerts appear without reloading (FR-43).
- *
- * <p>Selecting an alert selects its vessel on the shared map and centres on it, also when its voyage has no
- * route. The Phase 1 method {@code onEvent} is realised by {@link EventReload}.
- */
+/** The Alerts tab of the Dispatcher screen. */
 public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
 
     private static final long serialVersionUID = 1L;
     private static final int LEFT_WIDTH = 600;
     private static final String MAP_TITLE = "Live fleet map";
 
-    /** The status entries: Active (open and acknowledged) is the default, Resolved shows the history. */
     static final List<Choice<AlertStatus>> STATUSES = List.of(new Choice<>("Active (open and acknowledged)", null),
             new Choice<>("Open", AlertStatus.OPEN), new Choice<>("Acknowledged", AlertStatus.ACKNOWLEDGED),
             new Choice<>("Resolved (history)", AlertStatus.RESOLVED));
@@ -62,51 +51,27 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
     private final transient AlertService alerts;
     private final transient VesselService vessels;
     private final transient MapHost host;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-    /** The type combo box. */
     private final JComboBox<Choice<AlertType>> typeBox =
             new JComboBox<>(vector(Choice.ofEnum("All types", AlertType.values())));
-    /** The severity combo box. */
     private final JComboBox<Choice<AlertSeverity>> severityBox =
             new JComboBox<>(vector(Choice.ofEnum("All severities", AlertSeverity.values())));
-    /** The vessel combo box. */
     private final JComboBox<Choice<Integer>> vesselBox = new JComboBox<>(vector(Choice.ofVessels(List.of())));
-    /** The status combo box. */
     private final JComboBox<Choice<AlertStatus>> statusBox = new JComboBox<>(vector(STATUSES));
-    /** The alerts shown in the table. */
     private final RowTableModel<Alert> model;
-    /** The alert table. */
     private final JTable alertTable;
-    /** Shows the heading. */
     private final JLabel heading = UiKit.heading("Alerts");
-    /** Shows the detail. */
     private final WrappedLabel detail = new WrappedLabel("Select an alert to see it here.", LEFT_WIDTH - 40);
-    /** The comment text field. */
     private final JTextField commentField = new JTextField();
-    /** The "Acknowledge" button. */
     private final JButton acknowledgeButton = UiKit.primary("Acknowledge");
-    /** The "Resolve" button. */
     private final JButton resolveButton = UiKit.secondary("Resolve");
-    /** The split pane. */
     private final JSplitPane split;
-    /** The left. */
     private final JComponent left;
-    /** Whether divider placed. */
     private boolean dividerPlaced;
-    /** Whether updating. */
     private boolean updating;
-    /** Whether busy. */
     private boolean busy;
 
-    /**
-     * Creates the tab. Called on the Swing thread.
-     *
-     * @param alerts the alert service
-     * @param vessels the vessels for the vessel filter
-     * @param host the shared map
-     * @param events where the services announce alerts; {@code null} for tests
-     */
+    /** Creates the tab. */
     public AlertPanel(AlertService alerts, VesselService vessels, MapHost host, FleetEventPublisher events) {
         super(new BorderLayout());
         this.alerts = Objects.requireNonNull(alerts, "alerts");
@@ -153,7 +118,7 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
         split.setBorder(null);
         split.setOpaque(false);
         split.setDividerSize(10);
-        // The map's own minimum width would otherwise push the divider to the left edge.
+        // The map's minimum width would otherwise push the divider to the left edge.
         mapSlot.setMinimumSize(new Dimension(200, 150));
         add(split, BorderLayout.CENTER);
         updateButtons();
@@ -369,37 +334,30 @@ public class AlertPanel extends JPanel implements DispatcherTab, MapListener {
         box.setSelectedIndex(0);
     }
 
-    /** @return the alert table, for tests */
     JTable alertTable() {
         return alertTable;
     }
 
-    /** @return the status filter, for tests */
     JComboBox<Choice<AlertStatus>> statusBox() {
         return statusBox;
     }
 
-    /** @return the type filter, for tests */
     JComboBox<Choice<AlertType>> typeBox() {
         return typeBox;
     }
 
-    /** @return the comment field, for tests */
     JTextField commentField() {
         return commentField;
     }
 
-    /** @return the Acknowledge button, for tests */
     JButton acknowledgeButton() {
         return acknowledgeButton;
     }
 
-    /** @return the Resolve button, for tests */
     JButton resolveButton() {
         return resolveButton;
     }
 
-    /** Colours the severity as on the dashboard. */
     private static final class SeverityRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;

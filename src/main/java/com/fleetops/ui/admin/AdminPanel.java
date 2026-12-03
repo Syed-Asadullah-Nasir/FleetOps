@@ -10,43 +10,24 @@ import java.util.Objects;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
-/**
- * The Administrator screen (FR-02, NFR-05): tabs for Users, Fleet, Ports, Restricted Areas, Data Import,
- * Settings, Reports and Audit Log, as in the Administrator console mockup. The Audit Log tab only shows the
- * entries recorded under NFR-13 (approved extension). Each main task is at most three clicks away: the tab, the
- * item, the action.
- *
- * <p>The tabs only call the services in {@link AdminServices}; slow calls run in the background (NFR-03)
- * and errors are shown in plain words (NFR-06, NFR-28). The Fleet, Ports and Restricted Areas tabs share
- * one live map, which moves into the selected tab. Each tab reloads its data when it is selected.
- */
+/** The Administrator screen with its tabs (FR-02, NFR-05). */
 public class AdminPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The tabs. */
     private final JTabbedPane tabs = new JTabbedPane();
-    /** The users tab. */
     private final UsersTab usersTab;
-    /** The areas tab. */
     private final AreasTab areasTab;
-    /** The import tab. */
     private final ImportTab importTab;
-    /** The settings tab. */
     private final SettingsTab settingsTab;
 
-    /**
-     * Builds the screen. Called on the Swing thread.
-     *
-     * @param services the services the screen uses
-     */
+    /** Builds the screen. */
     public AdminPanel(AdminServices services) {
         super(new BorderLayout());
         Objects.requireNonNull(services, "services");
         setBackground(Theme.BACKGROUND);
         LiveMapPanel map = new LiveMapPanel(services.map()::snapshot, services.events());
         map.setMeasureEnabled(true);
-        // A click on a port or restricted area selects its row in the Ports and Restricted Areas tabs.
         map.setPlaceSelectionEnabled(true);
         MapHost host = new MapHost(map);
 
@@ -75,11 +56,7 @@ public class AdminPanel extends JPanel {
         }
     }
 
-    /**
-     * Selects a tab by its title.
-     *
-     * @param title for example {@code "Restricted Areas"}
-     */
+    /** Selects a tab by its title. */
     public void showTab(String title) {
         int index = tabs.indexOfTab(title);
         if (index >= 0) {
@@ -111,7 +88,6 @@ public class AdminPanel extends JPanel {
         importTab.importFleetData();
     }
 
-    /** @return the tabs, for tests */
     JTabbedPane tabs() {
         return tabs;
     }

@@ -21,15 +21,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-/**
- * The selected voyage in the Voyages tab: its status (FR-31), route, distance, arrival time and fuel check
- * (FR-25, FR-37), and the buttons Start, Hold, Resume, Recalculate (FR-30), Edit and Cancel (FR-32). For a
- * voyage without a route it shows the {@link NoRoutePanel} with the options (FR-26 to FR-29).
- *
- * <p>Resume calculates the route again: a held voyage continues if a route exists, otherwise it stays held
- * and the cause is shown as a message, not as an error. {@link VoyageActions} only enables the buttons; the
- * service checks every action (NFR-11).
- */
+/** Details and actions of the selected voyage (FR-30 to FR-32, FR-37). */
 public class VoyageDetailPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -38,73 +30,37 @@ public class VoyageDetailPanel extends JPanel {
     private final transient VoyageService voyages;
     private final transient Consumer<Voyage> onChanged;
     private final transient Consumer<Voyage> onEdit;
-    /** Shows the title. */
     private final JLabel title = UiKit.subheading("No voyage selected");
-    /** The status label. */
     private final JLabel statusValue = new JLabel();
-    /** The route label. */
     private final JLabel routeValue = new JLabel();
-    /** The location label. */
     private final JLabel locationValue = new JLabel();
     private final transient IntFunction<MapSnapshot.VesselMark> markOf;
-    /** The departure label. */
     private final JLabel departureValue = new JLabel();
-    /** The distance label. */
     private final JLabel distanceValue = new JLabel();
-    /** The ETA label. */
     private final JLabel etaValue = new JLabel();
-    /** The fuel label. */
     private final JLabel fuelValue = new JLabel();
-    /** The message label. */
     private final WrappedLabel messageLabel = new WrappedLabel(" ", WIDTH - 10);
-    /** The blue box that says why the vessel is docked (not the red no-route box). */
     private final WrappedLabel dockedLabel = new WrappedLabel(" ", WIDTH - 40);
-    /** The docked box. */
     private final JPanel dockedBox = new JPanel(new BorderLayout());
-    /** The docked text. */
     private String dockedText;
-    /** The "Start" button. */
     private final JButton startButton = UiKit.primary("Start");
-    /** The "Hold" button. */
     private final JButton holdButton = UiKit.secondary("Hold");
-    /** The "Resume" button. */
     private final JButton resumeButton = UiKit.secondary("Resume");
-    /** The "Recalculate" button. */
     private final JButton recalculateButton = UiKit.secondary("Recalculate");
-    /** The "Edit" button. */
     private final JButton editButton = UiKit.secondary("Edit");
-    /** The "Cancel voyage" button. */
     private final JButton cancelButton = UiKit.danger("Cancel voyage");
-    /** The details. */
     private final JPanel details = new JPanel();
     private static final java.awt.Color DOCKED_BACKGROUND = new java.awt.Color(0xE8, 0xF0, 0xFB);
-    /** The no route. */
     private final NoRoutePanel noRoute;
     private transient Voyage voyage;
-    /** The message. */
     private String message = "";
 
-    /**
-     * Creates the panel. Called on the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param onChanged receives the voyage after an action changed it (with its route message), or a voyage with
-     *        only its id when the action returned nothing
-     * @param onEdit receives the voyage the Dispatcher wants to edit in the form
-     */
+    /** Creates the panel. */
     public VoyageDetailPanel(VoyageService voyages, Consumer<Voyage> onChanged, Consumer<Voyage> onEdit) {
         this(voyages, onChanged, onEdit, vesselId -> null);
     }
 
-    /**
-     * Creates the panel with the vessel's location. Called on the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param onChanged receives the voyage after an action changed it
-     * @param onEdit receives the voyage the Dispatcher wants to edit in the form
-     * @param markOf the vessel on the map by vessel id, or {@code null} if the map does not show it; gives its
-     *        location and whether it is already at its destination or waiting at a port
-     */
+    /** Creates the panel with the vessel's location. */
     public VoyageDetailPanel(VoyageService voyages, Consumer<Voyage> onChanged, Consumer<Voyage> onEdit,
             IntFunction<MapSnapshot.VesselMark> markOf) {
         super(new BorderLayout(0, 8));
@@ -174,12 +130,7 @@ public class VoyageDetailPanel extends JPanel {
         return shell;
     }
 
-    /**
-     * Shows a voyage, or nothing.
-     *
-     * @param shown the voyage, or {@code null}
-     * @param routeMessage the last route message of the voyage, or {@code null}
-     */
+    /** Shows a voyage, or nothing. */
     public void show(Voyage shown, String routeMessage) {
         voyage = shown;
         details.setVisible(shown != null);
@@ -214,7 +165,6 @@ public class VoyageDetailPanel extends JPanel {
         repaint();
     }
 
-    /** The status and location, which follow the map: at destination, waiting at a port, inside a zone. */
     private void showVesselTexts(Voyage shown) {
         MapSnapshot.VesselMark mark = markOf.apply(shown.getVessel().getVesselId());
         statusValue.setText(DispatcherText.status(shown, mark));
@@ -234,12 +184,10 @@ public class VoyageDetailPanel extends JPanel {
         }
     }
 
-    /** @return the text of the blue "docked" box, or {@code null} when it is hidden, for tests */
     String dockedText() {
         return dockedBox.isVisible() ? dockedText : null;
     }
 
-    /** @return the status shown, for tests */
     String statusText() {
         return statusValue.getText();
     }
@@ -253,7 +201,6 @@ public class VoyageDetailPanel extends JPanel {
         cancelButton.setEnabled(actions.cancel());
     }
 
-    /** A service call on the voyage shown, with the version the Dispatcher saw (FR-83). */
     private interface VersionedAction {
         void run(int voyageId, int version);
     }
@@ -273,10 +220,6 @@ public class VoyageDetailPanel extends JPanel {
         act((id, version) -> voyages.hold(id, version));
     }
 
-    /**
-     * Calculates the route again (FR-30). The result is shown under the details as a message: a held voyage
-     * without a route stays held and the message gives the cause (FR-75); it is not an error.
-     */
     private void recalculate() {
         if (voyage == null) {
             return;
@@ -305,37 +248,30 @@ public class VoyageDetailPanel extends JPanel {
         }
     }
 
-    /** @return the voyage shown, or {@code null}, for tests */
     Voyage voyage() {
         return voyage;
     }
 
-    /** @return the no-route box, for tests */
     NoRoutePanel noRoute() {
         return noRoute;
     }
 
-    /** @return the vessel location shown, for tests */
     String locationText() {
         return locationValue.getText();
     }
 
-    /** @return the message under the details, for tests */
     String message() {
         return message;
     }
 
-    /** Presses Resume, for tests. */
     void resume() {
         resumeButton.doClick();
     }
 
-    /** Presses Edit, for tests. */
     void edit() {
         editButton.doClick();
     }
 
-    /** @return the Start button, for tests */
     JButton startButton() {
         return startButton;
     }

@@ -26,12 +26,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Ports tab: the list of ports with their names and coordinates (FR-16), and adding a port whose
- * location is picked on the map. Selecting a row edits that port (approved extension "Edit ports"): name, country
- * and location; the port ID stays. Moving a port that unfinished voyages use asks for a confirmation first. The SRS has no editing or retiring of ports; ports come from the fleet
- * file import (FR-12). {@link PortService} checks every field and the position.
- */
+/** The Ports tab: list ports and add one by clicking the map (FR-16). */
 public class PortsTab extends JPanel implements AdminTab, MapListener {
 
     private static final long serialVersionUID = 1L;
@@ -40,44 +35,25 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
 
     private final transient PortService ports;
     private final transient MapHost host;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-    /** The ports shown in the table. */
     private final RowTableModel<Port> model;
-    /** The port table. */
     private final JTable portTable;
-    /** The code text field. */
     private final JTextField codeField = new JTextField();
-    /** The name text field. */
     private final JTextField nameField = new JTextField();
-    /** The country text field. */
     private final JTextField countryField = new JTextField();
-    /** The position label. */
     private final JLabel positionLabel = new JLabel("Not chosen yet");
-    /** The "Pick on map" button. */
     private final JButton pickButton = UiKit.secondary("Pick on map");
-    /** The "Add port" button. */
     private final JButton addButton = UiKit.primary("Add port");
-    /** The "New port" button. */
     private final JButton newButton = UiKit.secondary("New port");
-    /** Shows the form title. */
     private final JLabel formTitle = UiKit.subheading("New port");
     private transient GeoPoint position;
     private transient Port editing;
-    /** Whether picking. */
     private boolean picking;
-    /** Asks the Administrator to confirm moving a port that voyages use; replaced in tests. */
     private transient java.util.function.Predicate<String> confirmMove =
             message -> UiKit.confirm(this, message, "Move the port");
-    /** True while a click on the map selects the row, so the map is not moved again. */
     private boolean fromMap;
 
-    /**
-     * Creates the tab.
-     *
-     * @param ports the port service
-     * @param host the shared map
-     */
+    /** Creates the tab. */
     public PortsTab(PortService ports, MapHost host) {
         super(new BorderLayout(12, 0));
         this.ports = Objects.requireNonNull(ports, "ports");
@@ -119,7 +95,6 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /** Fills the form with the selected port to edit it, or empties it for a new port. */
     private void showSelected() {
         Port port = UiKit.selected(portTable, model);
         if (port == null) {
@@ -153,12 +128,6 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         newButton.setVisible(false);
     }
 
-    /**
-     * Saves the name, country and location of the port being edited. If the service answers that unfinished voyages
-     * use a moved port, the Administrator sees them and can confirm; the edit is then sent again as confirmed.
-     *
-     * @param confirmed whether moving a port that voyages use was confirmed
-     */
     void savePort(boolean confirmed) {
         if (editing == null) {
             return;
@@ -184,7 +153,6 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /** Loads the ports again and selects one of them. */
     private void reloadKeeping(int portId) {
         UiKit.run(this, ports::listPorts, list -> {
             model.setRows(list);
@@ -199,10 +167,6 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /**
-     * Highlights the port of the selected row on the map (a ring) and centres the map on it; not while a
-     * position is picked or when a click on the map selected the row.
-     */
     private void showSelectedOnMap() {
         Port port = UiKit.selected(portTable, model);
         if (fromMap || host.map().getMode() != MapMode.VIEW) {
@@ -215,7 +179,6 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         }
     }
 
-    /** A port was clicked on the map: its row is selected, the map stays where it is. */
     @Override
     public void portSelected(com.fleetops.service.fleet.MapSnapshot.PortMark port) {
         for (int i = 0; i < model.getRowCount(); i++) {
@@ -322,28 +285,20 @@ public class PortsTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /**
-     * Replaces the confirmation asked before moving a port that voyages use, for tests.
-     *
-     * @param answer receives the message and answers yes or no
-     */
     void setConfirmMoveForTest(java.util.function.Predicate<String> answer) {
         confirmMove = answer;
     }
 
-    /** Fills the edit form, as typing and a click on the map do, for tests. */
     void fillForTest(String name, String country, GeoPoint at) {
         nameField.setText(name);
         countryField.setText(country);
         position = at;
     }
 
-    /** @return the form's title, for tests */
     String formTitle() {
         return formTitle.getText();
     }
 
-    /** @return the table of ports, for tests */
     JTable table() {
         return portTable;
     }

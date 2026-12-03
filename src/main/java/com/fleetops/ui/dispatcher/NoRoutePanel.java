@@ -32,18 +32,7 @@ import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 
-/**
- * The "No route available" box of the voyage planner (FR-26 to FR-29, FR-68, FR-69, FR-75, FR-79, and the
- * approved extension FR-90). It shows the cause and the options from
- * {@link VoyageService#recommendDiversion(int)}: each with its category (Recommended, Available, Needs override
- * shown as Dangerous, Hold), total distance, distance inside restricted areas and the fuel needed against the
- * fuel on board and the reserve, plus the fuel range. Nothing changes until the Dispatcher confirms an option;
- * an option that needs an override asks for the written reason first (FR-29). A vessel inside a restricted
- * area whose exit route reaches the destination is offered the exit route (FR-68).
- *
- * <p>The options are worked out in the background (NFR-01, NFR-03) and only again when the voyage changed.
- * Every rule is the service's; this panel only shows the options and passes the choice on (NFR-11).
- */
+/** The "No route available" box of the voyage planner (FR-26 to FR-29). */
 public class NoRoutePanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -54,51 +43,28 @@ public class NoRoutePanel extends JPanel {
 
     private final transient VoyageService voyages;
     private final transient IntConsumer onChanged;
-    /** The cause label. */
     private final WrappedLabel causeLabel = new WrappedLabel(" ", WIDTH - 30);
-    /** The message label. */
     private final WrappedLabel messageLabel = new WrappedLabel(" ", WIDTH - 30);
-    /** The range label. */
     private final WrappedLabel rangeLabel = new WrappedLabel(" ", WIDTH - 30);
-    /** The assistance label. */
     private final WrappedLabel assistanceLabel = new WrappedLabel(" ", WIDTH - 30);
-    /** The diversion options shown in the table. */
     private final RowTableModel<DiversionOption> model;
-    /** The option table. */
     private final JTable optionTable;
-    /** The reason label. */
     private final WrappedLabel reasonLabel = new WrappedLabel(" ", WIDTH - 30);
-    /** The "Confirm option" button. */
     private final JButton confirmButton = UiKit.primary("Confirm option");
-    /** The "Dispatcher override... (reason required)" button. */
     private final JButton overrideButton = UiKit.danger("Dispatcher override... (reason required)");
-    /** The "Request exit route" button. */
     private final JButton exitButton = UiKit.primary("Request exit route");
-    /** The "Recalculate route" button. */
     private final JButton recalculateButton = UiKit.primary("Recalculate route");
-    /** The "Work out again" button. */
     private final JButton refreshButton = UiKit.secondary("Work out again");
-    /** The scroll pane. */
     private final JScrollPane scroll;
-    /** Shows the title. */
     private final JLabel title = new JLabel(NO_ROUTE_TITLE);
-    /** The box. */
     private final JPanel box = new JPanel();
-    /** The option rows. */
     private final java.util.List<JComponent> optionRows = new java.util.ArrayList<>();
-    /** Whether at destination. */
     private boolean atDestination;
     private transient Voyage voyage;
     private transient DiversionRecommendation recommendation;
-    /** The loaded key. */
     private String loadedKey;
 
-    /**
-     * Creates the panel. Called on the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param onChanged receives the id of the voyage after an option was confirmed
-     */
+    /** Creates the panel. */
     public NoRoutePanel(VoyageService voyages, IntConsumer onChanged) {
         super(new BorderLayout());
         this.voyages = Objects.requireNonNull(voyages, "voyages");
@@ -171,7 +137,6 @@ public class NoRoutePanel extends JPanel {
         JPanel row = new JPanel(new BorderLayout()) {
             private static final long serialVersionUID = 1L;
 
-            /** Never taller than the content, which grows when a wrapped text gets longer. */
             @Override
             public Dimension getMaximumSize() {
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
@@ -184,12 +149,7 @@ public class NoRoutePanel extends JPanel {
         return row;
     }
 
-    /**
-     * Shows the box for a voyage without a route and works out its options when the voyage changed.
-     *
-     * @param shown the voyage, with route status No route
-     * @param routeMessage the last route message of the voyage (the cause, FR-75), or {@code null}
-     */
+    /** Shows the box for a voyage without a route and works out its options when the voyage changed. */
     public void show(Voyage shown, String routeMessage) {
         this.voyage = Objects.requireNonNull(shown, "shown");
         boolean hasCause = routeMessage != null && !routeMessage.isBlank();
@@ -229,7 +189,6 @@ public class NoRoutePanel extends JPanel {
         styleFor(situation == Situation.AT_DESTINATION);
         boolean anyOption = result != null && !result.options().isEmpty();
         if (situation != Situation.AT_DESTINATION && optionRows.size() >= 5) {
-            // the heading, the table and the reason only when there are options to choose from
             optionRows.get(2).setVisible(anyOption || result == null);
             optionRows.get(3).setVisible(anyOption || result == null);
             optionRows.get(4).setVisible(anyOption);
@@ -248,10 +207,6 @@ public class NoRoutePanel extends JPanel {
         repaint();
     }
 
-    /**
-     * Switches between the red "No route available" box and the neutral "Vessel already at port" box, which
-     * shows only the message: there is nothing to divert to when the vessel is already at its destination.
-     */
     private void styleFor(boolean alreadyThere) {
         atDestination = alreadyThere;
         title.setText(alreadyThere ? AT_PORT_TITLE : NO_ROUTE_TITLE);
@@ -265,20 +220,14 @@ public class NoRoutePanel extends JPanel {
         }
     }
 
-    /** @return whether the box says the vessel is already at its destination, for tests */
     boolean showsAlreadyAtPort() {
         return atDestination;
     }
 
-    /** @return the title of the box, for tests */
     String titleText() {
         return title.getText();
     }
 
-    /**
-     * Makes the option table as tall as its rows, so every option, including the exit row and Hold at the end,
-     * is visible without scrolling inside the table (the planner column scrolls instead).
-     */
     private void fitTableToRows() {
         int rows = Math.max(3, model.getRowCount());
         int header = optionTable.getTableHeader().getPreferredSize().height;
@@ -286,7 +235,6 @@ public class NoRoutePanel extends JPanel {
         scroll.revalidate();
     }
 
-    /** @return the height of the visible part of the option table, for tests */
     int visibleTableHeight() {
         return scroll.getPreferredSize().height - optionTable.getTableHeader().getPreferredSize().height;
     }
@@ -374,37 +322,28 @@ public class NoRoutePanel extends JPanel {
         change(() -> voyages.recalculate(voyageId, version));
     }
 
-    /**
-     * Runs a change of the voyage shown in the background. If someone else changed the voyage since this copy
-     * was loaded, it says so and reloads the voyage instead of overwriting the change (FR-83).
-     */
     private void change(Runnable work) {
         int voyageId = voyage.getVoyageId();
         RecordAction.run(this, "voyage", work, () -> onChanged.accept(voyageId), () -> onChanged.accept(voyageId),
                 () -> { });
     }
 
-    /** @return the recommendation shown, or {@code null} while it loads, for tests */
     DiversionRecommendation recommendation() {
         return recommendation;
     }
 
-    /** @return the option table, for tests */
     JTable optionTable() {
         return optionTable;
     }
 
-    /** @return the text of the assistance advice, for tests */
     String assistanceText() {
         return assistanceLabel.isVisible() ? DispatcherText.ASK_FOR_ASSISTANCE : "";
     }
 
-    /** @return whether the exit route button is offered, for tests */
     boolean exitRouteOffered() {
         return exitButton.isVisible();
     }
 
-    /** Colours the categories: Recommended green, Dangerous red. */
     private static final class CategoryRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;

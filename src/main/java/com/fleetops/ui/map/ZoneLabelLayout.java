@@ -5,75 +5,30 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Decides where the name of a restricted area is written inside the area, like the names of the seas: at a
- * point inside the polygon, in a font scaled to the polygon's width on the screen between {@link #MIN_FONT} and
- * {@link #MAX_FONT}, and not at all when the polygon on the screen is too small for the smallest font. The full
- * "name · risk" text is the area's tooltip (FR-22). Pure (no Swing): the panel measures the text once and passes
- * its width and height per point of font size.
- *
- * <p>How: horizontal lines are laid through the part of the polygon that is on the screen. For each font size,
- * largest first, the label takes the widest free stretch inside the polygon whose lines at the top, middle and
- * bottom of the text all have room for the text with a margin ({@link #FILL}). The first size that fits wins, so
- * a wide area gets the largest font and a narrow one a smaller font, never smaller than {@link #MIN_FONT}.
- *
- * <p>Names are shown while the scale bar shows {@link #MAX_BAR_NM} or less ({@link #showNames}). An area too small
- * on the screen for the text gets its name centred on the area in {@link #FALLBACK_FONT}, reaching past its edge
- * ({@link #placeOrCentre}); the tooltip with the full text stays at every zoom.
- */
+/** Places the name of a restricted area inside its polygon. */
 public final class ZoneLabelLayout {
 
-    /** The smallest font size of a zone label, in points; below it the label is not drawn. */
     public static final float MIN_FONT = 8f;
-    /** The largest font size of a zone label, in points, however large the area is on the screen. */
     public static final float MAX_FONT = 14f;
-    /** The share of the free width inside the area that the text may take. */
     public static final double FILL = 0.85;
-    /** The longest scale bar, in nautical miles, at which the zone names are shown; zoomed out further they are hidden. */
     public static final double MAX_BAR_NM = 100;
-    /** The small fixed font size of a name centred on an area that is too small for it, in points. */
     public static final float FALLBACK_FONT = 8f;
-    /** Steps between the font sizes tried, in points. */
     static final float FONT_STEP = 0.5f;
-    /** How many horizontal lines are tried through the area. */
     static final int SCAN_LINES = 24;
 
     private ZoneLabelLayout() {
     }
 
-    /**
-     * Where a zone label is drawn.
-     *
-     * @param x the middle of the text
-     * @param y the vertical middle of the text
-     * @param fontSize the font size in points
-     * @param box the box the text takes
-     * @param inside {@code true} when the text lies inside the area, {@code false} when it is centred on an area
-     *        too small for it and may reach past its edge
-     */
+    /** Where a zone label is drawn. */
     public record Label(double x, double y, float fontSize, Box box, boolean inside) {
     }
 
-    /**
-     * Tells whether the zone names are shown at a zoom.
-     *
-     * @param scaleBarNm the length the scale bar shows, in nautical miles
-     * @return {@code true} up to {@link #MAX_BAR_NM}, {@code false} for a longer bar
-     */
+    /** Tells whether the zone names are shown at a zoom. */
     public static boolean showNames(double scaleBarNm) {
         return scaleBarNm <= MAX_BAR_NM;
     }
 
-    /**
-     * Places a label inside a polygon as {@link #place} does or, when the polygon is too small for the smallest
-     * font, centres it on the polygon in {@link #FALLBACK_FONT}; the text may then reach past the edge.
-     *
-     * @param corners the polygon's corners on the screen as {x, y}
-     * @param widthPerPoint the width of the text per point of font size, in pixels
-     * @param heightPerPoint the height of the text per point of font size, in pixels
-     * @param screen the visible area
-     * @return the label, or empty when the polygon has fewer than three corners or its middle is off the screen
-     */
+    /** Places a label inside a polygon, or centred on it when the polygon is too small. */
     public static Optional<Label> placeOrCentre(List<double[]> corners, double widthPerPoint, double heightPerPoint,
             Box screen) {
         Optional<Label> inside = place(corners, widthPerPoint, heightPerPoint, screen);
@@ -88,7 +43,6 @@ public final class ZoneLabelLayout {
         return Optional.of(new Label(middle[0], middle[1], FALLBACK_FONT, box, false));
     }
 
-    /** The area centroid of a polygon, or the middle of its bounds when it has no area. */
     static double[] centroid(List<double[]> corners) {
         double area = 0;
         double cx = 0;
@@ -118,15 +72,7 @@ public final class ZoneLabelLayout {
         return new double[] {cx / (3 * area), cy / (3 * area)};
     }
 
-    /**
-     * Places a label inside a polygon.
-     *
-     * @param corners the polygon's corners on the screen as {x, y}; a repeated first corner is allowed
-     * @param widthPerPoint the width of the text per point of font size, in pixels
-     * @param heightPerPoint the height of the text per point of font size, in pixels
-     * @param screen the visible area; the label is kept inside it
-     * @return the label, or empty when the polygon on the screen is too small for {@link #MIN_FONT}
-     */
+    /** Places a label inside a polygon. */
     public static Optional<Label> place(List<double[]> corners, double widthPerPoint, double heightPerPoint,
             Box screen) {
         if (corners.size() < 3 || widthPerPoint <= 0 || heightPerPoint <= 0) {
@@ -171,10 +117,6 @@ public final class ZoneLabelLayout {
         return Optional.empty();
     }
 
-    /**
-     * The free width around {@code cx} on the middle stretch that the lines at the top and bottom of the text
-     * also have.
-     */
     private static double freeWidth(List<double[]> corners, double cx, double topY, double bottomY,
             double[] middle, Box screen) {
         double left = middle[0];
@@ -187,7 +129,6 @@ public final class ZoneLabelLayout {
             left = Math.max(left, around[0]);
             right = Math.min(right, around[1]);
         }
-        // The text is centred on cx, so only the nearer side counts twice.
         return 2 * Math.min(cx - left, right - cx);
     }
 
@@ -200,14 +141,6 @@ public final class ZoneLabelLayout {
         return null;
     }
 
-    /**
-     * The stretches of a horizontal line that lie inside the polygon (even-odd rule), cut to the screen.
-     *
-     * @param corners the polygon
-     * @param y the line
-     * @param screen the visible area
-     * @return the stretches as {left, right}, left to right
-     */
     static List<double[]> intervals(List<double[]> corners, double y, Box screen) {
         List<Double> xs = new ArrayList<>();
         int n = corners.size();

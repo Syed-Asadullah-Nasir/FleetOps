@@ -8,20 +8,11 @@ import java.awt.RenderingHints;
 import java.util.Objects;
 import javax.swing.JTextField;
 
-/**
- * A text field that shows a muted hint while it is empty and does not have the focus, for example "Type a message
- * to the Dispatcher". Display only.
- */
 final class HintTextField extends JTextField {
 
     private static final long serialVersionUID = 1L;
     private final String hint;
 
-    /**
-     * Creates the field.
-     *
-     * @param hint the text shown while the field is empty
-     */
     HintTextField(String hint) {
         this.hint = Objects.requireNonNull(hint, "hint");
         addFocusListener(new java.awt.event.FocusAdapter() {
@@ -37,7 +28,6 @@ final class HintTextField extends JTextField {
         });
     }
 
-    /** @return the hint */
     String hint() {
         return hint;
     }

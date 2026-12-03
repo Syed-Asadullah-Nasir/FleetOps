@@ -43,85 +43,44 @@ import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
 
-/**
- * The list of voyages in the Voyages tab (FR-31): each voyage with vessel, origin, destination, status, distance,
- * arrival and fuel check. Every voyage is loaded once in the background ({@link VoyageService#listVoyages()}) when a
- * voyage or a restricted area changes; the filters then work on that list without another load (approved extension,
- * UI only): a status entry with its count, a vessel, and a text on vessel, origin or destination that applies as
- * the Dispatcher types ({@link VoyageFilter}). A click on a column header sorts by it, a second click reverses
- * ({@link VoyageSort}); the default order is newest first. The filters stay while the screen is open; "Clear filters"
- * resets them. The selected voyage stays selected while it is listed; when it drops out the selection is cleared.
- */
+/** The list of voyages in the Voyages tab (FR-31). */
 public class VoyageListPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The first entry of the vessel filter. */
     static final String ALL_VESSELS = "All vessels";
-    /** What the empty table says when voyages exist but none passes the filters. */
     static final String NO_MATCH = "No voyages match these filters";
-    /** What the empty table says when there is no voyage at all. */
     static final String NO_VOYAGES = "No voyages yet";
 
     private final transient VoyageService voyages;
     private final transient Consumer<Voyage> onSelect;
     private final transient IntFunction<MapSnapshot.VesselMark> markOf;
-    /** The status combo box. */
     private final JComboBox<Status> statusBox = new JComboBox<>(Status.values());
-    /** The vessel combo box. */
     private final JComboBox<Object> vesselBox = new JComboBox<>(new Object[] {ALL_VESSELS});
-    /** The search text field. */
     private final JTextField searchField = new JTextField(12);
-    /** The "Clear filters" button. */
     private final JButton clearButton = UiKit.secondary("Clear filters");
-    /** The voyages shown in the table. */
     private final RowTableModel<Voyage> model;
-    /** The table. */
     private final JTable table;
-    /** Shows the count. */
     private final JLabel count = new JLabel(" ");
     private transient List<Voyage> loaded = List.of();
     private transient VoyageFilter filter = VoyageFilter.DEFAULT;
     private transient Map<Status, Integer> counts = new EnumMap<>(Status.class);
-    /** The sort column. */
     private int sortColumn = -1;
-    /** Whether ascending. */
     private boolean ascending = true;
-    /** The selected id. */
     private Integer selectedId;
-    /** The pending vessel id. */
     private Integer pendingVesselId;
-    /** Whether pending show. */
     private boolean pendingShow;
     private transient Voyage notified;
-    /** The last request. */
     private int lastRequest;
-    /** Whether reloading. */
     private boolean reloading;
-    /** Whether updating controls. */
     private boolean updatingControls;
 
-    /**
-     * Creates the list. Called on the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param events where the services announce changes; {@code null} for tests
-     * @param onSelect receives the selected voyage, or {@code null} when nothing is selected
-     */
+    /** Creates the list. */
     public VoyageListPanel(VoyageService voyages, FleetEventPublisher events, Consumer<Voyage> onSelect) {
         this(voyages, events, onSelect, vesselId -> null);
     }
 
-    /**
-     * Creates the list with what the map knows about each vessel, so a vessel at its destination or waiting
-     * at a port is described as such and an active alert on its vessel marks a voyage as needing attention. Called on
-     * the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param events where the services announce changes; {@code null} for tests
-     * @param onSelect receives the selected voyage, or {@code null} when nothing is selected
-     * @param markOf the vessel on the map by vessel id, or {@code null} if the map does not show it
-     */
+    /** Creates the list with what the map knows about each vessel. */
     public VoyageListPanel(VoyageService voyages, FleetEventPublisher events, Consumer<Voyage> onSelect,
             IntFunction<MapSnapshot.VesselMark> markOf) {
         super(new BorderLayout(0, 8));
@@ -165,7 +124,6 @@ public class VoyageListPanel extends JPanel {
         });
 
         statusBox.setRenderer(new StatusEntryRenderer());
-        // All eleven entries at once, without a scroll bar.
         statusBox.setMaximumRowCount(Status.values().length);
         statusBox.setToolTipText("Show the voyages with this status; the number is how many there are");
         vesselBox.setRenderer(new VesselRenderer());
@@ -238,7 +196,7 @@ public class VoyageListPanel extends JPanel {
     public void reload() {
         int request = ++lastRequest;
         UiKit.run(this, voyages::listVoyages, list -> {
-            // Loads can overlap (a tab switch and a change); only the newest one is shown.
+            // Loads can overlap; only the newest one is shown.
             if (request == lastRequest) {
                 loaded = List.copyOf(list);
                 refreshVesselChoices();
@@ -247,11 +205,6 @@ public class VoyageListPanel extends JPanel {
         });
     }
 
-    /**
-     * Filters and sorts the loaded voyages and shows them; nothing is loaded. The counts of the status entries are
-     * worked out again. The selected voyage stays selected if it is listed; otherwise the selection is cleared and
-     * the screen hears {@code null}.
-     */
     private void applyFilters() {
         if (pendingVesselId != null) {
             int vesselId = pendingVesselId;
@@ -285,10 +238,6 @@ public class VoyageListPanel extends JPanel {
         notifySelection(selected());
     }
 
-    /**
-     * Makes sure a voyage passes the filters: if it does not, the filters are cleared, and for a finished voyage the
-     * status entry becomes All.
-     */
     private void showVoyage(int voyageId) {
         Voyage voyage = loaded.stream().filter(v -> v.getVoyageId() == voyageId).findFirst().orElse(null);
         if (voyage == null || filter.test(voyage, hasActiveAlert(voyage))) {
@@ -301,7 +250,6 @@ public class VoyageListPanel extends JPanel {
         setFilterControls(cleared);
     }
 
-    /** Tells the screen about the selection when it changed, also when a reload brought a newer copy of it. */
     private void notifySelection(Voyage voyage) {
         if (voyage != notified) {
             notified = voyage;
@@ -314,7 +262,6 @@ public class VoyageListPanel extends JPanel {
         return mark != null && mark.alerts() != null && !mark.alerts().isEmpty();
     }
 
-    /** The vessel filter offers "All vessels" and the vessels that have voyages, by code; the choice is kept. */
     private void refreshVesselChoices() {
         Integer keep = filter.vesselId();
         Map<Integer, Vessel> byId = new LinkedHashMap<>();
@@ -339,7 +286,6 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /** Puts a filter into the controls without each control filtering on its own. */
     private void setFilterControls(VoyageFilter next) {
         filter = next;
         updatingControls = true;
@@ -369,11 +315,6 @@ public class VoyageListPanel extends JPanel {
         applyFilters();
     }
 
-    /**
-     * Sorts by a column, or reverses the order when it is the column sorted by already.
-     *
-     * @param column the model column
-     */
     void sortBy(int column) {
         if (column == sortColumn) {
             ascending = !ascending;
@@ -385,7 +326,6 @@ public class VoyageListPanel extends JPanel {
         applyFilters();
     }
 
-    /** Shows an arrow in the header of the column sorted by. */
     private void updateHeaders() {
         for (int i = 0; i < table.getColumnModel().getColumnCount(); i++) {
             TableColumn column = table.getColumnModel().getColumn(i);
@@ -411,12 +351,7 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /**
-     * Selects a voyage once the list has loaded, for example after it was planned; the filters are cleared if they
-     * would hide it.
-     *
-     * @param voyageId the voyage
-     */
+    /** Selects a voyage once loaded, clearing filters that would hide it. */
     public void select(int voyageId) {
         selectedId = voyageId;
         pendingShow = true;
@@ -435,24 +370,13 @@ public class VoyageListPanel extends JPanel {
         applyFilters();
     }
 
-    /**
-     * Loads the voyages and selects the newest unfinished voyage of a vessel, clearing the filters if they would
-     * hide it.
-     *
-     * @param vesselId the vessel
-     */
+    /** Reloads and selects the newest unfinished voyage of a vessel. */
     public void showVoyageOfVessel(int vesselId) {
         pendingVesselId = vesselId;
         reload();
     }
 
-    /**
-     * Selects the newest unfinished voyage of a vessel in the list as it is now, without loading it again;
-     * nothing happens if that voyage is already selected.
-     *
-     * @param vesselId the vessel
-     * @return {@code true} if the list shows such a voyage
-     */
+    /** Selects the newest unfinished voyage of a vessel without reloading. */
     public boolean selectVoyageOfVessel(int vesselId) {
         Voyage current = selected();
         if (current != null && current.getVessel().getVesselId() == vesselId && !DispatcherText.finished(current)) {
@@ -474,10 +398,7 @@ public class VoyageListPanel extends JPanel {
         return markOf.apply(voyage.getVessel().getVesselId());
     }
 
-    /**
-     * The map shows a new snapshot: the rows are drawn again and, because an alert may have come or gone, the
-     * "Needs attention" count and list follow; nothing is loaded.
-     */
+    /** Redraws the rows and counts after a new map snapshot. */
     public void repaintRows() {
         List<Voyage> shown = VoyageSort.sort(filter.apply(loaded, this::hasActiveAlert), sortColumn, ascending);
         if (shown.equals(model.rows())) {
@@ -489,54 +410,39 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /**
-     * Returns the selected voyage, or {@code null}.
-     *
-     * @return the selected voyage, or {@code null}
-     */
+    /** Returns the selected voyage, or null. */
     public Voyage selected() {
         return UiKit.selected(table, model);
     }
 
-    /** @return the filters as they are now, for tests */
     VoyageFilter currentFilter() {
         return filter;
     }
 
-    /** @return the table, for tests */
     JTable table() {
         return table;
     }
 
-    /** @return the status filter, for tests */
     JComboBox<Status> filter() {
         return statusBox;
     }
 
-    /** @return the vessel filter, for tests */
     JComboBox<Object> vesselFilter() {
         return vesselBox;
     }
 
-    /** @return the search field, for tests */
     JTextField searchField() {
         return searchField;
     }
 
-    /** @return the "Clear filters" button, for tests */
     JButton clearButton() {
         return clearButton;
     }
 
-    /**
-     * @param status a status entry
-     * @return the entry's label with its count as the dropdown shows it, for tests
-     */
     String statusLabel(Status status) {
         return status.label(counts.getOrDefault(status, 0));
     }
 
-    /** @return what the empty table says, or {@code null} when it lists voyages, for tests */
     String emptyMessage() {
         if (model.getRowCount() > 0) {
             return null;
@@ -544,7 +450,6 @@ public class VoyageListPanel extends JPanel {
         return loaded.isEmpty() ? NO_VOYAGES : NO_MATCH;
     }
 
-    /** The table that says why it is empty. */
     private final class EmptyMessageTable extends JTable {
 
         private static final long serialVersionUID = 1L;
@@ -572,7 +477,6 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /** Shows each status entry with its count, for example "Planned (3)". */
     private final class StatusEntryRenderer extends DefaultListCellRenderer {
 
         private static final long serialVersionUID = 1L;
@@ -585,7 +489,6 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /** Shows a vessel as "MV-3 Cygnus". */
     private static final class VesselRenderer extends DefaultListCellRenderer {
 
         private static final long serialVersionUID = 1L;
@@ -598,7 +501,6 @@ public class VoyageListPanel extends JPanel {
         }
     }
 
-    /** Shows a voyage without a route or with a failed fuel check in the warning colour. */
     private final class StatusRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;

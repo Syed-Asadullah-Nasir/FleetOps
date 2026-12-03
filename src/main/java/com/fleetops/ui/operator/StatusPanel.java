@@ -20,16 +20,7 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 
-/**
- * The "Vessel and voyage" card of the Operator screen (FR-51, FR-55): everything the operator needs to know about
- * the assigned vessel, in four sections. <b>Vessel:</b> position and when it was last reported, speed and heading,
- * location ("At sea", "At port ..."), status and marker colour. <b>Voyage:</b> route, departure, status as the
- * Dispatcher sees it, estimated arrival, distance, the distance still to go with a progress bar, and the route check.
- * <b>Fuel:</b> on board (with a bar when the tank size is known) and the voyage's fuel check. <b>Active alerts:</b>
- * the vessel's open alerts, critical ones in red. The blue sentence says why a docked vessel is in port. The card
- * scrolls when its panel is small. It only shows an {@link OperatorStatus} and {@link OperatorDetails}; it loads
- * nothing.
- */
+/** The "Vessel and voyage" card of the Operator screen (FR-51, FR-55). */
 public class StatusPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -37,62 +28,35 @@ public class StatusPanel extends JPanel {
     private static final Color DOCKED_BACKGROUND = new Color(0xE8, 0xF1, 0xFB);
     private static final int BAR_SCALE = 1000;
 
-    /** Shows the vessel name. */
     private final JLabel vesselName = new JLabel(" ");
-    /** Shows the cargo. */
     private final JLabel cargo = new JLabel(" ");
-    /** Shows the marker chip. */
     private final JLabel markerChip = new JLabel(" ");
-    /** The position label. */
     private final JLabel positionValue = new JLabel();
-    /** The updated label. */
     private final JLabel updatedValue = new JLabel();
-    /** The speed label. */
     private final JLabel speedValue = new JLabel();
-    /** The location label. */
     private final JLabel locationValue = new JLabel();
-    /** The vessel status label. */
     private final JLabel vesselStatusValue = new JLabel();
-    /** The route label. */
     private final WrappedLabel routeValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
-    /** The departure label. */
     private final JLabel departureValue = new JLabel();
-    /** The status label. */
     private final JLabel statusValue = new JLabel();
-    /** The ETA label. */
     private final JLabel etaValue = new JLabel();
-    /** The distance label. */
     private final JLabel distanceValue = new JLabel();
-    /** The progress bar. */
     private final JProgressBar progressBar = new JProgressBar(0, BAR_SCALE);
-    /** The remaining label. */
     private final JLabel remainingValue = new JLabel();
-    /** The route check label. */
     private final WrappedLabel routeCheckValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
-    /** The fuel bar. */
     private final JProgressBar fuelBar = new JProgressBar(0, BAR_SCALE);
-    /** The fuel label. */
     private final JLabel fuelValue = new JLabel();
-    /** The fuel check label. */
     private final WrappedLabel fuelCheckValue = new WrappedLabel(" ", TEXT_WIDTH - 110);
-    /** The reserve label. */
     private final JLabel reserveValue = new JLabel("-");
-    /** The range label. */
     private final JLabel rangeValue = new JLabel("-");
-    /** The alert list. */
     private final JPanel alertList = new JPanel();
-    /** The docked label. */
     private final WrappedLabel dockedLabel = new WrappedLabel(" ", TEXT_WIDTH - 20);
-    /** The docked box. */
     private final JPanel dockedBox = new JPanel(new BorderLayout());
-    /** The content. */
     private final JPanel content = new JPanel();
-    /** The docked text. */
     private String dockedText;
-    /** The alert texts. */
     private final List<String> alertTexts = new ArrayList<>();
 
-    /** Creates the card, empty. Called on the Swing thread. */
+    /** Creates the card, empty. */
     public StatusPanel() {
         super(new BorderLayout());
         setBackground(Theme.SURFACE);
@@ -129,7 +93,6 @@ public class StatusPanel extends JPanel {
         content.add(Box.createVerticalStrut(6));
         add(content, dockedBox);
 
-        // the voyage and the alerts first: they are what the operator checks most; the vessel's own data last
         progressBar.setPreferredSize(new Dimension(120, 10));
         progressBar.setForeground(Theme.PRIMARY);
         JPanel remainingRow = new JPanel(new BorderLayout(8, 0));
@@ -196,22 +159,12 @@ public class StatusPanel extends JPanel {
         content.add(body);
     }
 
-    /**
-     * Shows the status of the operator's vessel without the extra lines.
-     *
-     * @param status the texts, or {@code null} to clear the card
-     */
+    /** Shows the status of the operator's vessel without the extra lines. */
     public void show(OperatorStatus status) {
         show(status, null, null);
     }
 
-    /**
-     * Shows the status of the operator's vessel.
-     *
-     * @param status the texts, or {@code null} to clear the card
-     * @param details the extra lines, or {@code null} for none
-     * @param state the marker colour state, or {@code null} while the map has not loaded
-     */
+    /** Shows the status of the operator's vessel. */
     public void show(OperatorStatus status, OperatorDetails details, VesselState state) {
         if (status == null) {
             clear();
@@ -296,7 +249,6 @@ public class StatusPanel extends JPanel {
         alertTexts.clear();
     }
 
-    /** Shows a text in a wrapping label and keeps the plain text, which the label itself only has as HTML. */
     private static void setPlain(WrappedLabel label, String text) {
         label.setPlainText(text);
         label.putClientProperty(PLAIN, text);
@@ -309,100 +261,79 @@ public class StatusPanel extends JPanel {
 
     private static final String PLAIN = "fleetops.plainText";
 
-    /** @return the vessel name line, for tests */
     String vesselName() {
         return vesselName.getText();
     }
 
-    /** @return the voyage status line, for tests */
     String voyageStatus() {
         return statusValue.getText();
     }
 
-    /** @return the route line, for tests */
     String route() {
         return plain(routeValue);
     }
 
-    /** @return the "Still to go" line, for tests */
     String remaining() {
         return remainingValue.getText();
     }
 
-    /** @return the progress bar, for tests */
     JProgressBar progressBar() {
         return progressBar;
     }
 
-    /** @return the route check line, for tests */
     String routeCheck() {
         return plain(routeCheckValue);
     }
 
-    /**
-     * Shows the fuel reserve and the range of the fuel above it (FR-33, FR-34), from {@code FuelService}.
-     *
-     * @param facts the numbers, or {@code null} while they are not known
-     */
+    /** Shows the fuel reserve and the range of the fuel above it (FR-33, FR-34), from FuelService. */
     public void showFuel(FuelFacts facts) {
         reserveValue.setText(facts == null ? "not available" : facts.reserve());
         rangeValue.setText(facts == null ? "not available" : facts.range());
         rangeValue.setForeground(facts != null && facts.belowReserve() ? Theme.ERROR : Theme.TEXT);
     }
 
-    /** @return the reserve line, for tests */
     String reserve() {
         return reserveValue.getText();
     }
 
-    /** @return the range line, for tests */
     String range() {
         return rangeValue.getText();
     }
 
-    /** @return the fuel check line, for tests */
     String fuelCheck() {
         return plain(fuelCheckValue);
     }
 
-    /** @return the texts of the alerts shown, for tests */
     List<String> alertTexts() {
         return List.copyOf(alertTexts);
     }
 
-    /** @return the marker chip, for tests */
     JLabel markerChip() {
         return markerChip;
     }
 
-    /** @return the destination, as part of the route line, for tests */
     String destination() {
         String route = plain(routeValue);
         int arrow = route.indexOf("→ ");
         return arrow < 0 ? route : route.substring(arrow + 2);
     }
 
-    /** @return the location line, for tests */
     String locationText() {
         return locationValue.getText();
     }
 
-    /** @return the text of the blue docked box, or {@code null} while it is hidden, for tests */
     String dockedText() {
         return dockedBox.isVisible() ? dockedText : null;
     }
 
-    /** @return the fuel line, for tests */
     String fuel() {
         return fuelValue.getText();
     }
 
-    /** @return the fuel bar, for tests */
     JProgressBar fuelBar() {
         return fuelBar;
     }
 
-    /** @return the voyage status label, to check its colour in tests */
     JLabel statusLabel() {
         return statusValue;
     }

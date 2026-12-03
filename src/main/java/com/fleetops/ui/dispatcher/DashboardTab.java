@@ -34,15 +34,7 @@ import javax.swing.JTable;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 
-/**
- * The Dashboard tab of the Dispatcher screen, laid out as in the dashboard mockup: the live map in view
- * mode (FR-53 to FR-55), the simulated clock controls (FR-57), the active alerts (FR-41, FR-43) and the
- * fleet status table with each vessel, its destination, fuel and status (FR-56).
- *
- * <p>The fleet table shows the same snapshot as the map ({@link MapListener#snapshotLoaded}), so a clock
- * step loads the fleet once. The alert list reloads in the background when an alert is raised. Acting on an
- * alert happens in the Voyages tab (and, from row 19b, the Alerts tab): a double click opens it there.
- */
+/** The Dispatcher dashboard: map, clock, alerts and fleet table (FR-53 to FR-57). */
 public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
 
     private static final long serialVersionUID = 1L;
@@ -53,35 +45,17 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
     private final transient MapHost host;
     private final transient Consumer<Alert> openAlert;
     private final transient IntConsumer openVessel;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-    /** The clock. */
     private final ClockPanel clock;
-    /** The alerts shown in the table. */
     private final RowTableModel<Alert> alertModel;
-    /** The alert table. */
     private final JTable alertTable;
-    /** Shows the alert heading. */
     private final JLabel alertHeading = UiKit.heading("Active Alerts");
-    /** The vessel marks shown in the table. */
     private final RowTableModel<VesselMark> fleetModel;
-    /** The fleet table. */
     private final JTable fleetTable;
-    /** Shows the fleet count. */
     private final JLabel fleetCount = new JLabel(" ");
-    /** Whether syncing. */
     private boolean syncing;
 
-    /**
-     * Creates the tab. Called on the Swing thread.
-     *
-     * @param alerts the alert service
-     * @param simulation the simulated clock
-     * @param host the shared map
-     * @param events where the services announce new alerts; {@code null} for tests
-     * @param openAlert opens an alert where it can be handled
-     * @param openVessel opens the voyages of a vessel in the planner
-     */
+    /** Creates the tab. */
     public DashboardTab(AlertService alerts, SimulationService simulation, MapHost host, FleetEventPublisher events,
             Consumer<Alert> openAlert, IntConsumer openVessel) {
         super(new BorderLayout(12, 0));
@@ -211,7 +185,6 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         });
     }
 
-    /** Selects the vessel clicked on the map in the fleet table, without selecting it on the map again. */
     @Override
     public void vesselSelected(VesselMark vessel) {
         selectFleetRow(vessel == null ? null : vessel.vesselId());
@@ -234,7 +207,6 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         }
     }
 
-    /** Shows the fleet of the snapshot the map shows now (FR-56), keeping the selected vessel selected. */
     @Override
     public void snapshotLoaded(MapSnapshot snapshot) {
         VesselMark selected = host.map().getSelectedVessel();
@@ -254,22 +226,18 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         clock.controlClock();
     }
 
-    /** @return the fleet status table, for tests */
     JTable fleetTable() {
         return fleetTable;
     }
 
-    /** @return the alert table, for tests */
     JTable alertTable() {
         return alertTable;
     }
 
-    /** @return the clock controls, for tests */
     ClockPanel clock() {
         return clock;
     }
 
-    /** Colours the severity as in the mockup. */
     private static final class SeverityRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;
@@ -289,7 +257,6 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         }
     }
 
-    /** Shows a port inside an active restricted area in amber, as on the map's info card. */
     private final class LocationRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;
@@ -307,7 +274,6 @@ public class DashboardTab extends JPanel implements DispatcherTab, MapListener {
         }
     }
 
-    /** Shows the colour state with the map colour, so the table matches the legend (FR-54). */
     private static final class StateRenderer extends DefaultTableCellRenderer {
 
         private static final long serialVersionUID = 1L;

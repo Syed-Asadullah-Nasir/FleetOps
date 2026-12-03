@@ -40,20 +40,7 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
-/**
- * The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72), laid out as in the Administrator mockup: the
- * list and the details on the left, the map on the right. A new area is drawn on the map in
- * {@link MapMode#DRAW_POLYGON} mode; editing an area loads its corners into the drawing, where Backspace
- * removes corners from the end and clicks add new ones. Name, risk level and description are entered in
- * the form. Active areas are drawn in red; inactive ones as a grey dashed outline, which only the
- * Administrator's map gets (decided in the map service).
- *
- * <p>FR-66: creating, editing and activating are first sent without confirmation. If vessels lie inside
- * the area, {@link RestrictedAreaService} saves nothing and lists them; this tab shows the list in a
- * warning box and sends the same change again as confirmed only when the Administrator clicks the
- * confirm button. Deactivating never asks. The shape rules (at least 3 corners, no crossing edges) are the
- * service's.
- */
+/** The Restricted Areas tab (FR-17 to FR-20, FR-66, FR-72). */
 public class AreasTab extends JPanel implements AdminTab, MapListener {
 
     private static final long serialVersionUID = 1L;
@@ -64,16 +51,11 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private static final Color WARNING_BORDER = new Color(0xE0, 0xB4, 0x4C);
     private static final Color WARNING_TEXT = new Color(0x7A, 0x4F, 0x01);
 
-    /** A change that is sent to the service, first unconfirmed and then, after FR-66, confirmed. */
     @FunctionalInterface
     private interface Change {
         void send(boolean confirmed);
     }
 
-    /**
-     * What a merge is worked out from (approved extension "Merge overlapping zones"): the area being edited (0 for a
-     * new one), the version the user loaded, and the form.
-     */
     private record MergeInput(int areaId, int version, String name, String description, RiskLevel risk,
             List<GeoPoint> vertices) {
         static MergeInput of(RestrictedArea area) {
@@ -84,77 +66,40 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
 
     private final transient RestrictedAreaService areas;
     private final transient MapHost host;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-    /** The restricted areas shown in the table. */
     private final RowTableModel<RestrictedArea> model;
-    /** The area table. */
     private final JTable areaTable;
-
-    /** The "Draw New Area" button. */
     private final JButton drawButton = UiKit.primary("Draw New Area");
-    /** The "Edit" button. */
     private final JButton editButton = UiKit.secondary("Edit");
-    /** The "Deactivate" button. */
     private final JButton activeButton = UiKit.secondary("Deactivate");
-    /** The "Delete" button. */
     private final JButton deleteButton = UiKit.danger("Delete");
-    /** The "Merge overlapping" button. */
     private final JButton mergeButton = UiKit.secondary("Merge overlapping");
-    /** The active areas that already overlap others (kept until saved again), by id, with the names they overlap. */
     private transient java.util.Map<Integer, List<String>> overlaps = java.util.Map.of();
-    /** How many vessels are inside each area now, by id, for the "Vessels inside" column. */
     private transient java.util.Map<Integer, Integer> vesselsInside = java.util.Map.of();
-    /** Shows the merge dialog and answers the chosen name, or {@code null} to adjust the shape; replaced in tests. */
     private transient java.util.function.Function<RestrictedAreaService.MergeProposal, String> mergeDialog =
             this::askMerge;
 
-    /** Shows the details title. */
     private final JLabel detailsTitle = UiKit.subheading("Area details");
-    /** The name text field. */
     private final JTextField nameField = new JTextField();
-    /** The risk combo box. */
     private final JComboBox<RiskLevel> riskBox = new JComboBox<>(RiskLevel.values());
-    /** The description text field. */
     private final JTextField descriptionField = new JTextField();
-    /** The corners label. */
     private final JLabel cornersLabel = new JLabel("0");
-    /** Why the drawn shape cannot be saved, in the warning colour; empty while it can. */
     private final WrappedLabel shapeProblem = new WrappedLabel(" ", LEFT_WIDTH - 40);
-    /** The shape problem plain. */
     private String shapeProblemPlain = "";
-    /** The "Save Area" button. */
     private final JButton saveButton = UiKit.primary("Save Area");
-    /** "Save as Inactive" of the mockup: a new area that is not used in routing until it is activated (FR-19). */
     private final JButton saveInactiveButton = UiKit.secondary("Save as Inactive");
-    /** The "Cancel" button. */
     private final JButton cancelButton = UiKit.secondary("Cancel");
-
-    /** The warning. */
     private final JPanel warning = new JPanel();
-    /** Shows the warning title. */
     private final JLabel warningTitle = new JLabel();
-    /** The warning label. */
     private final WrappedLabel warningText = new WrappedLabel(" ", LEFT_WIDTH - 70);
-    /** The "Confirm and save" button. */
     private final JButton confirmButton = new JButton("Confirm and save");
-    /** The "Cancel" button. */
     private final JButton warningCancel = UiKit.secondary("Cancel");
-
-    /** The area being edited, or {@code null} while a new one is drawn or nothing is edited. */
     private transient RestrictedArea editing;
-    /** Whether drawing. */
     private boolean drawing;
-    /** True while a click on the map selects the row, so the map is not moved again. */
     private boolean fromMap;
     private transient Change pending;
 
-    /**
-     * Creates the tab.
-     *
-     * @param areas the restricted-area service
-     * @param host the shared map
-     */
+    /** Creates the tab. */
     public AreasTab(RestrictedAreaService areas, MapHost host) {
         super(new BorderLayout(12, 0));
         this.areas = Objects.requireNonNull(areas, "areas");
@@ -238,7 +183,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         save.add(Box.createHorizontalStrut(8));
         save.add(cancelButton);
 
-        // Its own row under the list: five buttons do not fit one row of the column.
         JPanel overlapRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         overlapRow.setOpaque(false);
         overlapRow.add(mergeButton);
@@ -307,12 +251,10 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /** The areas and the overlaps between active areas, loaded together. */
     private record Loaded(List<RestrictedArea> areas, java.util.Map<Integer, List<String>> overlaps,
             java.util.Map<Integer, Integer> vesselsInside) {
     }
 
-    /** Writes the "Vessels inside" count in the error colour when a vessel is inside the area. */
     private static final class VesselsInsideRenderer extends javax.swing.table.DefaultTableCellRenderer {
         private static final long serialVersionUID = 1L;
 
@@ -330,7 +272,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         }
     }
 
-    /** The Status column: Active or Inactive, and the areas an active area already overlaps (kept until saved). */
     private String status(RestrictedArea area) {
         if (!area.isActive()) {
             return "Inactive";
@@ -360,10 +301,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         showOnMap(area);
     }
 
-    /**
-     * Highlights the area of the selected row on the map (thicker outline) and zooms so it fits. Never while an
-     * area is drawn or edited (this method is not reached then) or when a click on the map selected the row.
-     */
     private void showOnMap(RestrictedArea area) {
         if (fromMap || host.map().getMode() != MapMode.VIEW) {
             return;
@@ -375,7 +312,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         }
     }
 
-    /** An area was clicked on the map: its row is selected, the map stays where it is. Ignored while drawing. */
     @Override
     public void zoneSelected(com.fleetops.service.fleet.MapSnapshot.ZoneShape zone) {
         if (drawing) {
@@ -403,20 +339,17 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         cornersLabel.setText("0");
     }
 
-    /** How the shape is drawn and edited with the mouse, and the overlap rule (approved extensions). */
     static final String SHAPE_HINT = "Click the map to add a corner. Double-click to close the shape. On a closed shape: "
             + "drag a corner to move it, drag the small square in the middle of an edge to add a corner, drag inside "
             + "to move the whole area, right-click a corner to delete it. Backspace removes the last corner, Escape "
             + "clears the drawing. Parts outside the navigable water are ignored. An area may not overlap another "
             + "active area: you are offered to merge them into one.";
 
-    /** Shows why the drawn shape cannot be saved and enables Save only for a valid shape. */
     private void showShapeState() {
         String problem = drawing ? host.map().draftProblem() : null;
         shapeProblemPlain = problem == null ? "" : problem;
         shapeProblem.setPlainText(problem == null ? " " : problem);
         saveButton.setEnabled(drawing && problem == null);
-        // A new area can be saved as inactive; an existing one is activated and deactivated with its own button.
         saveInactiveButton.setEnabled(drawing && problem == null && editing == null);
     }
 
@@ -461,7 +394,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
     private void startDrawing(List<GeoPoint> corners, String title) {
         hideWarning();
         drawing = true;
-        // The drawing replaces the highlighted outline while it is edited.
         host.map().clearPlaceSelection();
         host.map().setMode(MapMode.DRAW_POLYGON);
         if (!corners.isEmpty()) {
@@ -504,10 +436,7 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         save(true);
     }
 
-    /**
-     * Saves the drawn new area as inactive: it is not used in routing or conflict checks until it is activated
-     * (FR-19). FR-66 still lists the vessels inside before it is saved.
-     */
+    /** Saves the drawn new area as inactive (FR-19). */
     public void saveAreaAsInactive() {
         if (editing == null) {
             save(false);
@@ -566,10 +495,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         UiKit.call(this, () -> areas.delete(id), this::afterChange);
     }
 
-    /**
-     * Sends a change without confirmation. If the service lists vessels inside the area (FR-66), the
-     * warning box shows them and the confirm button sends the same change again as confirmed.
-     */
     private void send(String confirmText, Change change, MergeInput merge) {
         Supplier<Boolean> unconfirmed = () -> {
             change.send(false);
@@ -588,12 +513,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /**
-     * The shape overlaps active areas (approved extension "Merge overlapping zones"): the service works out the merge,
-     * the Administrator sees the overlapped areas, the risk level (the highest, read-only) and a name to keep or
-     * change, and chooses "Merge" or "Cancel (adjust the shape)". Merging is sent like any change, so FR-66 still
-     * asks for the vessels inside the merged area. Cancelling keeps the drawing for adjusting.
-     */
     private void offerMerge(MergeInput input) {
         Background.run(() -> areas.proposeMerge(input.areaId(), input.name(), input.description(), input.risk(),
                 input.vertices()), proposal -> {
@@ -610,7 +529,6 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
                 }, error -> ErrorDialogs.show(this, error));
     }
 
-    /** The merge dialog: the overlapped areas, the merged risk level and description, and the name to keep. */
     private String askMerge(RestrictedAreaService.MergeProposal proposal) {
         javax.swing.JTextField name = new javax.swing.JTextField(proposal.name(), 24);
         String areasText = String.join(", ", proposal.overlapped().stream().map(RestrictedArea::getName).toList());
@@ -665,17 +583,14 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         host.map().setMode(MapMode.VIEW);
         host.map().setTitle(MAP_TITLE);
         detailsTitle.setText("Area details");
-        // The map and the list load again in the background; once the map has the saved shape, it is fitted again
-        // (otherwise it would be fitted to the shape from before the change, for example after a merge).
+        // Fit again after the reload, so the map shows the saved shape (for example after a merge).
         refitAfterLoad = true;
         host.map().refresh();
         reload();
     }
 
-    /** Set after a change, until the map has loaded the saved shapes. */
     private boolean refitAfterLoad;
 
-    /** The map shows a new snapshot: after a change, the selected area is fitted again with its saved shape. */
     @Override
     public void snapshotLoaded(com.fleetops.service.fleet.MapSnapshot snapshot) {
         if (refitAfterLoad) {
@@ -684,76 +599,58 @@ public class AreasTab extends JPanel implements AdminTab, MapListener {
         }
     }
 
-    /** Ends a change as after a save, for tests. */
     void afterChangeForTest() {
         afterChange();
     }
 
-    /** @return why the drawn shape cannot be saved, or a blank text, for tests */
     String shapeProblemText() {
         return shapeProblemPlain;
     }
 
-    /** @return whether Save is enabled, for tests */
     boolean canSave() {
         return saveButton.isEnabled();
     }
 
-    /** @return whether "Save as Inactive" is enabled, for tests */
     boolean canSaveInactive() {
         return saveInactiveButton.isEnabled();
     }
 
-    /**
-     * Replaces the merge dialog, for tests.
-     *
-     * @param dialog receives the proposal and answers the chosen name, or {@code null} to cancel
-     */
     void setMergeDialogForTest(java.util.function.Function<RestrictedAreaService.MergeProposal, String> dialog) {
         mergeDialog = dialog;
     }
 
-    /** Clicks "Merge overlapping", for tests. */
     void mergeOverlappingForTest() {
         mergeButton.doClick();
     }
 
-    /** @return whether "Merge overlapping" is enabled, for tests */
     boolean canMergeOverlapping() {
         return mergeButton.isEnabled();
     }
 
-    /** @return the table of areas, for tests */
     JTable table() {
         return areaTable;
     }
 
-    /** @return whether the FR-66 warning is shown, for tests */
     boolean isWarningShown() {
         return warning.isVisible();
     }
 
-    /** @return the warning text, for tests */
     String warningText() {
         return warningText.getText();
     }
 
-    /** Clicks Edit, for tests. */
     void editForTest() {
         editButton.doClick();
     }
 
-    /** Clicks the Activate or Deactivate button, for tests. */
     void toggleActiveForTest() {
         activeButton.doClick();
     }
 
-    /** Clicks the confirm button of the warning, for tests. */
     void confirmWarning() {
         confirmButton.doClick();
     }
 
-    /** Fills the name of the area, for tests. */
     void setAreaName(String name) {
         nameField.setText(name);
     }

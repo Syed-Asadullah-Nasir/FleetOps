@@ -6,50 +6,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The shape of a restricted area while the Administrator edits it with the mouse (FR-18, approved extension "Edit a
- * zone with the mouse"): move a corner, move the whole shape, insert a corner on an edge, delete a corner, and tell
- * whether the shape is valid. Each operation returns a new model; nothing is saved. The hit tests work on screen
- * points the map passes in, so the model needs no Swing and is unit-tested. The validity check is the same as the
- * service's ({@link PolygonValidator}: at least 3 corners, no crossing edges), so the screen and the service agree.
- *
- * @param corners the corners in order, without a repeated first corner
- */
+/** Shape of a restricted area while it is edited with the mouse (FR-18). */
 public record ZoneEditModel(List<GeoPoint> corners) {
 
-    /** The fewest corners a restricted area may have (FR-72). */
     public static final int MIN_CORNERS = 3;
 
-    /**
-     * Checks the corners and keeps a copy of them.
-     *
-     * @throws NullPointerException if the list or a corner is {@code null}
-     */
+    /** Checks the corners and keeps a copy of them. */
     public ZoneEditModel {
         corners = List.copyOf(Objects.requireNonNull(corners, "corners"));
     }
 
-    /**
-     * Moves one corner.
-     *
-     * @param index the corner
-     * @param to its new position
-     * @return the changed shape
-     * @throws IndexOutOfBoundsException for an unknown corner
-     */
+    /** Moves one corner. */
     public ZoneEditModel moveCorner(int index, GeoPoint to) {
         List<GeoPoint> next = new ArrayList<>(corners);
         next.set(index, Objects.requireNonNull(to, "to"));
         return new ZoneEditModel(next);
     }
 
-    /**
-     * Moves every corner by the same amount, so the whole shape moves.
-     *
-     * @param dLat degrees of latitude to add
-     * @param dLng degrees of longitude to add
-     * @return the moved shape
-     */
+    /** Moves every corner by the same amount, so the whole shape moves. */
     public ZoneEditModel moveAll(double dLat, double dLng) {
         List<GeoPoint> next = new ArrayList<>();
         for (GeoPoint c : corners) {
@@ -58,14 +32,7 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return new ZoneEditModel(next);
     }
 
-    /**
-     * Inserts a new corner on an edge, between corner {@code edge} and the next one (the last edge closes the shape).
-     *
-     * @param edge the edge, numbered as its first corner
-     * @param at the new corner
-     * @return the shape with one more corner; the new corner has the index {@code edge + 1}
-     * @throws IndexOutOfBoundsException for an unknown edge
-     */
+    /** Inserts a new corner on an edge, between corner edge and the next one (the last edge closes the shape). */
     public ZoneEditModel insertCorner(int edge, GeoPoint at) {
         Objects.checkIndex(edge, corners.size());
         List<GeoPoint> next = new ArrayList<>(corners);
@@ -73,13 +40,7 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return new ZoneEditModel(next);
     }
 
-    /**
-     * Deletes a corner, unless the shape would have fewer than {@link #MIN_CORNERS} corners.
-     *
-     * @param index the corner
-     * @return the shape without the corner, or this shape when it has only {@link #MIN_CORNERS} corners
-     * @throws IndexOutOfBoundsException for an unknown corner
-     */
+    /** Deletes a corner, unless the shape would have fewer than MIN_CORNERS corners. */
     public ZoneEditModel deleteCorner(int index) {
         Objects.checkIndex(index, corners.size());
         if (!canDeleteCorner()) {
@@ -90,33 +51,19 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return new ZoneEditModel(next);
     }
 
-    /**
-     * Returns whether a corner may be deleted (more than {@link #MIN_CORNERS} corners).
-     *
-     * @return whether a corner may be deleted (more than {@link #MIN_CORNERS} corners)
-     */
+    /** Returns whether a corner may be deleted (more than MIN_CORNERS corners). */
     public boolean canDeleteCorner() {
         return corners.size() > MIN_CORNERS;
     }
 
-    /**
-     * Finds the middle of an edge.
-     *
-     * @param index a corner
-     * @return the middle of the edge from that corner to the next one (the handle that inserts a corner there)
-     */
+    /** Finds the middle of an edge. */
     public GeoPoint edgeMidpoint(int index) {
         GeoPoint a = corners.get(index);
         GeoPoint b = corners.get((index + 1) % corners.size());
         return new GeoPoint((a.lat() + b.lat()) / 2, (a.lng() + b.lng()) / 2);
     }
 
-    /**
-     * Why the shape cannot be saved, or {@code null} when it can: fewer than 3 corners or crossing edges, in plain
-     * words, as the service would say.
-     *
-     * @return the problem, or {@code null}
-     */
+    /** Returns why the shape cannot be saved, or null if it can. */
     public String problem() {
         if (corners.size() < MIN_CORNERS) {
             return "A restricted area needs at least " + MIN_CORNERS + " corners.";
@@ -125,39 +72,17 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return problems.isEmpty() ? null : String.join(" ", problems);
     }
 
-    /**
-     * Returns whether the shape can be saved.
-     *
-     * @return whether the shape can be saved
-     */
+    /** Returns whether the shape can be saved. */
     public boolean isValid() {
         return problem() == null;
     }
 
-    // --- hit tests on screen points -------------------------------------------------------------------
-
-    /**
-     * The corner under a screen point.
-     *
-     * @param screen the corners on the screen as {x, y}, in the order of the model
-     * @param x the point
-     * @param y the point
-     * @param tolerance how far from a corner still counts, in pixels
-     * @return the nearest corner within the tolerance, or -1
-     */
+    /** The corner under a screen point. */
     public static int cornerAt(List<double[]> screen, double x, double y, double tolerance) {
         return nearest(screen, x, y, tolerance);
     }
 
-    /**
-     * The edge whose midpoint handle is under a screen point.
-     *
-     * @param screen the corners on the screen as {x, y}
-     * @param x the point
-     * @param y the point
-     * @param tolerance how far from a midpoint still counts, in pixels
-     * @return the edge (numbered as its first corner) whose midpoint is nearest within the tolerance, or -1
-     */
+    /** The edge whose midpoint handle is under a screen point. */
     public static int edgeMidpointAt(List<double[]> screen, double x, double y, double tolerance) {
         List<double[]> midpoints = new ArrayList<>();
         for (int i = 0; i < screen.size(); i++) {
@@ -168,14 +93,7 @@ public record ZoneEditModel(List<GeoPoint> corners) {
         return nearest(midpoints, x, y, tolerance);
     }
 
-    /**
-     * Tells whether a screen point lies inside the shape on the screen (even-odd rule).
-     *
-     * @param screen the corners on the screen as {x, y}
-     * @param x the point
-     * @param y the point
-     * @return {@code true} if it is inside
-     */
+    /** Tells whether a screen point lies inside the shape on the screen (even-odd rule). */
     public static boolean inside(List<double[]> screen, double x, double y) {
         boolean in = false;
         for (int i = 0, j = screen.size() - 1; i < screen.size(); j = i++) {

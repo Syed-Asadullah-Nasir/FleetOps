@@ -30,15 +30,9 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
-/**
- * The login window (FR-01). It only collects the user name and password and shows the answer; the
- * checks, the lockout after five wrong passwords (NFR-27) and the messages come from
- * {@link AuthService}. The login runs in the background, because hashing the password takes a moment
- * (NFR-03), and every message is shown in plain words (NFR-06, NFR-28).
- */
+/** The login window (FR-01). */
 public class LoginFrame extends JFrame {
 
-    /** The smallest size the user can shrink the window to. */
     public static final Dimension MINIMUM_SIZE = new Dimension(560, 680);
 
     private static final long serialVersionUID = 1L;
@@ -47,23 +41,13 @@ public class LoginFrame extends JFrame {
 
     private final transient AuthService auth;
     private final transient Consumer<User> onLoggedIn;
-    /** The username text field. */
     private final JTextField usernameField = new JTextField();
-    /** The password password field. */
     private final JPasswordField passwordField = new JPasswordField();
-    /** The error label. */
     private final WrappedLabel errorLabel = new WrappedLabel(TEXT_WIDTH);
-    /** The error row. */
     private final JComponent errorRow = new FixedWidthPanel(errorLabel, TEXT_WIDTH);
-    /** The "Sign In" button. */
     private final JButton signInButton = new JButton("Sign In");
 
-    /**
-     * Creates the login window; call {@link #setVisible(boolean)} to show it.
-     *
-     * @param auth checks the user name and password
-     * @param onLoggedIn called on the Swing thread with the user after a successful login
-     */
+    /** Creates the login window; call setVisible() to show it. */
     public LoginFrame(AuthService auth, Consumer<User> onLoggedIn) {
         super("FleetOps – Sign In");
         this.auth = Objects.requireNonNull(auth, "auth");
@@ -148,11 +132,7 @@ public class LoginFrame extends JFrame {
         return field;
     }
 
-    /**
-     * Signs the user in with what is typed in the fields. The fields are locked while the login runs. On
-     * success the {@code onLoggedIn} callback is called; on failure the plain message appears above the
-     * button and the password field is emptied.
-     */
+    /** Signs the user in with what is typed in the fields. */
     public void onLogin() {
         String username = usernameField.getText();
         String password = new String(passwordField.getPassword());
@@ -190,31 +170,15 @@ public class LoginFrame extends JFrame {
         errorRow.setVisible(false);
     }
 
-    /**
-     * Returns the message now shown above the button, for tests.
-     *
-     * @return the text of the error banner, or an empty string if no error is shown
-     */
     String shownError() {
         return errorRow.isVisible() ? errorLabel.getText() : "";
     }
 
-    /**
-     * Sets the typed text, for tests.
-     *
-     * @param username the user name
-     * @param password the password
-     */
     void fill(String username, String password) {
         usernameField.setText(username);
         passwordField.setText(password);
     }
 
-    /**
-     * Tells whether the fields and the button are locked, for tests.
-     *
-     * @return {@code true} while a login is running
-     */
     boolean isBusy() {
         return !signInButton.isEnabled();
     }

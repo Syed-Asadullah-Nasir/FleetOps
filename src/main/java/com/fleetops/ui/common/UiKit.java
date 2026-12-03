@@ -24,14 +24,9 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
-/**
- * Small building blocks shared by the role screens: buttons, headings, form rows, tables, the
- * confirmation dialog, number fields and background calls. It holds no business rule; every check is done
- * by the services, and their messages are shown as they are (NFR-06).
- */
+/** Small building blocks shared by the role screens. */
 public final class UiKit {
 
-    /** Width of the text in dialogs and hints. */
     public static final int TEXT_WIDTH = 380;
 
     private static final String TITLE = "FleetOps";
@@ -39,29 +34,12 @@ public final class UiKit {
     private UiKit() {
     }
 
-    /**
-     * Runs a service call off the Swing thread (NFR-03). An error is logged if unexpected and shown as a
-     * plain message (NFR-28).
-     *
-     * @param <T> the result type
-     * @param owner the component the error dialog belongs to
-     * @param work the service call
-     * @param onSuccess receives the result on the Swing thread
-     */
+    /** Runs a service call off the Swing thread (NFR-03). */
     public static <T> void run(Component owner, Supplier<T> work, Consumer<T> onSuccess) {
         run(owner, work, onSuccess, () -> { });
     }
 
-    /**
-     * Runs a service call off the Swing thread, and runs {@code always} on the Swing thread afterwards, also
-     * after an error (for example to unlock a button).
-     *
-     * @param <T> the result type
-     * @param owner the component the error dialog belongs to
-     * @param work the service call
-     * @param onSuccess receives the result on the Swing thread
-     * @param always runs after success or error
-     */
+    /** Runs a service call off the Swing thread, then a callback on it. */
     public static <T> void run(Component owner, Supplier<T> work, Consumer<T> onSuccess, Runnable always) {
         Background.run(work, result -> {
             always.run();
@@ -72,13 +50,7 @@ public final class UiKit {
         });
     }
 
-    /**
-     * Runs a service call that returns nothing.
-     *
-     * @param owner the component the error dialog belongs to
-     * @param work the service call
-     * @param onSuccess runs on the Swing thread when the call succeeded
-     */
+    /** Runs a service call that returns nothing. */
     public static void call(Component owner, Runnable work, Runnable onSuccess) {
         run(owner, () -> {
             work.run();
@@ -86,12 +58,7 @@ public final class UiKit {
         }, done -> onSuccess.run());
     }
 
-    /**
-     * Returns a filled button for the main action of a panel.
-     *
-     * @param text the text of the button
-     * @return a filled button for the main action of a panel
-     */
+    /** Returns a filled button for the main action of a panel. */
     public static JButton primary(String text) {
         JButton button = new JButton(text);
         button.setBackground(Theme.PRIMARY);
@@ -100,36 +67,21 @@ public final class UiKit {
         return button;
     }
 
-    /**
-     * Returns a plain button.
-     *
-     * @param text the text of the button
-     * @return a plain button
-     */
+    /** Returns a plain button. */
     public static JButton secondary(String text) {
         JButton button = new JButton(text);
         button.setForeground(Theme.PRIMARY);
         return button;
     }
 
-    /**
-     * Returns a button for an action that removes or switches something off.
-     *
-     * @param text the text of the button
-     * @return a button for an action that removes or switches something off
-     */
+    /** Returns a button for an action that removes or switches something off. */
     public static JButton danger(String text) {
         JButton button = new JButton(text);
         button.setForeground(Theme.ERROR);
         return button;
     }
 
-    /**
-     * Returns a section heading as in the mockups.
-     *
-     * @param text the text of the heading
-     * @return a section heading as in the mockups
-     */
+    /** Returns a section heading as in the mockups. */
     public static JLabel heading(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.BOLD, 17));
@@ -137,12 +89,7 @@ public final class UiKit {
         return label;
     }
 
-    /**
-     * Returns a small heading inside a section.
-     *
-     * @param text the text of the heading
-     * @return a small heading inside a section
-     */
+    /** Returns a small heading inside a section. */
     public static JLabel subheading(String text) {
         JLabel label = new JLabel(text);
         label.setFont(Theme.font(Font.BOLD, 14));
@@ -150,24 +97,14 @@ public final class UiKit {
         return label;
     }
 
-    /**
-     * Returns a muted hint that wraps at {@code width}.
-     *
-     * @param text the text of the hint
-     * @param width the width in pixels at which the text wraps
-     * @return a muted hint that wraps at {@code width}
-     */
+    /** Returns a muted hint that wraps at width. */
     public static WrappedLabel hint(String text, int width) {
         WrappedLabel label = new WrappedLabel(text, width);
         label.setForeground(Theme.TEXT_MUTED);
         return label;
     }
 
-    /**
-     * Returns the white card with a border that holds a tab's controls.
-     *
-     * @return the white card with a border that holds a tab's controls
-     */
+    /** Returns the white card with a border that holds a tab's controls. */
     public static JPanel card() {
         JPanel card = new JPanel();
         card.setBackground(Theme.SURFACE);
@@ -175,12 +112,7 @@ public final class UiKit {
         return card;
     }
 
-    /**
-     * Returns a table for a list, one row selectable at a time, in a scroll pane.
-     *
-     * @param table the table to put in the scroll pane
-     * @return a table for a list, one row selectable at a time, in a scroll pane
-     */
+    /** Returns a table for a list, one row selectable at a time, in a scroll pane. */
     public static JScrollPane scroll(JTable table) {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
@@ -192,27 +124,13 @@ public final class UiKit {
         return scroll;
     }
 
-    /**
-     * Returns the row selected in a table that uses a {@link RowTableModel}, taking sorting into account.
-     *
-     * @param <T> the row type
-     * @param table the table
-     * @param model its model
-     * @return the selected row, or {@code null}
-     */
+    /** Returns the row selected in a table that uses a RowTableModel, taking sorting into account. */
     public static <T> T selected(JTable table, RowTableModel<T> model) {
         int view = table.getSelectedRow();
         return view < 0 ? null : model.rowAt(table.convertRowIndexToModel(view));
     }
 
-    /**
-     * Puts a tab's left column in a vertical scroll pane whose content always has the width of the pane, so
-     * nothing is cut off at the right edge when the vertical scroll bar appears.
-     *
-     * @param content the column
-     * @param width the width of the column
-     * @return the scroll pane
-     */
+    /** Wraps a left column in a vertical scroll pane that keeps the pane's width. */
     public static JScrollPane column(JComponent content, int width) {
         JPanel track = new TrackingPanel();
         track.add(content, java.awt.BorderLayout.CENTER);
@@ -226,7 +144,6 @@ public final class UiKit {
         return scroll;
     }
 
-    /** A panel that follows the width of the viewport it is shown in. */
     private static final class TrackingPanel extends JPanel implements javax.swing.Scrollable {
 
         private static final long serialVersionUID = 1L;
@@ -256,7 +173,6 @@ public final class UiKit {
             return true;
         }
 
-        /** Fills the viewport when the column is shorter than it, so no empty area shows below the card. */
         @Override
         public boolean getScrollableTracksViewportHeight() {
             return getParent() instanceof javax.swing.JViewport viewport
@@ -268,7 +184,6 @@ public final class UiKit {
     public static final class Form extends JPanel {
 
         private static final long serialVersionUID = 1L;
-        /** The row. */
         private int row;
 
         /** Creates an empty, transparent form; rows are added from the top. */
@@ -277,19 +192,12 @@ public final class UiKit {
             setOpaque(false);
         }
 
-        /** Never taller than needed, so a box layout does not stretch the rows apart. */
         @Override
         public java.awt.Dimension getMaximumSize() {
             return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
 
-        /**
-         * Adds a row with a label and a field.
-         *
-         * @param label the label text
-         * @param field the field
-         * @return this form
-         */
+        /** Adds a row with a label and a field. */
         public Form add(String label, JComponent field) {
             GridBagConstraints c = new GridBagConstraints();
             c.gridx = 0;
@@ -309,12 +217,7 @@ public final class UiKit {
             return this;
         }
 
-        /**
-         * Adds a component across both columns.
-         *
-         * @param component the component
-         * @return this form
-         */
+        /** Adds a component across both columns. */
         public Form wide(JComponent component) {
             GridBagConstraints c = new GridBagConstraints();
             c.gridx = 0;
@@ -328,14 +231,7 @@ public final class UiKit {
         }
     }
 
-    /**
-     * Asks a yes or no question.
-     *
-     * @param owner the component the dialog belongs to
-     * @param message the question in plain words
-     * @param yes the text of the button that goes ahead
-     * @return {@code true} if the user chose {@code yes}
-     */
+    /** Asks a yes or no question. */
     public static boolean confirm(Component owner, String message, String yes) {
         Object[] options = {yes, "Cancel"};
         int answer = JOptionPane.showOptionDialog(owner, new WrappedLabel(message, TEXT_WIDTH), TITLE,
@@ -343,24 +239,12 @@ public final class UiKit {
         return answer == 0;
     }
 
-    /**
-     * Shows a short information message.
-     *
-     * @param owner the component the dialog belongs to
-     * @param message the message
-     */
+    /** Shows a short information message. */
     public static void info(Component owner, String message) {
         JOptionPane.showMessageDialog(owner, new WrappedLabel(message, TEXT_WIDTH), TITLE, JOptionPane.INFORMATION_MESSAGE);
     }
 
-    /**
-     * Reads a number typed by the user. The range is checked by the service; this only makes sure it is a number.
-     *
-     * @param text the typed text; a comma is accepted as the decimal sign
-     * @param label what the field is, for the message, for example "The speed"
-     * @return the number
-     * @throws ValidationException if the text is empty or not a number
-     */
+    /** Reads a number typed by the user. */
     public static double number(String text, String label) {
         Double value = optionalNumber(text, label);
         if (value == null) {
@@ -369,14 +253,7 @@ public final class UiKit {
         return value;
     }
 
-    /**
-     * Reads a number that may be left empty.
-     *
-     * @param text the typed text
-     * @param label what the field is, for the message
-     * @return the number, or {@code null} if the field is empty
-     * @throws ValidationException if the text is not a number
-     */
+    /** Reads a number that may be left empty. */
     public static Double optionalNumber(String text, String label) {
         if (text == null || text.isBlank()) {
             return null;
@@ -392,12 +269,7 @@ public final class UiKit {
         }
     }
 
-    /**
-     * Formats a number for a field without needless zeros.
-     *
-     * @param value the number, or {@code null}
-     * @return for example {@code 12.5}, or an empty text for {@code null}
-     */
+    /** Formats a number for a field without needless zeros. */
     public static String plain(Double value) {
         if (value == null || !Double.isFinite(value)) {
             return "";
@@ -405,12 +277,7 @@ public final class UiKit {
         return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
-    /**
-     * Formats a number with one decimal for a table.
-     *
-     * @param value the number, or {@code null}
-     * @return for example {@code 12.5}, or an empty text for {@code null}
-     */
+    /** Formats a number with one decimal for a table. */
     public static String oneDecimal(Double value) {
         return value == null ? "" : String.format(Locale.ROOT, "%.1f", value);
     }

@@ -25,27 +25,15 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Draws the layers of the live map with Java2D from the snapshot and the viewport only (NFR-26): no
- * tiles, no images, no network. It holds no state; {@link LiveMapPanel} decides what to draw and when.
- */
 final class MapPainter {
 
-    /** Half the size of the box that is repainted when a vessel changes (marker, ring and badge). */
     static final double VESSEL_REPAINT_HALF = 16;
-    /** Half the size of a vessel marker as an obstacle for names. */
     static final double VESSEL_OBSTACLE_HALF = 8;
-    /** Gap between a vessel or port and its name. */
     static final double NAME_GAP = 13;
-    /** Radius of the ring drawn around a vessel at a port. */
     static final double PORT_RING_RADIUS = 12;
-    /** Margin between the edge of the map and the boxes drawn on it. */
     static final int MARGIN = 12;
-    /** Width of the vessel details card. */
     static final int CARD_WIDTH = 270;
-    /** Latitude labels of the grid are not drawn above this y, where the header is. */
     static final int GRID_LABEL_TOP = 56;
-    /** Height of the cursor position box. */
     static final int READOUT_HEIGHT = 22;
 
     static final Font COUNTRY_FONT = Theme.font(Font.BOLD, 12);
@@ -68,25 +56,17 @@ final class MapPainter {
     private MapPainter() {
     }
 
-    /**
-     * Turns on anti-aliasing for shapes and text.
-     *
-     * @param g the graphics
-     */
     static void smooth(Graphics2D g) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
     }
 
-    // --- background layers (cached) -------------------------------------------------------------------
-
     static void paintLand(Graphics2D g, int width, int height) {
         g.setColor(MapStyle.LAND);
         g.fillRect(0, 0, width, height);
     }
 
-    /** Degree grid with labels along the bottom (longitude) and the left edge (latitude). */
     static void paintGrid(Graphics2D g, MapViewport vp) {
         double step = vp.gridStepDegrees(90);
         MapViewport.Bounds visible = vp.visibleBounds();
@@ -124,10 +104,6 @@ final class MapPainter {
         g.draw(shape);
     }
 
-    /**
-     * Draws the active restricted areas, hatched (FR-22). Their names are written inside them by
-     * {@link #paintZoneName}; the full "name · risk" text is the tooltip.
-     */
     static void paintZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
             if (zone.corners().size() < 3) {
@@ -151,10 +127,6 @@ final class MapPainter {
         }
     }
 
-    /**
-     * Draws the inactive restricted areas the Administrator gets (never another role): a dashed grey
-     * outline without fill; the name is written inside in grey. They do not block routes.
-     */
     static void paintInactiveZones(Graphics2D g, MapViewport vp, List<ZoneShape> zones) {
         for (ZoneShape zone : zones) {
             if (zone.corners().size() < 3) {
@@ -167,15 +139,6 @@ final class MapPainter {
         }
     }
 
-    /**
-     * Draws the outline of the selected restricted area thicker, over the cached background (Administrator's
-     * Restricted Areas tab).
-     *
-     * @param g the graphics
-     * @param vp the projection
-     * @param zone the area
-     * @param active whether it is active (red) or inactive (grey)
-     */
     static void paintZoneHighlight(Graphics2D g, MapViewport vp, ZoneShape zone, boolean active) {
         if (zone.corners().size() < 3) {
             return;
@@ -189,18 +152,9 @@ final class MapPainter {
         g.draw(shape);
     }
 
-    /** Width of the selected restricted area's outline, in pixels (the normal outline is 2 px). */
     static final float ZONE_HIGHLIGHT_WIDTH = 4.5f;
-    /** Radius of the ring around a selected port, in pixels, the same at every zoom. */
     static final double PORT_HIGHLIGHT_RADIUS = 10;
 
-    /**
-     * Draws the ring around the selected port's square (Administrator's Ports tab).
-     *
-     * @param g the graphics
-     * @param x the port's x on the screen
-     * @param y the port's y on the screen
-     */
     static void paintPortHighlight(Graphics2D g, double x, double y) {
         double r = PORT_HIGHLIGHT_RADIUS;
         g.setColor(Color.WHITE);
@@ -211,24 +165,10 @@ final class MapPainter {
         g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
     }
 
-    /**
-     * @param size the font size in points
-     * @return the font of the restricted-area names written inside the areas: italic, like the sea names
-     */
     static Font zoneFont(float size) {
         return SEA_FONT.deriveFont(Font.ITALIC, size);
     }
 
-    /**
-     * Writes a restricted area's name inside the area, where {@link ZoneLabelLayout} placed it, with a thin white
-     * halo so it can be read over the hatching and, for a name centred on an area too small for it, over the water
-     * and land around it. No chip, no frame.
-     *
-     * @param g the graphics
-     * @param label where and how large the name is written
-     * @param text the area's name
-     * @param color the colour: the zone edge colour, or grey for an inactive area
-     */
     static void paintZoneName(Graphics2D g, ZoneLabelLayout.Label label, String text, Color color) {
         g.setFont(zoneFont(label.fontSize()));
         FontMetrics fm = g.getFontMetrics();
@@ -246,24 +186,10 @@ final class MapPainter {
         g.drawString(text, x, y);
     }
 
-    /** The halo behind the zone names. */
     private static final Color ZONE_NAME_HALO = new Color(255, 255, 255, 190);
-
-    /** Room on the right of a header for its arrow. */
     static final int ARROW_SPACE = 16;
-    /** Height of a collapsed overlay chip. */
     static final int CHIP_HEIGHT = 24;
 
-    /**
-     * Draws the small arrow of a collapsible overlay: pointing down when it is open, right when collapsed.
-     * Drawn with Java2D, so it does not depend on the font having an arrow character.
-     *
-     * @param g the graphics
-     * @param cx the centre x
-     * @param cy the centre y
-     * @param open whether the overlay is open
-     * @param color the colour
-     */
     static void paintArrow(Graphics2D g, double cx, double cy, boolean open, Color color) {
         Path2D p = new Path2D.Double();
         if (open) {
@@ -280,19 +206,10 @@ final class MapPainter {
         g.fill(p);
     }
 
-    /** Colour of the measure line and its labels. */
     static final Color MEASURE_COLOR = new Color(0x6A, 0x1B, 0x9A);
-    /** Size of the measure overlay. */
     static final int MEASURE_WIDTH = 300;
     static final int MEASURE_HEIGHT = 74;
 
-    /**
-     * Draws the measure line through the clicked points with a small "12.3 NM" label on each leg.
-     *
-     * @param g the graphics
-     * @param vp the projection
-     * @param model the points and distances
-     */
     static void paintMeasureLine(Graphics2D g, MapViewport vp, MeasureModel model) {
         List<GeoPoint> points = model.points();
         List<Double> legs = model.legsNm();
@@ -317,15 +234,6 @@ final class MapPainter {
         }
     }
 
-    /**
-     * Draws the measure overlay: its header with the arrow, the total, the note that it is not a route, and
-     * a "Clear" link.
-     *
-     * @param g the graphics
-     * @param box where it goes
-     * @param model the points and distances
-     * @return where the "Clear" link is, for clicks
-     */
     static Rectangle2D paintMeasurePanel(Graphics2D g, Rectangle2D box, MeasureModel model) {
         panel(g, box);
         double x = box.getX() + 10;
@@ -353,24 +261,10 @@ final class MapPainter {
         return clearBox;
     }
 
-    /**
-     * Returns the size of the chip a collapsed overlay leaves.
-     *
-     * @param fm the metrics of {@link #BOX_BOLD_FONT}
-     * @param name the overlay's name, for example "Legend"
-     * @return the chip box at (0, 0)
-     */
     static Rectangle2D chipSize(FontMetrics fm, String name) {
         return new Rectangle2D.Double(0, 0, fm.stringWidth(name) + 20 + ARROW_SPACE, CHIP_HEIGHT);
     }
 
-    /**
-     * Draws the chip of a collapsed overlay: its name and an arrow pointing right.
-     *
-     * @param g the graphics
-     * @param box where the chip goes
-     * @param name the overlay's name
-     */
     static void paintChip(Graphics2D g, Rectangle2D box, String name) {
         panel(g, box);
         g.setFont(BOX_BOLD_FONT);
@@ -380,7 +274,6 @@ final class MapPainter {
         paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 4, box.getCenterY(), false, Theme.TEXT_MUTED);
     }
 
-    /** Routes of the active voyages; exit legs dashed in their own colour (FR-53, FR-68). */
     static void paintRoutes(Graphics2D g, MapViewport vp, List<RouteLine> routes) {
         for (RouteLine route : routes) {
             paintRoute(g, vp, route, MapStyle.ROUTE_STROKE);
@@ -397,17 +290,8 @@ final class MapPainter {
         }
     }
 
-    /** Side of the black port square, in pixels ({@link MapSizes#PORT_SQUARE_PX}). */
     static final double PORT_SQUARE = MapSizes.PORT_SQUARE_PX;
 
-    /**
-     * Draws every port as a black square of the same size at every zoom, also with vessels at it and inside a
-     * restricted area. Tiles and rings are drawn beside it and never change it.
-     *
-     * @param g the graphics
-     * @param vp the projection
-     * @param ports the ports
-     */
     static void paintPorts(Graphics2D g, MapViewport vp, List<PortMark> ports) {
         for (PortMark port : ports) {
             double x = vp.screenX(port.location().lng());
@@ -422,11 +306,6 @@ final class MapPainter {
         }
     }
 
-    /**
-     * Returns the places a port name may be drawn at, most wanted first: to the right of the port, or to
-     * the left when a vessel is at it (the vessel's own name stays on the right), then above, below and
-     * the corners, then the same one step further out.
-     */
     static List<Box> portNameOptions(FontMetrics fm, String text, double x, double y, boolean withVessel, double ringRadius) {
         double w = fm.stringWidth(text);
         double h = fm.getAscent() + fm.getDescent();
@@ -450,10 +329,6 @@ final class MapPainter {
         return options;
     }
 
-    /**
-     * Returns where a name would be drawn: centred on a place name's position, or to the right of a port
-     * or vessel.
-     */
     static Box nameBox(FontMetrics fm, MapLabel.Kind kind, String text, double x, double y) {
         double w = fm.stringWidth(text);
         double h = fm.getAscent() + fm.getDescent();
@@ -463,7 +338,6 @@ final class MapPainter {
         };
     }
 
-    /** @return the font a kind of name is drawn with */
     static Font fontFor(MapLabel.Kind kind) {
         return switch (kind) {
             case COUNTRY -> COUNTRY_FONT;
@@ -474,12 +348,10 @@ final class MapPainter {
         };
     }
 
-    /** @return the text drawn for a name: country names are spaced capitals */
     static String textFor(MapLabel.Kind kind, String text) {
         return kind == MapLabel.Kind.COUNTRY ? MapFormat.spaced(text) : text;
     }
 
-    /** Draws chosen names; the key of each candidate is the text to draw. */
     static void paintNames(Graphics2D g, List<? extends Candidate<String>> names) {
         for (Candidate<String> name : names) {
             g.setFont(fontFor(name.kind()));
@@ -493,9 +365,6 @@ final class MapPainter {
         }
     }
 
-    // --- overlay layers (painted every time) ----------------------------------------------------------
-
-    /** The selected vessel's route, thicker, with its length, and a ring on its destination port. */
     static void paintSelectedRoute(Graphics2D g, MapViewport vp, RouteLine route, PortMark destination) {
         if (route != null) {
             g.setColor(Color.WHITE);
@@ -537,15 +406,12 @@ final class MapPainter {
         paintTextBox(g, MapFormat.distance(route.distanceNm()), x, y - 16, MapStyle.ROUTE, true);
     }
 
-    /** A vessel triangle turned to its heading (FR-53), coloured by state (FR-54), with alert badge. */
     static void paintVessel(Graphics2D g, MapViewport vp, VesselMark vessel, boolean selected) {
         paintVesselAt(g, vp.screenX(vessel.position().lng()), vp.screenY(vessel.position().lat()), vessel, selected);
     }
 
-    /** Draws a vessel marker with its badges at a screen position (a ring place at a port, or its own position). */
     static void paintVesselAt(Graphics2D g, double x, double y, VesselMark vessel, boolean selected) {
         if (selected) {
-            // Tight: the marker's size (10 px from its centre) plus 3 px, a thin line, the same at every zoom.
             g.setColor(MapStyle.DESTINATION);
             g.setStroke(new BasicStroke(1.4f));
             g.draw(new Ellipse2D.Double(x - SELECTION_RADIUS, y - SELECTION_RADIUS, 2 * SELECTION_RADIUS, 2 * SELECTION_RADIUS));
@@ -556,7 +422,6 @@ final class MapPainter {
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.draw(triangle);
-        // Badges at fixed pixel offsets: alert top-left, low fuel top-right, at port bottom-right.
         AlertMark worst = vessel.worstAlert();
         if (worst != null) {
             paintBadge(g, x - 9, y - 9, MapStyle.severity(worst.severity()));
@@ -569,26 +434,16 @@ final class MapPainter {
         }
     }
 
-    // --- port clusters (approved extension "Port cluster display") -------------------------------------
-
-    /** Height of the "+N" and port chips on the map. */
     static final double CLUSTER_CHIP_HEIGHT = 20;
 
-    /** @return the size of the "+N" chip */
     static double[] overflowChipSize(FontMetrics fm, int hidden) {
         return new double[] {fm.stringWidth("+" + hidden) + 24, CLUSTER_CHIP_HEIGHT};
     }
 
-    /**
-     * @param fm the metrics of {@link #BOX_BOLD_FONT}
-     * @param count the number of vessels at the port
-     * @return the size of the port's tile: icon, count and a small padding ({@link MapSizes#tileSize})
-     */
     static double[] portChipSize(FontMetrics fm, int count) {
         return MapSizes.tileSize(fm.stringWidth(String.valueOf(count)), fm.getAscent() + fm.getDescent());
     }
 
-    /** Thin lines from the port to the markers on its ring (and to the "+N" chip), drawn under the markers. */
     static void paintClusterLines(Graphics2D g, PortClusters.PortCluster cluster) {
         g.setColor(MapStyle.CLUSTER_LINE);
         g.setStroke(new BasicStroke(1f));
@@ -606,14 +461,6 @@ final class MapPainter {
         }
     }
 
-    /**
-     * Whether a tile was moved away from its port (to keep it off another tile), so a thin line joins them.
-     *
-     * @param px the port's x
-     * @param py the port's y
-     * @param tile the tile
-     * @return {@code true} when the tile is farther from the port than its normal place beside the square
-     */
     static boolean tileIsAway(double px, double py, Box tile) {
         double[] near = nearestPoint(tile, px, py);
         return Math.hypot(near[0] - px, near[1] - py) > PortClusterLayout.TILE_GAP_PX + 2;
@@ -624,7 +471,6 @@ final class MapPainter {
             Math.max(box.y(), Math.min(y, box.y() + box.height()))};
     }
 
-    /** The "+N" chip of a port with more vessels than the ring shows; its arrow points down, up when the list is open. */
     static void paintOverflowChip(Graphics2D g, Box box, int hidden, boolean open) {
         RoundRectangle2D shape = new RoundRectangle2D.Double(box.x(), box.y(), box.width(), box.height(), 10, 10);
         g.setColor(Color.WHITE);
@@ -646,10 +492,6 @@ final class MapPainter {
         g.fill(arrow);
     }
 
-    /**
-     * The tile of a port with vessels at it when zoomed out: an anchor, the count and a border in the most urgent
-     * colour; with the selection outline when the selected vessel is at that port.
-     */
     static void paintPortChip(Graphics2D g, Box box, int count, Color border, boolean selected) {
         if (selected) {
             g.setColor(MapStyle.DESTINATION);
@@ -670,10 +512,8 @@ final class MapPainter {
                 (float) (box.y() + (box.height() + fm.getAscent() - fm.getDescent()) / 2));
     }
 
-    /** Radius of the selection ring around a vessel marker ({@link MapSizes#SELECTION_RADIUS_PX}). */
     static final double SELECTION_RADIUS = MapSizes.SELECTION_RADIUS_PX;
 
-    /** The low-fuel droplet badge: a small orange drop with a white edge, centred at (cx, cy). */
     static void paintDroplet(Graphics2D g, double cx, double cy) {
         Path2D drop = new Path2D.Double();
         drop.moveTo(cx, cy - 5);
@@ -689,7 +529,6 @@ final class MapPainter {
         g.draw(drop);
     }
 
-    /** The at-port anchor badge: a small dark square with a white anchor, centred at (cx, cy). */
     static void paintAnchor(Graphics2D g, double cx, double cy) {
         Rectangle2D square = new Rectangle2D.Double(cx - 4.5, cy - 4.5, 9, 9);
         g.setColor(MapStyle.ANCHOR_BADGE);
@@ -728,14 +567,8 @@ final class MapPainter {
         return t.createTransformedShape(p);
     }
 
-    /** Colour of a polygon being drawn that cannot be saved (crossing edges). */
     static final Color INVALID_DRAFT = new Color(0xE6, 0x51, 0x00);
 
-    /**
-     * The polygon being drawn: dashed edges and hollow corners, closed or not. A closed polygon also gets a small
-     * handle on the middle of each edge (drag it to insert a corner). An invalid polygon is drawn in the warning
-     * colour.
-     */
     static void paintDraft(Graphics2D g, MapViewport vp, List<GeoPoint> corners, boolean closed, boolean valid) {
         Color colour = valid ? MapStyle.DRAFT : INVALID_DRAFT;
         if (corners.isEmpty()) {
@@ -783,7 +616,6 @@ final class MapPainter {
         }
     }
 
-    /** The picked point as a pin with cross hairs. */
     static void paintPicked(Graphics2D g, MapViewport vp, GeoPoint point) {
         double x = vp.screenX(point.lng());
         double y = vp.screenY(point.lat());
@@ -798,7 +630,6 @@ final class MapPainter {
         g.draw(new Ellipse2D.Double(x - 6, y - 6, 12, 12));
     }
 
-    /** @return the size of the legend box */
     static Rectangle2D legendSize(FontMetrics fm, List<MapStyle.LegendItem> items) {
         int w = 0;
         for (MapStyle.LegendItem item : items) {
@@ -807,7 +638,6 @@ final class MapPainter {
         return new Rectangle2D.Double(0, 0, w + LEGEND_SWATCH + 26 + ARROW_SPACE, (items.size() + 1) * LEGEND_ROW + 12);
     }
 
-    /** The legend of colours and symbols (FR-54). */
     static void paintLegend(Graphics2D g, Rectangle2D box, List<MapStyle.LegendItem> items) {
         panel(g, box);
         g.setFont(BOX_BOLD_FONT);
@@ -868,9 +698,7 @@ final class MapPainter {
                     paintAnchor(g, sx + 4, cy + 3);
                 }
                 case DROPLET -> paintDroplet(g, sx, cy);
-                default -> {
-                    // every swatch is handled above
-                }
+                default -> {}
             }
             g.setFont(BOX_FONT);
             g.setColor(Theme.TEXT);
@@ -878,7 +706,6 @@ final class MapPainter {
         }
     }
 
-    /** A scale bar in nautical miles, at most {@code maxPx} long, with its right end at {@code right}. */
     static void paintScaleBar(Graphics2D g, MapViewport vp, double right, double baseline, double maxPx) {
         double nm = vp.scaleBarNm(maxPx);
         if (nm <= 0) {
@@ -898,7 +725,6 @@ final class MapPainter {
         g.drawString(text, (float) (left + (len - fm.stringWidth(text)) / 2), (float) (baseline - 6));
     }
 
-    /** A north arrow; the projection always has north up. */
     static void paintCompass(Graphics2D g, double cx, double cy) {
         g.setColor(MapStyle.PANEL);
         Ellipse2D circle = new Ellipse2D.Double(cx - 17, cy - 17, 34, 34);
@@ -926,7 +752,6 @@ final class MapPainter {
         g.drawString("N", (float) (cx - fm.stringWidth("N") / 2.0), (float) (cy - 19));
     }
 
-    /** A small box with the position under the mouse. */
     static void paintReadout(Graphics2D g, Rectangle2D box, String text) {
         panel(g, box);
         g.setFont(BOX_FONT);
@@ -938,14 +763,12 @@ final class MapPainter {
         paintArrow(g, box.getMaxX() - ARROW_SPACE / 2.0 - 2, box.getCenterY(), true, Theme.TEXT_MUTED);
     }
 
-    /** @return the height of the details card of a vessel */
     static int cardHeight(VesselMark vessel) {
         int alerts = Math.min(vessel.alerts().size(), CARD_MAX_ALERTS) + (vessel.alerts().size() > CARD_MAX_ALERTS ? 1 : 0);
         int docked = MapFormat.docked(vessel) == null ? 0 : 6 + 2 * CARD_ROW;
         return 46 + CARD_LABELS.length * CARD_ROW + docked + (alerts == 0 ? 0 : 10 + (alerts + 1) * CARD_ROW) + 8;
     }
 
-    /** The details of the selected vessel (FR-55). */
     static void paintCard(Graphics2D g, Rectangle2D box, VesselMark vessel) {
         panel(g, box);
         double x = box.getX() + 12;
@@ -1007,7 +830,6 @@ final class MapPainter {
         }
     }
 
-    /** A message in the middle of the map, for example when nothing has been imported yet. */
     static void paintMessage(Graphics2D g, int width, int height, String text) {
         g.setFont(Theme.font(Font.PLAIN, 13));
         FontMetrics fm = g.getFontMetrics();
@@ -1018,8 +840,6 @@ final class MapPainter {
         g.setColor(Theme.TEXT);
         g.drawString(shown, (float) (box.getX() + 16), (float) (box.getCenterY() + fm.getAscent() / 2.0 - 2));
     }
-
-    // --- helpers -------------------------------------------------------------------------------------
 
     private static void paintTextBox(Graphics2D g, String text, double cx, double cy, Color color, boolean bold) {
         g.setFont(bold ? BOX_BOLD_FONT : BOX_FONT);
@@ -1044,7 +864,6 @@ final class MapPainter {
         g.draw(shape);
     }
 
-    /** Breaks a text into at most {@code maxLines} lines that fit the width; the last line ends with "..." if cut. */
     static List<String> wrap(FontMetrics fm, String text, double maxWidth, int maxLines) {
         List<String> lines = new java.util.ArrayList<>();
         StringBuilder line = new StringBuilder();

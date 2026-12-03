@@ -12,14 +12,9 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Reads the country, sea and strait names that are shipped with FleetOps in {@value #RESOURCE}. The
- * file is read from the class path, never from the network (NFR-26). Reading takes a moment, so call
- * {@link #bundled()} off the Swing thread the first time.
- */
+/** Reads the country, sea and strait names shipped with FleetOps. */
 public final class MapLabels {
 
-    /** The class-path location of the bundled label file. */
     public static final String RESOURCE = "/map/labels.json";
 
     private static final Logger LOGGER = Logger.getLogger(MapLabels.class.getName());
@@ -31,11 +26,7 @@ public final class MapLabels {
     private MapLabels() {
     }
 
-    /**
-     * Returns the bundled labels, reading the file on the first call only.
-     *
-     * @return the labels; empty if the file is missing or unreadable (the problem is logged)
-     */
+    /** Returns the bundled labels, reading the file on the first call only. */
     public static List<MapLabel> bundled() {
         List<MapLabel> labels = bundled;
         if (labels == null) {
@@ -50,14 +41,7 @@ public final class MapLabels {
         return labels;
     }
 
-    /**
-     * Reads labels from a JSON stream of the form
-     * {@code {"labels": [{"text": "IRAN", "type": "COUNTRY", "position": [28.9, 53.2]}]}}. Entries with
-     * a missing text, an unknown type or an invalid position are skipped and logged.
-     *
-     * @param in the stream, closed afterwards; {@code null} gives an empty list
-     * @return the valid labels in file order
-     */
+    /** Reads the map labels from a JSON stream. */
     public static List<MapLabel> read(InputStream in) {
         if (in == null) {
             LOGGER.warning("The map label file " + RESOURCE + " is missing; the map is drawn without place names");
