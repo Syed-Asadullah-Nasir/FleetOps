@@ -23,14 +23,7 @@ import java.util.logging.Logger;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
-/**
- * Entry point of FleetOps.
- *
- * <p>It sets up file logging, builds the application ({@link AppContext}) in the background, asks for the
- * first Administrator if the system has no account yet, and opens the login window. Closing a window
- * ends the program and shuts the heartbeat and the simulated clock down first. The window code stays in
- * {@code com.fleetops.ui}; this class only connects the steps.
- */
+/** Entry point of FleetOps. */
 public final class Main {
 
     private static final Path LOG_DIRECTORY = Path.of("logs");
@@ -42,11 +35,7 @@ public final class Main {
     private Main() {
     }
 
-    /**
-     * Starts FleetOps.
-     *
-     * @param args command-line arguments (not used)
-     */
+    /** Starts FleetOps. */
     public static void main(String[] args) {
         try {
             AppLogging.configure(LOG_DIRECTORY);
@@ -59,10 +48,6 @@ public final class Main {
         SwingUtilities.invokeLater(Main::start);
     }
 
-    /**
-     * Shows the start-up window, then builds the application off the Swing thread and continues with the
-     * first-start check. The window must stay open until the next one is shown, or Java ends the program.
-     */
     private static void start() {
         Theme.install();
         startup = new StartupWindow();
@@ -121,11 +106,6 @@ public final class Main {
         closeOtherFrames(holder[0]);
     }
 
-    /**
-     * The screens of the roles: the Administrator screen for Administrators, the Dispatcher screen for
-     * Dispatchers, the Vessel Operator console for Vessel Operators (row 20). The screens get services, never
-     * the context itself.
-     */
     static RoleViews roleViews(AppContext app) {
         return (role, user) -> switch (role) {
             case ADMINISTRATOR -> new AdminPanel(adminServices(app));
@@ -134,19 +114,16 @@ public final class Main {
         };
     }
 
-    /** Hands the Vessel Operator screen the services it uses. */
     static OperatorServices operatorServices(AppContext app) {
         return new OperatorServices(app.vessels(), app.voyages(), app.fuel(), app.incidents(), app.chat(), app.map(),
                 app.events());
     }
 
-    /** Hands the Administrator screen the services it uses. */
     static AdminServices adminServices(AppContext app) {
         return new AdminServices(app.users(), app.vessels(), app.ports(), app.imports(), app.areas(), app.alerts(),
                 app.fuel(), app.settings(), app.reports(), app.voyages(), app.map(), app.events(), app.audit());
     }
 
-    /** Hands the Dispatcher screen the services it uses. */
     static DispatcherServices dispatcherServices(AppContext app) {
         return new DispatcherServices(app.voyages(), app.vessels(), app.ports(), app.alerts(), app.incidents(),
                 app.chat(), app.simulation(), app.map(), app.reports(), app.events());
@@ -168,7 +145,6 @@ public final class Main {
         main.dispose();
     }
 
-    /** Closes the login window that is still open behind the new main window. */
     private static void closeOtherFrames(JFrame keep) {
         for (java.awt.Frame frame : java.awt.Frame.getFrames()) {
             if (frame != keep && frame instanceof LoginFrame) {
@@ -186,7 +162,6 @@ public final class Main {
         });
     }
 
-    /** Stops the clock and the heartbeat off the Swing thread, then ends the program. */
     private static void exit() {
         Background.run(() -> {
             if (context != null) {
