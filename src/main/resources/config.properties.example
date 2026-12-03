@@ -1,5 +1,4 @@
-# Copy this file to config.properties and enter your own MySQL details.
-# config.properties is ignored by Git, so your password is never committed.
+# Copy to config.properties (ignored by Git) and enter your MySQL details.
 db.url=jdbc:mysql://localhost:3306/fleetops
 db.user=your_mysql_user
 db.password=your_mysql_password
