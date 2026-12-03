@@ -15,16 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * JDBC implementation of {@link AuditLogRepository} (NFR-12, NFR-13).
- *
- * <p>It exists so that an audit entry can be written in the same JDBC transaction as other JDBC work, for
- * example a settings restore (NFR-07); the Hibernate implementation cannot join such a transaction. The
- * methods use {@link DatabaseManager#getConnection()}, so they join a transaction opened with
- * {@link DatabaseManager#begin()} and otherwise commit on their own.
- *
- * <p>The audit log is append-only: an entry can be added and read, but not changed or deleted.
- */
+/** JDBC implementation of AuditLogRepository (NFR-12, NFR-13). */
 public class JdbcAuditLogRepository implements AuditLogRepository {
 
     private static final String SELECT_ENTRY = "SELECT a.audit_id, a.entity_type, a.entity_id, a.action, "
@@ -33,11 +24,7 @@ public class JdbcAuditLogRepository implements AuditLogRepository {
 
     private final DatabaseManager db;
 
-    /**
-     * Creates the repository.
-     *
-     * @param db where connections come from
-     */
+    /** Creates the repository. */
     public JdbcAuditLogRepository(DatabaseManager db) {
         this.db = Objects.requireNonNull(db, "db");
     }
@@ -113,13 +100,6 @@ public class JdbcAuditLogRepository implements AuditLogRepository {
         });
     }
 
-    /**
-     * Adds a new entry. The id and time of the entry are set; the time stays as the entry carries it.
-     *
-     * @param entry a new entry (id 0) with a saved user
-     * @return the same entry, now with its id
-     * @throws IllegalArgumentException if the entry was saved before, or its user is missing or not saved
-     */
     @Override
     public AuditLog save(AuditLog entry) {
         Objects.requireNonNull(entry, "entry");
@@ -150,12 +130,6 @@ public class JdbcAuditLogRepository implements AuditLogRepository {
         });
     }
 
-    /**
-     * Not supported: the audit log is append-only.
-     *
-     * @param id ignored
-     * @throws UnsupportedOperationException always
-     */
     @Override
     public void delete(Integer id) {
         throw new UnsupportedOperationException("Audit entries cannot be deleted");

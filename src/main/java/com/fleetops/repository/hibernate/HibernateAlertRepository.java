@@ -5,16 +5,10 @@ import com.fleetops.repository.AlertRepository;
 import java.util.List;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link AlertRepository}.
- */
+/** Hibernate implementation of AlertRepository. */
 public class HibernateAlertRepository extends HibernateRepository<Alert, Integer> implements AlertRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateAlertRepository(SessionFactory sessionFactory) {
         super(sessionFactory, Alert.class);
     }

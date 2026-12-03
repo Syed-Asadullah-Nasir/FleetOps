@@ -9,16 +9,10 @@ import java.util.List;
 import org.hibernate.SessionFactory;
 import org.hibernate.StaleStateException;
 
-/**
- * Hibernate implementation of {@link PortRepository}.
- */
+/** Hibernate implementation of PortRepository. */
 public class HibernatePortRepository extends HibernateRepository<Port, Integer> implements PortRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernatePortRepository(SessionFactory sessionFactory) {
         super(sessionFactory, Port.class);
     }

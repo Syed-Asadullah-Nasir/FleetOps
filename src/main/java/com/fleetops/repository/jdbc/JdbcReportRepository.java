@@ -17,13 +17,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * JDBC implementation of {@link ReportRepository} (NFR-12, NFR-23).
- *
- * <p>Every statement is a {@link PreparedStatement} with parameters. The methods use
- * {@link DatabaseManager#getConnection()}, so they join a transaction opened with
- * {@link DatabaseManager#begin()} and otherwise commit on their own.
- */
+/** JDBC implementation of ReportRepository (NFR-12, NFR-23). */
 public class JdbcReportRepository implements ReportRepository {
 
     private static final String SELECT_REPORT = "SELECT r.report_id, r.report_type, r.parameters, r.payload, "
@@ -33,11 +27,7 @@ public class JdbcReportRepository implements ReportRepository {
 
     private final DatabaseManager db;
 
-    /**
-     * Creates the repository.
-     *
-     * @param db where connections come from
-     */
+    /** Creates the repository. */
     public JdbcReportRepository(DatabaseManager db) {
         this.db = Objects.requireNonNull(db, "db");
     }

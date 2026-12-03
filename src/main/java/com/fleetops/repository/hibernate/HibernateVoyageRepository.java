@@ -6,17 +6,10 @@ import java.util.List;
 import org.hibernate.Hibernate;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link VoyageRepository}. The route is always loaded; this class
- * also loads the history, so callers can read both after the session has ended.
- */
+/** Hibernate implementation of VoyageRepository. */
 public class HibernateVoyageRepository extends HibernateRepository<Voyage, Integer> implements VoyageRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateVoyageRepository(SessionFactory sessionFactory) {
         super(sessionFactory, Voyage.class);
     }

@@ -11,29 +11,16 @@ import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
 
-/**
- * Hibernate implementation of {@link UnitOfWork}. It opens the transaction on the session of the
- * current thread, which the Hibernate repositories join, so every repository call inside the work
- * belongs to the same transaction.
- *
- * <p>Actions registered with {@link #afterCommit(Runnable)} are kept per thread and run after the
- * outermost unit of work on that thread has committed, in the order they were registered. They run after
- * the transaction and the session are finished, so they may start new units of work themselves.
- */
+/** Hibernate implementation of UnitOfWork. */
 public class HibernateUnitOfWork implements UnitOfWork {
 
     private static final Logger LOGGER = Logger.getLogger(HibernateUnitOfWork.class.getName());
 
-    /** Actions waiting for the commit of the outermost unit of work on this thread; null outside one. */
     private static final ThreadLocal<List<Runnable>> PENDING = new ThreadLocal<>();
 
     private final SessionFactory sessionFactory;
 
-    /**
-     * Creates the unit of work.
-     *
-     * @param sessionFactory the session factory the repositories use
-     */
+    /** Creates the unit of work. */
     public HibernateUnitOfWork(SessionFactory sessionFactory) {
         this.sessionFactory = Objects.requireNonNull(sessionFactory, "sessionFactory");
     }
@@ -80,7 +67,6 @@ public class HibernateUnitOfWork implements UnitOfWork {
         }
     }
 
-    /** The data is already saved, so a failing action is logged and the others still run. */
     private static void runSafely(Runnable action) {
         try {
             action.run();
