@@ -32,41 +32,16 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Finds conflicts of voyages and vessels and keeps their alerts up to date (FR-21, FR-26, FR-35, FR-38,
- * FR-67, FR-73, FR-81).
- *
- * <p>Every check raises the alerts whose condition holds (a duplicate is skipped by the alert service,
- * FR-44) and resolves the open alerts whose condition no longer holds (FR-81):
- * <ul>
- *   <li>No route: the voyage has no route and the routing service confirms there still is none. Once a
- *       route is possible again, for example after a restricted area was deactivated, the alert is
- *       resolved and the Dispatcher can recalculate (FR-73).</li>
- *   <li>Insufficient fuel: the fuel check of the voyage failed (FR-35).</li>
- *   <li>Restricted-area conflict: the route crosses an active restricted area, for example an overridden
- *       route; an exit leg out of an area does not count.</li>
- *   <li>Vessel inside a restricted area, critical, instead of approaching it (FR-67); approaching: within
- *       the approach distance of the alert rule (FR-40).</li>
- * </ul>
- *
- * <p>As a {@link FleetEventListener} it checks a voyage and its vessel when the voyage changed, a vessel
- * when it moved, and all voyages and vessels when a restricted area changed (FR-21).
- */
+/** Finds conflicts of voyages and vessels and keeps their alerts up to date. */
 public class ConflictDetectionService implements FleetEventListener {
 
-    /**
-     * Start of the message of the critical alert raised when a vessel runs out of fuel (FR-78). Such an
-     * alert is only resolved automatically once the vessel has fuel on board again.
-     */
     public static final String OUT_OF_FUEL_PREFIX = "Out of fuel: ";
 
     private static final Logger LOGGER = Logger.getLogger(ConflictDetectionService.class.getName());
 
-    /** Alert types that belong to a voyage. */
     private static final Set<AlertType> VOYAGE_TYPES =
             EnumSet.of(AlertType.NO_ROUTE, AlertType.LOW_FUEL, AlertType.RESTRICTED_AREA_CONFLICT);
 
-    /** Alert types that belong to a vessel's position. */
     private static final Set<AlertType> POSITION_TYPES =
             EnumSet.of(AlertType.VESSEL_IN_RESTRICTED_AREA, AlertType.APPROACHING_RESTRICTED_AREA);
 
@@ -77,16 +52,7 @@ public class ConflictDetectionService implements FleetEventListener {
     private final RoutingService routing;
     private final DiversionAdvisor advisor;
 
-    /**
-     * Creates the service.
-     *
-     * @param alerts raises and resolves the alerts
-     * @param areas where the restricted areas are stored
-     * @param voyages where voyages are stored
-     * @param vessels where vessels are stored
-     * @param routing tells whether a route is possible again
-     * @param advisor names the recommended option in the no-route alert
-     */
+    /** Creates the service. */
     public ConflictDetectionService(AlertService alerts, RestrictedAreaRepository areas, VoyageRepository voyages,
             VesselRepository vessels, RoutingService routing, DiversionAdvisor advisor) {
         this.alerts = Objects.requireNonNull(alerts, "alerts");
@@ -97,14 +63,7 @@ public class ConflictDetectionService implements FleetEventListener {
         this.advisor = Objects.requireNonNull(advisor, "advisor");
     }
 
-    /**
-     * Checks a voyage for no route, insufficient fuel and restricted-area conflicts. A completed or
-     * cancelled voyage has no conflicts any more, so its alerts are resolved.
-     *
-     * @param voyage the voyage
-     * @return the alerts that were raised
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     */
+    /** Checks a voyage for no route, insufficient fuel and restricted-area conflicts. */
     public List<Alert> checkVoyage(Voyage voyage) {
         Objects.requireNonNull(voyage, "voyage");
         Vessel vessel = voyage.getVessel();
@@ -135,10 +94,6 @@ public class ConflictDetectionService implements FleetEventListener {
         return raised;
     }
 
-    /**
-     * An out-of-fuel alert (FR-78) only goes when the vessel has fuel on board again, whatever the voyage's
-     * fuel check says; any other low-fuel alert goes when the fuel check passes again (FR-35, FR-81).
-     */
     private static boolean fuelConditionGone(Alert alert, Vessel vessel, boolean shortOfFuel) {
         if (alert.getMessage().startsWith(OUT_OF_FUEL_PREFIX)) {
             return vessel.getFuelCurrentT() > 0;
@@ -146,15 +101,7 @@ public class ConflictDetectionService implements FleetEventListener {
         return !shortOfFuel;
     }
 
-    /**
-     * Checks a vessel's position against the active restricted areas: inside an area gives a critical
-     * "vessel inside restricted area" alert instead of "approaching" (FR-67); within the approach distance
-     * gives "approaching" (FR-38, FR-40). A retired vessel has no such alerts any more.
-     *
-     * @param vessel the vessel
-     * @return the alerts that were raised
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     */
+    /** Checks a vessel's position against the active restricted areas (FR-38, FR-67). */
     public List<Alert> checkVessel(Vessel vessel) {
         Objects.requireNonNull(vessel, "vessel");
         if (vessel.getStatus() == VesselStatus.RETIRED) {
@@ -189,25 +136,13 @@ public class ConflictDetectionService implements FleetEventListener {
         return raised;
     }
 
-    /**
-     * Tells whether a point lies inside an active restricted area.
-     *
-     * @param point the point
-     * @return {@code true} if an active area contains the point or has it on its edge
-     */
+    /** Tells whether a point lies inside an active restricted area. */
     public boolean isInsideZone(GeoPoint point) {
         Objects.requireNonNull(point, "point");
         return areas.findActive().stream().anyMatch(zone -> zone.contains(point));
     }
 
-    /**
-     * Checks all unfinished voyages, including held ones, and all vessels again after a restricted area was
-     * created, changed, activated, deactivated or deleted (FR-21, FR-73).
-     *
-     * @param area the area that changed; it may already be deleted
-     * @return the alerts that were raised
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     */
+    /** Rechecks all unfinished voyages and vessels after a zone change (FR-21, FR-73). */
     public List<Alert> checkAreaChange(RestrictedArea area) {
         Objects.requireNonNull(area, "area");
         List<Alert> raised = new ArrayList<>();
@@ -220,14 +155,6 @@ public class ConflictDetectionService implements FleetEventListener {
         return raised;
     }
 
-    /**
-     * Runs the checks that an event calls for. Problems are logged, so one failing check does not stop
-     * the other listeners.
-     *
-     * @param fleetEvent the event; {@code VOYAGE_CHANGED}, {@code VESSEL_MOVED} and {@code ZONE_CHANGED}
-     *        are handled, but not an external one (see {@link FleetEvent#isExternal()}): the window that made the
-     *        change has already run the checks, and a second run would only compete with it
-     */
     @Override
     public void onEvent(FleetEvent fleetEvent) {
         if (fleetEvent.isExternal()) {
@@ -247,8 +174,6 @@ public class ConflictDetectionService implements FleetEventListener {
         }
     }
 
-    // --- shared steps --------------------------------------------------------------------------------
-
     private void raise(List<Alert> raised, AlertType type, String message, Vessel vessel, Voyage voyage, RestrictedArea zone) {
         Alert alert = new Alert(type, AlertSeverity.WARNING, message, vessel);
         alert.setVoyage(voyage);
@@ -256,12 +181,6 @@ public class ConflictDetectionService implements FleetEventListener {
         alerts.raise(alert).ifPresent(raised::add);
     }
 
-    /**
-     * The no-route message with the recommended option and the fuel range at its end (FR-26, FR-27, FR-79).
-     * The cause is shortened if needed so that the whole message fits the alert's {@value
-     * AlertService#MAX_TEXT_LENGTH} characters and the recommendation is never cut off. If no recommendation
-     * can be worked out, the cause alone is used.
-     */
     private String withRecommendation(Voyage voyage, String cause) {
         String suffix;
         try {
@@ -280,7 +199,6 @@ public class ConflictDetectionService implements FleetEventListener {
         return cause.substring(0, max - suffix.length() - 3) + "..." + suffix;
     }
 
-    /** "Recommended: Doha (57.3 NM, 57.3 t). Fuel range 4900 NM." and the like, for the alert. */
     static String recommendationText(DiversionRecommendation recommendation) {
         String range = Double.isInfinite(recommendation.fuelRangeNm()) ? ""
                 : String.format(Locale.ROOT, " Fuel range %.1f NM.", recommendation.fuelRangeNm());
@@ -313,7 +231,6 @@ public class ConflictDetectionService implements FleetEventListener {
         };
     }
 
-    /** The reason there is still no route, or empty if a route is possible now (FR-73). */
     private Optional<String> stillNoRoute(Voyage voyage) {
         try {
             if (started(voyage) || voyage.getOrigin() == null) {
@@ -327,7 +244,6 @@ public class ConflictDetectionService implements FleetEventListener {
         }
     }
 
-    /** Tells whether a leg of the route, other than the exit leg, touches the area. */
     private static boolean crosses(Voyage voyage, RestrictedArea zone) {
         List<Waypoint> route = voyage.getRoute();
         for (int i = 1; i < route.size(); i++) {
@@ -356,7 +272,6 @@ public class ConflictDetectionService implements FleetEventListener {
         return alert.getVoyage() == null ? 0 : alert.getVoyage().getVoyageId();
     }
 
-    /** The id of the alert's area, or 0 if it has none (for example because the area was deleted). */
     private static int areaId(Alert alert) {
         return alert.getRestrictedArea() == null ? 0 : alert.getRestrictedArea().getAreaId();
     }

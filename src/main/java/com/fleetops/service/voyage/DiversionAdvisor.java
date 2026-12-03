@@ -18,53 +18,12 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Works out the options for a voyage that has no route, in categories, with a fuel check on each (FR-27,
- * FR-28, FR-68, FR-69, FR-73, FR-79; approved extension FR-90). It only suggests: it never saves or changes a
- * voyage, so nothing moves until the Dispatcher confirms an option through {@link VoyageService}
- * (FR-27 to FR-30).
- *
- * <p>The start is the planned origin port before the voyage has started, otherwise the vessel's position.
- * <ol>
- *   <li>Start outside every area and a route exists: nothing to choose.</li>
- *   <li>Start outside, no route: the ports reachable without entering an area, nearest by route
- *       recommended; holding position, or staying at the port the vessel is at; and always "proceed through
- *       the restricted area" (a Dispatcher override).</li>
- *   <li>Start inside an area, at sea (the vessel's own position): there is no "hold position", because a
- *       vessel cannot stay in a restricted area. The options are the best five shelter ports (the least
- *       distance inside the areas, then the shortest, routed by the least-exposure router), exiting to hold at
- *       the point outside every area with the least distance inside them, requesting the exit route to the
- *       destination when it reaches it (FR-68, never recommended), and proceeding through the restricted area
- *       to the destination (never recommended). The recommended option is the first shelter port or exit within
- *       the fuel range.</li>
- *   <li>Start inside an area, docked at a port: as above, but the port is not offered and "stay at port"
- *       takes the place of nothing else; there is no "hold position".</li>
- *   <li>Start inside an area and not the vessel's own position (a planned voyage from a port): the same
- *       ports and proceeding through, and holding.</li>
- *   <li>Fuel on board but no option within the fuel range: holding is recommended where it is offered, the
- *       others need an override, and the message gives the range and asks for assistance.</li>
- * </ol>
- * A port inside an active area or beyond the fuel range needs an override with a written reason (FR-29,
- * FR-79). The recommended option is always the first ranked one within the fuel range, so the system never
- * recommends a port the fuel cannot reach. A vessel that is already at a port (within the position tolerance)
- * is never offered that port, and a vessel already at its destination gets {@link Situation#AT_DESTINATION}
- * with no options.
- *
- * <p>This class checks no role, because the no-route alert uses it for whoever caused the change;
- * {@link VoyageService#recommendDiversion(int)} is the Dispatcher's entry point (NFR-11).
- */
+/** Works out the options for a voyage without a route (FR-27, FR-28, FR-90). */
 public class DiversionAdvisor {
 
-    /**
-     * Distances inside areas and total distances are compared in steps of this size, in nautical miles, so
-     * that options of about the same length count as equal.
-     */
     static final double INSIDE_STEP_NM = 0.1;
-
-    /** The most shelter ports listed for a vessel inside an area. */
     static final int MAX_SHELTERS = 5;
 
-    /** Table order: the fewest nautical miles inside areas, then the shortest, then a port before an exit. */
     private static final Comparator<DiversionOption> RANK = Comparator
             .comparingLong((DiversionOption o) -> Math.round(o.insideZonesNm() / INSIDE_STEP_NM))
             .thenComparingLong(o -> Math.round(o.totalNm() / INSIDE_STEP_NM))
@@ -75,28 +34,14 @@ public class DiversionAdvisor {
     private final PortRepository ports;
     private final FuelService fuel;
 
-    /**
-     * Creates the advisor.
-     *
-     * @param routing calculates the routes
-     * @param ports where the ports are stored
-     * @param fuel checks the fuel of each option
-     */
+    /** Creates the advisor. */
     public DiversionAdvisor(RoutingService routing, PortRepository ports, FuelService fuel) {
         this.routing = Objects.requireNonNull(routing, "routing");
         this.ports = Objects.requireNonNull(ports, "ports");
         this.fuel = Objects.requireNonNull(fuel, "fuel");
     }
 
-    /**
-     * Works out the options for a voyage.
-     *
-     * @param voyage the voyage
-     * @return the situation, the options in ranked order with the recommended one first, the fuel range and
-     *         a message
-     * @throws com.fleetops.exception.ValidationException if no navigable water has been imported yet
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     */
+    /** Works out the options for a voyage. */
     public DiversionRecommendation advise(Voyage voyage) {
         Objects.requireNonNull(voyage, "voyage");
         GeoPoint start = start(voyage);
@@ -119,8 +64,6 @@ public class DiversionAdvisor {
         return inside(c);
     }
 
-    // --- start outside every active area -------------------------------------------------------------
-
     private DiversionRecommendation outside(Context c, String cause) {
         List<DiversionOption> others = proceedThrough(c).map(List::of).orElse(List.of());
         DiversionOption stay = stayOrHold(c);
@@ -135,7 +78,7 @@ public class DiversionAdvisor {
                 reachable.add(new DiversionOption(DiversionCategory.AVAILABLE, Kind.PORT, port, route, 0.0, check,
                         !check.isSufficient(), ""));
             } catch (NoRouteAvailableException unreachable) {
-                // not offered: it cannot be reached without entering an active area (FR-28)
+                // Not offered: unreachable without entering an active area (FR-28).
             }
         }
         if (reachable.isEmpty()) {
@@ -163,8 +106,6 @@ public class DiversionAdvisor {
         return new DiversionRecommendation(Situation.OUTSIDE_BLOCKED, options, c.rangeNm, message);
     }
 
-    // --- start inside an active area -----------------------------------------------------------------
-
     private DiversionRecommendation inside(Context c) {
         boolean atVessel = startsAtTheVessel(c.voyage);
         RouteResult exitLeg = exitLeg(c.start);
@@ -186,8 +127,7 @@ public class DiversionAdvisor {
         exitToDestination.ifPresent(route -> others.add(requestExitRoute(c, route)));
         proceedThrough(c).ifPresent(others::add);
 
-        // A vessel cannot stay inside a restricted area at sea, so there is no hold there; a docked vessel
-        // can stay at its port, and a voyage planned from a port can still be held.
+        // No holding at sea inside a zone, only at a port or before departure.
         DiversionOption hold = !atVessel ? hold(c, "Hold the voyage: the vessel stays where it is, the voyage resumes when a zone changes (FR-73).")
                 : c.dockedAt != null ? stayOrHold(c) : null;
 
@@ -204,7 +144,6 @@ public class DiversionAdvisor {
         return new DiversionRecommendation(situation, options, c.rangeNm, opening + recommendation(c, options));
     }
 
-    /** The exit route to the destination (FR-68), or empty if there is none. */
     private Optional<RouteResult> exitRouteToDestination(Context c) {
         try {
             return Optional.of(routing.calculateExitFrom(c.start, c.voyage.getDestination()));
@@ -213,7 +152,6 @@ public class DiversionAdvisor {
         }
     }
 
-    /** "Request exit route" (FR-68): never recommended, so it is not part of the ranking for the recommendation. */
     private DiversionOption requestExitRoute(Context c, RouteResult route) {
         double insideNm = routing.insideZonesNm(route);
         FuelCheck check = fuel.check(route, c.vessel);
@@ -223,11 +161,6 @@ public class DiversionAdvisor {
                         + "nearest edge and sail on to the destination: " + distances(route, insideNm) + "." + fuelNote(check));
     }
 
-    /**
-     * "Proceed through the restricted area" to the destination: a Dispatcher override (FR-29). The path
-     * sails the fewest nautical miles inside the areas, then the shortest. Never recommended; empty if not even
-     * the navigable water connects the start and the destination.
-     */
     private Optional<DiversionOption> proceedThrough(Context c) {
         Port destination = c.voyage.getDestination();
         try {
@@ -243,13 +176,6 @@ public class DiversionAdvisor {
         }
     }
 
-    /**
-     * Puts the categories on the options. The first ranked option (a shelter port or exiting to hold) within
-     * the fuel range is recommended and moved to the front; it may still need an override for a restricted
-     * area. If none is within the fuel range, holding is recommended where it is offered (otherwise nothing
-     * is). The others follow ordered by distance inside areas, then total distance; "request exit route" and
-     * "proceed through" are never recommended. A hold comes last unless it is recommended.
-     */
     private static List<DiversionOption> categorise(List<DiversionOption> ranked, List<DiversionOption> others,
             DiversionOption hold) {
         int pick = -1;
@@ -281,7 +207,6 @@ public class DiversionAdvisor {
         return options;
     }
 
-    /** The end of the message: the recommended option, or the fuel range and the call for assistance. */
     private static String recommendation(Context c, List<DiversionOption> options) {
         Optional<DiversionOption> recommended = options.stream()
                 .filter(o -> o.category() == DiversionCategory.RECOMMENDED).findFirst();
@@ -296,7 +221,6 @@ public class DiversionAdvisor {
                 + (first.overrideRequired() ? " It needs an override with a written reason (FR-29)." : "");
     }
 
-    /** The least-exposure option to a port, for a start inside an area; empty if the water has no way there. */
     private Optional<DiversionOption> portInside(Context c, Port port, boolean safeWater) {
         RouteResult route;
         try {
@@ -325,10 +249,6 @@ public class DiversionAdvisor {
                 overrideRequired, reason.toString()));
     }
 
-    /**
-     * Exiting to hold outside the restricted areas: the leg to the point outside every active area, in any
-     * direction, with the least distance inside the areas (plus the small margin around them).
-     */
     private DiversionOption exitAndHold(Context c, RouteResult exitLeg) {
         double insideNm = routing.insideZonesNm(exitLeg);
         FuelCheck check = fuel.check(exitLeg, c.vessel);
@@ -338,7 +258,6 @@ public class DiversionAdvisor {
                         + ". The vessel stops there; nothing else changes until you confirm." + fuelNote(check));
     }
 
-    /** The exit leg alone, or {@code null} if there is no safe water to exit to. */
     private RouteResult exitLeg(GeoPoint start) {
         try {
             RouteResult leg = routing.calculateExitFrom(start, null);
@@ -347,8 +266,6 @@ public class DiversionAdvisor {
             return null;
         }
     }
-
-    // --- shared steps --------------------------------------------------------------------------------
 
     private static final String ASSISTANCE = "Hold position; the Operator should request assistance (refuelling).";
 
@@ -367,7 +284,6 @@ public class DiversionAdvisor {
                 reason);
     }
 
-    /** "Stay at port" for a docked vessel, otherwise "Hold position" (outside every area). */
     private DiversionOption stayOrHold(Context c) {
         if (c.dockedAt == null) {
             return hold(c, "Hold position: no fuel is used, the voyage resumes when a zone changes (FR-73).");
@@ -378,7 +294,6 @@ public class DiversionAdvisor {
                         + ": no fuel is used, the voyage resumes when a zone changes (FR-73).");
     }
 
-    /** Category of an option that is not the recommended one. */
     private static DiversionCategory rest(DiversionOption o) {
         if (o.overrideRequired()) {
             return DiversionCategory.NEEDS_OVERRIDE;
@@ -424,16 +339,11 @@ public class DiversionAdvisor {
         return vessel.getFuelCurrentT() > 0;
     }
 
-    /** The active port a position is at, or {@code null}. */
     private Port portAt(GeoPoint position, double toleranceNm) {
         return PortProximity.portAt(position, ports.findAll().stream().filter(Port::isActive).toList(), Port::getLocation,
                 toleranceNm).orElse(null);
     }
 
-    /**
-     * Active ports other than the planned origin and the port the vessel is already at (within the position
-     * tolerance); the current destination only if asked for.
-     */
     private List<Port> candidates(Context c, boolean withDestination) {
         Voyage voyage = c.voyage;
         List<Port> result = new ArrayList<>();
@@ -464,15 +374,10 @@ public class DiversionAdvisor {
         return voyage.getHistory().stream().anyMatch(e -> e.getEventType() == VoyageEventType.STARTED);
     }
 
-    /**
-     * Tells whether the options start at the vessel's own position: once the voyage has started, or before the
-     * start when it was planned from the current position. Only then can the vessel sail an exit leg and hold.
-     */
     private static boolean startsAtTheVessel(Voyage voyage) {
         return started(voyage) || voyage.getOrigin() == null;
     }
 
-    /** What every rule needs: the voyage, its vessel, the start, the fuel range, the tolerance and the port it is at. */
     private record Context(Voyage voyage, Vessel vessel, GeoPoint start, double rangeNm, double toleranceNm, Port dockedAt) {
 
         Context(Voyage voyage, GeoPoint start, double rangeNm, double toleranceNm, Port dockedAt) {

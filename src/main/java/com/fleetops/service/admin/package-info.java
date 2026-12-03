@@ -1,4 +1,2 @@
-/**
- * Report, settings snapshot and audit log services.
- */
+/** Report, settings snapshot and audit log services. */
 package com.fleetops.service.admin;

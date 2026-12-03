@@ -16,48 +16,21 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Reads the TA's fleet JSON file (FR-11, FR-12) with Jackson and checks every record.
- *
- * <p>The file is only read, never written (FR-15). Coordinates must be [lat, lng] (NFR-25); a file
- * that says otherwise is rejected instead of being swapped silently. Every problem is collected with
- * the record it belongs to, so the Administrator sees all of them at once (FR-11). Fields the
- * importer does not use, such as {@code destination} or {@code boundingBox}, are ignored.
- */
+/** Reads the TA's fleet JSON file (FR-11, FR-12) with Jackson and checks every record. */
 public class FleetFileReader {
 
-    /** Longest port or vessel ID; the same as the database column. */
     public static final int MAX_CODE_LENGTH = 20;
-
-    /** Longest port or vessel name; the same as the database columns. */
     public static final int MAX_NAME_LENGTH = 80;
-
-    /** Longest cargo type; the same as the database column. */
     public static final int MAX_CARGO_LENGTH = 40;
-
-    /** Largest speed the database column can hold, in knots. */
     public static final double MAX_SPEED_KNOTS = 999.99;
-
-    /** Largest amount of fuel the database column can hold, in tons. */
     public static final double MAX_FUEL_T = 99_999_999.99;
 
     private final ObjectMapper mapper = new ObjectMapper();
 
-    /**
-     * Creates a reader.
-     */
-    public FleetFileReader() {
-        // nothing to set up
-    }
+    /** Creates a reader. */
+    public FleetFileReader() {}
 
-    /**
-     * Reads a fleet file.
-     *
-     * @param file the file to read
-     * @param problems receives every problem found, in plain words
-     * @return the contents, or {@code null} if the file could not be read as a JSON object at all;
-     *         when {@code problems} is not empty the contents must not be imported
-     */
+    /** Reads a fleet file. */
     public FleetFile read(Path file, List<String> problems) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(problems, "problems");

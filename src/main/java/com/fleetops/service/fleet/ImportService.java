@@ -21,28 +21,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Imports the navigable water, ports and vessels from the TA's fleet JSON file (FR-11 to FR-15,
- * FR-71, FR-86). Only the Administrator may use it (NFR-11).
- *
- * <p>An import works in two steps. First everything is checked: the file itself, the polygon
- * (closed, at least three points, no crossing edges, no spike), and the records against the database
- * (a port or vessel whose ID already exists is skipped or updated, as the Administrator chose; a name
- * that belongs to another ID is an error). If anything is wrong, nothing is written and every problem
- * is reported at once. Then everything is saved in one transaction, so either all records are
- * imported or none (FR-86).
- *
- * <p>Ports and vessels must lie in the navigable water within the configured tolerance (FR-14).
- * Positions that do not are listed; such vessels get the status Position Invalid and are not used for
- * routing until an Administrator corrects them (FR-71). The file is only read, never changed, so an
- * adjusted copy can be imported instead (FR-15).
- */
+/** Imports the navigable water, ports and vessels from the TA's fleet JSON file (FR-11 to FR-15, FR-71, FR-86). */
 public class ImportService {
 
-    /** Duplicate choice: keep records whose ID already exists unchanged. */
     public static final String SKIP = "skip";
-
-    /** Duplicate choice: overwrite records whose ID already exists with the values from the file. */
     public static final String UPDATE = "update";
 
     private static final String DEFAULT_AREA_NAME = "Navigable water";
@@ -55,15 +37,7 @@ public class ImportService {
     private final AuthService auth;
     private final FleetFileReader reader = new FleetFileReader();
 
-    /**
-     * Creates the service.
-     *
-     * @param unitOfWork runs the whole import in one transaction
-     * @param vessels where vessels are stored
-     * @param ports where ports and the navigable water are stored
-     * @param positions decides whether a position lies in the navigable water
-     * @param auth tells who is logged in
-     */
+    /** Creates the service. */
     public ImportService(UnitOfWork unitOfWork, VesselRepository vessels, PortRepository ports, PositionCheck positions,
             AuthService auth) {
         this.unitOfWork = Objects.requireNonNull(unitOfWork, "unitOfWork");
@@ -73,18 +47,7 @@ public class ImportService {
         this.auth = Objects.requireNonNull(auth, "auth");
     }
 
-    /**
-     * Imports a fleet file.
-     *
-     * @param file the fleet JSON file, for example {@code data/fleet.json} or an adjusted copy
-     * @param onDuplicate {@value #SKIP} or {@value #UPDATE}: what to do with a port or vessel whose ID
-     *        already exists, and with an already stored navigable water
-     * @return a summary of what was imported, for the Administrator
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the duplicate choice is not valid, or listing every problem of the
-     *         file; nothing is imported in that case
-     * @throws FleetOpsException if saving fails; nothing is imported in that case
-     */
+    /** Imports a fleet file. */
     public String importFleet(File file, String onDuplicate) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(file, "file");
@@ -137,26 +100,14 @@ public class ImportService {
         return summary(file, update, plan, tolerance, outside);
     }
 
-    /**
-     * Checks a navigable-water polygon (FR-13): at least three points, no crossing edges and no spike.
-     *
-     * @param area the area to check
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException listing every problem
-     */
+    /** Checks a navigable-water polygon (FR-13): at least three points, no crossing edges and no spike. */
     public void validatePolygon(NavigableArea area) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(area, "area");
         PolygonValidator.validate(area.getVertices(), false, "navigableWater");
     }
 
-    /**
-     * Checks the stored ports and vessels against the stored navigable water, with the configured
-     * tolerance (FR-14), and lists those outside. Nothing is changed.
-     *
-     * @return one line for every port or vessel outside the water; empty if all are inside
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     */
+    /** Lists stored ports and vessels that lie outside the navigable water (FR-14). */
     public List<String> checkPositions() {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         NavigableArea area = ports.getNavigableArea();
@@ -173,8 +124,6 @@ public class ImportService {
         }
         return outside;
     }
-
-    // ----- planning ---------------------------------------------------------------------------------
 
     private enum Kind { INSERT, UPDATE, SKIP }
 
@@ -197,7 +146,6 @@ public class ImportService {
         return choice.equals(UPDATE);
     }
 
-    /** Decides for every record whether it is inserted, updated or skipped, and finds name conflicts. */
     private Plan plan(FleetFile data, boolean update, List<String> problems) {
         List<PortAction> portActions = new ArrayList<>();
         for (int i = 0; i < data.ports().size(); i++) {
@@ -257,8 +205,6 @@ public class ImportService {
         return name.length() > MAX_AREA_NAME_LENGTH ? name.substring(0, MAX_AREA_NAME_LENGTH) : name;
     }
 
-    // ----- checking and writing ---------------------------------------------------------------------
-
     private boolean checkPosition(String kind, String code, String name, GeoPoint position, NavigableArea area,
             double tolerance, List<String> outside, String consequence) {
         double distance = positions.distanceOutsideNm(area, position);
@@ -281,7 +227,7 @@ public class ImportService {
                 ports.save(port);
             }
             case SKIP -> {
-                // the stored port stays as it is
+                // The stored port stays as it is.
             }
         }
     }
@@ -302,18 +248,17 @@ public class ImportService {
                 if (positionInvalid) {
                     vessel.setStatus(VesselStatus.POSITION_INVALID);
                 } else if (vessel.getStatus() == VesselStatus.IDLE || vessel.getStatus() == VesselStatus.POSITION_INVALID) {
-                    // Statuses that come from a voyage or an assistance request are kept.
+                    // Statuses from a voyage or an assistance request are kept.
                     vessel.setStatus(record.status());
                 }
                 vessels.save(vessel);
             }
             case SKIP -> {
-                // the stored vessel stays as it is
+                // The stored vessel stays as it is.
             }
         }
     }
 
-    /** Copies what the file says about a vessel. Tank capacity and own burn rate are not in the file. */
     private static void copy(FleetFile.VesselRecord record, Vessel vessel) {
         vessel.setName(record.name());
         vessel.setCargoType(record.cargoType());

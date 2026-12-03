@@ -11,79 +11,41 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/**
- * Logs users in and out and remembers who is logged in (FR-01, FR-06).
- *
- * <p>After {@value #MAX_FAILED_ATTEMPTS} wrong passwords for the same account the account is
- * blocked for 5 minutes (NFR-27); the counter is stored with the account, so it survives a restart
- * and applies to every screen. The service never says whether a user name exists: an unknown user
- * and a wrong password give the same message, and both take the same time to answer.
- */
+/** Logs users in and out and remembers who is logged in (FR-01, FR-06). */
 public class AuthService {
 
-    /** Number of wrong passwords in a row that blocks an account (NFR-27). */
     public static final int MAX_FAILED_ATTEMPTS = 5;
-
-    /** How long a blocked account stays blocked (NFR-27). */
     public static final Duration LOCK_DURATION = Duration.ofMinutes(5);
-
-    /** The message for an unknown user or a wrong password. */
     public static final String INVALID_CREDENTIALS = "Invalid username or password.";
 
     private final UserRepository users;
     private final PasswordHasher hasher;
-    /** Where the time of a block comes from (NFR-27); the system clock unless a test gives another. */
     private final Clock clock;
-    /** A hash that is checked when the user name is unknown, so unknown users cost the same time. */
     private final String timingHash;
     private volatile User current;
     private final java.util.List<SessionListener> sessionListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    /** Told when somebody logs in and just before somebody logs out; for example {@link PresenceService} (FR-82). */
+    /** Told when somebody logs in and just before somebody logs out; for example PresenceService (FR-82). */
     public interface SessionListener {
 
-        /**
-         * Called after a successful login, on the thread that logged in.
-         *
-         * @param user the user who logged in
-         */
+        /** Called after a successful login, on the thread that logged in. */
         void loggedIn(User user);
 
-        /**
-         * Called at logout, while the user is still the current user.
-         *
-         * @param user the user who is logging out
-         */
+        /** Called at logout, while the user is still the current user. */
         void loggingOut(User user);
     }
 
-    /**
-     * Adds a listener that is told about logins and logouts. A listener that throws is logged and does not stop
-     * the login or the logout.
-     *
-     * @param listener the listener
-     */
+    /** Adds a listener that is told about logins and logouts. */
     public void addSessionListener(SessionListener listener) {
         sessionListeners.add(java.util.Objects.requireNonNull(listener, "listener"));
     }
 
-    /**
-     * Creates the service with the system clock.
-     *
-     * @param users where accounts are stored
-     * @param hasher checks passwords against their stored hashes
-     */
+    /** Creates the service with the system clock. */
     public AuthService(UserRepository users, PasswordHasher hasher) {
         this(users, hasher, Clock.systemDefaultZone());
     }
 
-    /**
-     * Creates the service with a given clock, so the 5-minute block of NFR-27 can be checked without waiting.
-     *
-     * @param users where accounts are stored
-     * @param hasher checks passwords against their stored hashes
-     * @param clock the clock that decides when a block starts and ends
-     */
+    /** Creates the service with a given clock, so the 5-minute block of NFR-27 can be checked without waiting. */
     public AuthService(UserRepository users, PasswordHasher hasher, Clock clock) {
         this.users = Objects.requireNonNull(users, "users");
         this.hasher = Objects.requireNonNull(hasher, "hasher");
@@ -91,17 +53,7 @@ public class AuthService {
         this.timingHash = hasher.hash("password that no account has");
     }
 
-    /**
-     * Logs a user in. The order of the checks is: required fields, unknown user, blocked account,
-     * wrong password, deactivated account. A deactivated account is only reported after the right
-     * password was given, so the message cannot be used to find out which user names exist.
-     *
-     * @param username the user name; surrounding spaces are ignored
-     * @param password the password
-     * @return the logged-in user
-     * @throws ValidationException if the user name or the password is empty
-     * @throws AuthenticationException if the login is refused (wrong data, blocked or deactivated account)
-     */
+    /** Logs a user in. */
     public User login(String username, String password) {
         if (username == null || username.isBlank()) {
             throw new ValidationException("username", "Please enter your user name.");
@@ -129,9 +81,7 @@ public class AuthService {
         return current;
     }
 
-    /**
-     * Logs the current user out (FR-06). Does nothing if nobody is logged in.
-     */
+    /** Logs the current user out (FR-06). */
     public void logout() {
         User leaving = current;
         if (leaving != null) {
@@ -151,20 +101,11 @@ public class AuthService {
         }
     }
 
-    /**
-     * Returns the logged-in user.
-     *
-     * @return the user, or {@code null} if nobody is logged in
-     */
+    /** Returns the logged-in user. */
     public User currentUser() {
         return current;
     }
 
-    /**
-     * Counts a wrong password. The fifth wrong password in a row blocks the account for
-     * {@link #LOCK_DURATION} and starts the count again, so the user has a fresh set of tries when
-     * the block ends.
-     */
     private void registerFailure(User user) {
         int attempts = user.getFailedAttempts() + 1;
         if (attempts >= MAX_FAILED_ATTEMPTS) {
@@ -177,8 +118,7 @@ public class AuthService {
         try {
             users.save(user);
         } catch (ConcurrentUpdateException e) {
-            // Another attempt for the same account was saved at the same moment and has been counted;
-            // this login is refused either way.
+            // A concurrent attempt was already counted; this login is refused either way.
         }
     }
 
@@ -191,7 +131,7 @@ public class AuthService {
         try {
             return users.save(user);
         } catch (ConcurrentUpdateException e) {
-            // The account was changed at the same moment; log in with the stored version.
+            // The account changed at the same moment; use the stored version.
             User stored = users.findByUsername(user.getUsername());
             return stored != null ? stored : user;
         }

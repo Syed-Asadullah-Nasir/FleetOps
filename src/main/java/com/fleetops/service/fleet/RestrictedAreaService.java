@@ -32,54 +32,16 @@ import java.util.Set;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Manages restricted areas (FR-17 to FR-22).
- *
- * <p>Creating, changing, activating, deactivating and deleting areas is for the Administrator. Every
- * logged-in user may read the active areas, because every role sees them on the map (FR-22). Each
- * method checks the role itself (NFR-11).
- *
- * <p>Whenever an area is created, changed, activated, deactivated or deleted, the service publishes a
- * {@link FleetEventType#ZONE_CHANGED} event with the area as payload. The conflict detection listens to
- * it and re-checks the planned and in-transit voyages (FR-21).
- *
- * <p>FR-66: "When an Administrator creates, edits or activates a restricted area that already contains
- * one or more vessels, the system shall list the affected vessels and ask for confirmation before
- * applying the change." Creating, editing (whether the area is active or not) and activating therefore
- * take a {@code confirmed} flag. Without it, and with a vessel that is not retired inside the shape that
- * would be saved, nothing is saved and a {@link VesselsInsideAreaException} lists those vessels.
- * Deactivating and deleting never ask.
- *
- * <p>Overlap rule (approved extension "Merge overlapping zones", changes FR-72, which allowed overlaps): an active
- * area may not overlap another active area (their insides meet; touching is allowed; deactivated areas are ignored).
- * Creating an area, editing an active one or activating one that would overlap throws an
- * {@link OverlappingZoneException}; {@link #mergeArea} instead joins the shape and every area it overlaps into one area
- * in one transaction. Areas that already overlap in the stored data are kept until one of them is saved again.
- */
+/** Manages restricted areas (FR-17 to FR-22). */
 public class RestrictedAreaService {
 
-    /** Longest area name; the same as the database column. */
     public static final int MAX_NAME_LENGTH = 100;
-
-    /** Longest description; the same as the database column. */
     public static final int MAX_DESCRIPTION_LENGTH = 255;
-
-    /** Audit action of a merge; the old value lists the ids of the areas that were joined. */
     public static final String ACTION_MERGE = "MERGE";
-
-    /** Audit action of a new area; the new value is its name and whether it is active. */
     public static final String ACTION_CREATE = "CREATE";
-
-    /** Audit action of an edit of the shape or details; the old and new values summarise the area. */
     public static final String ACTION_UPDATE = "UPDATE";
-
-    /** Audit action of an activation (FR-19). */
     public static final String ACTION_ACTIVATE = "ACTIVATE";
-
-    /** Audit action of a deactivation (FR-19). */
     public static final String ACTION_DEACTIVATE = "DEACTIVATE";
-
-    /** Audit action of a deletion (FR-20); the old value is the name of the deleted area. */
     public static final String ACTION_DELETE = "DELETE";
 
     private final RestrictedAreaRepository areas;
@@ -89,16 +51,7 @@ public class RestrictedAreaService {
     private final AuditService audit;
     private final UnitOfWork work;
 
-    /**
-     * Creates the service.
-     *
-     * @param areas where restricted areas are stored
-     * @param vessels used to find the vessels inside an area before it is applied (FR-66)
-     * @param auth tells who is logged in
-     * @param events told when an area changes, so that voyages can be re-checked
-     * @param audit records a merge (NFR-13)
-     * @param work runs a merge in one transaction (NFR-07)
-     */
+    /** Creates the service. */
     public RestrictedAreaService(RestrictedAreaRepository areas, VesselRepository vessels, AuthService auth,
             FleetEventPublisher events, AuditService audit, UnitOfWork work) {
         this.areas = Objects.requireNonNull(areas, "areas");
@@ -109,43 +62,13 @@ public class RestrictedAreaService {
         this.work = Objects.requireNonNull(work, "work");
     }
 
-    /**
-     * Creates an active restricted area from a polygon drawn on the map (FR-17).
-     *
-     * @param name the unique name
-     * @param description what the area is for; may be empty
-     * @param riskLevel the risk level
-     * @param vertices the corners of the polygon, at least 3 points, edges must not cross (FR-72)
-     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66)
-     * @return the saved area
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if a field is missing or too long, the name is taken or the polygon is not valid
-     * @throws VesselsInsideAreaException if vessels are inside the area and {@code confirmed} is {@code false}
-     * @throws OverlappingZoneException if the area overlaps another active area (use {@link #mergeArea})
-     */
+    /** Creates an active restricted area from a polygon drawn on the map (FR-17). */
     public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices,
             boolean confirmed) {
         return createArea(name, description, riskLevel, vertices, true, confirmed);
     }
 
-    /**
-     * Creates a restricted area that is active or inactive (FR-17, FR-19): "Save as Inactive" of the Administrator
-     * mockup (approved extension). An inactive area is not used in route calculation or conflict checks until it is
-     * activated, so it may overlap other areas for now; the overlap rule is checked when it is activated, as for an
-     * edit of an inactive area. FR-66 still applies to a new area that contains vessels, active or not.
-     *
-     * @param name the unique name
-     * @param description what the area is for; may be empty
-     * @param riskLevel the risk level
-     * @param vertices the corners of the polygon, at least 3 points, edges must not cross (FR-72)
-     * @param active {@code true} to create it active, {@code false} to create it inactive
-     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66)
-     * @return the saved area
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if a field is missing or too long, the name is taken or the polygon is not valid
-     * @throws VesselsInsideAreaException if vessels are inside the area and {@code confirmed} is {@code false}
-     * @throws OverlappingZoneException if the area is active and overlaps another active area
-     */
+    /** Creates an active or inactive restricted area (FR-17, FR-19). */
     public RestrictedArea createArea(String name, String description, RiskLevel riskLevel, List<GeoPoint> vertices,
             boolean active, boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
@@ -170,22 +93,7 @@ public class RestrictedAreaService {
         });
     }
 
-    /**
-     * Changes the shape and details of a restricted area (FR-18): name, description, risk level and
-     * corners. Whether the area is active is not changed here; use {@link #setActive(int, boolean, boolean)}.
-     * FR-66 applies to every edit, of an active or an inactive area, and looks at the new shape.
-     *
-     * <p>{@code area} should be the object the user loaded and edited. Its version is used to detect
-     * that someone else saved the area in the meantime (FR-83).
-     *
-     * @param area the edited area; its id says which area is changed
-     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66)
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException as for {@link #createArea}, or if the area no longer exists
-     * @throws VesselsInsideAreaException if vessels are inside the new shape and {@code confirmed} is {@code false}
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
-     * @throws OverlappingZoneException if the area is active and its new shape overlaps another active area
-     */
+    /** Changes the shape and details of a restricted area (FR-18): name, description, risk level and corners. */
     public void update(RestrictedArea area, boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(area, "area");
@@ -214,21 +122,7 @@ public class RestrictedAreaService {
         });
     }
 
-    /**
-     * Activates or deactivates a restricted area (FR-19). Only active areas are used in route calculation
-     * and conflict checks. Nothing happens if the area already has the wanted state. Activating an area
-     * with vessels inside needs the confirmation of FR-66; deactivating never does.
-     *
-     * @param areaId the id of the area
-     * @param active {@code true} to activate, {@code false} to deactivate
-     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the area (FR-66);
-     *        ignored when deactivating
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the area does not exist
-     * @throws VesselsInsideAreaException if vessels are inside the area, it is being activated and
-     *         {@code confirmed} is {@code false}
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the area meanwhile
-     */
+    /** Activates or deactivates a restricted area (FR-19). */
     public void setActive(int areaId, boolean active, boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         RestrictedArea area = load(areaId);
@@ -252,15 +146,7 @@ public class RestrictedAreaService {
         });
     }
 
-    /**
-     * Deletes a restricted area (FR-20). The caller is expected to have asked the user to confirm.
-     * Alerts that refer to the area are kept in the history; they just no longer point to an area.
-     * The published event carries the deleted area, so voyages that were blocked by it can be re-checked.
-     *
-     * @param areaId the id of the area
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the area does not exist
-     */
+    /** Deletes a restricted area (FR-20). */
     public void delete(int areaId) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         RestrictedArea area = load(areaId);
@@ -272,24 +158,13 @@ public class RestrictedAreaService {
         });
     }
 
-    /**
-     * Returns the active restricted areas, the only ones used in route calculation and conflict checks
-     * (FR-19), with their names and risk levels for the map (FR-22).
-     *
-     * @return the active areas ordered by id, possibly empty
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     */
+    /** Returns the active restricted areas (FR-19, FR-22). */
     public List<RestrictedArea> getActiveAreas() {
         AccessControl.requireLoggedIn(auth.currentUser());
         return areas.findActive();
     }
 
-    /**
-     * Returns all restricted areas, active or not, so that the Administrator can edit and reactivate them.
-     *
-     * @return the areas ordered by name
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     */
+    /** Returns all restricted areas, active or not, so that the Administrator can edit and reactivate them. */
     public List<RestrictedArea> listAreas() {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         return areas.findAll().stream()
@@ -297,38 +172,16 @@ public class RestrictedAreaService {
                 .toList();
     }
 
-    /**
-     * Returns one restricted area.
-     *
-     * @param areaId the id of the area
-     * @return the area
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the area does not exist
-     */
+    /** Returns one restricted area. */
     public RestrictedArea getArea(int areaId) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         return load(areaId);
     }
 
-    /**
-     * What a merge would give (approved extension "Merge overlapping zones"): the shape joined with every active area
-     * it overlaps, and with the areas the joined shape then overlaps, until nothing more is overlapped. Nothing is
-     * saved.
-     *
-     * @param overlapped the areas that would be joined into the shape and removed
-     * @param name the proposed name: that of the area with the highest risk level (ties: the area being edited or
-     *        drawn); the Administrator may change it
-     * @param riskLevel the highest risk level of the areas involved; it cannot be lowered
-     * @param description the distinct descriptions joined and cut to {@link #MAX_DESCRIPTION_LENGTH}
-     * @param vertices the corners of the joined area
-     */
+    /** Previews the merge of a shape with every active area it overlaps. */
     public record MergeProposal(List<RestrictedArea> overlapped, String name, RiskLevel riskLevel, String description,
             List<GeoPoint> vertices) {
-        /**
-         * Checks the proposal and copies its lists.
-         *
-         * @throws NullPointerException if a value is {@code null}
-         */
+        /** Checks the proposal and copies its lists. */
         public MergeProposal {
             overlapped = List.copyOf(overlapped);
             Objects.requireNonNull(name, "name");
@@ -337,19 +190,7 @@ public class RestrictedAreaService {
         }
     }
 
-    /**
-     * Works out a merge of a drawn or edited shape with the active areas it overlaps; nothing is saved.
-     *
-     * @param areaId the area being edited, or 0 for a new area
-     * @param name the name in the form
-     * @param description the description in the form; may be empty
-     * @param riskLevel the risk level in the form
-     * @param vertices the shape
-     * @return the proposal; its list of overlapped areas is empty when the shape overlaps nothing
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if a field or the shape is not valid, or the joined area would not be one polygon
-     *         without holes
-     */
+    /** Works out a merge of a drawn or edited shape with the active areas it overlaps; nothing is saved. */
     public MergeProposal proposeMerge(int areaId, String name, String description, RiskLevel riskLevel,
             List<GeoPoint> vertices) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
@@ -364,31 +205,7 @@ public class RestrictedAreaService {
         return proposal(areaId, checkedName, checkedDescription, checkedRisk, checkedVertices);
     }
 
-    /**
-     * Saves a drawn or edited shape merged with every active area it overlaps, as one area (approved extension
-     * "Merge overlapping zones"). The merge is worked out again here, so the screen cannot change it: the risk level
-     * is the highest of the areas involved, the description the distinct descriptions joined, the shape the union.
-     * Only the name may be chosen; it must not belong to another area that stays. FR-66 applies to the joined shape.
-     * In one transaction (NFR-07) the edited area is changed (or the new area saved) to the joined shape, the
-     * overlapped areas are deleted (their alerts stay in the history, FR-20) and one audit entry {@value #ACTION_MERGE}
-     * lists the ids of the areas that were joined (NFR-13). One {@link FleetEventType#ZONE_CHANGED} event is published
-     * after the commit, so the voyages are re-checked once (FR-21). A failure rolls everything back and publishes
-     * nothing. A shape that overlaps nothing is saved as by {@link #createArea} or {@link #update}.
-     *
-     * @param areaId the area being edited, or 0 for a new area
-     * @param version the version of the edited area the user loaded (FR-83); ignored for a new area
-     * @param name the name in the form
-     * @param description the description in the form; may be empty
-     * @param riskLevel the risk level in the form
-     * @param vertices the shape
-     * @param mergedName the name of the joined area, as chosen in the merge dialog
-     * @param confirmed {@code true} if the Administrator confirmed the vessels inside the joined area (FR-66)
-     * @return the saved area
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException as for {@link #proposeMerge}, or if the chosen name belongs to another area
-     * @throws VesselsInsideAreaException if vessels are inside the joined area and {@code confirmed} is {@code false}
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the edited area meanwhile
-     */
+    /** Saves a shape merged with every active area it overlaps. */
     public RestrictedArea mergeArea(int areaId, int version, String name, String description, RiskLevel riskLevel,
             List<GeoPoint> vertices, String mergedName, boolean confirmed) {
         User admin = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
@@ -409,7 +226,7 @@ public class RestrictedAreaService {
         }
         requireConfirmation(finalName, merge.vertices(), confirmed);
         RestrictedArea saved = work.inTransaction(() -> {
-            // The overlapped areas go first, so the merged area may take the name of one of them.
+            // Delete the overlapped areas first, so the merged area can reuse a name.
             for (RestrictedArea old : merge.overlapped()) {
                 areas.delete(old.getAreaId());
             }
@@ -434,13 +251,7 @@ public class RestrictedAreaService {
         return saved;
     }
 
-    /**
-     * The active areas that overlap other active areas in the stored data (kept as they are until one of them is
-     * saved again), for the "Overlaps ..." status in the list.
-     *
-     * @return for each such area its id and the names of the active areas it overlaps
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     */
+    /** Returns the active areas that overlap each other in the stored data. */
     public Map<Integer, List<String>> overlapsBetweenActiveAreas() {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         List<RestrictedArea> active = areas.findActive();
@@ -455,14 +266,7 @@ public class RestrictedAreaService {
         return overlaps;
     }
 
-    /**
-     * Counts the vessels that are inside each restricted area now, for the "Vessels inside" column of the
-     * Administrator's area list (approved extension). Active and inactive areas are counted; retired vessels and
-     * vessels without a position are not.
-     *
-     * @return for every area its id and the number of vessels inside it (0 when none)
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     */
+    /** Counts the vessels inside each restricted area. */
     public Map<Integer, Integer> vesselsInsideByArea() {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         List<GeoPoint> positions = vessels.findAll().stream()
@@ -490,7 +294,6 @@ public class RestrictedAreaService {
         return load(areaId);
     }
 
-    /** The merge: the shape grown by every active area it overlaps, until it overlaps nothing more. */
     private MergeProposal proposal(int areaId, String name, String description, RiskLevel risk, List<GeoPoint> shape) {
         List<RestrictedArea> others = areas.findActive().stream().filter(a -> a.getAreaId() != areaId).toList();
         List<RestrictedArea> joined = new ArrayList<>();
@@ -536,7 +339,6 @@ public class RestrictedAreaService {
         return new MergeProposal(joined, proposedName, highest, joinedText.isEmpty() ? null : joinedText, union);
     }
 
-    /** Overlap rule: refuses a shape that overlaps another active area. */
     private void requireNoOverlap(String name, List<GeoPoint> vertices, int ownId) {
         List<String> overlapped = areas.findActive().stream()
                 .filter(a -> a.getAreaId() != ownId && ZoneGeometry.overlaps(vertices, a.getVertices()))
@@ -551,7 +353,6 @@ public class RestrictedAreaService {
         return String.join(", ", ids.stream().map(String::valueOf).toList());
     }
 
-    /** A short description of an area for the audit log: name, risk level and number of corners. */
     private static String summary(RestrictedArea area) {
         return area.getName() + ", " + area.getRiskLevel().name() + ", " + area.getVertices().size() + " corners";
     }
@@ -561,9 +362,6 @@ public class RestrictedAreaService {
                 .orElseThrow(() -> new ValidationException("areaId", "The restricted area no longer exists. Please reload the list."));
     }
 
-    /**
-     * FR-66: throws if the change is not confirmed and a vessel that is not retired lies inside the shape.
-     */
     private void requireConfirmation(String name, List<GeoPoint> vertices, boolean confirmed) {
         if (confirmed) {
             return;
