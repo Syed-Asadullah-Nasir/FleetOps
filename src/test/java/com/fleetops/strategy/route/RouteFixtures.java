@@ -15,24 +15,10 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Polygon;
 
-/**
- * Shared test geography: two square basins joined by a narrow east-west corridor.
- *
- * <pre>
- * lat 4  +-------+       +-------+
- *        |  West |       |  East |
- * lat 2.2|       +-------+       |
- * lat 1.8|       +-------+       |
- *        |       |       |       |
- * lat 0  +-------+       +-------+
- *       lng 0    4       6       10
- * </pre>
- */
 final class RouteFixtures {
 
     static final User ADMIN = new User("ada", "h", "Ada", Role.ADMINISTRATOR);
 
-    /** The corners of the water, clockwise, as [lat, lng]. */
     static final List<GeoPoint> CORNERS = List.of(
             p(0, 0), p(4, 0), p(4, 4), p(2.2, 4), p(2.2, 6), p(4, 6),
             p(4, 10), p(0, 10), p(0, 6), p(1.8, 6), p(1.8, 4), p(0, 4));
@@ -48,20 +34,17 @@ final class RouteFixtures {
         return new GeoPoint(lat, lng);
     }
 
-    /** An active rectangular zone from (south, west) to (north, east). */
     static RestrictedArea zone(String name, double south, double west, double north, double east) {
         return new RestrictedArea(name, null, RiskLevel.HIGH, ADMIN,
                 List.of(p(south, west), p(north, west), p(north, east), p(south, east)));
     }
 
-    /** An inactive copy of {@link #zone}. */
     static RestrictedArea inactiveZone(String name, double south, double west, double north, double east) {
         RestrictedArea zone = zone(name, south, west, north, east);
         zone.deactivate();
         return zone;
     }
 
-    /** Checks that every leg stays in the water and touches no active zone, and that the ends are right. */
     static void assertSafeRoute(RouteResult route, GeoPoint from, GeoPoint to, NavigableArea water,
             List<RestrictedArea> zones) {
         assertTrue(route.isFound());

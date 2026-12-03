@@ -16,7 +16,6 @@ import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** What the map repaints after a refresh (NFR-02). */
 @Tag("unit")
 class MapSnapshotDiffTest {
 

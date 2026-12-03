@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** The two actions the simulated clock takes as the system: arrival (FR-59) and out of fuel (FR-78). */
 @Tag("unit")
 class VoyageServiceClockActionsTest extends VoyageServiceFixture {
 
@@ -43,8 +42,6 @@ class VoyageServiceClockActionsTest extends VoyageServiceFixture {
     private static VoyageEvent lastEvent(Voyage voyage) {
         return voyage.getHistory().get(voyage.getHistory().size() - 1);
     }
-
-    // --- arrival (FR-59) -----------------------------------------------------------------------------
 
     @Test
     void anArrivalCompletesTheVoyageAndMakesTheVesselIdle() {
@@ -84,8 +81,6 @@ class VoyageServiceClockActionsTest extends VoyageServiceFixture {
         assertEquals(VesselStatus.UNDER_ASSISTANCE, vessel.getStatus());
     }
 
-    // --- out of fuel (FR-78) -------------------------------------------------------------------------
-
     @Test
     void outOfFuelHoldsTheVoyageAndTheVessel() {
         Voyage held = service.holdOutOfFuel(voyage.getVoyageId());
@@ -116,8 +111,6 @@ class VoyageServiceClockActionsTest extends VoyageServiceFixture {
 
         assertField("status", () -> service.holdOutOfFuel(voyage.getVoyageId()));
     }
-
-    // --- who may do it -------------------------------------------------------------------------------
 
     @Test
     void theDispatcherIsRecordedAsTheOneWhoDidIt() {

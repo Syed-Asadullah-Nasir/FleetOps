@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Reporting incidents and sending help requests (FR-45 to FR-47, FR-85, NFR-07). */
 @Tag("unit")
 class IncidentServiceReportTest extends IncidentServiceFixture {
 
@@ -41,8 +40,6 @@ class IncidentServiceReportTest extends IncidentServiceFixture {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(field, e.getField(), e.getMessage());
     }
-
-    // --- incident (FR-45, FR-47) ---------------------------------------------------------------------
 
     @Test
     void anIncidentGetsThePositionTimeVesselAndReporterAutomatically() {
@@ -149,8 +146,6 @@ class IncidentServiceReportTest extends IncidentServiceFixture {
         assertTrue(incidentEvents.isEmpty());
     }
 
-    // --- help request (FR-46, FR-47) -----------------------------------------------------------------
-
     @Test
     void aHelpRequestIsSavedForTheOperatorsVesselAndRaisesAnAlert() {
         loginAs(OPERATOR);
@@ -200,8 +195,6 @@ class IncidentServiceReportTest extends IncidentServiceFixture {
         assertField("assistanceType", () -> incidentService.requestAssistance(requestDraft(null, null)));
         assertTrue(storedRequests.isEmpty());
     }
-
-    // --- operator account (FR-85) and roles (NFR-11) -------------------------------------------------
 
     @Test
     void anOperatorWithoutAVesselGetsAClearMessage() {

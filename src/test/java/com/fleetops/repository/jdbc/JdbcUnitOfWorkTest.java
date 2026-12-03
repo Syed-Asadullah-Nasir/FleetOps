@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Tests of {@link JdbcUnitOfWork}: several JDBC repositories commit or roll back together (NFR-07). */
 @Tag("integration")
 class JdbcUnitOfWorkTest {
 
@@ -59,7 +58,7 @@ class JdbcUnitOfWorkTest {
     void aFailureRollsBackEverythingAndRethrows() {
         FleetOpsException e = assertThrows(FleetOpsException.class, () -> work.inTransaction(() -> {
             settings.save(new SystemSetting("fuel.reserve.min.t", "20", admin));
-            reports.saveReport(new Report("T".repeat(41), admin, null, new byte[] {1}));   // type too long
+            reports.saveReport(new Report("T".repeat(41), admin, null, new byte[] {1}));
             return null;
         }));
 

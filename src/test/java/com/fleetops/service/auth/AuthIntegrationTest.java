@@ -24,7 +24,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** AuthService and UserService on the real Hibernate repository and the real schema (H2). */
 @Tag("integration")
 class AuthIntegrationTest {
 
@@ -44,7 +43,6 @@ class AuthIntegrationTest {
         return new UserService(users, hasher, auth, audit, new HibernateUnitOfWork(db.sessionFactory()));
     }
 
-    /** One clock for every service in a test, so a "restart" keeps the time and no real time passes. */
     private final MutableClock clock = new MutableClock(LocalDateTime.of(2026, 3, 2, 9, 0));
 
     private AuthService newAuthService() {

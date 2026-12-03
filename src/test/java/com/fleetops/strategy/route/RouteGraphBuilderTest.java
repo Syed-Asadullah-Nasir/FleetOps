@@ -94,7 +94,6 @@ class RouteGraphBuilderTest {
 
     @Test
     void waterCornersInsideAZoneAndMarginCornersOnLandAreNoNodes() {
-        // Covers the south-west corner of the west basin and reaches over land.
         RouteGraph graph = builder.build(WATER, List.of(zone("Corner", -1, -1, 1, 1)));
 
         assertFalse(graph.getNodes().contains(p(0, 0)));

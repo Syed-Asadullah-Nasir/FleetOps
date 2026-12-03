@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Acknowledging, resolving and auto-resolving alerts (FR-42, FR-81, FR-83, NFR-13). */
 @Tag("unit")
 class AlertServiceHandleTest extends AlertServiceFixture {
 
@@ -41,8 +40,6 @@ class AlertServiceHandleTest extends AlertServiceFixture {
     private void assertNoAudit() {
         verify(audit, never()).record(any(), any(), anyInt(), anyString(), any(), any());
     }
-
-    // --- acknowledge (FR-42) -------------------------------------------------------------------------
 
     @Test
     void acknowledgingRecordsWhoWhenAndTheComment() {
@@ -80,8 +77,6 @@ class AlertServiceHandleTest extends AlertServiceFixture {
         service.resolve(alert.getAlertId(), alert.getVersion(), null);
         assertField("status", () -> service.acknowledge(alert.getAlertId(), alert.getVersion(), null));
     }
-
-    // --- resolve (FR-42) -----------------------------------------------------------------------------
 
     @Test
     void anOpenAlertCanBeResolvedDirectly() {
@@ -125,8 +120,6 @@ class AlertServiceHandleTest extends AlertServiceFixture {
         assertField("status", () -> service.resolve(alert.getAlertId(), alert.getVersion(), null));
     }
 
-    // --- optimistic locking (FR-83) ------------------------------------------------------------------
-
     @Test
     void aStaleCopyIsRejectedAndTheOtherChangeStands() {
         Alert alert = raised(alert(AlertType.NO_ROUTE));
@@ -138,8 +131,6 @@ class AlertServiceHandleTest extends AlertServiceFixture {
         assertEquals(AlertStatus.ACKNOWLEDGED, alert.getStatus());
         assertEquals("Acknowledged: First dispatcher", alert.getResolutionNote());
     }
-
-    // --- input and roles -----------------------------------------------------------------------------
 
     @Test
     void invalidInputIsRejected() {
@@ -164,8 +155,6 @@ class AlertServiceHandleTest extends AlertServiceFixture {
         assertEquals(AlertStatus.OPEN, alert.getStatus());
         assertNoAudit();
     }
-
-    // --- auto-resolve (FR-81) ------------------------------------------------------------------------
 
     @Test
     void alertsWhoseConditionIsGoneAreResolvedWithTheNoteAndKept() {

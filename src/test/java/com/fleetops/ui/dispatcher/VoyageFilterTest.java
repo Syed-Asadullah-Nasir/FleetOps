@@ -19,7 +19,6 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The status entries, the vessel and text filters, their combinations and the counts of the voyage list. */
 @Tag("unit")
 class VoyageFilterTest {
 
@@ -33,7 +32,6 @@ class VoyageFilterTest {
     private final Voyage completed = voyage(6, borealis, VoyageStatus.COMPLETED, RouteStatus.OVERRIDDEN);
     private final Voyage cancelled = voyage(7, aurora, VoyageStatus.CANCELLED, RouteStatus.NO_ROUTE);
     private final List<Voyage> all = List.of(planned, plannedNoRoute, inTransit, diverted, held, completed, cancelled);
-    /** An active alert on the in-transit voyage only. */
     private final Predicate<Voyage> alertOnInTransit = v -> v == inTransit;
 
     private static Vessel named(int id, String name) {

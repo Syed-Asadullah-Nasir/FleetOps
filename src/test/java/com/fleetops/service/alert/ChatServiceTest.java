@@ -41,7 +41,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Chat between Dispatchers and the operator of a vessel (FR-48, NFR-11). */
 @Tag("unit")
 class ChatServiceTest {
 
@@ -146,8 +145,6 @@ class ChatServiceTest {
         assertNull(aboutRequest.getIncident());
     }
 
-    // --- messages after one, for the change poller (FR-43, FR-48, NFR-11) ----------------------------
-
     private void aMessageOnEachVessel() {
         service.send(1, "to Aurora", null, null);
         service.send(2, "to Borealis", null, null);
@@ -227,8 +224,6 @@ class ChatServiceTest {
         assertEquals(FleetEventType.CHAT_MESSAGE, published.get(0).getType());
         assertSame(message, published.get(0).getPayload());
     }
-
-    // --- history and access (FR-48, NFR-11) ----------------------------------------------------------
 
     @Test
     void historyReturnsTheMessagesOfOneVesselOnly() {

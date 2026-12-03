@@ -54,11 +54,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Alerts end to end on the real schema (H2) with the TA's adjusted fleet data: VoyageService,
- * ConflictDetectionService and RestrictedAreaService connected through one event publisher, as the
- * application wires them.
- */
 @Tag("integration")
 class AlertsIntegrationTest {
 
@@ -101,7 +96,6 @@ class AlertsIntegrationTest {
             ports.put(record.code(), portRepository.save(new Port(record.code(), record.name(), null, record.position())));
         }
         FleetFile.VesselRecord mv1 = file.vessels().get(0);
-        // At Doha, where every voyage of these tests starts: a voyage starts where the vessel is (origin rule).
         Vessel candidate = new Vessel(mv1.code(), mv1.name(), mv1.cargoType(), 10_000, mv1.fuelT(), 0.5, mv1.speedKnots(),
                 ports.get("DOH-1").getLocation());
         candidate.setFuelBurnPerNm(null);

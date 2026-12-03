@@ -1,7 +1,6 @@
 package com.fleetops.service.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -27,7 +26,6 @@ class AuthServiceTest {
     private final PasswordHasher hasher = new PasswordHasher(4);
     private FakeUserRepository users;
     private AuthService auth;
-    /** The service's clock: the tests move it, no real time passes (NFR-27 boundary). */
     private MutableClock clock;
     private User dina;
     private User omar;

@@ -8,7 +8,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Distance still to go and share sailed along a route, for the status card (FR-51). */
 @Tag("unit")
 class VoyageProgressTest {
 

@@ -14,7 +14,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The layout of the vessels at one port: ring, "+N" chip, selection, names and the collapsed chip. */
 @Tag("unit")
 class PortClusterLayoutTest {
 

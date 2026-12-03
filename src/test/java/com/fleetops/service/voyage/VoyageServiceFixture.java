@@ -18,7 +18,6 @@ import com.fleetops.observer.FleetEventPublisher;
 import com.fleetops.repository.PortRepository;
 import com.fleetops.repository.RestrictedAreaRepository;
 import com.fleetops.repository.SettingsRepository;
-import com.fleetops.repository.UnitOfWork;
 import com.fleetops.repository.VesselRepository;
 import com.fleetops.repository.VoyageRepository;
 import com.fleetops.service.admin.AuditService;
@@ -31,14 +30,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 
-/**
- * Shared set-up for the VoyageService tests: in-memory repositories, the real RoutingService on the
- * two-basin map of {@link RoutingServiceTest}, the real FuelService with the default settings
- * (1 t/NM, 100 t reserve) and the real PositionCheck (0.5 NM tolerance).
- */
 abstract class VoyageServiceFixture {
 
     static final User DISPATCHER = RoutingServiceTest.DISPATCHER;
@@ -46,7 +39,6 @@ abstract class VoyageServiceFixture {
     static final User OPERATOR = new User("omar", "h", "Omar", Role.VESSEL_OPERATOR);
     static final LocalDateTime DEPARTURE = LocalDateTime.of(2026, 12, 1, 8, 0);
 
-    /** Ports: 1 West Harbour (2, 1), 2 East Harbour (2, 9), 3 North East (3.5, 9.5), 4 South West (0.5, 0.5). */
     Port west;
     Port east;
     Port northEast;
@@ -58,7 +50,6 @@ abstract class VoyageServiceFixture {
     PortRepository ports;
     RestrictedAreaRepository areas;
     AuditService audit;
-    /** Commits and rolls back like the real unit of work, without a database. */
     FakeUnitOfWork work;
     AuthService auth;
     FuelService fuel;
@@ -129,16 +120,10 @@ abstract class VoyageServiceFixture {
         return port;
     }
 
-    /**
-     * Plans West Harbour to East Harbour, the normal case. A voyage can only start from the port the vessel is at
-     * (origin rule, approved extension), so the vessel is at West Harbour while the voyage is planned; afterwards it
-     * is back at its fixture position, as if it had left the harbour (the voyage keeps its origin).
-     */
     Voyage planWestToEast() {
         return planFrom(west, east);
     }
 
-    /** Plans a voyage from a port with the vessel at that port, then puts the vessel back where it was. */
     Voyage planFrom(Port origin, Port destination) {
         GeoPoint before = vessel.getPosition();
         vessel.setPosition(origin.getLocation());
@@ -149,7 +134,6 @@ abstract class VoyageServiceFixture {
         }
     }
 
-    /** Blocks the corridor between the basins. */
     void blockStrait() {
         activeZones.add(RoutingServiceTest.strait());
     }

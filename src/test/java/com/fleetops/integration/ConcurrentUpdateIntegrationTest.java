@@ -43,12 +43,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * FR-83 on the real schema: two users change the same voyage, alert, incident, help request or restricted area at
- * the same time; the second save is rejected with {@link ConcurrentUpdateException} ("please reload"), the first
- * change is the one that is stored, and after a reload the second user can act. Every user works in a window of
- * their own ({@link FleetWorld}), as two programs on one database.
- */
 @Tag("integration")
 class ConcurrentUpdateIntegrationTest {
 
@@ -164,11 +158,6 @@ class ConcurrentUpdateIntegrationTest {
         assertEquals("Blockade lifted", ada.areas().getArea(areaId).getDescription());
     }
 
-    /**
-     * A {@link VoyageRepository} that lets another user change the voyage right after this one has read it, the
-     * moment two saves really overlap: the read and the write of the first user are in one transaction, and the
-     * second user's whole change is committed in between, from another thread (another connection).
-     */
     private static VoyageRepository readThenLetOtherUserSave(VoyageRepository real, Runnable otherUser) {
         AtomicBoolean done = new AtomicBoolean();
         return (VoyageRepository) Proxy.newProxyInstance(VoyageRepository.class.getClassLoader(),

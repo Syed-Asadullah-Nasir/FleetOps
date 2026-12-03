@@ -12,7 +12,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.fleetops.domain.enums.AlertStatus;
-import com.fleetops.domain.enums.AlertType;
 import com.fleetops.domain.enums.AssistanceType;
 import com.fleetops.domain.enums.AuditEntityType;
 import com.fleetops.domain.enums.IncidentSeverity;
@@ -31,7 +30,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Responding, assigning and changing the status of incidents and help requests (FR-50, FR-52, FR-81, FR-83). */
 @Tag("unit")
 class IncidentServiceHandleTest extends IncidentServiceFixture {
 
@@ -43,8 +41,6 @@ class IncidentServiceHandleTest extends IncidentServiceFixture {
     private void assertNoAudit() {
         verify(audit, never()).record(any(), any(), anyInt(), anyString(), any(), any());
     }
-
-    // --- respond (FR-50) -----------------------------------------------------------------------------
 
     @Test
     void respondingToAnOpenIncidentSavesTheTextAndAcknowledgesIt() {
@@ -96,8 +92,6 @@ class IncidentServiceHandleTest extends IncidentServiceFixture {
         assertEquals(IncidentStatus.OPEN, incident.getStatus());
         assertNoAudit();
     }
-
-    // --- status (FR-50, FR-52) -----------------------------------------------------------------------
 
     @Test
     void everyStatusChangeIsAuditedWithOldAndNewStatus() {
@@ -181,8 +175,6 @@ class IncidentServiceHandleTest extends IncidentServiceFixture {
         assertField("requestId", () -> incidentService.respondToRequest(99, 0, "x"));
     }
 
-    // --- assign --------------------------------------------------------------------------------------
-
     @Test
     void aRequestCanBeAssignedToAnActiveDispatcher() {
         AssistanceRequest request = requestAsOperator(AssistanceType.ESCORT);
@@ -207,8 +199,6 @@ class IncidentServiceHandleTest extends IncidentServiceFixture {
         assertField("status", () -> incidentService.assign(request.getRequestId(), request.getVersion(), OTHER_DISPATCHER.getUserId()));
         assertNull(request.getAssignedTo());
     }
-
-    // --- optimistic locking (FR-83) and roles (NFR-11) -----------------------------------------------
 
     @Test
     void aStaleCopyIsRejectedAndTheOtherChangeStands() {

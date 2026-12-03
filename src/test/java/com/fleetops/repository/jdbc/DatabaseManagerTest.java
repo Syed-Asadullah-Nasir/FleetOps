@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Uses an in-memory H2 database; no MySQL needed. */
 @Tag("integration")
 class DatabaseManagerTest {
 

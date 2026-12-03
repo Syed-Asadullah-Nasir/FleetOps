@@ -18,7 +18,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Editing a closed polygon with the mouse on the map (approved extension "Edit a zone with the mouse"). */
 @Tag("ui")
 class MapZoneEditTest {
 
@@ -125,7 +124,6 @@ class MapZoneEditTest {
 
     @Test
     void aShapeThatCrossesItselfIsInvalidWithTheReason() throws Exception {
-        // Drag corner 2 across the shape to below corner 1: the edges cross.
         drag(screen(SQUARE.get(2)), screen(new GeoPoint(24.5, 55.5)), false);
 
         assertFalse(panel.isDraftValid());

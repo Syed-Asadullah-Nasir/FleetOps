@@ -46,7 +46,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The Operator screen as a whole (FR-45 to FR-51, FR-58, FR-60, FR-85), on mocked services. */
 @Tag("ui")
 class OperatorConsoleTest {
 
@@ -74,8 +73,6 @@ class OperatorConsoleTest {
         SwingUtilities.invokeAndWait(() -> screen[0] = new OperatorConsole(services, OPERATOR));
         return screen[0];
     }
-
-    // --- a usable vessel ----------------------------------------------------------------------------
 
     @Test
     void anOperatorWithAVesselSeesTheDashboardWithTheStatusOfThatVessel() throws Exception {
@@ -155,8 +152,6 @@ class OperatorConsoleTest {
         Ui.waitFor(() -> "Held".equals(screen.status().voyageStatus()));
     }
 
-    // --- the position is clicked on the map ----------------------------------------------------------
-
     @Test
     void thePickButtonTurnsTheMapIntoAPickMapAndAClickFillsThePositionAndEndsPicking() throws Exception {
         OperatorConsole screen = console(vessel);
@@ -194,8 +189,6 @@ class OperatorConsoleTest {
 
         assertEquals("Messages with the Dispatcher · INC-14", screen.chat().titleText());
     }
-
-    // --- FR-85: no usable vessel -----------------------------------------------------------------------
 
     @Test
     void anAccountWithoutAVesselSeesAnExplanationAndNoActions() throws Exception {

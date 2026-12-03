@@ -20,7 +20,6 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Checks the defaults that the convenience constructors give new objects. */
 @Tag("unit")
 class ModelConstructorsTest {
 

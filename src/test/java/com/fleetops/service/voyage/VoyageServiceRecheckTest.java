@@ -12,7 +12,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The voyages offered for a recalculation after a restricted area was deactivated or deleted (FR-73). */
 @Tag("unit")
 class VoyageServiceRecheckTest extends VoyageServiceFixture {
 
@@ -71,7 +70,6 @@ class VoyageServiceRecheckTest extends VoyageServiceFixture {
         assertEquals(List.of(stored(first.getVoyageId()), copy), service.voyagesToRecheck());
     }
 
-    /** A second blocked voyage of another vessel, stored with a higher id but returned first by the repository. */
     private Voyage planCopyOf(Voyage first) {
         Voyage other = new Voyage();
         other.setVoyageId(first.getVoyageId() + 1);

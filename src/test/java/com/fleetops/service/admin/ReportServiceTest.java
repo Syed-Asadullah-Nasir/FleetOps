@@ -40,7 +40,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Tests of {@link ReportService} with in-memory repositories (FR-61, FR-62, FR-65, FR-88, NFR-11, NFR-24). */
 @Tag("unit")
 class ReportServiceTest {
 
@@ -102,8 +101,6 @@ class ReportServiceTest {
     private static Map<String, String> period(String from, String to) {
         return Map.of(ReportService.PARAM_FROM, from, ReportService.PARAM_TO, to);
     }
-
-    // --- generating ----------------------------------------------------------------------------------
 
     @Test
     void voyageReportShowsVesselRouteDistanceFuelAlertsAndIncidents() {
@@ -167,7 +164,6 @@ class ReportServiceTest {
 
     @Test
     void periodReportIncludesBothEndDaysAndSkipsOtherVoyages() {
-        // first departs 2026-11-10 08:00, second 2026-11-20 23:59
         ReportData data = service.open(service.generate(ReportService.TYPE_PERIOD, period("2026-11-10", "2026-11-20")));
         assertEquals(2, data.getVoyages().size());
         assertEquals(first.getVoyageId(), data.getVoyages().get(0).getVoyageId(), "ordered by departure");
@@ -230,8 +226,6 @@ class ReportServiceTest {
                 () -> service.generate(ReportService.TYPE_PERIOD, period("2026-02-30", "2026-03-01")));
     }
 
-    // --- storing -------------------------------------------------------------------------------------
-
     @Test
     void savedReportCanBeLoadedListedAndOpened() {
         Report r1 = service.generate(ReportService.TYPE_VOYAGE, voyageParams(1));
@@ -268,8 +262,6 @@ class ReportServiceTest {
         assertTrue(e.getMessage().contains("damaged"));
     }
 
-    // --- permissions ---------------------------------------------------------------------------------
-
     @Test
     void vesselOperatorAndAnonymousUsersHaveNoAccessToReports() {
         Report stored = service.generate(ReportService.TYPE_VOYAGE, voyageParams(1));
@@ -292,8 +284,6 @@ class ReportServiceTest {
         assertEquals(writes, reports.writes);
         assertFalse(Files.exists(file));
     }
-
-    // --- export and import ---------------------------------------------------------------------------
 
     @Test
     void exportedReportCanBeOpenedFromTheFile(@TempDir Path folder) throws IOException {

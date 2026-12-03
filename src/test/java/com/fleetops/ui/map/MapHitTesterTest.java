@@ -12,11 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Point in polygon and click hit-testing (FR-22, FR-55). */
 @Tag("unit")
 class MapHitTesterTest {
 
-    /** A U shape open to the north: the middle (26.5, 55) is outside. */
     private static final List<GeoPoint> U_SHAPE = List.of(new GeoPoint(25, 54), new GeoPoint(25, 56),
             new GeoPoint(28, 56), new GeoPoint(28, 55.5), new GeoPoint(26, 55.5), new GeoPoint(26, 54.5),
             new GeoPoint(28, 54.5), new GeoPoint(28, 54));

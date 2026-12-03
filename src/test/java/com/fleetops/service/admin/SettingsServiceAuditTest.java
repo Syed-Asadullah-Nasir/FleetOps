@@ -37,7 +37,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The audit entries that {@link SettingsService} writes for snapshot restores (NFR-13, NFR-07). */
 @Tag("unit")
 class SettingsServiceAuditTest {
 

@@ -93,7 +93,6 @@ class PolygonValidatorTest {
 
     @Test
     void aSpikeIsReportedAtItsTip() {
-        // Out from (2,2) to (2,4) and straight back to (2,3).
         List<GeoPoint> spiky = List.of(p(0, 0), p(0, 2), p(2, 2), p(2, 4), p(2, 3), p(4, 3), p(4, 0));
 
         List<String> problems = PolygonValidator.findProblems(spiky, false);

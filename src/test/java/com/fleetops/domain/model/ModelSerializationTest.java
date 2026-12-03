@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** Serialization checks for NFR-24: fixed serialVersionUID so that incompatible files are detected. */
 @Tag("unit")
 class ModelSerializationTest {
 

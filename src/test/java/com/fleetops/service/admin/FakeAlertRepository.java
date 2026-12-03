@@ -5,7 +5,6 @@ import com.fleetops.domain.model.Alert;
 import com.fleetops.repository.AlertRepository;
 import java.util.List;
 
-/** An in-memory {@link AlertRepository} for service tests. */
 class FakeAlertRepository extends ListRepository<Alert> implements AlertRepository {
 
     FakeAlertRepository() {

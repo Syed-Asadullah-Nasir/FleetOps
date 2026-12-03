@@ -14,7 +14,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The route that crosses the restricted areas as little as possible (approved extension FR-90, FR-29). */
 @Tag("unit")
 class MinExposureRouterTest {
 
@@ -47,15 +46,12 @@ class MinExposureRouterTest {
 
     @Test
     void aDetourThatAvoidsTheZoneBeatsAShorterCrossing() {
-        // A zone fills the lower half of the east basin; the destination can be reached through the upper half.
         RestrictedArea reef = zone("Reef", 0, 6, 2, 10);
         GeoPoint from = p(1, 2);
         GeoPoint to = p(1, 9);
 
         RouteResult route = router.findRoute(from, to, WATER, List.of(reef));
 
-        // The destination itself lies inside the reef, so some distance inside is unavoidable, but the route
-        // enters the reef as late as possible.
         double inside = ZoneExposure.insideNm(route, List.of(reef));
         RouteResult straight = new MinExposureRouter().findRoute(from, to, WATER, List.of());
         assertTrue(inside < ZoneExposure.insideNm(straight, List.of(reef)) + 1e-6, "no worse than the straight water route");

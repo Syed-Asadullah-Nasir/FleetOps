@@ -22,7 +22,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Grouping the vessels at ports: order, positions, selection and the chip border colour. */
 @Tag("unit")
 class PortClustersTest {
 
@@ -193,7 +192,6 @@ class PortClustersTest {
 
     @Test
     void tilesOfPortsCloseTogetherAreMovedApartKeepTheirCountsAndStayNearTheirPorts() {
-        // Dammam and Manama, and Kuwait City and Bushehr: a few pixels apart at a 200 NM scale bar.
         PortMark dammam = new PortMark(3, "DMM-1", "Dammam", new GeoPoint(26.56, 50.30));
         PortMark manama = new PortMark(4, "BAH-1", "Manama", new GeoPoint(26.50, 50.55));
         PortMark kuwait = new PortMark(5, "KWT-1", "Kuwait City", new GeoPoint(29.48, 48.34));

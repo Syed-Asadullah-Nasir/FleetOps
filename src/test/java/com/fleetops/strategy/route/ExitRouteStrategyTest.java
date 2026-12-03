@@ -35,10 +35,6 @@ class ExitRouteStrategyTest {
         assertEquals(expected.getLng(), actual.getLng(), 1e-9, "longitude of " + actual);
     }
 
-    /**
-     * The nearest points of the zone's edge lie behind land, so the vessel leaves through the corridor mouth: the
-     * exit ends where a clear straight line first leaves the zone, not at a corner far beyond it.
-     */
     @Test
     void theExitLegEndsWhereAClearLineFirstLeavesTheZoneNotFarBeyond() {
         RestrictedArea basin = zone("Basin", 0, 6, 4, 8);
@@ -79,7 +75,6 @@ class ExitRouteStrategyTest {
 
     @Test
     void theNormalRouteAfterTheExitGoesAroundTheZone() {
-        // Leaves to the west, then must pass the zone on its way east.
         RouteResult route = strategy.findRoute(p(2, 1.55), p(2, 3.5), WATER, List.of(REEF));
 
         assertSafeRoute(route, p(2, 1.55), p(2, 3.5), WATER, List.of(REEF));
@@ -127,8 +122,6 @@ class ExitRouteStrategyTest {
 
     @Test
     void aNearestPointAcrossLandIsSkipped() {
-        // Covers the corridor and the east basin except a strip in the far east. From near the west wall
-        // of the east basin the nearest free water is in the west basin, but only across land.
         RestrictedArea east = zone("East", -1, 4.0, 4.5, 9.9);
 
         RouteResult route = strategy.findRoute(p(3, 6.05), null, WATER, List.of(east));

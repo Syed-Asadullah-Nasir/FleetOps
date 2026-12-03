@@ -21,13 +21,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Confirming a diversion option for a vessel inside an active restricted area (FR-27, FR-29, FR-68, FR-69). */
 @Tag("unit")
 class VoyageServiceDivertInsideTest extends VoyageServiceFixture {
 
     private Voyage voyage;
 
-    /** West Harbour to East Harbour under way; then the strait is blocked with the vessel inside it. */
     @BeforeEach
     void vesselInsideTheBlockedStrait() {
         voyage = planWestToEast();

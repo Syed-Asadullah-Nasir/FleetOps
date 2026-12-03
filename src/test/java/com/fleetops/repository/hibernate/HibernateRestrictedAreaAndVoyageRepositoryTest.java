@@ -101,7 +101,6 @@ class HibernateRestrictedAreaAndVoyageRepositoryTest {
 
         Voyage loaded = voyages.findById(v.getVoyageId()).orElseThrow();
 
-        // The session is closed here, so this only works if the collections were loaded.
         assertEquals(2, loaded.getRoute().size());
         assertTrue(loaded.getRoute().get(1).isExitLeg());
         assertEquals(1, loaded.getHistory().size());

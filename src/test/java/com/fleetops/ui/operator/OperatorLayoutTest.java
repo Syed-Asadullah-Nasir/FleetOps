@@ -39,7 +39,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The layout of the Operator screen: adjustable areas, the actions tabs, "Show my voyage" (NFR-04, NFR-05). */
 @Tag("ui")
 class OperatorLayoutTest {
 

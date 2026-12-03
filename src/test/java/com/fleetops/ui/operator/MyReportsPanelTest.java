@@ -29,7 +29,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** "My reports" (FR-51): own incidents and help requests, newest first, with status and the Dispatcher's response. */
 @Tag("ui")
 class MyReportsPanelTest {
 
@@ -121,7 +120,6 @@ class MyReportsPanelTest {
     void anAnswerArrivingByEventIsShownAndTheSelectionStays() throws Exception {
         FleetEventPublisher events = new FleetEventPublisher();
         MyReportsPanel panel = panel(events);
-        // the panel is not in a showing window in a test, so reload by hand as the event would
         SwingUtilities.invokeAndWait(() -> panel.table().setRowSelectionInterval(0, 0));
         waiting.setStatus(IncidentStatus.ACKNOWLEDGED);
         waiting.setResponse("Tug is on its way");

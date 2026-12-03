@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** The incident form (FR-45): the schema's types and severities, a description, the service decides the rest. */
 @Tag("ui")
 class IncidentFormTest {
 

@@ -22,7 +22,6 @@ class VisibilityGraphRouteStrategyTest {
 
     private final VisibilityGraphRouteStrategy strategy = new VisibilityGraphRouteStrategy();
 
-    /** A zone across the whole corridor, reaching over the land on both sides. */
     private static final RestrictedArea STRAIT_BLOCK = zone("Strait block", 1.5, 4.5, 2.5, 5.5);
 
     private RouteResult route(GeoPoint from, GeoPoint to, RestrictedArea... zones) {
@@ -34,8 +33,6 @@ class VisibilityGraphRouteStrategyTest {
     private NoRouteAvailableException noRoute(GeoPoint from, GeoPoint to, RestrictedArea... zones) {
         return assertThrows(NoRouteAvailableException.class, () -> strategy.findRoute(from, to, WATER, List.of(zones)));
     }
-
-    // --- normal routes -------------------------------------------------------------------------------
 
     @Test
     void aClearLineIsTheRoute() {
@@ -56,14 +53,10 @@ class VisibilityGraphRouteStrategyTest {
 
     @Test
     void theRouteIsTheShortestOfTheWaysAroundTheCoast() {
-        // From the north-west corner of the east basin to the north-east corner of the west basin:
-        // the only way is through the corridor; going along the corridor edges is shortest.
         RouteResult route = route(p(3.9, 6.1), p(3.9, 3.9));
 
         assertEquals(List.of(p(3.9, 6.1), p(2.2, 6), p(2.2, 4), p(3.9, 3.9)), route.getPoints());
     }
-
-    // --- restricted areas ----------------------------------------------------------------------------
 
     @Test
     void theRouteGoesAroundAnActiveZone() {
@@ -125,13 +118,11 @@ class VisibilityGraphRouteStrategyTest {
         assertTrue(route.getPoints().size() > 2);
     }
 
-    // --- start and destination -----------------------------------------------------------------------
-
     @Test
     void startAndDestinationOnTheBorderOfTheWaterAreAllowed() {
-        route(p(0, 0), p(4, 8));       // a corner and a point on the north edge of the east basin
-        route(p(0, 2), p(4, 10));      // a point on the south edge and a corner
-        route(p(2.2, 5), p(1.8, 5));   // both on the corridor edges
+        route(p(0, 0), p(4, 8));
+        route(p(0, 2), p(4, 10));
+        route(p(2.2, 5), p(1.8, 5));
     }
 
     @Test

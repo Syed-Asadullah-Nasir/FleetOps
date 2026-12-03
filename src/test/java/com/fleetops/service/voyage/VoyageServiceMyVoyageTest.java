@@ -15,7 +15,6 @@ import com.fleetops.exception.ValidationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The operator's own active voyage, for the status panel of the Operator screen (FR-51, FR-60, FR-85, NFR-11). */
 @Tag("unit")
 class VoyageServiceMyVoyageTest extends VoyageServiceFixture {
 

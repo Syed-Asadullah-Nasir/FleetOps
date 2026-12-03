@@ -11,13 +11,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** A voyage action on a screen copy that is out of date is rejected (FR-83). */
 @Tag("unit")
 class VoyageServiceStaleCopyTest extends VoyageServiceFixture {
 
     private static final int STALE = 3;
 
-    /** The voyage was changed by someone else after the screen read it: the stored version moved on. */
     private Voyage changedByAnotherDispatcher() {
         Voyage voyage = planWestToEast();
         voyage.setVersion(STALE + 1);

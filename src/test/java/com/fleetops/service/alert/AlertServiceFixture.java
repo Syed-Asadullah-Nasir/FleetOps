@@ -34,7 +34,6 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 
-/** Shared set-up for the AlertService tests: in-memory alerts, rules and help requests. */
 abstract class AlertServiceFixture {
 
     static final User ADMIN = new User("ada", "h", "Ada", Role.ADMINISTRATOR);
@@ -81,7 +80,7 @@ abstract class AlertServiceFixture {
         when(auth.currentUser()).thenReturn(DISPATCHER);
         when(work.inTransaction(any())).thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
         doAnswer(call -> {
-            call.<Runnable>getArgument(0).run();   // the mocked transaction "commits" at once
+            call.<Runnable>getArgument(0).run();
             return null;
         }).when(work).afterCommit(any());
         when(settings.getRules()).thenAnswer(call -> List.copyOf(storedRules));
@@ -99,7 +98,7 @@ abstract class AlertServiceFixture {
                 alert.setAlertId(storedAlerts.size() + 1);
                 storedAlerts.add(alert);
             } else {
-                alert.setVersion(alert.getVersion() + 1);   // like the optimistic-locking version column
+                alert.setVersion(alert.getVersion() + 1);
             }
             return alert;
         });
@@ -117,12 +116,10 @@ abstract class AlertServiceFixture {
         service = new AlertService(alertRepository, settings, requests, audit, work, publisher, auth);
     }
 
-    /** A new alert of a type for the fixture vessel, without voyage or area. */
     Alert alert(AlertType type) {
         return new Alert(type, AlertSeverity.INFORMATION, "Something about " + type, vessel);
     }
 
-    /** Raises an alert and returns the saved one. */
     Alert raised(Alert alert) {
         return service.raise(alert).orElseThrow();
     }

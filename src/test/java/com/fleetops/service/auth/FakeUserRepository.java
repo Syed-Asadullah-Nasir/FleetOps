@@ -10,15 +10,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/**
- * An in-memory {@link UserRepository} for service tests. Like the real one it hands out copies,
- * so a change only counts once it is saved, and it rejects a save of an old version.
- */
 class FakeUserRepository implements UserRepository {
 
     private final Map<Integer, User> stored = new LinkedHashMap<>();
     private int nextId = 1;
-    /** Optional hook that runs at the start of every save, for example to simulate a conflict. */
     Consumer<User> beforeSave = user -> { };
     int saveCount;
 
@@ -66,12 +61,10 @@ class FakeUserRepository implements UserRepository {
         stored.remove(id);
     }
 
-    /** Adds an account directly, bypassing the service under test. */
     User add(User user) {
         return save(user);
     }
 
-    /** Returns what is stored for an id, without going through the service. */
     User stored(int id) {
         return copy(stored.get(id));
     }

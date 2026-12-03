@@ -65,7 +65,6 @@ class ErrorMessagesTest {
         assertEquals(AppLogging.USER_MESSAGE, ErrorMessages.messageFor(new AuthenticationException(" ")));
     }
 
-    /** Has the simple class name of Hibernate's connection exception, without depending on Hibernate. */
     private static final class JDBCConnectionException extends RuntimeException {
         private static final long serialVersionUID = 1L;
     }

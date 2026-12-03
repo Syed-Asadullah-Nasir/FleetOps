@@ -22,7 +22,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The counts behind the tab badges (FR-43, FR-48, FR-51). */
 @Tag("unit")
 class UnreadTrackerTest {
 
@@ -35,8 +34,6 @@ class UnreadTrackerTest {
     private List<CaseRow> rows() {
         return List.of(CaseRow.of(incident), CaseRow.of(help));
     }
-
-    // --- reports ------------------------------------------------------------------------------------
 
     @Test
     void theFirstLoadIsOnlyTheBaseline() {
@@ -83,8 +80,6 @@ class UnreadTrackerTest {
         tracker.reportsLoaded(rows());
         assertEquals(1, tracker.unreadReports());
     }
-
-    // --- messages -----------------------------------------------------------------------------------
 
     private final List<ChatMessage> history = new ArrayList<>();
 
@@ -139,8 +134,6 @@ class UnreadTrackerTest {
 
         assertEquals(0, tracker.unreadMessages());
     }
-
-    // --- titles -------------------------------------------------------------------------------------
 
     @Test
     void theCountGoesIntoTheTitleOnlyWhenSomethingIsNew() {

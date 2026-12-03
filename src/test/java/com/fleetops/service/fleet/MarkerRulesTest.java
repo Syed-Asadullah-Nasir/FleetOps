@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 @Tag("unit")
 class MarkerRulesTest {
 
-    /** Builds the facts; the arguments read like the record's fields. */
     private static Marker marker(boolean help, boolean inZone, boolean lowFuel, boolean blocked, boolean atPort,
             boolean atDestination, boolean waiting) {
         return MarkerRules.marker(new Facts(help, inZone, lowFuel, blocked, atPort, atDestination, waiting));

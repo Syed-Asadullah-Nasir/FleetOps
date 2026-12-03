@@ -221,7 +221,7 @@ class VoyageListPanelTest {
             return List.of(held);
         });
 
-        // The first load is inside the service before the second one starts, so it is the older one.
+        // The first load must be inside the service before the second starts.
         SwingUtilities.invokeAndWait(panel::reload);
         Ui.waitFor(() -> calls.get() == 1);
         SwingUtilities.invokeAndWait(panel::reload);
