@@ -5,7 +5,6 @@ import com.fleetops.domain.model.Incident;
 import com.fleetops.repository.IncidentRepository;
 import java.util.List;
 
-/** An in-memory {@link IncidentRepository} for service tests. */
 class FakeIncidentRepository extends ListRepository<Incident> implements IncidentRepository {
 
     FakeIncidentRepository() {

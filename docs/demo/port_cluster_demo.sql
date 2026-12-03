@@ -1,11 +1,4 @@
--- Demo data for the port cluster display: ten extra vessels at Bandar Abbas.
--- Run it on a database that already has the sample fleet imported (it reads the port's position from `ports`).
--- It only INSERTS rows with the codes DEMO-01 .. DEMO-10; nothing existing is changed.
--- Undo: docs/demo/port_cluster_demo_undo.sql
---
--- What to look at on the Dispatcher map: Bandar Abbas shows six vessels on a ring and a "+4" chip; click the chip
--- for the list. DEMO-10 is the newest arrival, DEMO-01 the oldest. DEMO-03 and DEMO-07 have no fuel on board
--- (low fuel, orange); the others are normal (green).
+-- Adds ten demo vessels at Bandar Abbas; undo with port_cluster_demo_undo.sql.
 
 INSERT INTO vessels (operator_id, code, name, cargo_type, fuel_capacity_t, fuel_current_t, fuel_burn_t_per_nm,
                      speed_knots, current_lat, current_lng, status, heading_deg, position_updated_at, version)

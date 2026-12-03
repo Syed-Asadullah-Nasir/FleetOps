@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The main window and its role routing; skipped when there is no display. */
 @Tag("ui")
 class MainFrameTest {
 

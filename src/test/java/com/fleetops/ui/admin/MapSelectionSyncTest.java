@@ -30,10 +30,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Selecting a row in the Administrator's Fleet, Ports and Restricted Areas tabs selects it on the shared map,
- * and a click on the map selects the row without moving the map. Selection only; nothing is saved.
- */
 @Tag("ui")
 class MapSelectionSyncTest {
 
@@ -212,7 +208,6 @@ class MapSelectionSyncTest {
         SwingUtilities.invokeAndWait(() -> tab[0].table().setRowSelectionInterval(0, 0));
         SwingUtilities.invokeAndWait(() -> assertNear(new GeoPoint(26.4, 56.4), own[0].toGeoPoint(new Point(450, 300))));
 
-        // The area was saved with another shape (for example merged): the map loads it and fits it again.
         data.set(new MapSnapshot(WATER, List.of(), List.of(), List.of(),
                 List.of(new ZoneShape(4, "Red Zone", "closed", RiskLevel.HIGH, moved))));
         SwingUtilities.invokeAndWait(() -> tab[0].afterChangeForTest());

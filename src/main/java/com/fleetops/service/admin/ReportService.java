@@ -28,36 +28,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Generates voyage reports, stores them and opens them again (FR-61, FR-62, FR-65, FR-88).
- *
- * <p>A report is either for one voyage ({@value #TYPE_VOYAGE}) or for all voyages that departed in a period
- * ({@value #TYPE_PERIOD}). It shows the vessel, route, distance, fuel, alerts and incidents. A period
- * without voyages is not an error: the report states that there is no data (FR-88).
- *
- * <p>A report is saved as Java serialization of a {@link ReportData} in the database, can be exported to a
- * file and can be opened from either (FR-62). A damaged file or a file from an incompatible version is
- * rejected with a clear message, and nothing is stored or changed (FR-65, NFR-24).
- *
- * <p>Only the Dispatcher and the Administrator may use reports (FR-61); every method checks the role
- * itself (NFR-11). Generating a report can take a while, so a caller on the Swing thread must run it in a
- * background worker (NFR-03).
- */
+/** Generates voyage reports, stores them and opens them again (FR-61, FR-62, FR-65, FR-88). */
 public class ReportService {
 
-    /** Report type for one voyage; needs the parameter {@value #PARAM_VOYAGE_ID}. */
     public static final String TYPE_VOYAGE = "VOYAGE";
-
-    /** Report type for a period; needs the parameters {@value #PARAM_FROM} and {@value #PARAM_TO}. */
     public static final String TYPE_PERIOD = "PERIOD";
-
-    /** Parameter name: the voyage id as a whole number. */
     public static final String PARAM_VOYAGE_ID = "voyageId";
-
-    /** Parameter name: the first day of the period, as {@code yyyy-MM-dd}. */
     public static final String PARAM_FROM = "from";
-
-    /** Parameter name: the last day of the period (included), as {@code yyyy-MM-dd}. */
     public static final String PARAM_TO = "to";
 
     private static final String WHAT = "report";
@@ -68,15 +45,7 @@ public class ReportService {
     private final IncidentRepository incidents;
     private final AuthService auth;
 
-    /**
-     * Creates the service.
-     *
-     * @param reports where reports are stored
-     * @param voyages where the voyages are read
-     * @param alerts where the alerts are read
-     * @param incidents where the incidents are read
-     * @param auth tells who is logged in
-     */
+    /** Creates the service. */
     public ReportService(ReportRepository reports, VoyageRepository voyages, AlertRepository alerts,
                          IncidentRepository incidents, AuthService auth) {
         this.reports = Objects.requireNonNull(reports, "reports");
@@ -86,17 +55,7 @@ public class ReportService {
         this.auth = Objects.requireNonNull(auth, "auth");
     }
 
-    /**
-     * Generates a report. It is not stored; call {@link #saveReport(Report)} for that.
-     *
-     * @param type {@link #TYPE_VOYAGE} or {@link #TYPE_PERIOD}
-     * @param parameters for a voyage report {@link #PARAM_VOYAGE_ID}; for a period report {@link #PARAM_FROM}
-     *        and {@link #PARAM_TO}
-     * @return the report, with the serialized content as payload
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     * @throws ValidationException if the type or a parameter is missing or wrong, the start of a period is after
-     *         its end, or the voyage does not exist
-     */
+    /** Generates a report. */
     public Report generate(String type, Map<String, String> parameters) {
         User user = AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         Map<String, String> given = parameters == null ? Map.of() : parameters;
@@ -110,13 +69,7 @@ public class ReportService {
         throw new ValidationException("type", "Please choose a report type: " + TYPE_VOYAGE + " or " + TYPE_PERIOD + ".");
     }
 
-    /**
-     * Stores a generated report in the database (FR-62).
-     *
-     * @param report the report from {@link #generate(String, Map)}
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     * @throws ValidationException if the report has no content
-     */
+    /** Stores a generated report in the database (FR-62). */
     public void saveReport(Report report) {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         Objects.requireNonNull(report, "report");
@@ -126,26 +79,14 @@ public class ReportService {
         reports.saveReport(report);
     }
 
-    /**
-     * Loads a stored report.
-     *
-     * @param reportId the report id
-     * @return the report
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     * @throws ValidationException if there is no report with this id
-     */
+    /** Loads a stored report. */
     public Report loadReport(int reportId) {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         return reports.findById(reportId).orElseThrow(
                 () -> new ValidationException("reportId", "The report no longer exists. Please reload the list."));
     }
 
-    /**
-     * Returns the stored reports, newest first.
-     *
-     * @return the reports, possibly empty
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     */
+    /** Returns the stored reports, newest first. */
     public List<Report> listReports() {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         List<Report> all = new ArrayList<>(reports.findAll());
@@ -154,29 +95,14 @@ public class ReportService {
         return all;
     }
 
-    /**
-     * Reads the content of a stored report so that it can be displayed (FR-62).
-     *
-     * @param report the report, for example from {@link #loadReport(int)}
-     * @return the content
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     * @throws com.fleetops.exception.FleetOpsException if the stored content is damaged or from an incompatible version
-     */
+    /** Reads the content of a stored report so that it can be displayed (FR-62). */
     public ReportData open(Report report) {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         Objects.requireNonNull(report, "report");
         return SerialCodec.fromBytes(report.getPayload(), ReportData.class, WHAT);
     }
 
-    /**
-     * Writes a report to a file (FR-62). An existing file is replaced.
-     *
-     * @param report the report to export
-     * @param file the target file
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     * @throws ValidationException if the report has no content
-     * @throws com.fleetops.exception.FleetOpsException if the file cannot be written
-     */
+    /** Writes a report to a file (FR-62). */
     public void exportReport(Report report, Path file) {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         Objects.requireNonNull(report, "report");
@@ -188,23 +114,12 @@ public class ReportService {
         SerialCodec.writeFile(file, payload, WHAT);
     }
 
-    /**
-     * Reads a report from an exported file so that it can be displayed (FR-62). Nothing is stored in the
-     * database and nothing else is changed, also when the file is rejected (FR-65).
-     *
-     * @param file the exported file
-     * @return the content
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not a Dispatcher or an Administrator
-     * @throws com.fleetops.exception.FleetOpsException with a clear message if the file cannot be read, is damaged or
-     *         is from an incompatible version
-     */
+    /** Reads a report from an exported file so that it can be displayed (FR-62). */
     public ReportData importReport(Path file) {
         AccessControl.requireRole(auth.currentUser(), Role.DISPATCHER, Role.ADMINISTRATOR);
         Objects.requireNonNull(file, "file");
         return SerialCodec.fromBytes(SerialCodec.readFile(file, WHAT), ReportData.class, WHAT);
     }
-
-    // --- building the report -------------------------------------------------------------------------
 
     private Report voyageReport(User user, int voyageId) {
         Voyage voyage = voyages.findById(voyageId).orElseThrow(() -> new ValidationException(PARAM_VOYAGE_ID,
@@ -263,10 +178,6 @@ public class ReportService {
                 incidentLines.getOrDefault(voyage.getVoyageId(), List.of()));
     }
 
-    /**
-     * The origin as a report shows it: the origin port, or, for a voyage planned from the vessel's current position
-     * (no origin port, origin rule), the position it started from as {@code [latitude, longitude]} (NFR-25).
-     */
     private static String originText(Voyage voyage) {
         if (voyage.getOrigin() != null) {
             return voyage.getOrigin().getName();

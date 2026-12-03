@@ -65,28 +65,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.hibernate.SessionFactory;
 
-/**
- * The composition root: builds every repository and service once, connects them, and shuts the
- * background work down on exit (FR-87). Screens receive the services they need through their
- * constructors and never see a repository.
- *
- * <p>Wiring decisions that matter:
- * <ul>
- *   <li>Hibernate repositories and {@link HibernateUnitOfWork} share one session factory; JDBC
- *       repositories and {@link JdbcUnitOfWork} share one {@link DatabaseManager}, which is also the
- *       data source of that session factory.</li>
- *   <li>{@link UserService} saves through Hibernate with a Hibernate audit repository;
- *       {@link SettingsService} saves through JDBC, so it gets {@link JdbcUnitOfWork} and a JDBC audit
- *       repository (see {@code docs/DESIGN_CHANGES.md}, rows 14 and 15).</li>
- *   <li>{@link VoyageService} and {@link ConflictDetectionService} are subscribed to the event
- *       publisher, so zone changes, voyage changes and vessel moves reach them.</li>
- *   <li>The simulated clock starts paused (FR-87). Only the reminder heartbeat starts, in
- *       {@link #start()}.</li>
- *   <li>The {@link ChangePoller} lets this window see what other windows on the same database change. It runs
- *       from login ({@link #startChangePolling()}) to logout or close, and announces what it finds through
- *       the same publisher as external events, which the two subscribed services ignore.</li>
- * </ul>
- */
+/** Composition root: builds and connects every repository and service (FR-87). */
 public final class AppContext implements AutoCloseable {
 
     private static final Logger LOGGER = Logger.getLogger(AppContext.class.getName());
@@ -119,40 +98,19 @@ public final class AppContext implements AutoCloseable {
     private final PresenceService presence;
     private final StatusService status;
 
-    /**
-     * Connects to the MySQL database in {@code config.properties} and builds everything.
-     *
-     * @return the application context; the caller closes it
-     * @throws IllegalStateException if {@code config.properties} is missing or incomplete
-     * @throws RuntimeException if the database cannot be reached
-     */
+    /** Connects to the MySQL database in config.properties and builds everything. */
     public static AppContext create() {
         DatabaseManager db = DatabaseManager.fromConfig();
         return new AppContext(db, HibernateUtil.build(db.getDataSource()), true, Clock.systemDefaultZone(),
                 new FleetEventPublisher());
     }
 
-    /**
-     * Builds everything on an existing database, for tests. The caller keeps the ownership of the
-     * session factory, so {@link #close()} does not close it.
-     *
-     * @param db the JDBC manager; its data source is the one the session factory uses
-     * @param sessionFactory the Hibernate session factory
-     * @param clock the clock the services take their time from
-     */
+    /** Builds everything on an existing database, for tests. */
     public AppContext(DatabaseManager db, SessionFactory sessionFactory, Clock clock) {
         this(db, sessionFactory, clock, new FleetEventPublisher());
     }
 
-    /**
-     * Builds everything on an existing database with a given event publisher, so that a test can see
-     * who subscribes. The caller keeps the ownership of the session factory.
-     *
-     * @param db the JDBC manager; its data source is the one the session factory uses
-     * @param sessionFactory the Hibernate session factory
-     * @param clock the clock the services take their time from
-     * @param events the publisher the services publish to and the listeners subscribe to
-     */
+    /** Builds everything on an existing database with a given event publisher. */
     public AppContext(DatabaseManager db, SessionFactory sessionFactory, Clock clock, FleetEventPublisher events) {
         this(db, sessionFactory, false, clock, events);
     }
@@ -225,39 +183,22 @@ public final class AppContext implements AutoCloseable {
         events.subscribe(conflicts);
     }
 
-    /**
-     * Starts the reminder heartbeat (FR-82). The simulated clock is not started: it stays paused until
-     * a Dispatcher starts it (FR-87). Calling it again does nothing.
-     */
+    /** Starts the reminder heartbeat (FR-82). */
     public void start() {
         simulation.startHeartbeat();
     }
 
-    /**
-     * Starts watching the database for changes made by other windows (FR-43, NFR-02), once per logged-in
-     * session: the screens then hear about those changes through the same events as about their own. Call it
-     * after a successful login; it returns at once and does its work on a background thread. Calling it again
-     * does nothing.
-     */
+    /** Starts watching the database for changes from other windows, once per session (FR-43, NFR-02). */
     public void startChangePolling() {
         poller.start();
     }
 
-    /**
-     * Returns whether the change poller is running, that is, between login and logout.
-     *
-     * @return whether the change poller is running, that is, between login and logout
-     */
+    /** Returns whether the change poller is running, that is, between login and logout. */
     public boolean isPollingChanges() {
         return poller.isRunning();
     }
 
-    /**
-     * Logs the current user out (FR-06). The change poller stops first, so nothing reads the database for a
-     * user who is gone. A Dispatcher's running clock is paused next, because only a Dispatcher may pause it
-     * and a clock that keeps running without anybody logged in would be confusing. May take a few seconds
-     * while a beat finishes, so call it off the Swing thread.
-     */
+    /** Logs the current user out (FR-06). */
     public void logout() {
         stopChangePolling();
         stopClockIfAllowed();
@@ -272,10 +213,6 @@ public final class AppContext implements AutoCloseable {
         }
     }
 
-    /**
-     * Stops the clock and the heartbeat and closes the session factory it created. Safe to call more
-     * than once; a problem in one step is logged and does not stop the others.
-     */
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true)) {
@@ -308,191 +245,107 @@ public final class AppContext implements AutoCloseable {
         }
     }
 
-    /**
-     * Returns the publisher that carries events from services to listeners.
-     *
-     * @return the publisher that carries events from services to listeners
-     */
+    /** Returns the publisher that carries events from services to listeners. */
     public FleetEventPublisher events() {
         return events;
     }
 
-    /**
-     * Returns the login service.
-     *
-     * @return the login service
-     */
+    /** Returns the login service. */
     public AuthService auth() {
         return auth;
     }
 
-    /**
-     * Returns the service that creates the first Administrator.
-     *
-     * @return the service that creates the first Administrator
-     */
+    /** Returns the service that creates the first Administrator. */
     public AdminBootstrap bootstrap() {
         return bootstrap;
     }
 
-    /**
-     * Returns the account service.
-     *
-     * @return the account service
-     */
+    /** Returns the account service. */
     public UserService users() {
         return users;
     }
 
-    /**
-     * Returns the vessel service.
-     *
-     * @return the vessel service
-     */
+    /** Returns the vessel service. */
     public VesselService vessels() {
         return vessels;
     }
 
-    /**
-     * Returns the port service.
-     *
-     * @return the port service
-     */
+    /** Returns the port service. */
     public PortService ports() {
         return ports;
     }
 
-    /**
-     * Returns the restricted-area service.
-     *
-     * @return the restricted-area service
-     */
+    /** Returns the restricted-area service. */
     public RestrictedAreaService areas() {
         return areas;
     }
 
-    /**
-     * Returns the fleet data import service.
-     *
-     * @return the fleet data import service
-     */
+    /** Returns the fleet data import service. */
     public ImportService imports() {
         return imports;
     }
 
-    /**
-     * Returns the read-only service behind the live map.
-     *
-     * @return the read-only service behind the live map
-     */
+    /** Returns the read-only service behind the live map. */
     public MapService map() {
         return map;
     }
 
-    /**
-     * Returns the routing service.
-     *
-     * @return the routing service
-     */
+    /** Returns the routing service. */
     public RoutingService routing() {
         return routing;
     }
 
-    /**
-     * Returns the fuel service.
-     *
-     * @return the fuel service
-     */
+    /** Returns the fuel service. */
     public FuelService fuel() {
         return fuel;
     }
 
-    /**
-     * Returns the voyage service.
-     *
-     * @return the voyage service
-     */
+    /** Returns the voyage service. */
     public VoyageService voyages() {
         return voyages;
     }
 
-    /**
-     * Returns the conflict detection service.
-     *
-     * @return the conflict detection service
-     */
+    /** Returns the conflict detection service. */
     public ConflictDetectionService conflicts() {
         return conflicts;
     }
 
-    /**
-     * Returns the simulated clock.
-     *
-     * @return the simulated clock
-     */
+    /** Returns the simulated clock. */
     public SimulationService simulation() {
         return simulation;
     }
 
-    /**
-     * Returns the alert service.
-     *
-     * @return the alert service
-     */
+    /** Returns the alert service. */
     public AlertService alerts() {
         return alerts;
     }
 
-    /**
-     * Returns the incident and help-request service.
-     *
-     * @return the incident and help-request service
-     */
+    /** Returns the incident and help-request service. */
     public IncidentService incidents() {
         return incidents;
     }
 
-    /**
-     * Returns the chat service.
-     *
-     * @return the chat service
-     */
+    /** Returns the chat service. */
     public ChatService chat() {
         return chat;
     }
 
-    /**
-     * Returns the report service.
-     *
-     * @return the report service
-     */
+    /** Returns the report service. */
     public ReportService reports() {
         return reports;
     }
 
-    /**
-     * Returns the settings and snapshot service.
-     *
-     * @return the settings and snapshot service
-     */
+    /** Returns the settings and snapshot service. */
     public SettingsService settings() {
         return settings;
     }
 
-    /**
-     * Returns the service behind the status bar.
-     *
-     * @return the status service
-     */
+    /** Returns the service behind the status bar. */
     public StatusService status() {
         return status;
     }
 
-    /**
-     * Returns the audit log service.
-     *
-     * @return the audit log service
-     */
+    /** Returns the audit log service. */
     public AuditService audit() {
         return audit;
     }

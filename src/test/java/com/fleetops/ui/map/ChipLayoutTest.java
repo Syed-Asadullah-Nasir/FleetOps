@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The layout of the zone label chips (FR-22): no overlaps, always inside the map, never dropped. */
 @Tag("unit")
 class ChipLayoutTest {
 

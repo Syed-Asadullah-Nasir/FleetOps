@@ -27,7 +27,6 @@ import com.fleetops.service.fleet.MapSnapshot.AlertMark;
 import com.fleetops.service.fleet.MapSnapshot.PortMark;
 import com.fleetops.service.fleet.MapSnapshot.RouteLine;
 import com.fleetops.service.fleet.MapSnapshot.VesselMark;
-import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import com.fleetops.service.fleet.MapSnapshot.ZoneShape;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,30 +39,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Collects what the live map shows (FR-53) into one {@link MapSnapshot}, for every role. It only reads.
- *
- * <p>Who sees what (NFR-11):
- * <ul>
- *   <li>Administrators and Dispatchers see every vessel that is not retired, the routes of all active
- *       voyages and all open or acknowledged alerts.</li>
- *   <li>A Vessel Operator sees only the assigned vessel, its voyage and its alerts (FR-05, FR-60). An
- *       operator without a vessel, or with a retired one, sees no vessel (FR-85).</li>
- *   <li>Everybody sees the navigable water, the active ports and the active restricted areas (FR-22).</li>
- *   <li>Only an Administrator also gets the inactive restricted areas, so they can be edited and
- *       reactivated on the map (FR-18, FR-19). Every other role gets none.</li>
- * </ul>
- *
- * <p>The colour state of each vessel (FR-54) is decided here, so that the map holds no business rule;
- * see {@link VesselState} for the order when several states apply. The SRS fixes no such order.
- */
+/** Collects what the live map shows (FR-53) into one MapSnapshot, for every role. */
 public class MapService {
 
-    /** Alert types that show a vessel as route blocked (FR-67 for the inside-area type). */
     private static final Set<AlertType> BLOCKED_TYPES = EnumSet.of(AlertType.NO_ROUTE,
             AlertType.RESTRICTED_AREA_CONFLICT, AlertType.VESSEL_IN_RESTRICTED_AREA);
 
-    /** Alert types that show a vessel as help requested. */
     private static final Set<AlertType> HELP_TYPES = EnumSet.of(AlertType.HELP_REQUEST,
             AlertType.HELP_REQUEST_REMINDER);
 
@@ -76,17 +57,7 @@ public class MapService {
     private final AuthService auth;
     private final PositionCheck positions;
 
-    /**
-     * Creates the service.
-     *
-     * @param vessels the vessel repository
-     * @param ports the port repository, which also holds the navigable water
-     * @param areas the restricted-area repository
-     * @param voyages the voyage repository
-     * @param alerts the alert repository
-     * @param requests the help-request repository
-     * @param auth the login service, for the current user
-     */
+    /** Creates the service. */
     public MapService(VesselRepository vessels, PortRepository ports, RestrictedAreaRepository areas,
             VoyageRepository voyages, AlertRepository alerts, AssistanceRequestRepository requests, AuthService auth) {
         this.vessels = Objects.requireNonNull(vessels, "vessels");
@@ -99,19 +70,7 @@ public class MapService {
         this.positions = null;
     }
 
-    /**
-     * Creates the service with the position check, so that a vessel within the position tolerance of a port
-     * is shown at that port (FR-14).
-     *
-     * @param vessels where the vessels are stored
-     * @param ports where the ports and the navigable water are stored
-     * @param areas where the restricted areas are stored
-     * @param voyages where the voyages are stored
-     * @param alerts where the alerts are stored
-     * @param requests where the help requests are stored
-     * @param auth gives the logged-in user
-     * @param positions gives the position tolerance
-     */
+    /** Creates the service with the position check (FR-14). */
     public MapService(VesselRepository vessels, PortRepository ports, RestrictedAreaRepository areas,
             VoyageRepository voyages, AlertRepository alerts, AssistanceRequestRepository requests, AuthService auth,
             PositionCheck positions) {
@@ -125,12 +84,7 @@ public class MapService {
         this.positions = Objects.requireNonNull(positions, "positions");
     }
 
-    /**
-     * Returns what the current user's map shows now.
-     *
-     * @return the snapshot; its water is empty if no fleet file has been imported yet
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     */
+    /** Returns what the current user's map shows now. */
     public MapSnapshot snapshot() {
         User user = AccessControl.requireLoggedIn(auth.currentUser());
         List<RestrictedArea> zones = areas.findActive();
@@ -183,17 +137,6 @@ public class MapService {
                 zones.stream().map(MapService::toShape).toList(), inactive);
     }
 
-    /**
-     * Gathers the facts about a vessel for {@link MarkerRules} and returns its marker (FR-54, FR-67).
-     *
-     * @param vessel the vessel
-     * @param voyage its active voyage, or {@code null}
-     * @param openAlerts its open and acknowledged alerts
-     * @param openHelpRequest whether it has a help request that is not resolved
-     * @param activeZones the active restricted areas
-     * @param atPort the port the vessel is at, or {@code null}
-     * @return the colour state and badges
-     */
     static MarkerRules.Marker markerOf(Vessel vessel, Voyage voyage, List<Alert> openAlerts, boolean openHelpRequest,
             List<RestrictedArea> activeZones, PortMark atPort) {
         boolean help = openHelpRequest || hasType(openAlerts, HELP_TYPES);

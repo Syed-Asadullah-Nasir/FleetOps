@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 @Tag("unit")
 class RouteProgressTest {
 
-    /** West Harbour, the corridor corners and East Harbour of the two-basin map. */
     private static final List<GeoPoint> ROUTE = List.of(p(3.5, 1), p(2.2, 4), p(1.8, 6), p(0.5, 9));
 
     private static void assertNear(GeoPoint expected, GeoPoint actual) {

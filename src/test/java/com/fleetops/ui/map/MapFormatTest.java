@@ -13,7 +13,6 @@ import java.util.Locale;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The texts on the map: positions in [lat, lng] order (NFR-25), distances, details (FR-55). */
 @Tag("unit")
 class MapFormatTest {
 
@@ -98,8 +97,6 @@ class MapFormatTest {
         assertEquals("U . A . E .", MapFormat.spaced("U.A.E."));
         assertEquals("S A U D I   A R A B I A", MapFormat.spaced("SAUDI ARABIA"));
     }
-
-    // --- why a vessel is docked ----------------------------------------------------------------------
 
     private static final com.fleetops.service.fleet.MapSnapshot.PortMark SOHAR =
             new com.fleetops.service.fleet.MapSnapshot.PortMark(4, "SOH-1", "Sohar", new GeoPoint(24.4, 56.7));

@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** The audit entries that {@link UserService} writes for account changes (NFR-13). */
 @Tag("unit")
 class UserServiceAuditTest {
 

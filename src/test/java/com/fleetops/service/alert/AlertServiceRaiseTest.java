@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Raising and listing alerts and the alert rules (FR-38 to FR-41, FR-43, FR-44). */
 @Tag("unit")
 class AlertServiceRaiseTest extends AlertServiceFixture {
 
@@ -33,8 +32,6 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(field, e.getField(), e.getMessage());
     }
-
-    // --- raise (FR-38, FR-39, FR-43) -----------------------------------------------------------------
 
     @Test
     void aRaisedAlertIsStoredOpenAndAnnounced() {
@@ -105,8 +102,6 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
         assertThrows(AuthenticationException.class, () -> service.raise(alert(AlertType.HELP_REQUEST)));
     }
 
-    // --- no duplicates (FR-44) -----------------------------------------------------------------------
-
     @Test
     void anOpenAlertForTheSameConditionIsNotRaisedAgain() {
         Alert first = alert(AlertType.VESSEL_IN_RESTRICTED_AREA);
@@ -151,8 +146,6 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
         assertTrue(service.raise(new Alert(AlertType.INCIDENT, AlertSeverity.WARNING, "  Incident #1 (MECHANICAL, HIGH)  ", vessel)).isEmpty());
         assertEquals(1, storedAlerts.size());
     }
-
-    // --- critical alerts (FR-78) and announcing after the commit ------------------------------------
 
     @Test
     void raiseCriticalIsAlwaysCriticalWhateverTheRuleSays() {
@@ -217,8 +210,6 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
         assertTrue(service.raise(otherShip).isPresent());
     }
 
-    // --- listing (FR-41) -----------------------------------------------------------------------------
-
     @Test
     void activeAlertsAreSortedBySeverityThenNewestFirst() {
         Alert oldWarning = raised(alert(AlertType.LOW_FUEL));
@@ -262,8 +253,6 @@ class AlertServiceRaiseTest extends AlertServiceFixture {
             assertThrows(AccessDeniedException.class, () -> service.listAlerts(null, null, null, null));
         }
     }
-
-    // --- rules (FR-40) -------------------------------------------------------------------------------
 
     @Test
     void everyTypeHasARuleWithTheDefaultsUntilOneIsStored() {

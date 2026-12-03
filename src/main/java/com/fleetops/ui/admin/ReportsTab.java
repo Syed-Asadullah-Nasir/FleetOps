@@ -44,18 +44,10 @@ import javax.swing.SpinnerDateModel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-/**
- * The Reports tab (FR-61, FR-62, FR-65, FR-88): generate a voyage report for a chosen voyage or a period
- * report for a range of days, show it, save it in the database, export it to a file, and open a saved
- * report or an exported file again. A period without voyages gives the service's "There is no data"
- * report, not an error. A damaged or incompatible file is rejected by {@link ReportService} with one
- * message. Generating and opening run in the background (NFR-03). Only Administrators and Dispatchers may
- * use reports; the service enforces it (NFR-11).
- */
+/** The Reports tab: generate, save, export and open reports (FR-61, FR-62). */
 public class ReportsTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
-    /** File extension of an exported report. */
     static final String EXTENSION = "report";
     private static final int LEFT_WIDTH = 440;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -63,49 +55,25 @@ public class ReportsTab extends JPanel implements AdminTab {
     private final transient ReportService reports;
     private final transient VoyageService voyages;
 
-    /** The "Voyage report" option. */
     private final JRadioButton voyageChoice = new JRadioButton("Voyage report", true);
-    /** The "Period report" option. */
     private final JRadioButton periodChoice = new JRadioButton("Period report");
-    /** The voyage combo box. */
     private final JComboBox<Voyage> voyageBox = new JComboBox<>();
-    /** The from spinner. */
     private final JSpinner fromSpinner = dateSpinner();
-    /** The to spinner. */
     private final JSpinner toSpinner = dateSpinner();
-    /** The "Generate" button. */
     private final JButton generateButton = UiKit.primary("Generate");
-
-    /** The reports shown in the table. */
     private final RowTableModel<Report> model;
-    /** The report table. */
     private final JTable reportTable;
-    /** The "Open" button. */
     private final JButton openButton = UiKit.secondary("Open");
-    /** The "Export..." button. */
     private final JButton exportSavedButton = UiKit.secondary("Export...");
-    /** The "Open file..." button. */
     private final JButton openFileButton = UiKit.secondary("Open file...");
-
-    /** Shows the report title. */
     private final JLabel reportTitle = UiKit.subheading("Report");
-    /** The report text area. */
     private final JTextArea reportArea = new JTextArea();
-    /** The "Save in database" button. */
     private final JButton saveButton = UiKit.primary("Save in database");
-    /** The "Export to file..." button. */
     private final JButton exportButton = UiKit.secondary("Export to file...");
-
-    /** The generated report that is shown and not saved yet, or {@code null}. */
     private transient Report current;
     private transient Function<String, Path> fileChooser = this::chooseFile;
 
-    /**
-     * Creates the tab.
-     *
-     * @param reports the report service
-     * @param voyages the voyages to choose for a voyage report
-     */
+    /** Creates the tab. */
     public ReportsTab(ReportService reports, VoyageService voyages) {
         super(new BorderLayout(12, 0));
         this.reports = Objects.requireNonNull(reports, "reports");
@@ -151,7 +119,6 @@ public class ReportsTab extends JPanel implements AdminTab {
         return spinner;
     }
 
-    /** @return how a voyage is shown in the list, for example {@code 12 · MV-3 Cygnus: Doha to Muscat (In transit)} */
     static String voyageText(Voyage v) {
         String origin = v.getOrigin() == null ? "current position" : v.getOrigin().getName();
         String destination = v.getDestination() == null ? "?" : v.getDestination().getName();
@@ -244,7 +211,6 @@ public class ReportsTab extends JPanel implements AdminTab {
         reload();
     }
 
-    /** What the tab lists. */
     private record Loaded(List<Voyage> voyages, List<Report> reports) {
     }
 
@@ -264,7 +230,6 @@ public class ReportsTab extends JPanel implements AdminTab {
         });
     }
 
-    /** Generates the chosen report in the background and shows it (FR-61, FR-88). */
     void generate() {
         String type;
         Map<String, String> parameters;
@@ -287,7 +252,6 @@ public class ReportsTab extends JPanel implements AdminTab {
         }, () -> generateButton.setEnabled(true));
     }
 
-    /** A report and its content. */
     private record Shown(Report report, ReportData data) {
     }
 
@@ -349,7 +313,6 @@ public class ReportsTab extends JPanel implements AdminTab {
                 () -> UiKit.info(this, "The report was exported to " + target + "."));
     }
 
-    /** Opens an exported report file and shows it; nothing is stored (FR-62, FR-65). */
     void openFile() {
         Path file = fileChooser.apply("open");
         if (file == null) {
@@ -369,18 +332,15 @@ public class ReportsTab extends JPanel implements AdminTab {
         return answer == JFileChooser.APPROVE_OPTION && chosen != null ? chosen.toPath() : null;
     }
 
-    /** @return the path with the report extension added if it has none */
     static Path withExtension(Path file) {
         String name = file.getFileName().toString();
         return name.contains(".") ? file : file.resolveSibling(name + "." + EXTENSION);
     }
 
-    /** Replaces the file chooser, for tests. */
     void setFileChooser(Function<String, Path> chooser) {
         fileChooser = Objects.requireNonNull(chooser, "chooser");
     }
 
-    /** Chooses a period report for the given days, for tests. */
     void choosePeriod(LocalDate from, LocalDate to) {
         periodChoice.setSelected(true);
         fromSpinner.setValue(Date.from(from.atStartOfDay(ZoneId.systemDefault()).toInstant()));
@@ -388,12 +348,10 @@ public class ReportsTab extends JPanel implements AdminTab {
         updateButtons();
     }
 
-    /** @return the text of the shown report, for tests */
     String reportText() {
         return reportArea.getText();
     }
 
-    /** @return the number of voyages to choose from, for tests */
     int voyageCount() {
         return voyageBox.getItemCount();
     }

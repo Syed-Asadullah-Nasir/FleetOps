@@ -13,40 +13,16 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Manages user accounts (FR-03, FR-04, FR-84). Only the logged-in Administrator may use it; every
- * method checks the role itself, so the rule holds even if a screen shows a button it should not
- * (NFR-11).
- *
- * <p>Passwords are hashed before they are stored (NFR-10). Every change to an account (create, update,
- * role change, deactivate, activate) is written to the audit log with the Administrator and the time
- * (NFR-13), in the same transaction as the change (NFR-07). A password, plain or hashed, is never
- * written to the audit log.
- */
+/** Manages user accounts (FR-03, FR-04, FR-84). */
 public class UserService {
 
-    /** Longest allowed user name; the same as the database column. */
     public static final int MAX_USERNAME_LENGTH = 50;
-
-    /** Longest allowed full name; the same as the database column. */
     public static final int MAX_FULL_NAME_LENGTH = 100;
-
-    /** Audit action for a new account. */
     static final String ACTION_CREATE = "CREATE";
-
-    /** Audit action for a changed user name or full name. */
     static final String ACTION_UPDATE = "UPDATE";
-
-    /** Audit action for a changed role. */
     static final String ACTION_ROLE_CHANGE = "ROLE_CHANGE";
-
-    /** Audit action for a deactivated account. */
     static final String ACTION_DEACTIVATE = "DEACTIVATE";
-
-    /** Audit action for an activated account. */
     static final String ACTION_ACTIVATE = "ACTIVATE";
-
-    /** Audit action of a password set by the Administrator; the entry never contains the password. */
     static final String ACTION_PASSWORD_SET = "PASSWORD_SET";
 
     private static final String STATE_ACTIVE = "ACTIVE";
@@ -58,15 +34,7 @@ public class UserService {
     private final AuditService audit;
     private final UnitOfWork work;
 
-    /**
-     * Creates the service.
-     *
-     * @param users where accounts are stored
-     * @param hasher hashes new passwords
-     * @param auth tells who is logged in
-     * @param audit records the account changes (NFR-13)
-     * @param work saves an account change and its audit entry in one transaction (NFR-07)
-     */
+    /** Creates the service. */
     public UserService(UserRepository users, PasswordHasher hasher, AuthService auth, AuditService audit,
             UnitOfWork work) {
         this.users = Objects.requireNonNull(users, "users");
@@ -76,18 +44,7 @@ public class UserService {
         this.work = Objects.requireNonNull(work, "work");
     }
 
-    /**
-     * Creates an active account with exactly one role (FR-03). Only the user name, full name and
-     * role of {@code user} are used; the id, version and other fields are ignored. The class
-     * catalog has no password parameter, but the plain password is needed once to make the hash.
-     *
-     * @param user the new account's user name, full name and role
-     * @param password the initial password; it is stored only as a salted hash
-     * @return the saved account
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     * @throws ValidationException if a field is missing or too long, or the user name is taken
-     */
+    /** Creates an active account with exactly one role (FR-03). */
     public User createUser(User user, String password) {
         User actor = requireAdministrator();
         Objects.requireNonNull(user, "user");
@@ -106,18 +63,7 @@ public class UserService {
         });
     }
 
-    /**
-     * Changes the user name and full name of an account (FR-04).
-     *
-     * @param userId the id of the account
-     * @param username the new user name
-     * @param fullName the new full name
-     * @return the saved account
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the account does not exist, a field is missing or too long, or the
-     *         user name belongs to another account
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
-     */
+    /** Changes the user name and full name of an account (FR-04). */
     public User updateUser(int userId, String username, String fullName) {
         User actor = requireAdministrator();
         String newUsername = requireText(username, "username", "A user name", MAX_USERNAME_LENGTH);
@@ -137,16 +83,7 @@ public class UserService {
         });
     }
 
-    /**
-     * Gives an account another role (FR-03, FR-04). Nothing happens if it already has that role.
-     *
-     * @param userId the id of the account
-     * @param role the new role
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the account does not exist, no role is given, the Administrator
-     *         changes their own role, or the last active Administrator would lose the role (FR-84)
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
-     */
+    /** Gives an account another role (FR-03, FR-04). */
     public void changeRole(int userId, Role role) {
         User actor = requireAdministrator();
         if (role == null) {
@@ -171,16 +108,7 @@ public class UserService {
         });
     }
 
-    /**
-     * Deactivates an account, so its owner can no longer log in (FR-04). Nothing happens if it is
-     * already deactivated.
-     *
-     * @param userId the id of the account
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the account does not exist, the Administrator deactivates their own
-     *         account, or it is the last active Administrator (FR-84)
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
-     */
+    /** Deactivates an account, so its owner can no longer log in (FR-04). */
     public void deactivate(int userId) {
         User actor = requireAdministrator();
         User target = load(userId);
@@ -201,15 +129,7 @@ public class UserService {
         });
     }
 
-    /**
-     * Activates an account again, so its owner can log in (FR-04). Nothing happens if it is
-     * already active.
-     *
-     * @param userId the id of the account
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the account does not exist
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
-     */
+    /** Activates an account again, so its owner can log in (FR-04). */
     public void activate(int userId) {
         User actor = requireAdministrator();
         User target = load(userId);
@@ -224,21 +144,7 @@ public class UserService {
         });
     }
 
-    /**
-     * Sets a new password for an account (FR-04: editing an account), for example when its owner forgot it. The
-     * same rule and the same salted hashing as for a new account apply (NFR-10); the password is stored only as its
-     * hash. A blocked account is unblocked (the failed attempts start again, NFR-27), so its owner can log in with
-     * the new password. The audit entry records who set it, for which account and when, never the password.
-     *
-     * @param userId the id of the account
-     * @param password the new password
-     * @param confirmation the same password again
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator (NFR-11)
-     * @throws com.fleetops.exception.AuthenticationException if nobody is logged in
-     * @throws ValidationException if the account does not exist, the password is missing or blank, or the two
-     *         passwords differ
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the account meanwhile
-     */
+    /** Sets a new password for an account (FR-04: editing an account), for example when its owner forgot it. */
     public void setPassword(int userId, String password, String confirmation) {
         User actor = requireAdministrator();
         User target = load(userId);
@@ -256,13 +162,7 @@ public class UserService {
         });
     }
 
-    /**
-     * Returns all accounts for the Administrator screen (FR-04). The catalog has no list method,
-     * but the screen cannot read the repository itself.
-     *
-     * @return the accounts ordered by user name
-     * @throws com.fleetops.exception.AccessDeniedException if the current user is not an Administrator
-     */
+    /** Returns all accounts for the Administrator screen (FR-04). */
     public List<User> listUsers() {
         requireAdministrator();
         return users.findAll().stream()

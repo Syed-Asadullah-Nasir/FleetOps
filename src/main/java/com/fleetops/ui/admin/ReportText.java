@@ -9,11 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/**
- * Turns the content of a report into plain text for the Reports tab (FR-61, FR-62): the vessel, route,
- * distance, fuel, alerts and incidents of each voyage. A report for a period without voyages shows the
- * service's "There is no data" message instead (FR-88). Formatting only; no Swing, so it is unit-tested.
- */
 final class ReportText {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -22,12 +17,6 @@ final class ReportText {
     private ReportText() {
     }
 
-    /**
-     * Formats a report.
-     *
-     * @param report the report content
-     * @return the text to show
-     */
     static String format(ReportData report) {
         Objects.requireNonNull(report, "report");
         StringBuilder out = new StringBuilder();
@@ -104,13 +93,6 @@ final class ReportText {
         return value == null || value.isBlank() ? "unknown" : value;
     }
 
-    /**
-     * Describes a stored report for the list of saved reports.
-     *
-     * @param type the report type, {@code VOYAGE} or {@code PERIOD}
-     * @param parameters the stored parameters, for example {@code from=2026-11-01;to=2026-11-30}
-     * @return for example {@code Period report (from=2026-11-01;to=2026-11-30)}
-     */
     static String describe(String type, String parameters) {
         String kind = type == null || type.isBlank() ? "Report"
                 : type.substring(0, 1).toUpperCase(Locale.ROOT) + type.substring(1).toLowerCase(Locale.ROOT) + " report";

@@ -5,11 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * A unit of work without a database that behaves like the real one where it matters for services: inner
- * units join the outer one, after-commit actions run when the outermost unit returns normally and are
- * dropped when it throws. Counts the outermost transactions.
- */
 final class FakeUnitOfWork implements UnitOfWork {
 
     private List<Runnable> pending;
@@ -47,12 +42,10 @@ final class FakeUnitOfWork implements UnitOfWork {
         }
     }
 
-    /** How many outermost transactions committed. */
     int commits() {
         return commits;
     }
 
-    /** How many outermost transactions were rolled back. */
     int rollbacks() {
         return rollbacks;
     }

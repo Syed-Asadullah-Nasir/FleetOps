@@ -13,12 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Projection, pan, zoom and fit of the map (FR-55); no Swing involved. */
 @Tag("unit")
 class MapViewportTest {
 
     private static final double EPS = 1e-6;
-    /** Roughly the TA's region: lat 22.5 to 29.8, lng 48.3 to 60. */
     private static final Bounds GULF = new Bounds(22.5, 48.3, 29.8, 60.0);
 
     private MapViewport viewport;

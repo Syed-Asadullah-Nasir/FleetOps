@@ -23,20 +23,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Routing on the TA's data ({@code data/fleet_adjusted.json}: 10 ports, 15 vessels, the Persian Gulf and
- * the Gulf of Oman joined by the Strait of Hormuz).
- */
 @Tag("unit")
 class FleetDataRoutingTest {
 
-    /** NFR-01: one route calculation must finish within 3 seconds. */
     private static final long LIMIT_MILLIS = 3000;
-
-    /** Ports east of the strait; all others lie in the Persian Gulf. */
     private static final Set<String> GULF_OF_OMAN = Set.of("SOH-1", "MCT-1");
 
-    /** A red zone over the narrowest part of the Strait of Hormuz, reaching the land on both sides. */
     private static final RestrictedArea HORMUZ = new RestrictedArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH,
             RouteFixtures.ADMIN, List.of(new GeoPoint(26.2, 56.3), new GeoPoint(26.8, 56.3),
                     new GeoPoint(26.8, 56.6), new GeoPoint(26.2, 56.6)));

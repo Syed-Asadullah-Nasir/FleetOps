@@ -57,8 +57,6 @@ class UserServiceTest {
         return new User(username, "ignored", fullName, role);
     }
 
-    // ----- permissions (NFR-11) -----
-
     private void assertEveryActionIsRefused(Class<? extends RuntimeException> expected) {
         assertThrows(expected, () -> service.createUser(draft("x", "X", Role.DISPATCHER), "pw"));
         assertThrows(expected, () -> service.updateUser(dina.getUserId(), "dina2", "Dina Two"));
@@ -95,8 +93,6 @@ class UserServiceTest {
 
         assertEveryActionIsRefused(AuthenticationException.class);
     }
-
-    // ----- createUser (FR-03, NFR-09, NFR-10) -----
 
     @Test
     void createUserSavesAnActiveAccountWithExactlyOneRoleAndAHashedPassword() {
@@ -174,8 +170,6 @@ class UserServiceTest {
         assertThrows(NullPointerException.class, () -> service.createUser(null, "pw"));
     }
 
-    // ----- updateUser (FR-04) -----
-
     @Test
     void updateUserChangesUserNameAndFullName() {
         User updated = service.updateUser(dina.getUserId(), " dina.d ", " Dina D. ");
@@ -201,8 +195,6 @@ class UserServiceTest {
         assertField("userId", () -> service.updateUser(999, "ghost", "Ghost"));
         assertEquals("dina", users.stored(dina.getUserId()).getUsername());
     }
-
-    // ----- changeRole (FR-03, FR-84) -----
 
     @Test
     void changeRoleGivesTheAccountExactlyTheNewRole() {
@@ -243,8 +235,6 @@ class UserServiceTest {
         assertField("userId", () -> service.changeRole(999, Role.DISPATCHER));
         assertField("role", () -> service.changeRole(omar.getUserId(), null));
     }
-
-    // ----- deactivate / activate (FR-04, FR-84) -----
 
     @Test
     void deactivateStopsTheAccountFromLoggingIn() {
@@ -301,8 +291,7 @@ class UserServiceTest {
 
     @Test
     void theLastActiveAdministratorIsNeverDeactivatedOrDemoted() {
-        // Ada is logged in, but her stored account is already inactive (for example another
-        // administrator deactivated her a moment ago). Ben is then the only active administrator.
+        // Ada is logged in but already inactive in storage, so Ben is the only active administrator.
         User ben = service.createUser(draft("ben", "Ben Admin", Role.ADMINISTRATOR), "pw");
         User storedAda = users.stored(ada.getUserId());
         storedAda.setActive(false);
@@ -325,8 +314,6 @@ class UserServiceTest {
         assertField("userId", () -> service.activate(999));
     }
 
-    // ----- listUsers -----
-
     @Test
     void listUsersReturnsAllAccountsOrderedByUserName() {
         users.add(new User("Zed", hasher.hash("pw"), "Zed", Role.DISPATCHER));
@@ -336,8 +323,6 @@ class UserServiceTest {
 
         assertEquals(List.of("ada", "bob", "dina", "omar", "Zed"), all.stream().map(User::getUsername).toList());
     }
-
-    // ----- concurrent changes (FR-83) -----
 
     @Test
     void aConflictingSaveIsReportedToTheCaller() {
@@ -368,8 +353,6 @@ class UserServiceTest {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(field, e.getField(), e.getMessage());
     }
-
-    // ----- setPassword (FR-04, NFR-10, NFR-11, NFR-13) -----
 
     @Test
     void anAdministratorSetsAPasswordThatIsStoredOnlyAsASaltedHash() {

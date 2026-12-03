@@ -57,11 +57,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The simulated clock on the real schema (H2) with real Hibernate transactions and the TA's adjusted fleet
- * data. All services share one publisher, as the application wires them, and {@code tick()} is called
- * directly with a hand-moved clock, so no real time passes.
- */
 @Tag("integration")
 class SimulationIntegrationTest {
 
@@ -70,7 +65,6 @@ class SimulationIntegrationTest {
     private final List<FleetEvent> events = new ArrayList<>();
     private final Map<String, Port> ports = new HashMap<>();
     private final List<Vessel> fleet = new ArrayList<>();
-    /** Id of a vessel whose row is changed behind the clock's back just before the clock saves it; 0 for none. */
     private final AtomicInteger interfereWith = new AtomicInteger();
     private HibernateVoyageRepository voyageRepository;
     private HibernateVesselRepository vesselRepository;
@@ -136,7 +130,6 @@ class SimulationIntegrationTest {
         simulation = new SimulationService(voyageRepository, vesselRepository, voyages, fuel, alerts, work, publisher, auth, clock);
     }
 
-    /** Changes the vessel's row in its own committed transaction, as another user's save would. */
     private void bumpVersionInAnotherConnection(int vesselId) {
         try (Connection connection = db.databaseManager().getDataSource().getConnection();
                 PreparedStatement update = connection.prepareStatement("UPDATE vessels SET version = version + 1 WHERE vessel_id = ?")) {
@@ -159,7 +152,6 @@ class SimulationIntegrationTest {
         return voyageRepository.findById(voyage.getVoyageId()).orElseThrow();
     }
 
-    /** Plans a voyage from the vessel's position to a port and starts it. */
     private Voyage sail(Vessel vessel, String portCode) {
         Voyage voyage = voyages.planVoyage(vessel.getVesselId(), 0, ports.get(portCode).getPortId(), clock.localNow());
         voyages.start(voyage.getVoyageId());
@@ -171,8 +163,6 @@ class SimulationIntegrationTest {
                 .filter(e -> e.getType() == FleetEventType.VESSEL_MOVED && ((Vessel) e.getPayload()).getVesselId() == vessel.getVesselId())
                 .count();
     }
-
-    // --- FR-57, FR-59 --------------------------------------------------------------------------------
 
     @Test
     void aVesselSailsToMuscatTickByTickUntilTheVoyageIsCompleted() {
@@ -202,8 +192,6 @@ class SimulationIntegrationTest {
         assertEquals(clock.localNow(), arrived.getPositionUpdatedAt().withNano(0));
     }
 
-    // --- FR-78 ---------------------------------------------------------------------------------------
-
     @Test
     void aVesselWithLittleFuelStopsHeldWithAStoredCriticalAlert() {
         Vessel mv1 = vessel(0);
@@ -232,14 +220,12 @@ class SimulationIntegrationTest {
         assertEquals(stoppedAt, stored(mv1).getPosition(), "a held vessel stays where it stopped (FR-70)");
     }
 
-    // --- FR-67 ---------------------------------------------------------------------------------------
-
     @Test
     void sailingIntoARestrictedAreaRaisesTheVesselInsideAlert() {
         Vessel mv1 = vessel(0);
         Voyage voyage = sail(mv1, "MCT-1");
         GeoPoint ahead = stored(voyage).getRoute().get(1).getPoint();
-        // Stored directly, so no ZONE_CHANGED makes the voyage go around it: the vessel sails straight in.
+        // Stored directly, so no ZONE_CHANGED makes the voyage go around it.
         areas.save(new RestrictedArea("Sudden zone", null, RiskLevel.HIGH, dispatcher, List.of(
                 new GeoPoint(ahead.getLat() - 0.3, ahead.getLng() - 0.3), new GeoPoint(ahead.getLat() + 0.3, ahead.getLng() - 0.3),
                 new GeoPoint(ahead.getLat() + 0.3, ahead.getLng() + 0.3), new GeoPoint(ahead.getLat() - 0.3, ahead.getLng() + 0.3))));
@@ -255,8 +241,6 @@ class SimulationIntegrationTest {
         assertEquals(AlertSeverity.CRITICAL, inside.getSeverity());
         assertEquals("Sudden zone", inside.getRestrictedArea().getName());
     }
-
-    // --- FR-83: one transaction per vessel -----------------------------------------------------------
 
     @Test
     void aRealVersionConflictSkipsOnlyThatVesselAndItMovesOnTheNextBeat() {
@@ -316,8 +300,6 @@ class SimulationIntegrationTest {
                 .filter(a -> a.getSeverity() == AlertSeverity.CRITICAL).count());
     }
 
-    // --- FR-87 ---------------------------------------------------------------------------------------
-
     @Test
     void aNewClockStartsPausedAndContinuesFromTheStoredState() {
         Vessel mv1 = vessel(0);
@@ -338,8 +320,6 @@ class SimulationIntegrationTest {
                 "it went on from where the old clock left it");
     }
 
-    // --- NFR-02 --------------------------------------------------------------------------------------
-
     @Test
     void aBeatWithTheWholeFleetUnderWayTakesLessThanOneSecond() {
         String[] targets = {"MCT-1", "DOH-1", "KWT-1"};
@@ -351,12 +331,12 @@ class SimulationIntegrationTest {
                     underWay++;
                     break;
                 } catch (RuntimeException sameOrNoRoute) {
-                    // try the next port
+                    // Try the next port.
                 }
             }
         }
         assertEquals(fleet.size(), underWay, "all fifteen vessels are under way");
-        simulation.tick();   // warm-up
+        simulation.tick();
 
         long start = System.nanoTime();
         simulation.tick();

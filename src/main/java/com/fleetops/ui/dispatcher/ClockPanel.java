@@ -13,37 +13,21 @@ import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 
-/**
- * The simulated clock controls of the Dispatcher dashboard (FR-57): start, pause and resume, and the speed
- * from {@value SimulationService#MIN_SPEED} to {@value SimulationService#MAX_SPEED} times real time. The
- * clock is paused when the application starts (FR-87), so the first button says Start. Every call goes to
- * {@link SimulationService}, which checks that the user is a Dispatcher (NFR-11) and the speed range; the
- * calls run in the background, because pausing waits for a running clock step to finish (NFR-03).
- */
+/** Controls of the simulated clock on the Dispatcher dashboard (FR-57). */
 public class ClockPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
     private final transient SimulationService simulation;
-    /** The state label. */
     private final JLabel stateLabel = new JLabel(" ");
-    /** The "Start" button. */
     private final JButton runButton = UiKit.primary("Start");
-    /** The speed spinner. */
     private final JSpinner speedField = new JSpinner(new SpinnerNumberModel(SimulationService.DEFAULT_SPEED,
             SimulationService.MIN_SPEED, SimulationService.MAX_SPEED, 60.0));
-    /** The "Set speed" button. */
     private final JButton speedButton = UiKit.secondary("Set speed");
-    /** Whether running. */
     private boolean running;
-    /** Whether started once. */
     private boolean startedOnce;
 
-    /**
-     * Creates the panel. Called on the Swing thread.
-     *
-     * @param simulation the simulated clock
-     */
+    /** Creates the panel. */
     public ClockPanel(SimulationService simulation) {
         super(new BorderLayout(0, 6));
         this.simulation = Objects.requireNonNull(simulation, "simulation");
@@ -109,22 +93,18 @@ public class ClockPanel extends JPanel {
         speedField.setValue(speed);
     }
 
-    /** @return the text that describes the clock, for tests */
     String stateText() {
         return stateLabel.getText();
     }
 
-    /** @return the start, pause or resume button, for tests */
     JButton runButton() {
         return runButton;
     }
 
-    /** @return the speed field, for tests */
     JSpinner speedField() {
         return speedField;
     }
 
-    /** Applies the speed in the field, for tests. */
     void setSpeedFromField() {
         applySpeed();
     }

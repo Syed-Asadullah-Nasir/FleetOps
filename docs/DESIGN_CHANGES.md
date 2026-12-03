@@ -1830,3 +1830,19 @@ different purposes"). No production code and no table changed.
 - **Not verified:** the `.run` files were written by hand from the IntelliJ format; I could not open IntelliJ here. If one
   does not appear, create the same configuration once through *Run > Edit Configurations > Maven* with the command line
   from its name (for example `test -Punit`).
+
+## Comments cut down to one line (`chore/simplify-comments`)
+
+On the user's request of 2026-12-04 ("remove all the comments, just simple one line comments where necessary").
+Comments and unused imports only: the code of every Java file is otherwise unchanged. No table change.
+
+- **JavaDoc:** public and protected classes, methods and packages keep one summary line (NFR-17). All tags
+  (`@param`, `@return`, `@throws`) and longer explanations are gone, as is JavaDoc on fields, on non-public and test
+  classes and on overriding methods.
+- **Inline comments:** only the ones that explain something the code does not say are left, each on one line.
+- **Other files:** `schema.sql`, the demo scripts, `pom.xml`, `hibernate.cfg.xml`, `config.properties.example`,
+  `scripts/test.ps1` (its `Get-Help` text is gone), `.gitignore` and `.gitattributes`. The Maven wrapper scripts keep
+  their Apache licence header.
+- **Replaces** the "0 JavaDoc warnings" result of `docs/javadoc-ui-members`: the JDK `javadoc` tool now reports about
+  3,370 doclint warnings and no errors.
+- **Older notes** in this file that say "the class comments carry the reasoning" refer to the history before this branch.

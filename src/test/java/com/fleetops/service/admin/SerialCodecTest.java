@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Tests of {@link SerialCodec}: round trip and the rejection of bad data (FR-65, NFR-24, NFR-28). */
 @Tag("unit")
 class SerialCodecTest {
 
@@ -35,7 +34,6 @@ class SerialCodecTest {
         return new ReportData("VOYAGE", "voyageId=7", "Voyage report 7", TIME, "Dina Dispatcher", "ok", List.of(section));
     }
 
-    /** Changes the serialVersionUID of the outer class in a stream from 1 to 2, like an older or newer file. */
     static byte[] withOtherVersionId(byte[] stream, Class<?> type) {
         byte[] copy = stream.clone();
         byte[] name = type.getName().getBytes(StandardCharsets.UTF_8);

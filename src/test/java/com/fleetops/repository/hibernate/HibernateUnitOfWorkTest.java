@@ -105,8 +105,6 @@ class HibernateUnitOfWorkTest {
         assertThrows(NullPointerException.class, () -> unitOfWork.afterCommit(null));
     }
 
-    // --- afterCommit ---------------------------------------------------------------------------------
-
     @Test
     void anAfterCommitActionRunsOnlyOnceTheDataIsCommitted() {
         java.util.List<Integer> seenByAction = new java.util.ArrayList<>();

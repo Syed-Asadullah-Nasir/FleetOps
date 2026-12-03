@@ -9,11 +9,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Rule 7 and the fuel range (FR-79): options beyond the range stay listed but need an override, and with no
- * option in range only holding is recommended. The fuel settings are 1 t per NM and a 100 t reserve, so the
- * range is the fuel on board minus 100 t, in NM.
- */
 @Tag("unit")
 class DiversionAdvisorFuelTest extends DiversionAdvisorFixture {
 

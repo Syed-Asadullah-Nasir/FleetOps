@@ -24,7 +24,6 @@ class RestrictedAreaTest {
 
     private static final User ADMIN = new User("admin", "h", "Admin", Role.ADMINISTRATOR);
 
-    /** Square from (10,50) to (12,52). */
     private static RestrictedArea zone() {
         return new RestrictedArea("Zone A", "test zone", RiskLevel.HIGH, ADMIN,
                 List.of(p(10, 50), p(10, 52), p(12, 52), p(12, 50)));
@@ -63,15 +62,14 @@ class RestrictedAreaTest {
 
     @Test
     void aShortCutAroundACornerDoesNotIntersect() {
-        // The line from (13,50.5) to (11.5,53.5) is at latitude 12.25 when it reaches longitude 52,
-        // so it passes outside the corner (12,52).
+        // The line is at latitude 12.25 at longitude 52, so it passes outside the corner (12,52).
         assertFalse(zone().intersects(p(13, 50.5), p(11.5, 53.5)));
     }
 
     @Test
     void deactivateAndActivateSwitchTheFlagAndTouchUpdatedAt() {
         RestrictedArea a = zone();
-        // a fixed earlier time instead of waiting for the real clock to tick, so the test cannot depend on its speed
+        // A fixed earlier time, so the test does not depend on the speed of the clock.
         LocalDateTime created = LocalDateTime.of(2026, 1, 1, 0, 0);
         a.setUpdatedAt(created);
 

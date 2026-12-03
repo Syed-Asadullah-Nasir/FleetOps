@@ -3,25 +3,10 @@ package com.fleetops.ui.operator;
 import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
 
-/**
- * How far a vessel has come along its route: the route's length, the distance still to go from the point of the
- * route nearest to the vessel, and the share already sailed. For the Operator's status card (FR-51, FR-55), as the
- * mockup's "Progress" and "Distance remaining". Display only: the route and the position come from the map
- * snapshot; nothing is stored. Pure, unit-tested.
- *
- * @param totalNm the length of the route in nautical miles
- * @param remainingNm the distance from the vessel's point on the route to its end, in nautical miles
- */
+/** How far a vessel has come along its route. */
 public record VoyageProgress(double totalNm, double remainingNm) {
 
-    /**
-     * Works out the progress of a vessel on a route. The vessel is placed on the nearest point of the nearest leg,
-     * so a vessel slightly off the line still gets a sensible value.
-     *
-     * @param route the route's points, from origin to destination
-     * @param position the vessel's position
-     * @return the progress, or {@code null} if there is no route (fewer than two points) or no position
-     */
+    /** Works out the progress of a vessel on a route. */
     public static VoyageProgress of(List<GeoPoint> route, GeoPoint position) {
         if (route == null || route.size() < 2 || position == null) {
             return null;
@@ -51,7 +36,6 @@ public record VoyageProgress(double totalNm, double remainingNm) {
         return new VoyageProgress(total, Math.min(total, remaining));
     }
 
-    /** The point of a leg nearest to a position, in a flat projection around the leg (fine for short legs). */
     private static GeoPoint nearestOnLeg(GeoPoint a, GeoPoint b, GeoPoint p) {
         double stretch = Math.cos(Math.toRadians((a.lat() + b.lat()) / 2));
         double ax = a.lng() * stretch;
@@ -65,11 +49,7 @@ public record VoyageProgress(double totalNm, double remainingNm) {
         return new GeoPoint(a.lat() + t * dy, a.lng() + t * (b.lng() - a.lng()));
     }
 
-    /**
-     * Returns the share of the route already sailed, from 0 to 1.
-     *
-     * @return the share of the route already sailed, from 0 to 1
-     */
+    /** Returns the share of the route already sailed, from 0 to 1. */
     public double fraction() {
         return totalNm <= 0 ? 1 : Math.max(0, Math.min(1, 1 - remainingNm / totalNm));
     }

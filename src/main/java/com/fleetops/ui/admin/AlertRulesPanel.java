@@ -27,16 +27,10 @@ import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
-/**
- * The alert rules (FR-40): for every alert type whether it is raised and its severity, and the two
- * thresholds, the approach distance to a restricted area and the waiting time before an unanswered help
- * request raises a reminder (FR-82). The allowed ranges are checked by {@link AlertService}.
- */
 class AlertRulesPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The controls of one alert type. */
     private record RuleRow(JCheckBox enabled, JComboBox<AlertSeverity> severity, JTextField threshold) {
     }
 
@@ -46,11 +40,6 @@ class AlertRulesPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private transient List<AlertRule> loaded = List.of();
 
-    /**
-     * Creates the panel.
-     *
-     * @param alerts the alert service
-     */
     AlertRulesPanel(AlertService alerts) {
         super(new BorderLayout(0, 10));
         this.alerts = Objects.requireNonNull(alerts, "alerts");
@@ -114,7 +103,6 @@ class AlertRulesPanel extends JPanel {
         return grid;
     }
 
-    /** @return the unit of the type's threshold, or {@code null} if the type has none */
     static String unit(AlertType type) {
         return switch (type) {
             case APPROACHING_RESTRICTED_AREA -> "NM (approach distance)";
@@ -132,7 +120,6 @@ class AlertRulesPanel extends JPanel {
         return c;
     }
 
-    /** Loads the rules in the background. */
     void reload() {
         UiKit.run(this, alerts::listRules, this::show);
     }
@@ -149,7 +136,6 @@ class AlertRulesPanel extends JPanel {
         }
     }
 
-    /** One change read from the controls on the Swing thread. */
     private record Edit(AlertType type, boolean enabled, AlertSeverity severity, String threshold, AlertRule before) {
     }
 
@@ -182,7 +168,6 @@ class AlertRulesPanel extends JPanel {
         });
     }
 
-    /** Sets the controls of one type, for tests. */
     void setRule(AlertType type, boolean enabled, AlertSeverity severity, String threshold) {
         RuleRow row = rows.get(type);
         row.enabled().setSelected(enabled);
@@ -192,17 +177,14 @@ class AlertRulesPanel extends JPanel {
         }
     }
 
-    /** Clicks the save button, for tests. */
     void clickSave() {
         saveButton.doClick();
     }
 
-    /** @return the status text after saving, for tests */
     String statusText() {
         return status.getText();
     }
 
-    /** @return whether the rules were loaded, for tests */
     boolean isLoaded() {
         return !loaded.isEmpty();
     }

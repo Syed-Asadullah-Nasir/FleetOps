@@ -7,12 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** An in-memory {@link ReportRepository} for service tests. */
 class FakeReportRepository extends ListRepository<Report> implements ReportRepository {
 
     final ListRepository<SettingsSnapshot> snapshots =
             new ListRepository<>(SettingsSnapshot::getSnapshotId, SettingsSnapshot::setSnapshotId);
-    /** How many times a report or snapshot was stored. */
     int writes;
 
     FakeReportRepository() {

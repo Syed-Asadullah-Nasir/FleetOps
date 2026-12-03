@@ -50,7 +50,7 @@ class GeoPointTest {
 
     @Test
     void knownLongDistanceLondonToNewYork() {
-        // London (51.5074, -0.1278) to New York (40.7128, -74.0060) is about 3000 nautical miles.
+        // London to New York is about 3000 nautical miles.
         double d = new GeoPoint(51.5074, -0.1278).distanceNmTo(new GeoPoint(40.7128, -74.0060));
 
         assertEquals(3006, d, 15);

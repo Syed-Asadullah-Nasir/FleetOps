@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 @Tag("ui")
 class MapHostTest {
 
-    /** Remembers the polygons it is told about. */
     private static final class Recorder implements MapListener {
         final List<List<GeoPoint>> changes = new ArrayList<>();
 

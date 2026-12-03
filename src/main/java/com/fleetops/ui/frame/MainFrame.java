@@ -20,15 +20,9 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-/**
- * The main window after login (FR-02, FR-06). It shows a header with the logged-in user and a Logout
- * button, and below it the screen of the user's role, so each role only gets the screen made for it
- * (NFR-05). It holds no business logic: which screen a role gets comes from {@link RoleViews}, and what
- * logging out does comes from the {@code onLogout} callback.
- */
+/** The main window after login (FR-02, FR-06). */
 public class MainFrame extends JFrame {
 
-    /** The smallest size the user can shrink the window to. */
     public static final Dimension MINIMUM_SIZE = new Dimension(1024, 680);
 
     private static final long serialVersionUID = 1L;
@@ -37,35 +31,16 @@ public class MainFrame extends JFrame {
     private final transient User currentUser;
     private final transient RoleViews views;
     private final transient Runnable onLogoutAction;
-    /** The "Log out" button. */
     private final JButton logoutButton = new JButton("Log out");
-    /** The role view. */
     private JComponent roleView;
-    /** Whether logging out. */
     private boolean loggingOut;
 
-    /**
-     * Creates the main window and shows the screen of the user's role; call {@link #setVisible(boolean)}
-     * to show it.
-     *
-     * @param user the logged-in user
-     * @param views builds the screen of each role
-     * @param onLogout called on the Swing thread when the user presses Log out; it ends the session and
-     *        shows the login window again
-     */
+    /** Creates the main window and shows the screen of the user's role; call setVisible() to show it. */
     public MainFrame(User user, RoleViews views, Runnable onLogout) {
         this(user, views, onLogout, null);
     }
 
-    /**
-     * Creates the main window with a status bar at the bottom (approved extension): the simulation clock, the
-     * active restricted areas and the database state.
-     *
-     * @param user the logged-in user
-     * @param views builds the screen of each role
-     * @param onLogout called on the Swing thread when the user presses Log out
-     * @param status where the status bar reads its state, or {@code null} for a window without a status bar
-     */
+    /** Creates the main window with a status bar. */
     public MainFrame(User user, RoleViews views, Runnable onLogout, StatusService status) {
         super();
         this.currentUser = Objects.requireNonNull(user, "user");
@@ -108,22 +83,11 @@ public class MainFrame extends JFrame {
         return header;
     }
 
-    /**
-     * Returns the text of the header that tells who is logged in, for example
-     * {@code Signed in as dispatcher1 (Dispatcher)}.
-     *
-     * @param user the logged-in user
-     * @return the text
-     */
     static String signedInText(User user) {
         return "Signed in as " + user.getUsername() + " (" + RoleLabels.displayName(user.getRole()) + ")";
     }
 
-    /**
-     * Shows the screen of a role in the window and puts the role's console name in the window title.
-     *
-     * @param role the role whose screen is shown
-     */
+    /** Shows the screen of a role in the window and puts the role's console name in the window title. */
     public final void showRoleView(Role role) {
         Objects.requireNonNull(role, "role");
         if (roleView != null) {
@@ -136,10 +100,7 @@ public class MainFrame extends JFrame {
         repaint();
     }
 
-    /**
-     * Logs out (FR-06): locks the button and hands over to the {@code onLogout} callback. A second call
-     * does nothing, so the session is ended only once.
-     */
+    /** Logs out (FR-06): locks the button and hands over to the onLogout callback. */
     public void onLogout() {
         if (loggingOut) {
             return;
@@ -149,11 +110,6 @@ public class MainFrame extends JFrame {
         onLogoutAction.run();
     }
 
-    /**
-     * Returns the screen now shown for the role, for tests.
-     *
-     * @return the role's screen
-     */
     JComponent currentView() {
         return roleView;
     }

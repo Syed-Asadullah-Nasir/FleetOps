@@ -14,22 +14,9 @@ import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
 
-/**
- * Finds the route through the navigable water that sails the fewest nautical miles inside active restricted
- * areas and, among those, the shortest. It is the path of the "Proceed through the restricted area" option
- * (a Dispatcher override, FR-29; approved extension FR-90): the areas may be crossed, but as little as
- * possible. A route that never touches an area is found by {@link VisibilityGraphRouteStrategy} instead.
- *
- * <p>It searches a graph whose nodes are the corners of the water, of the margin around the areas and of the
- * areas themselves, plus the start and the destination. Two nodes are joined when a straight line between
- * them stays in the water, whether or not it crosses an area. A leg costs its length inside the areas first
- * and its total length second; the costs are added up and compared in that order (Dijkstra with the pair as
- * its cost). Like {@link LeastExposureRouter} it does not implement {@link RouteStrategy}, because the
- * routes found here may cross an area.
- */
+/** Finds the route with the least distance inside restricted areas, then the shortest. */
 public class MinExposureRouter {
 
-    /** Two amounts of nautical miles inside the areas closer than this count as equal. */
     private static final double TIE_NM = 1e-6;
 
     private final RouteGraphBuilder builder;
@@ -39,16 +26,11 @@ public class MinExposureRouter {
         this(new RouteGraphBuilder());
     }
 
-    /**
-     * Creates the router.
-     *
-     * @param builder builds the geometry the legs are checked against
-     */
+    /** Creates the router. */
     public MinExposureRouter(RouteGraphBuilder builder) {
         this.builder = Objects.requireNonNull(builder, "builder");
     }
 
-    /** What reaching a node costs: nautical miles inside the areas first, the total length second. */
     private record Cost(double inside, double total) {
 
         int compareTo(Cost other) {
@@ -66,17 +48,7 @@ public class MinExposureRouter {
     private record Entry(GeoPoint node, Cost cost) {
     }
 
-    /**
-     * Finds the route with the fewest nautical miles inside active restricted areas, then the shortest.
-     *
-     * @param from the start; it may lie inside an active area
-     * @param to the destination; it may lie inside an active area
-     * @param area the navigable water
-     * @param zones the restricted areas; only active ones are used
-     * @return the route, without a marked exit leg
-     * @throws NoRouteAvailableException if a point lies outside the water or the water alone does not connect them
-     * @throws NullPointerException if an argument is {@code null}
-     */
+    /** Finds the route with the fewest nautical miles inside active restricted areas, then the shortest. */
     public RouteResult findRoute(GeoPoint from, GeoPoint to, NavigableArea area, List<RestrictedArea> zones) {
         Objects.requireNonNull(from, "from");
         Objects.requireNonNull(to, "to");

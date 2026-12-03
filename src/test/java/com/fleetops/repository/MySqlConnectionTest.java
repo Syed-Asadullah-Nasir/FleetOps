@@ -14,13 +14,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Connects to the real MySQL database from {@code config.properties} with plain JDBC and with
- * Hibernate, and prints the server version. Skipped when {@code config.properties} does not exist,
- * so the build also works on machines without MySQL.
- *
- * <p>Run it alone with {@code mvn test -Dtest=MySqlConnectionTest}.
- */
 @Tag("integration")
 class MySqlConnectionTest {
 

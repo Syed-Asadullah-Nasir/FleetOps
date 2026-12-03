@@ -1,32 +1,4 @@
-<#
-.SYNOPSIS
-    Runs the FleetOps tests, by category, with or without a coverage report.
-
-.DESCRIPTION
-    Every test class carries one category tag: unit, integration, ui or architecture (see TestTagsTest).
-    The script runs Maven with the matching profile from pom.xml, prints how many tests ran and the line
-    coverage, and can open the JaCoCo report in the browser.
-
-.PARAMETER Tag
-    all (default), unit, integration, ui, architecture, or fast (unit + architecture).
-
-.PARAMETER Coverage
-    Runs "verify" instead of "test": writes target/site/jacoco/index.html. With Tag "all" the coverage minimums
-    of NFR-20 are checked too; with a single category they are skipped, because a part of the suite cannot reach them.
-
-.PARAMETER Open
-    Opens the coverage report in the browser (implies -Coverage).
-
-.PARAMETER Test
-    Only the test classes or methods matching this surefire pattern, for example VoyageServiceStaleCopyTest
-    or "VoyageService*Test#hold*". Combine with -Tag if you like.
-
-.EXAMPLE
-    .\scripts\test.ps1 -Tag fast
-    .\scripts\test.ps1 -Tag unit -Open
-    .\scripts\test.ps1 -Coverage
-    .\scripts\test.ps1 -Test AuditLogTabTest
-#>
+# Runs the tests by tag, for example: .\scripts\test.ps1 -Tag fast -Open
 param(
     [ValidateSet('all', 'unit', 'integration', 'ui', 'architecture', 'fast')]
     [string]$Tag = 'all',

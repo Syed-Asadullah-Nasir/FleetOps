@@ -19,27 +19,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The time limits the SRS names, measured on the real application and the H2 database ({@link FleetWorld}).
- * These are the only integration tests that need real time; every wait is bounded, so a slow machine makes them
- * fail with the measured times instead of hanging.
- *
- * <ul>
- *   <li>NFR-01: a route calculation for one voyage finishes within 3 seconds on the TA's data. Measured through
- *       {@code VoyageService.planVoyage}, so the time includes reading the data and saving the voyage.</li>
- *   <li>NFR-02: a change made in another window is visible within about 1 second. The windows are separate
- *       programs that only share the database, so a change reaches the other window through the
- *       {@link ChangePoller}, which reads the database every {@value ChangePoller#INTERVAL_MS} ms. The bound checked
- *       is one polling interval plus 500 ms for reading the database and delivering the event.</li>
- * </ul>
- */
 @Tag("integration")
 class TimingIntegrationTest {
 
-    /** NFR-01. */
     private static final long ROUTE_LIMIT_MS = 3_000;
-
-    /** NFR-02: one polling cycle plus the time to read the change and deliver it. */
     private static final long POLL_LIMIT_MS = ChangePoller.INTERVAL_MS + 500;
 
     private FleetWorld world;
@@ -89,7 +72,7 @@ class TimingIntegrationTest {
             }
         });
         viewer.startChangePolling();
-        // the first reading is only the baseline; give it one whole cycle before changing anything
+        // The first reading is the baseline, so give it a whole cycle before changing anything.
         Thread.sleep(ChangePoller.INTERVAL_MS + 300);
         firstSeen.clear();
         int cygnus = world.vessel("MV-3").getVesselId();
@@ -115,13 +98,11 @@ class TimingIntegrationTest {
         }
     }
 
-    /** Runs a change and returns the moment its transaction had committed. */
     private static long afterCommit(Runnable change) {
         change.run();
         return System.nanoTime();
     }
 
-    /** Waits at most three polling cycles for the event and returns how long it took after the commit, in ms. */
     private static long waitFor(Map<FleetEventType, Long> firstSeen, FleetEventType type, long committedAt)
             throws InterruptedException {
         long deadline = System.nanoTime() + 3 * ChangePoller.INTERVAL_MS * 1_000_000;

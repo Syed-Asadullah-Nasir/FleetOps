@@ -46,24 +46,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
-/**
- * NFR-11: role permissions are enforced in the service layer, not only by hiding buttons. Every public service
- * method that is limited to some roles is called, on the real application and database ({@link FleetWorld}), by
- * every role that must not use it. Each call must be refused with {@link AccessDeniedException} and must leave
- * the database exactly as it was (row counts and versions of every table). Nobody logged in gets an
- * {@link AuthenticationException} for every method that needs a login.
- *
- * <p>The table is written by hand from the SRS roles (FR-02 to FR-89) and checked against the code; a method
- * missing here is a gap in this test, so new service methods must be added.
- */
 @Tag("integration")
 class PermissionMatrixIntegrationTest {
 
-    /** A service call with the roles that may make it. */
     private record Call(String name, Set<Role> allowed, Action action) {
     }
 
-    /** A call that may throw anything. */
     @FunctionalInterface
     private interface Action {
         void run(AppContext window) throws Exception;
@@ -135,10 +123,8 @@ class PermissionMatrixIntegrationTest {
                 new GeoPoint(25.2, 53.0));
     }
 
-    /** Every role-limited public service method, with the roles that may call it. */
     private List<Call> calls() {
         List<Call> c = new ArrayList<>();
-        // Accounts (FR-03, FR-04, FR-84)
         c.add(new Call("UserService.createUser", ADMIN,
                 w -> w.users().createUser(new User("newbie", null, "New Body", Role.DISPATCHER), "secret-1")));
         c.add(new Call("UserService.updateUser", ADMIN, w -> w.users().updateUser(userId, "omar2", "Omar Two")));
@@ -148,7 +134,6 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("UserService.setPassword", ADMIN, w -> w.users().setPassword(userId, "new-pass-1", "new-pass-1")));
         c.add(new Call("UserService.listUsers", ADMIN, w -> w.users().listUsers()));
         c.add(new Call("AuditService.history", ADMIN, w -> w.audit().history(AuditEntityType.USER, userId)));
-        // Fleet, ports, water, import (FR-05, FR-07 to FR-16)
         c.add(new Call("VesselService.addVessel", ADMIN, w -> w.vessels().addVessel(new Vessel("MV-99", "Test", "oil",
                 1000, 500, 0.5, 12, new GeoPoint(25.7, 53.1)))));
         c.add(new Call("VesselService.updateVessel", ADMIN, w -> w.vessels().updateVessel(vesselId, world.vessel("MV-3"))));
@@ -169,7 +154,6 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("ImportService.validatePolygon", ADMIN,
                 w -> w.imports().validatePolygon(new NavigableArea("Pond", square()))));
         c.add(new Call("ImportService.checkPositions", ADMIN, w -> w.imports().checkPositions()));
-        // Restricted areas (FR-17 to FR-21, FR-66, FR-72)
         c.add(new Call("RestrictedAreaService.createArea", ADMIN,
                 w -> w.areas().createArea("Square", "test", RiskLevel.LOW, square(), true)));
         c.add(new Call("RestrictedAreaService.update", ADMIN, w -> w.areas().update(area, true)));
@@ -183,7 +167,6 @@ class PermissionMatrixIntegrationTest {
                 "Merged", "test", RiskLevel.HIGH, FleetWorld.hormuz(), "Merged", true)));
         c.add(new Call("RestrictedAreaService.overlapsBetweenActiveAreas", ADMIN,
                 w -> w.areas().overlapsBetweenActiveAreas()));
-        // Settings, fuel, alert rules, snapshots (FR-33, FR-40, FR-63, FR-64)
         c.add(new Call("SettingsService.setPositionToleranceNm", ADMIN, w -> w.settings().setPositionToleranceNm(1.0)));
         c.add(new Call("SettingsService.saveSnapshot", ADMIN, w -> w.settings().saveSnapshot("Another")));
         c.add(new Call("SettingsService.listSnapshots", ADMIN, w -> w.settings().listSnapshots()));
@@ -195,7 +178,6 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("AlertService.listRules", ADMIN, w -> w.alerts().listRules()));
         c.add(new Call("AlertService.updateRule", ADMIN,
                 w -> w.alerts().updateRule(AlertType.LOW_FUEL, false, AlertSeverity.INFORMATION, null)));
-        // Reports (FR-61, FR-62)
         c.add(new Call("ReportService.generate", ADMIN_DISPATCHER,
                 w -> w.reports().generate("VOYAGE", Map.of("voyageId", String.valueOf(voyageId)))));
         c.add(new Call("ReportService.saveReport", ADMIN_DISPATCHER, w -> w.reports().saveReport(new Report())));
@@ -204,7 +186,6 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("ReportService.open", ADMIN_DISPATCHER, w -> w.reports().open(new Report())));
         c.add(new Call("ReportService.exportReport", ADMIN_DISPATCHER, w -> w.reports().exportReport(new Report(), EXPORT)));
         c.add(new Call("ReportService.importReport", ADMIN_DISPATCHER, w -> w.reports().importReport(EXPORT)));
-        // Voyages (FR-23 to FR-32, FR-68, FR-73, FR-90)
         c.add(new Call("VoyageService.listVoyages", ADMIN_DISPATCHER, w -> w.voyages().listVoyages()));
         c.add(new Call("VoyageService.voyagesToRecheck", DISPATCHER, w -> w.voyages().voyagesToRecheck()));
         c.add(new Call("VoyageService.planVoyage", DISPATCHER,
@@ -214,7 +195,6 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("VoyageService.start", DISPATCHER, w -> w.voyages().start(voyageId)));
         c.add(new Call("VoyageService.cancel", DISPATCHER, w -> w.voyages().cancel(voyageId)));
         c.add(new Call("VoyageService.hold", DISPATCHER, w -> w.voyages().hold(voyageId)));
-        // The clock's methods: only the Dispatcher's clock calls them (NFR-11, finding 2 of row 21).
         c.add(new Call("VoyageService.completeArrival", DISPATCHER, w -> w.voyages().completeArrival(voyageId)));
         c.add(new Call("VoyageService.arriveIfAtDestination", DISPATCHER,
                 w -> w.voyages().arriveIfAtDestination(voyageId)));
@@ -233,16 +213,13 @@ class PermissionMatrixIntegrationTest {
         c.add(new Call("VoyageService.updateProgress", OPERATOR,
                 w -> w.voyages().updateProgress(new GeoPoint(25.71, 53.01), 10, 100, VoyageStatus.IN_TRANSIT, true)));
         c.add(new Call("VoyageService.myActiveVoyage", OPERATOR, w -> w.voyages().myActiveVoyage()));
-        // Clock (FR-57)
         c.add(new Call("SimulationService.start", DISPATCHER, w -> w.simulation().start()));
         c.add(new Call("SimulationService.resume", DISPATCHER, w -> w.simulation().resume()));
         c.add(new Call("SimulationService.stop", DISPATCHER, w -> w.simulation().stop()));
         c.add(new Call("SimulationService.setSpeed", DISPATCHER, w -> w.simulation().setSpeed(60)));
-        // Alerts (FR-41, FR-42)
         c.add(new Call("AlertService.acknowledge", DISPATCHER, w -> w.alerts().acknowledge(alertId, 0, "seen")));
         c.add(new Call("AlertService.resolve", DISPATCHER, w -> w.alerts().resolve(alertId, 0, "done")));
         c.add(new Call("AlertService.listAlerts", DISPATCHER, w -> w.alerts().listAlerts(null, null, null, null)));
-        // Incidents, help requests, chat (FR-45 to FR-52, FR-82)
         c.add(new Call("IncidentService.reportIncident", OPERATOR, w -> {
             Incident draft = new Incident();
             draft.setIncidentType(IncidentType.OTHER);
@@ -279,7 +256,6 @@ class PermissionMatrixIntegrationTest {
         return c;
     }
 
-    /** Methods every logged-in role may call (the map and the checks behind it), but nobody logged out. */
     private List<Call> loginOnlyCalls() {
         Set<Role> all = EnumSet.allOf(Role.class);
         List<Call> c = new ArrayList<>();
@@ -295,7 +271,6 @@ class PermissionMatrixIntegrationTest {
         return c;
     }
 
-    /** Row counts of every table and the sum of the versions of the versioned ones. */
     private Map<String, Long> fingerprint() throws SQLException {
         Map<String, Long> marks = new LinkedHashMap<>();
         List<String> tables = List.of("users", "vessels", "ports", "navigable_area", "restricted_areas",

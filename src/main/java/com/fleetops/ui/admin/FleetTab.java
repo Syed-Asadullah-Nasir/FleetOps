@@ -32,13 +32,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Fleet tab: search and filter the vessels (FR-10), add a vessel (FR-07), edit one (FR-08) and retire
- * one (FR-09). The position is always picked on the map, never typed (FR-17, FR-23). Vessels whose imported
- * position is outside the navigable water have the status Position Invalid (FR-71); they are counted
- * above the list and corrected by clicking the map. Every rule (ranges, the FR-76 refusal to retire a
- * vessel with an unfinished voyage, positions in the water) is checked by {@link VesselService}.
- */
+/** The Fleet tab: search, add, edit and retire vessels (FR-07 to FR-10). */
 public class FleetTab extends JPanel implements AdminTab, MapListener {
 
     private static final long serialVersionUID = 1L;
@@ -46,73 +40,41 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
     private static final String ANY_STATUS = "Any status";
     private static final String MAP_TITLE = "Fleet";
 
-    /** What the next click on the map is for. */
     private enum Picking { NONE, FORM_POSITION, CORRECTION }
 
     private final transient VesselService vessels;
     private final transient MapHost host;
-    /** The map slot. */
     private final JPanel mapSlot = new JPanel(new BorderLayout());
-
-    /** The vessels shown in the table. */
     private final RowTableModel<Vessel> model;
-    /** The vessel table. */
     private final JTable vesselTable;
-    /** The name filter text field. */
     private final JTextField nameFilter = new JTextField(10);
-    /** The status filter combo box. */
     private final JComboBox<Object> statusFilter = new JComboBox<>();
-    /** The cargo filter text field. */
     private final JTextField cargoFilter = new JTextField(10);
-    /** Shows the invalid note. */
     private final WrappedLabel invalidNote = new WrappedLabel(" ", LEFT_WIDTH - 40);
-    /** The "Correct position on map" button. */
     private final JButton correctButton = UiKit.secondary("Correct position on map");
-
-    /** Shows the form title. */
     private final JLabel formTitle = UiKit.subheading("New vessel");
-    /** The code text field. */
     private final JTextField codeField = new JTextField();
-    /** The name text field. */
     private final JTextField nameField = new JTextField();
-    /** The cargo text field. */
     private final JTextField cargoField = new JTextField();
-    /** The speed text field. */
     private final JTextField speedField = new JTextField();
-    /** The fuel text field. */
     private final JTextField fuelField = new JTextField();
-    /** The capacity text field. */
     private final JTextField capacityField = new JTextField();
-    /** The burn text field. */
     private final JTextField burnField = new JTextField();
-    /** The heading text field. */
     private final JTextField headingField = new JTextField();
-    /** The new status combo box. */
     private final JComboBox<VesselStatus> newStatusBox = new JComboBox<>(new VesselStatus[] {VesselStatus.IDLE,
         VesselStatus.RETIRED});
-    /** The position label. */
     private final JLabel positionLabel = new JLabel("Not chosen yet");
-    /** The "Pick on map" button. */
     private final JButton pickButton = UiKit.secondary("Pick on map");
-    /** The "Add vessel" button. */
     private final JButton saveButton = UiKit.primary("Add vessel");
-    /** The "New vessel" button. */
     private final JButton newButton = UiKit.secondary("New vessel");
-    /** The "Retire" button. */
     private final JButton retireButton = UiKit.danger("Retire");
 
     private transient Vessel editing;
     private transient GeoPoint position;
     private transient Picking picking = Picking.NONE;
-    /** True while a click on the map selects the row, so the map is not moved again. */
     private boolean fromMap;
 
-    /**
-     * Creates the tab.
-     *
-     * @param vessels the vessel service
-     * @param host the shared map
-     */
+    /** Creates the tab. */
     public FleetTab(VesselService vessels, MapHost host) {
         super(new BorderLayout(12, 0));
         this.vessels = Objects.requireNonNull(vessels, "vessels");
@@ -148,7 +110,6 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         startNew();
     }
 
-    /** Shows a status as words, for example "Position invalid". */
     private static DefaultListCellRenderer statusRenderer() {
         return new DefaultListCellRenderer() {
             private static final long serialVersionUID = 1L;
@@ -271,7 +232,6 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
                 });
     }
 
-    /** The vessels to list and how many have an invalid position. */
     private record Loaded(List<Vessel> vessels, int invalid) {
     }
 
@@ -319,11 +279,6 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         showOnMap(vessel);
     }
 
-    /**
-     * Selects the vessel of the selected row on the map (ring and info card) and centres the map on it at the
-     * current zoom; a docked vessel outlines its port tile. Nothing moves while the map picks a position or when
-     * the row was selected by a click on the map.
-     */
     private void showOnMap(Vessel vessel) {
         if (!fromMap && host.map().getMode() == MapMode.VIEW) {
             host.map().selectVessel(vessel.getVesselId(), true);
@@ -440,7 +395,6 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         });
     }
 
-    /** Fills the form fields in the order they are shown, for tests. */
     void fillForm(String... values) {
         JTextField[] fields = {codeField, nameField, cargoField, speedField, fuelField, capacityField, burnField,
             headingField};
@@ -449,17 +403,14 @@ public class FleetTab extends JPanel implements AdminTab, MapListener {
         }
     }
 
-    /** Starts picking the form's position, as the "Pick on map" button does, for tests. */
     void pickFormPosition() {
         pickButton.doClick();
     }
 
-    /** Starts correcting the selected vessel's position, as the button does, for tests. */
     void correctSelectedPosition() {
         correctButton.doClick();
     }
 
-    /** @return the table of vessels, for tests */
     JTable table() {
         return vesselTable;
     }

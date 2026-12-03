@@ -45,11 +45,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** The change poller (FR-43, NFR-02, NFR-08): baseline, events, skipped cycles, outages and its life cycle. */
 @Tag("unit")
 class ChangePollerTest {
 
-    /** A probe that hands out prepared stamps, or fails for a prepared reading. */
     private static final class ScriptedProbe implements ChangeStampRepository {
         final Deque<Object> script = new ArrayDeque<>();
         final AtomicInteger reads = new AtomicInteger();
@@ -116,8 +114,6 @@ class ChangePollerTest {
         return m;
     }
 
-    // --- baseline and events -------------------------------------------------------------------------
-
     @Test
     void theFirstReadingIsOnlyTheBaselineAndAnnouncesNothing() {
         probe.script.add(stamp(ChangeSource.ALERTS, 5));
@@ -169,8 +165,6 @@ class ChangePollerTest {
         assertEquals(FleetEventType.VESSEL_MOVED, published.get(0).getType());
     }
 
-    // --- chat ----------------------------------------------------------------------------------------
-
     @Test
     void newChatMessagesAreAnnouncedWithTheMessageAsPayloadAskingAfterTheLastSeenId() {
         probe.script.add(stamp(ChangeSource.CHAT, 7));
@@ -219,8 +213,6 @@ class ChangePollerTest {
         assertEquals(1, published.size());
     }
 
-    // --- one probe at a time -------------------------------------------------------------------------
-
     @Test
     void aCycleIsSkippedWhileThePreviousProbeIsStillRunning() throws Exception {
         CountDownLatch inProbe = new CountDownLatch(1);
@@ -250,8 +242,6 @@ class ChangePollerTest {
         slow.pollOnce();
         assertEquals(2, reads.get(), "after it finished, polling goes on");
     }
-
-    // --- outage and recovery (NFR-08) ----------------------------------------------------------------
 
     @Test
     void anOutageIsLoggedOnceNotEveryCycle() {
@@ -330,8 +320,6 @@ class ChangePollerTest {
 
         assertTrue(published.isEmpty(), "the first good reading is the baseline");
     }
-
-    // --- life cycle (start at login, stop at logout and on close) ------------------------------------
 
     private static final class Scheduler {
         final ScheduledExecutorService executor = mock(ScheduledExecutorService.class);

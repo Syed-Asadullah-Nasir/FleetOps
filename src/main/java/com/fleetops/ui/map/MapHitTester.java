@@ -4,23 +4,13 @@ import com.fleetops.domain.model.GeoPoint;
 import java.util.List;
 import java.util.function.Function;
 
-/**
- * Finds what is under the mouse: the vessel or port nearest a click, and the restricted area that
- * contains a point. It uses no Swing, so it can be unit-tested.
- */
+/** Finds what is under the mouse: the vessel or port nearest a click, and the restricted area that contains a point. */
 public final class MapHitTester {
 
     private MapHitTester() {
     }
 
-    /**
-     * Tells whether a point lies inside a polygon (ray casting on latitude and longitude). Points exactly
-     * on an edge may count either way. The polygon may be given closed (first corner repeated) or open.
-     *
-     * @param polygon the corners in order
-     * @param point the point
-     * @return {@code true} if the point is inside; {@code false} for fewer than three corners
-     */
+    /** Tells whether a point lies inside a polygon (ray casting on latitude and longitude). */
     public static boolean contains(List<GeoPoint> polygon, GeoPoint point) {
         int n = polygon.size();
         if (n < 3) {
@@ -40,19 +30,7 @@ public final class MapHitTester {
         return inside;
     }
 
-    /**
-     * Returns the item drawn nearest to a screen position, if it is close enough to count as clicked.
-     *
-     * @param <T> the kind of item, for example a vessel or a port
-     * @param items the items
-     * @param position where each item is
-     * @param viewport the current projection
-     * @param x the screen x of the mouse
-     * @param y the screen y of the mouse
-     * @param tolerancePx how far from the item a click still hits it, in pixels
-     * @return the nearest item within the tolerance, or {@code null}; on a tie the later item wins,
-     *         because it is drawn on top
-     */
+    /** Returns the item drawn nearest to a screen position, if it is close enough to count as clicked. */
     public static <T> T nearest(List<T> items, Function<T, GeoPoint> position, MapViewport viewport, double x,
             double y, double tolerancePx) {
         T best = null;
@@ -70,15 +48,7 @@ public final class MapHitTester {
         return best;
     }
 
-    /**
-     * Returns the topmost polygon that contains a point, for example the restricted area under the mouse.
-     *
-     * @param <T> the kind of item
-     * @param items the items in drawing order (the last one is drawn on top)
-     * @param corners the corners of each item
-     * @param point the point
-     * @return the last item that contains the point, or {@code null}
-     */
+    /** Returns the topmost polygon that contains a point, for example the restricted area under the mouse. */
     public static <T> T topmostContaining(List<T> items, Function<T, List<GeoPoint>> corners, GeoPoint point) {
         for (int i = items.size() - 1; i >= 0; i--) {
             if (contains(corners.apply(items.get(i)), point)) {

@@ -29,16 +29,7 @@ import javax.swing.JScrollPane;
 import javax.swing.ListCellRenderer;
 import javax.swing.border.EmptyBorder;
 
-/**
- * "Messages with the Dispatcher" (FR-48): the operator's chat about the assigned vessel only. With a report selected
- * in "My reports" it shows that incident's or help request's messages (a note sent with a help request is the first
- * of them) and a new message is linked to it; with "Show all messages", or when nothing is selected, it shows the
- * whole history of the vessel and a new message is a general one. A line under the input says where the next
- * message goes. The operator's own messages are on the right, the Dispatchers' on the left in light blue, as in a
- * messenger. Messages from other windows appear within about a second: the panel reloads on {@code CHAT_MESSAGE}
- * events, also those the change poller announces, while it is on screen. The service lets an operator use only the
- * chat of the assigned vessel (NFR-11).
- */
+/** "Messages with the Dispatcher" (FR-48): the operator's chat about the assigned vessel only. */
 public class OperatorChatPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -47,33 +38,20 @@ public class OperatorChatPanel extends JPanel {
     private static final int INDENT = 48;
 
     private final transient ChatService chat;
-    /** Shows the title. */
     private final JLabel title = UiKit.heading("Messages with the Dispatcher");
-    /** The chat messages shown in the list. */
     private final DefaultListModel<ChatMessage> messages = new DefaultListModel<>();
-    /** The message list. */
     private final JList<ChatMessage> messageList = new JList<>(messages);
-    /** Shows the empty. */
     private final JLabel empty = new JLabel("No messages yet.");
-    /** The "Show all messages" check box. */
     private final JCheckBox allBox = new JCheckBox("Show all messages");
-    /** The input text field. */
     private final HintTextField inputField = new HintTextField("Type a message to the Dispatcher and press Enter");
-    /** The "Send" button. */
     private final JButton sendButton = UiKit.primary("Send");
-    /** The target label. */
     private final JLabel targetLabel = new JLabel(" ");
     private transient volatile Integer vesselId;
     private transient volatile CaseRow row;
     private transient List<ChatMessage> history = List.of();
     private transient java.util.function.Consumer<List<ChatMessage>> onLoaded = list -> { };
 
-    /**
-     * Creates the panel. Called on the Swing thread.
-     *
-     * @param chat the chat service
-     * @param events where new messages are announced; {@code null} turns the automatic reload off (tests)
-     */
+    /** Creates the panel. */
     public OperatorChatPanel(ChatService chat, FleetEventPublisher events) {
         super(new BorderLayout(0, 6));
         this.chat = Objects.requireNonNull(chat, "chat");
@@ -91,7 +69,7 @@ public class OperatorChatPanel extends JPanel {
         messageList.setCellRenderer(new MessageRenderer());
         messageList.setFocusable(false);
         messageList.setBackground(Theme.SURFACE);
-        // The cells wrap to the list width; forget the cached heights when the width changes.
+        // Forget cached cell heights when the width changes.
         messageList.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
@@ -129,11 +107,7 @@ public class OperatorChatPanel extends JPanel {
         showMessages();
     }
 
-    /**
-     * Opens the chat of the operator's vessel and loads its history, or closes it.
-     *
-     * @param id the id of the assigned vessel, or {@code null} while the operator has none (FR-85)
-     */
+    /** Opens the chat of the operator's vessel and loads its history, or closes it. */
     public void showVessel(Integer id) {
         vesselId = id;
         history = List.of();
@@ -141,11 +115,7 @@ public class OperatorChatPanel extends JPanel {
         reload();
     }
 
-    /**
-     * Narrows the chat to one report, or widens it to the whole vessel again.
-     *
-     * @param selected the report selected in "My reports", or {@code null}
-     */
+    /** Narrows the chat to one report, or widens it to the whole vessel again. */
     public void showRecord(CaseRow selected) {
         row = selected;
         title.setText(selected == null ? "Messages with the Dispatcher"
@@ -153,11 +123,7 @@ public class OperatorChatPanel extends JPanel {
         showMessages();
     }
 
-    /**
-     * Tells someone the chat history after each load, for example the tab badge that counts new Dispatcher messages.
-     *
-     * @param listener called on the Swing thread with every message of the vessel, oldest first
-     */
+    /** Sets a listener told about the chat history after each load. */
     public void setOnLoaded(java.util.function.Consumer<List<ChatMessage>> listener) {
         onLoaded = Objects.requireNonNull(listener, "listener");
     }
@@ -216,7 +182,6 @@ public class OperatorChatPanel extends JPanel {
         }, () -> sendButton.setEnabled(vesselId != null));
     }
 
-    /** @return the shown messages, for tests */
     List<ChatMessage> shownMessages() {
         List<ChatMessage> list = new ArrayList<>();
         for (int i = 0; i < messages.size(); i++) {
@@ -225,40 +190,30 @@ public class OperatorChatPanel extends JPanel {
         return list;
     }
 
-    /** @return the "Show all messages" check box, for tests */
     JCheckBox allBox() {
         return allBox;
     }
 
-    /** @return the input field, for tests */
     javax.swing.JTextField inputField() {
         return inputField;
     }
 
-    /** @return the send button, for tests */
     JButton sendButton() {
         return sendButton;
     }
 
-    /** @return the title, for tests */
     String titleText() {
         return title.getText();
     }
 
-    /** @return the line that says where the next message goes, for tests */
     String targetText() {
         return targetLabel.getText();
     }
 
-    /** @return the text above the list when it is empty, for tests */
     String emptyText() {
         return empty.isVisible() ? empty.getText() : null;
     }
 
-    /**
-     * One message as a bubble: the operator's own on the right, the Dispatchers' on the left in light blue; time
-     * and sender above the wrapped text, with the report when the whole history is shown.
-     */
     private final class MessageRenderer implements ListCellRenderer<ChatMessage> {
 
         @Override

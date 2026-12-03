@@ -22,22 +22,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The whole application on the H2 test database, for integration tests: the TA's adjusted fleet file is imported
- * through the real {@code ImportService}, and every "window" is a real {@link AppContext} with its own event
- * publisher, as two programs on one MySQL database would be. All windows share one {@link MutableClock}, so no
- * test depends on the real time.
- *
- * <p>Accounts (password {@value #PASSWORD} for all): Administrators {@code ada} and {@code alan}, Dispatchers
- * {@code dina} and {@code dave}, Vessel Operators {@code olga} (linked to MV-3 Cygnus) and {@code omar} (linked
- * to MV-11 Kite).
- */
+/** The whole application on the H2 test database, for integration tests. */
 public final class FleetWorld implements AutoCloseable {
 
-    /** The password of every account of the fixture. */
     public static final String PASSWORD = "pw";
-
-    /** The fixed start time of the shared clock. */
     public static final LocalDateTime START = LocalDateTime.of(2026, 12, 1, 8, 0);
 
     private final TestDatabase db = TestDatabase.get();
@@ -47,12 +35,7 @@ public final class FleetWorld implements AutoCloseable {
     private FleetWorld() {
     }
 
-    /**
-     * Resets the database and builds the fixture.
-     *
-     * @return the fixture, with the fleet imported and both operators linked
-     * @throws SQLException if the database cannot be reset
-     */
+    /** Resets the database and builds the fixture. */
     public static FleetWorld create() throws SQLException {
         FleetWorld world = new FleetWorld();
         world.db.reset();
@@ -72,12 +55,7 @@ public final class FleetWorld implements AutoCloseable {
         return world;
     }
 
-    /**
-     * Opens a new window and logs the user in.
-     *
-     * @param username the account of the fixture
-     * @return the window; closed by {@link #close()}
-     */
+    /** Opens a new window and logs the user in. */
     public AppContext open(String username) {
         AppContext window = new AppContext(db.databaseManager(), db.sessionFactory(), clock, new FleetEventPublisher());
         window.auth().login(username, PASSWORD);
@@ -85,66 +63,42 @@ public final class FleetWorld implements AutoCloseable {
         return window;
     }
 
-    /** @return the clock all windows share */
+    /** Returns the clock all windows share. */
     public MutableClock clock() {
         return clock;
     }
 
-    /** @return the test database */
+    /** Returns the test database. */
     public TestDatabase db() {
         return db;
     }
 
-    /**
-     * Reads a vessel as it is stored now.
-     *
-     * @param code the TA's ship id, for example {@code "MV-3"}
-     * @return the stored vessel
-     */
+    /** Reads a vessel as it is stored now. */
     public Vessel vessel(String code) {
         Vessel vessel = new HibernateVesselRepository(db.sessionFactory()).findByCode(code);
         assertTrue(vessel != null, "no vessel " + code);
         return vessel;
     }
 
-    /**
-     * Reads a port as it is stored now.
-     *
-     * @param code the TA's port id, for example {@code "MCT-1"}
-     * @return the stored port
-     */
+    /** Reads a port as it is stored now. */
     public Port port(String code) {
         Port port = new HibernatePortRepository(db.sessionFactory()).findByCode(code);
         assertTrue(port != null, "no port " + code);
         return port;
     }
 
-    /**
-     * Reads an account.
-     *
-     * @param username the user name
-     * @return the stored account
-     */
+    /** Reads an account. */
     public User user(String username) {
         return new HibernateUserRepository(db.sessionFactory()).findByUsername(username);
     }
 
-    /**
-     * A restricted area across the narrowest part of the Strait of Hormuz, reaching the land on both sides, so it
-     * blocks every way between the Gulf and the Gulf of Oman.
-     *
-     * @return the corners as [latitude, longitude]
-     */
+    /** Returns a restricted area that closes the Strait of Hormuz. */
     public static List<GeoPoint> hormuz() {
         return List.of(new GeoPoint(26.2, 56.3), new GeoPoint(26.8, 56.3), new GeoPoint(26.8, 56.6),
                 new GeoPoint(26.2, 56.6));
     }
 
-    /**
-     * Creates the Hormuz zone as Administrator {@code ada}, confirming the vessels inside (FR-66).
-     *
-     * @return the saved, active zone
-     */
+    /** Creates the Hormuz zone as Administrator ada, confirming the vessels inside (FR-66). */
     public RestrictedArea createHormuzZone() {
         return open("ada").areas().createArea("Hormuz Red Zone", "Naval blockade",
                 com.fleetops.domain.enums.RiskLevel.HIGH, hormuz(), true);

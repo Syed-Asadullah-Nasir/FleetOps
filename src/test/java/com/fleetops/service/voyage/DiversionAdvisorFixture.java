@@ -23,23 +23,11 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 
-/**
- * Shared set-up for the {@link DiversionAdvisor} tests, with the real routing and fuel services on the two
- * basins of {@link RoutingServiceTest}: west basin lng 0-4, corridor lat 1.8-2.2 lng 4-6, east basin lng 6-10,
- * all lat 0-4. The fuel settings are the defaults: 1 t per NM and a reserve of 100 t.
- */
 abstract class DiversionAdvisorFixture {
 
-    /** Tolerance for distances measured to an edge: the safe point lies 0.005 degrees beyond it. */
     static final double EDGE_NM = 0.5;
-
-    /** A zone in the middle of the west basin. */
     static final RestrictedArea WEST_ZONE = RoutingServiceTest.zone("West zone", 1, 1, 3, 3);
-
-    /** A zone in the middle of the east basin. */
     static final RestrictedArea EAST_ZONE = RoutingServiceTest.zone("East zone", 1, 7, 3, 9);
-
-    /** Inside {@link #WEST_ZONE}, about 10 NM from its east edge. */
     static final GeoPoint TEN_NM_FROM_EDGE = p(2, 3 - 1 / 6.0);
 
     final List<RestrictedArea> zones = new ArrayList<>();
@@ -78,7 +66,6 @@ abstract class DiversionAdvisorFixture {
         return port;
     }
 
-    /** A voyage that has started: it starts at the vessel's position. */
     Voyage underway(GeoPoint at, Port destination) {
         vessel.setPosition(at);
         Voyage voyage = new Voyage(vessel, null, destination, RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
@@ -101,7 +88,6 @@ abstract class DiversionAdvisorFixture {
         return recommendation.options().stream().map(o -> o.kind() == Kind.PORT ? o.port().getName() : o.kind().name()).toList();
     }
 
-    /** No leg of the option's route touches an active zone. */
     void assertNeverEntersAZone(DiversionOption option) {
         assertEquals(0.0, option.insideZonesNm(), option.port().getName());
         List<GeoPoint> points = option.route().getPoints();

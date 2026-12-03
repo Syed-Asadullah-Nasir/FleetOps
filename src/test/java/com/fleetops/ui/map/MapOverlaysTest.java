@@ -20,7 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The collapsible overlays of the live map: headers, chips, Layers, stacking and click routing. */
 @Tag("ui")
 class MapOverlaysTest {
 
@@ -29,7 +28,6 @@ class MapOverlaysTest {
     private static final List<GeoPoint> WATER = List.of(new GeoPoint(29.8, 48.6), new GeoPoint(26.3, 55.0),
             new GeoPoint(26.5, 56.4), new GeoPoint(25.0, 60.0), new GeoPoint(22.5, 60.0), new GeoPoint(24.5, 57.2),
             new GeoPoint(24.8, 53.0), new GeoPoint(29.5, 48.3));
-    /** An area at the very top of the water, so its label would go above the map. */
     private static final ZoneShape TOP_ZONE = new ZoneShape(2, "Northern Gulf Patrol Area", "Exercise", RiskLevel.MEDIUM,
             List.of(new GeoPoint(29.7, 48.5), new GeoPoint(29.7, 49.5), new GeoPoint(29.2, 49.5), new GeoPoint(29.2, 48.5)));
 

@@ -10,11 +10,7 @@ import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.operation.union.UnaryUnionOp;
 
-/**
- * The geometry of the overlap rule for restricted areas (approved extension "Merge overlapping zones", changes FR-72):
- * whether two areas overlap, and the union of overlapping areas as one polygon. Pure, with JTS (x = longitude,
- * y = latitude, as in the routing geometry), unit-tested.
- */
+/** Overlap test and union of restricted areas (changes FR-72). */
 public final class ZoneGeometry {
 
     private static final GeometryFactory FACTORY = new GeometryFactory();
@@ -22,28 +18,14 @@ public final class ZoneGeometry {
     private ZoneGeometry() {
     }
 
-    /**
-     * Tells whether two areas overlap: they share an area of their own (their insides meet). Areas that only touch
-     * along an edge or at a corner do not overlap.
-     *
-     * @param a the corners of one area
-     * @param b the corners of the other
-     * @return {@code true} if they overlap
-     */
+    /** Tells whether two areas overlap: they share an area of their own (their insides meet). */
     public static boolean overlaps(List<GeoPoint> a, List<GeoPoint> b) {
         Polygon pa = polygon(a);
         Polygon pb = polygon(b);
         return pa.intersects(pb) && !pa.touches(pb);
     }
 
-    /**
-     * The union of areas as one area, or empty when it is not a single polygon without holes: areas that do not all
-     * hang together give several pieces, and areas around a gap give a hole, which a restricted area (one outline)
-     * cannot keep.
-     *
-     * @param shapes the corners of each area
-     * @return the corners of the union, without a repeated first corner, or empty
-     */
+    /** Returns the union of areas, or empty if it is not one polygon without holes. */
     public static Optional<List<GeoPoint>> union(List<List<GeoPoint>> shapes) {
         List<Geometry> polygons = new ArrayList<>();
         for (List<GeoPoint> shape : shapes) {
@@ -61,12 +43,7 @@ public final class ZoneGeometry {
         return Optional.of(corners);
     }
 
-    /**
-     * Measures the area of a shape, so the merge can compare shapes.
-     *
-     * @param shape the corners of an area
-     * @return its area in square degrees (for comparing shapes, not for display)
-     */
+    /** Measures the area of a shape, so the merge can compare shapes. */
     public static double area(List<GeoPoint> shape) {
         return polygon(shape).getArea();
     }

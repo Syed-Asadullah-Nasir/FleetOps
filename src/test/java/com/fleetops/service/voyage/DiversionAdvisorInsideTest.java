@@ -16,17 +16,10 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The start lies inside an active zone (FR-68, FR-69, FR-90): shelter ports, exiting to hold outside,
- * requesting the exit route and proceeding through. A vessel cannot hold position inside a zone at sea.
- */
 @Tag("unit")
 class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
 
-    /** Inside {@link #WEST_ZONE}, about 29 NM from its east edge, like MV-4 Dragon in the Hormuz zone. */
     private static final GeoPoint LIKE_MV_4 = p(2, 3 - 0.485);
-
-    /** A port inside the zone 14.4 NM from {@link #LIKE_MV_4}, like Bandar Abbas. */
     private static final GeoPoint LIKE_BANDAR_ABBAS = p(2, 3 - 0.485 - 0.24);
 
     private static Voyage planned(com.fleetops.domain.model.Vessel vessel, Port origin, Port destination) {
@@ -36,8 +29,6 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
     private static DiversionOption of(DiversionRecommendation result, Kind kind) {
         return result.options().stream().filter(o -> o.kind() == kind).findFirst().orElse(null);
     }
-
-    // --- the MV-4 case ---------------------------------------------------------------------------------
 
     @Test
     void aVesselInsideAZoneIsRecommendedTheShelterWithTheLeastDistanceInsideTheZone() {
@@ -203,8 +194,6 @@ class DiversionAdvisorInsideTest extends DiversionAdvisorFixture {
 
         assertEquals(5, result.options().stream().filter(o -> o.kind() == Kind.PORT).count(), kinds(result).toString());
     }
-
-    // --- other starts inside a zone ----------------------------------------------------------------------
 
     @Test
     void anExitRouteToTheDestinationIsListedAndExitAndHoldIsTheRecommendedWhenNoPortIsNearer() {

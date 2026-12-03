@@ -5,7 +5,6 @@ import com.fleetops.domain.model.Voyage;
 import com.fleetops.repository.VoyageRepository;
 import java.util.List;
 
-/** An in-memory {@link VoyageRepository} for service tests. */
 class FakeVoyageRepository extends ListRepository<Voyage> implements VoyageRepository {
 
     FakeVoyageRepository() {

@@ -26,7 +26,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Which buttons are offered (CaseActions) and which chat messages are shown (ChatThread). */
 @Tag("unit")
 class CaseActionsTest {
 

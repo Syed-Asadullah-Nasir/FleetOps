@@ -20,7 +20,6 @@ import com.fleetops.exception.ConcurrentUpdateException;
 import com.fleetops.observer.FleetEvent;
 import com.fleetops.observer.FleetEventType;
 import com.fleetops.service.alert.AlertService;
-import com.fleetops.testsupport.MutableClock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,19 +27,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * One beat of the simulated clock: who moves, how far, arrival, and one transaction per vessel
- * (FR-57, FR-59, FR-70, FR-83). {@code tick()} is called directly and the {@link MutableClock} only moves
- * when a test moves it, so no real time passes.
- */
 @Tag("unit")
 class SimulationTickTest extends VoyageServiceFixture {
 
-    /**
-     * At the default speed one beat is ten simulated minutes; at 14 knots that is 14 / 6 NM. Positions move
-     * on straight lines in latitude and longitude, which differ from the great circle by millimetres, hence
-     * the tolerance of 0.0001 NM.
-     */
     private static final double STEP_NM = 14.0 / 6;
 
     private SimulationService simulation;
@@ -50,7 +39,6 @@ class SimulationTickTest extends VoyageServiceFixture {
         simulation = new SimulationService(voyages, vessels, service, fuel, mock(AlertService.class), work, publisher, auth, clock);
     }
 
-    /** A voyage under way along the given route, with the vessel at the first point. */
     private Voyage underWay(Vessel on, GeoPoint... route) {
         Voyage voyage = new Voyage(on, west, east, DISPATCHER, DEPARTURE);
         voyage = voyages.save(voyage);
@@ -74,8 +62,6 @@ class SimulationTickTest extends VoyageServiceFixture {
     private List<FleetEventType> publishedTypes() {
         return published.stream().map(FleetEvent::getType).toList();
     }
-
-    // --- moving --------------------------------------------------------------------------------------
 
     @Test
     void aVesselUnderWayMovesBySpeedTimesTheSimulatedTimeOfOneBeat() {
@@ -112,8 +98,6 @@ class SimulationTickTest extends VoyageServiceFixture {
 
         assertTrue(p(2, 1).distanceNmTo(vessel.getPosition()) > 2);
     }
-
-    // --- who does not move (FR-70) -------------------------------------------------------------------
 
     private void assertDoesNotMove() {
         GeoPoint before = vessel.getPosition();
@@ -198,8 +182,6 @@ class SimulationTickTest extends VoyageServiceFixture {
         assertDoesNotMove();
     }
 
-    // --- arrival (FR-59) -----------------------------------------------------------------------------
-
     @Test
     void reachingTheDestinationCompletesTheVoyageAndMakesTheVesselIdle() {
         Voyage voyage = underWay(vessel, p(2, 8.99), p(2, 9));
@@ -226,8 +208,6 @@ class SimulationTickTest extends VoyageServiceFixture {
         assertEquals(p(2, 9), vessel.getPosition());
         assertTrue(published.isEmpty());
     }
-
-    // --- one transaction per vessel (FR-83) ----------------------------------------------------------
 
     @Test
     void aConflictOnOneVesselSkipsOnlyThatVesselAndTheOthersStillMove() {
@@ -276,7 +256,6 @@ class SimulationTickTest extends VoyageServiceFixture {
         assertEquals(1, work.rollbacks());
     }
 
-    /** The V-47 case: diverted to the port it is already at, inside a zone, no route and no waypoints. */
     private Voyage atItsDestinationWithoutARoute(double northOfPortNm) {
         Voyage stuck = planWestToEast();
         service.start(stuck.getVoyageId());

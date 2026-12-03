@@ -24,7 +24,6 @@ import com.fleetops.exception.ValidationException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Texts of the Alerts and Incidents tabs and the chat. */
 @Tag("unit")
 class IncidentTextTest {
 

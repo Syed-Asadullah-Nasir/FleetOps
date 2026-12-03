@@ -26,13 +26,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Exit and hold: the exit leg alone, and the clock holds the voyage at the safe point (FR-68, FR-73, FR-79). */
 @Tag("unit")
 class VoyageServiceExitAndHoldTest extends VoyageServiceFixture {
 
     private Voyage voyage;
 
-    /** West Harbour to East Harbour under way; then the strait is blocked with the vessel inside it. */
     @BeforeEach
     void vesselInsideTheBlockedStrait() {
         voyage = planWestToEast();
@@ -130,7 +128,6 @@ class VoyageServiceExitAndHoldTest extends VoyageServiceFixture {
                 () -> service.exitAndHold(planned.getVoyageId(), null)).getField());
     }
 
-    /** A Planned voyage from the current position of a vessel inside the zone, as in the MV-15 Orca case. */
     private Voyage plannedFromInsideTheZone() {
         service.cancel(voyage.getVoyageId());
         Voyage planned = service.planVoyage(vessel.getVesselId(), 0, east.getPortId(), DEPARTURE);

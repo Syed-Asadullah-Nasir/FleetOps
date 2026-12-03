@@ -12,51 +12,28 @@ import java.util.Objects;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
-/**
- * The Dispatcher screen (FR-02, NFR-05): the tabs Dashboard, Voyages, Alerts, Incidents and Reports, and above
- * them the banner that offers a recalculation of held or route-less voyages (FR-73) and, at login, the notice of
- * help requests waiting for an answer (FR-82). Each main task is at most three clicks away: the tab, the item,
- * the action.
- *
- * <p>The tabs only call the services in {@link DispatcherServices}; slow calls run in the background (NFR-03)
- * and errors are shown in plain words (NFR-06, NFR-28). The Dashboard, Voyages, Alerts and Incidents tabs
- * share one live map, which moves into the selected tab. The Reports tab is the Administrator's {@link ReportsTab}, because
- * Dispatchers generate the same voyage reports (FR-61).
- */
+/** The Dispatcher screen with its tabs and banners (FR-02, NFR-05). */
 public class DispatcherDashboard extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The tab titles. */
     static final String DASHBOARD = "Dashboard";
     static final String VOYAGES = "Voyages";
     static final String ALERTS = "Alerts";
     static final String INCIDENTS = "Incidents";
     static final String REPORTS = "Reports";
 
-    /** The tabs. */
     private final JTabbedPane tabs = new JTabbedPane();
-    /** The dashboard. */
     private final DashboardTab dashboard;
-    /** The planner. */
     private final VoyagePlannerPanel planner;
-    /** The alert panel. */
     private final AlertPanel alertPanel;
-    /** The incidents tab. */
     private final IncidentsTab incidentsTab;
-    /** The reports. */
     private final ReportsTab reports;
-    /** The recheck. */
     private final RecheckBanner recheck;
-    /** The help banner. */
     private final HelpRequestBanner helpBanner;
     private final transient MapHost host;
 
-    /**
-     * Builds the screen. Called on the Swing thread.
-     *
-     * @param services the services the screen uses
-     */
+    /** Builds the screen. */
     public DispatcherDashboard(DispatcherServices services) {
         super(new BorderLayout());
         Objects.requireNonNull(services, "services");
@@ -100,11 +77,7 @@ public class DispatcherDashboard extends JPanel {
         }
     }
 
-    /**
-     * Selects a tab by its title.
-     *
-     * @param title for example {@code "Voyages"}
-     */
+    /** Selects a tab by its title. */
     public void showTab(String title) {
         int index = tabs.indexOfTab(title);
         if (index >= 0) {
@@ -129,28 +102,17 @@ public class DispatcherDashboard extends JPanel {
         dashboard.controlClock();
     }
 
-    /**
-     * Opens the Incidents tab and puts the cursor in the response field of the selected incident or help request
-     * (FR-50). Replaces the Phase 1 {@code respondToIncident()} that worked on a fixed incident.
-     */
+    /** Opens the Incidents tab and focuses the response field (FR-50). */
     public void respondToIncident() {
         showTab(INCIDENTS);
         incidentsTab.focusResponse();
     }
 
-    /** Opens the Incidents tab with the help requests that wait for an answer (FR-82). */
     void showWaitingHelpRequests() {
         showTab(INCIDENTS);
         incidentsTab.showWaitingHelpRequests();
     }
 
-    /**
-     * Opens an alert where it can be handled: the Voyages tab with the alert's voyage selected, or the vessel's
-     * active voyage for an alert about a vessel. The alert's vessel is always selected on the map and the map
-     * centres on it, also when the voyage has no route or the vessel has no voyage at all.
-     *
-     * @param alert the alert
-     */
     void openAlert(Alert alert) {
         showTab(VOYAGES);
         if (alert.getVoyage() != null) {
@@ -163,11 +125,6 @@ public class DispatcherDashboard extends JPanel {
         }
     }
 
-    /**
-     * Opens the voyages of a vessel in the planner.
-     *
-     * @param vesselId the vessel
-     */
     void openVessel(int vesselId) {
         showTab(VOYAGES);
         planner.openVessel(vesselId);
@@ -178,22 +135,18 @@ public class DispatcherDashboard extends JPanel {
         planner.showHeldAndBlocked();
     }
 
-    /** @return the tabs, for tests */
     JTabbedPane tabs() {
         return tabs;
     }
 
-    /** @return the Incidents tab, for tests */
     IncidentsTab incidentsTab() {
         return incidentsTab;
     }
 
-    /** @return the help request notice, for tests */
     HelpRequestBanner helpBanner() {
         return helpBanner;
     }
 
-    /** @return the Alerts tab, for tests */
     AlertPanel alertPanel() {
         return alertPanel;
     }
@@ -202,7 +155,6 @@ public class DispatcherDashboard extends JPanel {
         return host.map();
     }
 
-    /** @return the recalculation banner, for tests */
     RecheckBanner recheck() {
         return recheck;
     }

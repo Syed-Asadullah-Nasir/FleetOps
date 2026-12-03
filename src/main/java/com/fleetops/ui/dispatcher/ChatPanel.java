@@ -27,13 +27,7 @@ import javax.swing.ListCellRenderer;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Dispatcher's chat with the vessel of the selected incident or help request (FR-48). It shows the stored
- * messages with sender and time, by default those of the selected record and, with "Show all messages of this
- * vessel", the whole vessel history. A new message is linked to the selected record. New messages from the
- * Vessel Operator appear without reloading: the panel listens for {@code CHAT_MESSAGE} events about its vessel
- * while it is on screen.
- */
+/** The Dispatcher's chat with the vessel of the selected incident or help request (FR-48). */
 public class ChatPanel extends JPanel implements FleetEventListener {
 
     private static final long serialVersionUID = 1L;
@@ -41,31 +35,18 @@ public class ChatPanel extends JPanel implements FleetEventListener {
 
     private final transient ChatService chat;
     private final transient FleetEventPublisher events;
-    /** Shows the title. */
     private final JLabel title = UiKit.subheading("Chat");
-    /** The chat messages shown in the list. */
     private final DefaultListModel<ChatMessage> messages = new DefaultListModel<>();
-    /** The message list. */
     private final JList<ChatMessage> messageList = new JList<>(messages);
-    /** Shows the empty. */
     private final JLabel empty = new JLabel(NOTHING_SELECTED);
-    /** The "Show all messages of this vessel" check box. */
     private final JCheckBox allBox = new JCheckBox("Show all messages of this vessel");
-    /** The input text field. */
     private final JTextField inputField = new JTextField();
-    /** The "Send" button. */
     private final JButton sendButton = UiKit.primary("Send");
     private transient volatile CaseRow row;
     private transient List<ChatMessage> history = List.of();
-    /** Whether subscribed. */
     private boolean subscribed;
 
-    /**
-     * Creates the panel. Called on the Swing thread.
-     *
-     * @param chat the chat service
-     * @param events where new messages are announced; {@code null} for tests
-     */
+    /** Creates the panel. */
     public ChatPanel(ChatService chat, FleetEventPublisher events) {
         super(new BorderLayout(0, 8));
         this.chat = Objects.requireNonNull(chat, "chat");
@@ -84,7 +65,7 @@ public class ChatPanel extends JPanel implements FleetEventListener {
 
         messageList.setCellRenderer(new MessageRenderer());
         messageList.setFocusable(false);
-        // The cells wrap to the list width; forget the cached heights when the width changes.
+        // Forget cached cell heights when the width changes.
         messageList.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
@@ -132,11 +113,7 @@ public class ChatPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /**
-     * Opens the chat of a record's vessel and loads its history, or closes it.
-     *
-     * @param selected the selected incident or help request, or {@code null}
-     */
+    /** Opens the chat of a record's vessel and loads its history, or closes it. */
     public void showRecord(CaseRow selected) {
         boolean sameVessel = row != null && selected != null && row.vessel().getVesselId() == selected.vessel().getVesselId();
         row = selected;
@@ -201,11 +178,6 @@ public class ChatPanel extends JPanel implements FleetEventListener {
         }, () -> sendButton.setEnabled(row != null));
     }
 
-    /**
-     * Reloads the history when a message about the open vessel arrives. Called by the publisher on any thread.
-     *
-     * @param fleetEvent the event
-     */
     @Override
     public void onEvent(FleetEvent fleetEvent) {
         CaseRow current = row;
@@ -214,7 +186,6 @@ public class ChatPanel extends JPanel implements FleetEventListener {
         }
     }
 
-    /** @return the shown messages, for tests */
     List<ChatMessage> shownMessages() {
         List<ChatMessage> list = new java.util.ArrayList<>();
         for (int i = 0; i < messages.size(); i++) {
@@ -223,17 +194,14 @@ public class ChatPanel extends JPanel implements FleetEventListener {
         return list;
     }
 
-    /** @return the "Show all messages of this vessel" check box, for tests */
     JCheckBox allBox() {
         return allBox;
     }
 
-    /** @return the input field, for tests */
     JTextField inputField() {
         return inputField;
     }
 
-    /** One message: time, sender and, for the whole history, the record; then the wrapped text. */
     private final class MessageRenderer implements ListCellRenderer<ChatMessage> {
 
         @Override

@@ -16,11 +16,7 @@ import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.context.internal.ThreadLocalSessionContext;
 
-/**
- * One in-memory H2 database (MySQL mode) created from the real {@code db/schema.sql} and shared by
- * all repository tests, because starting Hibernate takes several seconds. Call {@link #reset()}
- * before each test to empty all tables.
- */
+/** In-memory H2 database created from the real schema, shared by repository tests. */
 public final class TestDatabase {
 
     private static final List<String> TABLES = List.of("users", "vessels", "ports", "navigable_area",
@@ -43,11 +39,7 @@ public final class TestDatabase {
         databaseManager = new DatabaseManager(dataSource);
     }
 
-    /**
-     * Returns the shared database, creating it on first use.
-     *
-     * @return the shared test database
-     */
+    /** Returns the shared database, creating it on first use. */
     public static synchronized TestDatabase get() {
         if (instance == null) {
             try {
@@ -59,29 +51,17 @@ public final class TestDatabase {
         return instance;
     }
 
-    /**
-     * Returns the Hibernate session factory of the test database.
-     *
-     * @return the session factory
-     */
+    /** Returns the Hibernate session factory of the test database. */
     public SessionFactory sessionFactory() {
         return sessionFactory;
     }
 
-    /**
-     * Returns the JDBC manager of the test database.
-     *
-     * @return the database manager
-     */
+    /** Returns the JDBC manager of the test database. */
     public DatabaseManager databaseManager() {
         return databaseManager;
     }
 
-    /**
-     * Ends any session or transaction a previous test left on this thread and empties all tables.
-     *
-     * @throws SQLException if the tables cannot be emptied
-     */
+    /** Ends any session or transaction a previous test left on this thread and empties all tables. */
     public void reset() throws SQLException {
         Session leftOver = ThreadLocalSessionContext.unbind(sessionFactory);
         if (leftOver != null) {
@@ -102,13 +82,7 @@ public final class TestDatabase {
         }
     }
 
-    /**
-     * Counts the rows of a table, outside any transaction of the code under test.
-     *
-     * @param table the table name
-     * @return the number of rows
-     * @throws SQLException if the count fails
-     */
+    /** Counts the rows of a table, outside any transaction of the code under test. */
     public int count(String table) throws SQLException {
         try (PreparedStatement ps = keepAlive.prepareStatement("SELECT COUNT(*) FROM " + table);
              ResultSet rs = ps.executeQuery()) {
@@ -117,12 +91,7 @@ public final class TestDatabase {
         }
     }
 
-    /**
-     * Like {@link #count(String)} but without a checked exception, for use inside assertions.
-     *
-     * @param table the table name
-     * @return the number of rows
-     */
+    /** Like count() but without a checked exception, for use inside assertions. */
     public int countUnchecked(String table) {
         try {
             return count(table);

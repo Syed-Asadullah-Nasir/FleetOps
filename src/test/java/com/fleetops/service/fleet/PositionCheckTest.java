@@ -22,7 +22,6 @@ class PositionCheckTest {
 
     private SettingsRepository settings;
     private PositionCheck check;
-    /** One degree square at the equator, so 0.01 degree is 0.6 NM. */
     private final NavigableArea water = new NavigableArea("Water",
             List.of(new GeoPoint(0, 0), new GeoPoint(0, 1), new GeoPoint(1, 1), new GeoPoint(1, 0)));
 
@@ -82,7 +81,7 @@ class PositionCheckTest {
 
     @Test
     void aPositionJustOutsideCountsAsInsideWithinTheTolerance() {
-        GeoPoint justOutside = new GeoPoint(1.005, 0.5); // about 0.3 NM north of the edge
+        GeoPoint justOutside = new GeoPoint(1.005, 0.5);
 
         assertEquals(0.3, check.distanceOutsideNm(water, justOutside), 0.01);
         assertTrue(check.isInWater(water, justOutside, 0.5));

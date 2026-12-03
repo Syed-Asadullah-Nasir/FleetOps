@@ -63,7 +63,6 @@ class FuelServiceTest {
         return vessel;
     }
 
-    /** A route of exactly 600 nautical miles' worth of distance, give or take rounding of the sphere. */
     private static RouteResult route() {
         return RouteResult.of(List.of(new GeoPoint(0, 50), new GeoPoint(0, 60)), 0);
     }
@@ -76,8 +75,6 @@ class FuelServiceTest {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(field, e.getField(), e.getMessage());
     }
-
-    // --- settings (FR-33) ----------------------------------------------------------------------------
 
     @Test
     void withoutStoredSettingsTheDocumentedDefaultsApply() {
@@ -181,8 +178,6 @@ class FuelServiceTest {
         assertThrows(AuthenticationException.class, () -> service.requireFuelOnBoard(vessel));
     }
 
-    // --- estimate and check (FR-34 to FR-37) ---------------------------------------------------------
-
     @Test
     void theEstimateUsesTheVesselsOwnRateOrTheSystemDefault() {
         double distance = route().getDistanceNm();
@@ -212,7 +207,7 @@ class FuelServiceTest {
 
     @Test
     void isSufficientMatchesTheCheck() {
-        Vessel mv7 = vessel(null, 14, 750);   // like MV-7 Gharial of the TA data: 750 t, no own rate
+        Vessel mv7 = vessel(null, 14, 750);
         Vessel rich = vessel(null, 14, 8000);
         RouteResult longRoute = RouteResult.of(List.of(new GeoPoint(29.0, 48.0), new GeoPoint(22.5, 60.0)), 0);
 
@@ -234,8 +229,6 @@ class FuelServiceTest {
     void aRouteThatWasNotFoundCannotBeChecked() {
         assertThrows(IllegalArgumentException.class, () -> service.check(RouteResult.notFound("blocked"), vessel(null, 14, 500)));
     }
-
-    // --- strategy (NFR-16) ---------------------------------------------------------------------------
 
     @Test
     void theStrategyCanBeReplaced() {
@@ -271,8 +264,6 @@ class FuelServiceTest {
         assertThrows(NullPointerException.class, () -> service.requireFuelOnBoard(null));
     }
 
-    // --- fuel on board (FR-77) -----------------------------------------------------------------------
-
     @Test
     void aVesselWithFuelMayBeAssigned() {
         service.requireFuelOnBoard(vessel(null, 14, 0.01));
@@ -303,8 +294,6 @@ class FuelServiceTest {
         assertEquals(FuelService.RESERVE_KEY, saved.getValue().getKey());
         assertEquals("12", saved.getValue().getValue());
     }
-
-    // --- fuel range (FR-34, FR-79) -------------------------------------------------------------------
 
     @Test
     void theRangeIsTheFuelAboveTheReserveDividedByTheBurnRate() {

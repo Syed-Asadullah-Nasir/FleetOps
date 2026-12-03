@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Hibernate settings for FleetOps (NFR-23).
-  The database URL, user and password are not here: HibernateUtil reads them from config.properties
-  through DatabaseManager and hands Hibernate the same DataSource that JDBC uses.
-  The SQL dialect is detected from the connection.
--->
+<!-- Database URL and login come from config.properties. -->
 <hibernate-configuration xmlns="http://www.hibernate.org/xsd/orm/cfg">
     <session-factory>
-        <!-- src/main/resources/db/schema.sql creates the tables; Hibernate never changes the schema. -->
+        <!-- schema.sql creates the tables; Hibernate never changes them. -->
         <property name="hibernate.hbm2ddl.auto">none</property>
-        <!-- Repositories share the session of the current thread, so several repository calls can be
-             committed or rolled back together (NFR-07). -->
+        <!-- Repositories share the session of the current thread (NFR-07). -->
         <property name="hibernate.current_session_context_class">thread</property>
         <property name="hibernate.show_sql">false</property>
         <property name="hibernate.format_sql">false</property>

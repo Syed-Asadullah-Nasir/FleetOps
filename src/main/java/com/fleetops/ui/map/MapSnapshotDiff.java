@@ -8,14 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * What changed between two snapshots, so the map repaints only that (NFR-02). The background (water,
- * ports, routes and restricted areas) is drawn once into a cached picture; when only vessels changed,
- * only their old and new places on the screen are repainted. It uses no Swing, so it can be unit-tested.
- *
- * @param backgroundChanged whether the water, ports, routes or restricted areas changed
- * @param changedVessels the ids of vessels that were added, removed or changed in any way
- */
+/** What changed between two snapshots, so the map repaints only that (NFR-02). */
 public record MapSnapshotDiff(boolean backgroundChanged, Set<Integer> changedVessels) {
 
     /** Copies the set, so the result cannot change afterwards. */
@@ -23,13 +16,7 @@ public record MapSnapshotDiff(boolean backgroundChanged, Set<Integer> changedVes
         changedVessels = Set.copyOf(changedVessels);
     }
 
-    /**
-     * Compares two snapshots.
-     *
-     * @param before the snapshot drawn now
-     * @param after the new snapshot
-     * @return what changed
-     */
+    /** Compares two snapshots. */
     public static MapSnapshotDiff between(MapSnapshot before, MapSnapshot after) {
         Objects.requireNonNull(before, "before");
         Objects.requireNonNull(after, "after");
@@ -49,11 +36,7 @@ public record MapSnapshotDiff(boolean backgroundChanged, Set<Integer> changedVes
         return new MapSnapshotDiff(background, changed);
     }
 
-    /**
-     * Returns {@code true} if nothing changed.
-     *
-     * @return {@code true} if nothing changed
-     */
+    /** Returns true if nothing changed. */
     public boolean isEmpty() {
         return !backgroundChanged && changedVessels.isEmpty();
     }

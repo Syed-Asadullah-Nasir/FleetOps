@@ -7,16 +7,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
-/** A clock that only moves when a test says so, so no real time has to pass. Shared by the tests of all packages. */
+/** A clock that only moves when a test says so, so no real time has to pass. */
 public final class MutableClock extends Clock {
 
     private Instant now;
 
-    /**
-     * Creates the clock at a given time (UTC).
-     *
-     * @param start the starting time
-     */
+    /** Creates the clock at a given time (UTC). */
     public MutableClock(LocalDateTime start) {
         this.now = start.toInstant(ZoneOffset.UTC);
     }

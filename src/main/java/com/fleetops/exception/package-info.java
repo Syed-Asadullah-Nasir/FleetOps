@@ -1,4 +1,2 @@
-/**
- * Application exception types; all extend {@code FleetOpsException}.
- */
+/** Application exception types; all extend FleetOpsException. */
 package com.fleetops.exception;

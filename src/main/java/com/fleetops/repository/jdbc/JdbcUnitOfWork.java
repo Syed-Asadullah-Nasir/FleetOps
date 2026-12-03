@@ -10,31 +10,17 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * JDBC implementation of {@link UnitOfWork} (NFR-07, NFR-23). It opens the transaction of
- * {@link DatabaseManager}, which every JDBC repository on the same thread joins, so several JDBC
- * repository calls are committed together or rolled back together.
- *
- * <p>{@code HibernateUnitOfWork} only covers Hibernate repositories; the JDBC repositories for reports and
- * settings need this class for the same guarantee. If a transaction is already open on the thread, the work
- * joins it. Actions given to {@link #afterCommit(Runnable)} run after the outermost commit and are dropped
- * on a rollback.
- */
+/** JDBC implementation of UnitOfWork (NFR-07, NFR-23). */
 public class JdbcUnitOfWork implements UnitOfWork {
 
     private static final Logger LOGGER = Logger.getLogger(JdbcUnitOfWork.class.getName());
     private static final String PROBLEM = "The changes could not be saved because of a database problem.";
 
-    /** Actions waiting for the commit of the outermost unit of work on this thread; null outside one. */
     private static final ThreadLocal<List<Runnable>> PENDING = new ThreadLocal<>();
 
     private final DatabaseManager db;
 
-    /**
-     * Creates the unit of work.
-     *
-     * @param db the manager the JDBC repositories use
-     */
+    /** Creates the unit of work. */
     public JdbcUnitOfWork(DatabaseManager db) {
         this.db = Objects.requireNonNull(db, "db");
     }
@@ -90,7 +76,6 @@ public class JdbcUnitOfWork implements UnitOfWork {
         }
     }
 
-    /** The data is already saved, so a failing action is logged and the others still run. */
     private static void runSafely(Runnable action) {
         try {
             action.run();

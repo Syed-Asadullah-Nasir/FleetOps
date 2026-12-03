@@ -37,15 +37,12 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** The drafts the screen sends, and the help request with its note (FR-45, FR-46, FR-48, NFR-07). */
 @Tag("unit")
 class ReportDraftsAndAssistanceFlowTest {
 
     private final Vessel vessel = vessel(9);
     private final IncidentService incidents = mock(IncidentService.class);
     private final ChatService chat = mock(ChatService.class);
-
-    // --- drafts -------------------------------------------------------------------------------------
 
     @Test
     void anIncidentDraftCarriesOnlyTypeSeverityAndDescription() {
@@ -77,8 +74,6 @@ class ReportDraftsAndAssistanceFlowTest {
         assertNull(draft.getVessel());
         assertNull(ReportDrafts.request(AssistanceType.OTHER, null).getIncident());
     }
-
-    // --- help request with a note ------------------------------------------------------------------
 
     private AssistanceRequest saved(int id) {
         return request(id, vessel, AssistanceType.TOWING, IncidentStatus.OPEN, null);
@@ -114,7 +109,7 @@ class ReportDraftsAndAssistanceFlowTest {
     void theDispatchersChatShowsTheNoteWhenTheRequestIsSelected() {
         AssistanceRequest saved = saved(6);
         ChatMessage note = new ChatMessage(vessel, OPERATOR, "Engine dead, drifting.");
-        note.setAssistanceRequest(saved);   // what ChatService.send does for a message with a request id
+        note.setAssistanceRequest(saved);
         ChatMessage other = new ChatMessage(vessel, OPERATOR, "General question");
 
         List<ChatMessage> shown = ChatThread.select(List.of(note, other), CaseRow.of(saved), false);

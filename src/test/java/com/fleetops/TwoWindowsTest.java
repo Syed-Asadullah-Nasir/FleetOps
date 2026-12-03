@@ -31,12 +31,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Two application contexts on one database, like two windows (two programs) on the same MySQL database: what
- * one changes reaches the other as an external event within about a second (FR-43, NFR-02), and the other
- * window's services do not repeat any work for it (no duplicate alerts, no duplicate audit entries; FR-44,
- * NFR-13). The poller runs for real here, on the H2 test database.
- */
 @Tag("integration")
 class TwoWindowsTest {
 
@@ -62,7 +56,7 @@ class TwoWindowsTest {
         viewer.auth().login("dina", "pw");
         changer.auth().login("dave", "pw");
         viewer.startChangePolling();
-        // the first reading is the baseline: give it a whole cycle, so it has certainly happened before a change
+        // The first reading is the baseline, so give it a whole cycle before changing anything.
         Thread.sleep(ChangePoller.INTERVAL_MS + 200);
     }
 
@@ -132,7 +126,6 @@ class TwoWindowsTest {
         assertEquals(0, db.countUnchecked("alerts"),
                 "the vessel is inside the area, but the window that moved it does the check, not this one");
 
-        // control: the same event from a service of this window would raise the alert
         viewer.conflicts().onEvent(new FleetEvent(FleetEventType.VESSEL_MOVED, moved));
         assertEquals(1, db.countUnchecked("alerts"));
         assertEquals(0, db.countUnchecked("audit_log"), "no audit entry is written by a reload");

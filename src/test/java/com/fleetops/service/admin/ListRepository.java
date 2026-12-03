@@ -7,12 +7,6 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.ToIntFunction;
 
-/**
- * A small in-memory {@link Repository} for service tests. Objects are kept in a list; a save of an object
- * with an id that is already there replaces it, and an object with id 0 gets the next free id.
- *
- * @param <T> the entity type
- */
 class ListRepository<T> implements Repository<T, Integer> {
 
     final List<T> items = new ArrayList<>();

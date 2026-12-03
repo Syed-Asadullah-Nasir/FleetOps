@@ -12,16 +12,12 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JWindow;
 
-/**
- * A small window shown while FleetOps connects to the database and builds itself. It tells the user
- * that something is happening, and it keeps the Swing thread alive: with no window open, Java ends the
- * program a moment after the Swing thread becomes idle.
- */
+/** A small window shown while FleetOps connects to the database and builds itself. */
 public class StartupWindow extends JWindow {
 
     private static final long serialVersionUID = 1L;
 
-    /** Creates the window centred on the screen; call {@link #setVisible(boolean)} to show it. */
+    /** Creates the window centred on the screen; call setVisible() to show it. */
     public StartupWindow() {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));

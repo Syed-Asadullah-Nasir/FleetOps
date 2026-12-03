@@ -24,7 +24,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The login window with the real {@link AuthService}; skipped when there is no display. */
 @Tag("ui")
 class LoginFrameTest {
 
@@ -32,7 +31,6 @@ class LoginFrameTest {
     private UserRepository users;
     private AtomicReference<User> loggedIn;
     private LoginFrame frame;
-    /** The service's clock, so the lockout texts do not depend on how fast the test runs (NFR-27). */
     private final MutableClock clock = new MutableClock(LocalDateTime.of(2026, 3, 2, 9, 0));
 
     @BeforeEach

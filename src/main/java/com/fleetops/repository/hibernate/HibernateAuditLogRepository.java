@@ -6,17 +6,11 @@ import com.fleetops.repository.AuditLogRepository;
 import java.util.List;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link AuditLogRepository}.
- */
+/** Hibernate implementation of AuditLogRepository. */
 public class HibernateAuditLogRepository extends HibernateRepository<AuditLog, Integer>
         implements AuditLogRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateAuditLogRepository(SessionFactory sessionFactory) {
         super(sessionFactory, AuditLog.class);
     }

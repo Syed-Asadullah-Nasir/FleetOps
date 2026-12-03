@@ -20,7 +20,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The details of the selected report, with the whole response (FR-51). */
 @Tag("ui")
 class ReportDetailPanelTest {
 

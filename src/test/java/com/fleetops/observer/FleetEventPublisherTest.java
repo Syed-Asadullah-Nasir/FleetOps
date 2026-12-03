@@ -35,14 +35,10 @@ class FleetEventPublisherTest {
         }
 
         @Override
-        public void flush() {
-            // nothing to flush
-        }
+        public void flush() {}
 
         @Override
-        public void close() {
-            // nothing to close
-        }
+        public void close() {}
     };
     private final Logger publisherLogger = Logger.getLogger(FleetEventPublisher.class.getName());
 
@@ -50,7 +46,7 @@ class FleetEventPublisherTest {
     void setUp() {
         publisher = new FleetEventPublisher();
         publisherLogger.addHandler(logCapture);
-        publisherLogger.setUseParentHandlers(false); // keep the deliberate failures out of the console
+        publisherLogger.setUseParentHandlers(false);
     }
 
     @AfterEach

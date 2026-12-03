@@ -13,7 +13,6 @@ import com.fleetops.domain.model.User;
 import com.fleetops.domain.model.Vessel;
 import java.time.LocalDateTime;
 
-/** Incidents, help requests and chat messages for the Dispatcher's Incidents tab tests. */
 final class CaseFixtures {
 
     static final LocalDateTime T0 = LocalDateTime.of(2026, 12, 1, 8, 0);

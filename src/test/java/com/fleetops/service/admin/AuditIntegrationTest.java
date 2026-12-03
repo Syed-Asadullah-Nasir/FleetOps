@@ -42,11 +42,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The audit hooks of row 15 on the real repositories and schema (NFR-13, NFR-07): account changes through
- * Hibernate, snapshot restores through JDBC, and the rollback of the change when its audit entry cannot be
- * written.
- */
 @Tag("integration")
 class AuditIntegrationTest {
 
@@ -64,7 +59,6 @@ class AuditIntegrationTest {
     private JdbcSettingsRepository settings;
     private SettingsService settingsService;
 
-    /** The real Hibernate audit repository that can be told to fail. */
     private static final class FailingHibernateAudit extends HibernateAuditLogRepository {
         boolean fail;
 
@@ -81,7 +75,6 @@ class AuditIntegrationTest {
         }
     }
 
-    /** The real JDBC audit repository that can be told to fail. */
     private static final class FailingJdbcAudit extends JdbcAuditLogRepository {
         boolean fail;
 
@@ -117,8 +110,6 @@ class AuditIntegrationTest {
         settingsService = new SettingsService(settings, new JdbcReportRepository(manager), new JdbcUnitOfWork(manager),
                 auth, new AuditService(jdbcAudit, auth));
     }
-
-    // ----- account changes (Hibernate) -----
 
     @Test
     void everyAccountChangeIsInTheHistoryWithTheAdministratorAndTheTime() {
@@ -196,8 +187,6 @@ class AuditIntegrationTest {
         assertThrows(AccessDeniedException.class,
                 () -> hibernateAuditService.history(AuditEntityType.USER, dina.getUserId()));
     }
-
-    // ----- snapshot restores (JDBC) -----
 
     private void seedSettings() {
         settings.save(new SystemSetting(RESERVE, "120", admin));

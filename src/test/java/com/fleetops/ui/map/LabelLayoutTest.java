@@ -12,7 +12,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Which names the map shows at which zoom, so they do not overlap or clutter. */
 @Tag("unit")
 class LabelLayoutTest {
 
@@ -108,8 +107,6 @@ class LabelLayoutTest {
         assertEquals(new Box(5, 15, 10, 10), Box.centred(10, 20, 10, 10));
     }
 
-    // --- names that are never dropped (port names) ---------------------------------------------------------
-
     private static LabelLayout.Alternatives<String> port(String name, Box... options) {
         return new LabelLayout.Alternatives<>(name, MapLabel.Kind.PORT, List.of(options));
     }
@@ -169,8 +166,6 @@ class LabelLayoutTest {
 
         assertEquals(inside, placed.get(0).box());
     }
-
-    // --- declutter of port names when zoomed out ------------------------------------------------------
 
     @Test
     void portNamesAreDeclutteredBeyondAHundredMileScaleBar() {

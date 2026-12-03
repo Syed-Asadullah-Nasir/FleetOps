@@ -15,7 +15,6 @@ class MeasureModelTest {
     private static final GeoPoint DOHA = new GeoPoint(25.46, 51.95);
     private static final GeoPoint JEBEL_ALI = new GeoPoint(25.5, 54.75);
     private static final GeoPoint MUSCAT = new GeoPoint(23.92, 58.58);
-    /** One minute of latitude is one nautical mile. */
     private static final GeoPoint ONE_NM_NORTH_OF_DOHA = new GeoPoint(25.46 + 1.0 / 60, 51.95);
 
     private final MeasureModel model = new MeasureModel();

@@ -7,11 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * JDBC implementation of {@link PresenceRepository} (NFR-12): one column of the users table, {@code last_seen_at},
- * read and written with prepared statements, outside the Hibernate entity so that it takes no part in optimistic
- * locking.
- */
+/** JDBC implementation of PresenceRepository on users.last_seen_at (NFR-12). */
 public class JdbcPresenceRepository implements PresenceRepository {
 
     private static final String FAILURE = "The time of the last Dispatcher login could not be read or saved because "
@@ -19,11 +15,7 @@ public class JdbcPresenceRepository implements PresenceRepository {
 
     private final DatabaseManager db;
 
-    /**
-     * Creates the repository.
-     *
-     * @param db where connections come from
-     */
+    /** Creates the repository. */
     public JdbcPresenceRepository(DatabaseManager db) {
         this.db = Objects.requireNonNull(db, "db");
     }

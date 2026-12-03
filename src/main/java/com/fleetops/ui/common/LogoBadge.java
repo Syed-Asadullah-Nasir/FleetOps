@@ -10,18 +10,12 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import javax.swing.JComponent;
 
-/**
- * The FleetOps logo: an anchor inside a ring, drawn with Java2D so that no image file is needed.
- */
+/** The FleetOps logo: an anchor inside a ring, drawn with Java2D so that no image file is needed. */
 public class LogoBadge extends JComponent {
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * Creates a badge of the given size.
-     *
-     * @param size width and height in pixels
-     */
+    /** Creates a badge of the given size. */
     public LogoBadge(int size) {
         Dimension dimension = new Dimension(size, size);
         setPreferredSize(dimension);

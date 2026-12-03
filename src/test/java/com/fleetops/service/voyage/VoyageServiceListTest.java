@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Listing voyages for the voyage report (FR-61). */
 @Tag("unit")
 class VoyageServiceListTest extends VoyageServiceFixture {
 

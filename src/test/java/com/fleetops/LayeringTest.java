@@ -13,17 +13,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * NFR-14 and the layering rules of {@code docs/ARCHITECTURE.md}: each layer depends only on the layers below it
- * (ui, service, repository, domain). The imports of every main source file are read and checked, so a forbidden
- * dependency fails the build instead of waiting for a review.
- */
 @Tag("architecture")
 class LayeringTest {
 
     private static final Path MAIN = Path.of("src", "main", "java", "com", "fleetops");
 
-    /** Every import line of every file in a package (and its sub-packages), as "File: import". */
     private static List<String> importsOf(String layer) throws IOException {
         List<String> imports = new ArrayList<>();
         try (Stream<Path> files = Files.walk(MAIN.resolve(layer))) {
@@ -57,8 +51,7 @@ class LayeringTest {
         assertEquals(List.of(), violations("ui", "com.fleetops.repository.", "org.hibernate.", "jakarta.persistence.",
                 "javax.sql.", "java.sql.Connection", "java.sql.Statement", "java.sql.PreparedStatement",
                 "java.sql.ResultSet", "java.sql.DriverManager"));
-        // java.sql.SQLException is allowed: ErrorMessages only reads the exception type to word the lost-connection
-        // message (NFR-08); that is not database access.
+        // java.sql.SQLException is allowed: ErrorMessages only reads its type (NFR-08).
     }
 
     @Test

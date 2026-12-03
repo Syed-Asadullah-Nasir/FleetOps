@@ -19,13 +19,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
-/**
- * The detail of the selected incident or help request in the Incidents tab: what was reported, its status, the
- * assignee of a help request and the current response. The Dispatcher answers with a response text (Respond),
- * sets one of the four statuses Open, Acknowledged, In Progress or Resolved (FR-50) and takes a help request
- * with "Assign to me". There is one response per record: a new one replaces the earlier one after a question;
- * follow-up messages go in the chat. Every status change is written to the audit log by the service (FR-52).
- */
+/** Details of the selected incident or help request. */
 public class IncidentDetailPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -34,30 +28,16 @@ public class IncidentDetailPanel extends JPanel {
     private final transient IncidentService incidents;
     private final transient Runnable changed;
     private final transient Runnable reload;
-    /** Shows the title. */
     private final JLabel title = UiKit.subheading("Details");
-    /** Shows the facts. */
     private final WrappedLabel facts;
-    /** The response text area. */
     private final JTextArea responseArea = new JTextArea(2, 30);
-    /** The "Respond" button. */
     private final JButton respondButton = UiKit.primary("Respond");
-    /** The "Assign to me" button. */
     private final JButton assignButton = UiKit.secondary("Assign to me");
-    /** The status buttons. */
     private final Map<IncidentStatus, JButton> statusButtons = new EnumMap<>(IncidentStatus.class);
     private transient CaseRow row;
-    /** Whether busy. */
     private boolean busy;
 
-    /**
-     * Creates the panel. Called on the Swing thread.
-     *
-     * @param incidents the incident service
-     * @param width the width of the text
-     * @param changed called after an action worked, to reload the list and the map
-     * @param reload called after a stale copy was refused, to reload the list (FR-83)
-     */
+    /** Creates the panel. */
     public IncidentDetailPanel(IncidentService incidents, int width, Runnable changed, Runnable reload) {
         super(new BorderLayout(0, 8));
         this.incidents = Objects.requireNonNull(incidents, "incidents");
@@ -112,11 +92,7 @@ public class IncidentDetailPanel extends JPanel {
         showRecord(null);
     }
 
-    /**
-     * Shows a record, or nothing.
-     *
-     * @param selected the selected row, or {@code null}
-     */
+    /** Shows a record, or nothing. */
     public void showRecord(CaseRow selected) {
         boolean other = selected == null || !selected.sameRecord(row);
         row = selected;
@@ -167,7 +143,7 @@ public class IncidentDetailPanel extends JPanel {
         statusButtons.forEach((status, button) -> button.setEnabled(!busy && CaseActions.canSetStatus(row, status)));
     }
 
-    /** Puts the cursor in the response field, for {@code DispatcherDashboard.respondToIncident}. */
+    /** Puts the cursor in the response field, for DispatcherDashboard.respondToIncident. */
     public void focusResponse() {
         responseArea.requestFocusInWindow();
     }
@@ -188,11 +164,7 @@ public class IncidentDetailPanel extends JPanel {
                 : incidents.respondToRequest(current.id(), current.version(), text), true);
     }
 
-    /**
-     * Sets the status of the record (FR-50).
-     *
-     * @param status the new status
-     */
+    /** Sets the status of the record (FR-50). */
     public void onStatus(IncidentStatus status) {
         CaseRow current = row;
         if (current == null) {
@@ -230,25 +202,18 @@ public class IncidentDetailPanel extends JPanel {
         });
     }
 
-    /** @return the response field, for tests */
     JTextArea responseArea() {
         return responseArea;
     }
 
-    /** @return the Respond button, for tests */
     JButton respondButton() {
         return respondButton;
     }
 
-    /** @return the Assign to me button, for tests */
     JButton assignButton() {
         return assignButton;
     }
 
-    /**
-     * @param status a status
-     * @return its button, for tests
-     */
     JButton statusButton(IncidentStatus status) {
         return statusButtons.get(status);
     }

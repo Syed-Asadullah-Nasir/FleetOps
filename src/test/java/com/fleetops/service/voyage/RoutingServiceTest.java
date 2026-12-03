@@ -35,10 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * RoutingService with the real strategies on two square basins joined by a corridor
- * (west basin lng 0-4, corridor lat 1.8-2.2 lng 4-6, east basin lng 6-10, lat 0-4).
- */
 @Tag("unit")
 class RoutingServiceTest {
 
@@ -74,7 +70,6 @@ class RoutingServiceTest {
                 List.of(p(south, west), p(north, west), p(north, east), p(south, east)));
     }
 
-    /** A zone across the whole corridor, reaching over the land on both sides. */
     static RestrictedArea strait() {
         return zone("Strait block", 1.5, 4.5, 2.5, 5.5);
     }
@@ -90,8 +85,6 @@ class RoutingServiceTest {
         when(ports.getNavigableArea()).thenReturn(WATER);
         when(areas.findActive()).thenAnswer(call -> List.copyOf(active));
     }
-
-    // --- normal routes (FR-25) -----------------------------------------------------------------------
 
     @Test
     void aVesselIsRoutedFromItsCurrentPosition() {
@@ -118,8 +111,6 @@ class RoutingServiceTest {
 
         assertSame(fixed, service.calculate(WEST, EAST));
     }
-
-    // --- no route and its cause (FR-26, FR-75) -------------------------------------------------------
 
     @Test
     void aBlockedStraitIsNoRouteCausedByARestrictedArea() {
@@ -162,8 +153,6 @@ class RoutingServiceTest {
         assertTrue(e.getReason().startsWith(RoutingService.CAUSE_NO_CONNECTION), e.getReason());
     }
 
-    // --- override (FR-29) ----------------------------------------------------------------------------
-
     @Test
     void anOverrideRouteIgnoresTheRestrictedAreas() {
         active.add(strait());
@@ -180,8 +169,6 @@ class RoutingServiceTest {
 
         assertTrue(e.getReason().startsWith(RoutingService.CAUSE_NO_CONNECTION), e.getReason());
     }
-
-    // --- exit route (FR-68) --------------------------------------------------------------------------
 
     @Test
     void aVesselInsideAZoneGetsAnExitLegThenTheRoute() {
@@ -215,11 +202,9 @@ class RoutingServiceTest {
         assertEquals("East Harbour", e.getDestination());
     }
 
-    // --- position tolerance (FR-14) ------------------------------------------------------------------
-
     @Test
     void aVesselJustOutsideTheWaterWithinTheToleranceIsStillRouted() {
-        GeoPoint justOutside = p(2, -0.003);   // about 0.18 NM west of the west coast; tolerance 0.5 NM
+        GeoPoint justOutside = p(2, -0.003);
 
         RouteResult route = service.calculate(vessel(justOutside), EAST);
 
@@ -257,8 +242,6 @@ class RoutingServiceTest {
         assertTrue(route.getWaypoints().get(0).isExitLeg());
         assertTrue(route.getWaypoints().get(1).isExitLeg());
     }
-
-    // --- preconditions -------------------------------------------------------------------------------
 
     @Test
     void withoutNavigableWaterThereIsAClearMessage() {

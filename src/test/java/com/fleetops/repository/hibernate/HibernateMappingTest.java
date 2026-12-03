@@ -65,10 +65,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Loads the real schema.sql into an in-memory H2 database (MySQL mode) and checks that every
- * entity mapping matches it: save, reload, optimistic locking and the ON DELETE rules.
- */
 @Tag("integration")
 class HibernateMappingTest {
 
@@ -150,7 +146,7 @@ class HibernateMappingTest {
     }
 
     private static void assertCloseInTime(LocalDateTime expected, LocalDateTime actual) {
-        // DATETIME keeps whole seconds, so the stored time can differ by up to one second.
+        // DATETIME keeps whole seconds, so allow up to one second.
         assertTrue(Duration.between(expected, actual).abs().compareTo(Duration.ofSeconds(1)) <= 0,
                 expected + " vs " + actual);
     }
@@ -163,7 +159,6 @@ class HibernateMappingTest {
         return List.of(p(lat, lng), p(lat, lng + 1), p(lat + 1, lng + 1), p(lat + 1, lng));
     }
 
-    /** A small saved world that most tests build on. */
     private final class World {
         User admin = new User("admin", "salt:hash", "Ada Admin", Role.ADMINISTRATOR);
         User operator = new User("op1", "salt:hash2", "Omar Operator", Role.VESSEL_OPERATOR);
@@ -229,7 +224,7 @@ class HibernateMappingTest {
 
         Voyage v = read(s -> {
             Voyage loaded = s.get(Voyage.class, w.voyage.getVoyageId());
-            loaded.getHistory().size(); // the history is lazy; load it inside the session
+            loaded.getHistory().size(); // The history is lazy; load it inside the session.
             return loaded;
         });
 

@@ -5,16 +5,10 @@ import com.fleetops.repository.ChatRepository;
 import java.util.List;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link ChatRepository}.
- */
+/** Hibernate implementation of ChatRepository. */
 public class HibernateChatRepository extends HibernateRepository<ChatMessage, Integer> implements ChatRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateChatRepository(SessionFactory sessionFactory) {
         super(sessionFactory, ChatMessage.class);
     }

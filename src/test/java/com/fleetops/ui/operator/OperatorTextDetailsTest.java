@@ -22,7 +22,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The texts of the report details, the reports summary and the chat lines for the operator (FR-48, FR-51). */
 @Tag("unit")
 class OperatorTextDetailsTest {
 

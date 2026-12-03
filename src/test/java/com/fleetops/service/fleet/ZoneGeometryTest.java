@@ -9,7 +9,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Overlap and union of restricted areas for the merge rule. */
 @Tag("unit")
 class ZoneGeometryTest {
 
@@ -48,7 +47,6 @@ class ZoneGeometryTest {
     @Test
     void aUnionInSeveralPiecesOrWithAHoleIsNotOneArea() {
         assertTrue(ZoneGeometry.union(List.of(box(25, 55, 26, 56), box(27, 57, 28, 58))).isEmpty(), "two pieces");
-        // Four bars around a gap: one outline with a hole.
         List<List<GeoPoint>> ring = List.of(box(25, 55, 25.2, 56), box(25.8, 55, 26, 56), box(25, 55, 26, 55.2),
                 box(25, 55.8, 26, 56));
         assertTrue(ZoneGeometry.union(ring).isEmpty(), "a hole");

@@ -203,8 +203,6 @@ class PortServiceTest {
         assertThrows(NullPointerException.class, () -> service.updateNavigableArea(null));
     }
 
-    // --- edit a port (approved extension "Edit ports") ------------------------------------------------
-
     private Port stored(int id, String code, String name, GeoPoint at) {
         Port port = new Port(code, name, "Qatar", at);
         port.setPortId(id);

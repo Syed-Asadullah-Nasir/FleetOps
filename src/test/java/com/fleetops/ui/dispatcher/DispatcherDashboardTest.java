@@ -102,7 +102,6 @@ class DispatcherDashboardTest {
                 VesselStatus.ON_VOYAGE, MapSnapshot.VesselState.NORMAL, null, null, null, List.of(), null, false, null);
     }
 
-    /** The screen with the map's snapshot loaded, as when it is on screen. */
     private DispatcherDashboard createWithMap() throws Exception {
         snapshot = new MapSnapshot(List.of(), List.of(), List.of(mark(3, 26.5, 56.4), mark(5, 24.0, 58.0)), List.of(),
                 List.of());

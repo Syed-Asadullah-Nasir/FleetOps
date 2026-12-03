@@ -13,29 +13,16 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Settings tab: the alert rules (FR-40, FR-82) on the left; the fuel settings and position tolerance
- * (FR-14, FR-33) and the settings snapshots (FR-63 to FR-65, FR-89) on the right. After a snapshot is
- * restored, the rules and limits are loaded again so the tab shows what is now in force.
- */
+/** The Settings tab: alert rules, fuel settings and snapshots. */
 public class SettingsTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
 
-    /** The rules. */
     private final AlertRulesPanel rules;
-    /** The limits. */
     private final SystemLimitsPanel limits;
-    /** The snapshots. */
     private final SnapshotsPanel snapshots;
 
-    /**
-     * Creates the tab.
-     *
-     * @param alerts the alert rules
-     * @param fuel the fuel settings
-     * @param settings the position tolerance and the snapshots
-     */
+    /** Creates the tab. */
     public SettingsTab(AlertService alerts, FuelService fuel, SettingsService settings) {
         super(new BorderLayout());
         setBackground(Theme.BACKGROUND);

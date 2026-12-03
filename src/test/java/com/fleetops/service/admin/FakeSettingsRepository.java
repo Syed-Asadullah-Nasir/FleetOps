@@ -11,19 +11,12 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/**
- * An in-memory {@link SettingsRepository} for service tests. Like a database it hands out copies, so a
- * change only counts once it is saved. {@link #unitOfWork()} gives a transaction that restores the stored
- * data when the work fails, and {@link #beforeRuleSave} can make a save fail.
- */
 class FakeSettingsRepository implements SettingsRepository {
 
     private List<SystemSetting> settings = new ArrayList<>();
     private List<AlertRule> rules = new ArrayList<>();
     private int nextId = 1;
-    /** How many settings and rules were saved. */
     int writes;
-    /** Runs at the start of every rule save, for example to throw. */
     Consumer<AlertRule> beforeRuleSave = rule -> { };
 
     @Override
@@ -76,18 +69,15 @@ class FakeSettingsRepository implements SettingsRepository {
         rules.add(copy(rule));
     }
 
-    /** The stored value of a setting, or null. */
     String value(String key) {
         SystemSetting setting = get(key);
         return setting == null ? null : setting.getValue();
     }
 
-    /** The stored rule of a type, or null. */
     AlertRule rule(AlertType type) {
         return getRules().stream().filter(r -> r.getAlertType() == type).findFirst().orElse(null);
     }
 
-    /** A transaction that puts the stored data back if the work throws, like a rollback. */
     UnitOfWork unitOfWork() {
         return new UnitOfWork() {
             @Override
