@@ -1,4 +1,4 @@
-# ===== IntelliJ IDEA (never track IDE files) =====
+# IntelliJ IDEA (never track IDE files)
 .idea/
 *.iml
 *.ipr
@@ -7,7 +7,7 @@ out/
 .idea_modules/
 atlassian-ide-plugin.xml
 
-# ===== Maven / Java build output =====
+# Maven / Java build output
 target/
 dependency-reduced-pom.xml
 pom.xml.tag
@@ -21,28 +21,28 @@ release.properties
 hs_err_pid*
 replay_pid*
 
-# ===== Logs and runtime files =====
+# Logs and runtime files
 logs/
 *.log
 
-# ===== Secrets and local configuration =====
+# Secrets and local configuration
 # Keep only config.properties.example in Git
 config.properties
 hibernate.local.properties
 *.env
 .env
 
-# ===== Claude Code local files (CLAUDE.md and .claude/settings.json ARE tracked) =====
+# Claude Code local files (CLAUDE.md and .claude/settings.json ARE tracked)
 .claude/settings.local.json
 CLAUDE.local.md
 
-# ===== Generated / local data =====
+# Generated / local data
 *.ser
 exports/
 backup/
 *.sql.bak
 
-# ===== OS and editor noise =====
+# OS and editor noise
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -54,6 +54,6 @@ desktop.ini
 .settings/
 nbproject/
 
-# ===== Personal working copies (shared versions live in docs/) =====
+# Personal working copies (shared versions live in docs/)
 design diagram/
 MANUAL_GUIDE.md
