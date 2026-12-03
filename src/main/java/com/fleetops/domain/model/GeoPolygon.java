@@ -8,33 +8,18 @@ import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 
-/**
- * A polygon on the map that can answer geometry questions without a database.
- *
- * <p>It is used by restricted areas and the navigable water. The corners are
- * {@link GeoPoint}s; the polygon is treated as flat, which is accurate enough for
- * a region the size of the Gulf. A point on the edge counts as inside.
- */
+/** A polygon on the map that can answer geometry questions without a database. */
 public final class GeoPolygon {
 
-    /** Smallest number of different corners a polygon needs. */
     public static final int MIN_VERTICES = 3;
 
     private static final GeometryFactory FACTORY = new GeometryFactory();
 
     private final List<GeoPoint> vertices;
-    /** The corners without a repeated closing point. */
     private final List<GeoPoint> ring;
     private final PreparedGeometry prepared;
 
-    /**
-     * Creates a polygon from its corners. The polygon is closed automatically, so the first
-     * corner does not have to be repeated at the end (if it is, the repeat is ignored).
-     *
-     * @param corners the corners in order, at least {@value #MIN_VERTICES} different points
-     * @throws IllegalArgumentException if there are fewer than {@value #MIN_VERTICES} corners
-     * @throws NullPointerException if the list or a corner is {@code null}
-     */
+    /** Creates a polygon from its corners. */
     public GeoPolygon(List<GeoPoint> corners) {
         Objects.requireNonNull(corners, "corners");
         List<GeoPoint> copy = List.copyOf(corners);
@@ -57,34 +42,18 @@ public final class GeoPolygon {
         this.prepared = PreparedGeometryFactory.prepare(polygon);
     }
 
-    /**
-     * Returns the corners as they were given.
-     *
-     * @return an unmodifiable list of the corners
-     */
+    /** Returns the corners as they were given. */
     public List<GeoPoint> getVertices() {
         return vertices;
     }
 
-    /**
-     * Tells whether a point lies inside the polygon or on its edge.
-     *
-     * @param point the point to test
-     * @return {@code true} if the point is inside or on the edge
-     */
+    /** Tells whether a point lies inside the polygon or on its edge. */
     public boolean contains(GeoPoint point) {
         Objects.requireNonNull(point, "point");
         return prepared.covers(FACTORY.createPoint(toCoordinate(point)));
     }
 
-    /**
-     * Tells whether the straight line between two points touches the polygon, that is,
-     * whether it crosses the edge, lies inside, or touches the edge.
-     *
-     * @param from start of the line
-     * @param to end of the line
-     * @return {@code true} if the line and the polygon have at least one point in common
-     */
+    /** Tells whether the straight line between two points touches the polygon. */
     public boolean intersects(GeoPoint from, GeoPoint to) {
         Objects.requireNonNull(from, "from");
         Objects.requireNonNull(to, "to");
@@ -95,15 +64,7 @@ public final class GeoPolygon {
         return prepared.intersects(FACTORY.createLineString(line));
     }
 
-    /**
-     * Calculates how far a point lies outside the polygon, for example how far a port lies outside
-     * the navigable water (FR-14). The distance is measured to the nearest edge on a flat map that
-     * is true to scale near the point, which is accurate for the short distances such a check uses.
-     *
-     * @param point the point to measure
-     * @return {@code 0} if the point is inside or on the edge, otherwise the distance to the nearest
-     *         edge in nautical miles
-     */
+    /** Calculates how far a point lies outside the polygon (FR-14). */
     public double distanceNmTo(GeoPoint point) {
         Objects.requireNonNull(point, "point");
         if (contains(point)) {
@@ -123,7 +84,6 @@ public final class GeoPolygon {
         return best;
     }
 
-    /** Distance from (0, 0) to the segment from (ax, ay) to (bx, by). */
     private static double distanceFromOrigin(double ax, double ay, double bx, double by) {
         double dx = bx - ax;
         double dy = by - ay;
@@ -132,7 +92,7 @@ public final class GeoPolygon {
         return Math.hypot(ax + t * dx, ay + t * dy);
     }
 
-    // JTS uses x for east-west and y for north-south, so longitude is x and latitude is y.
+    // JTS uses x = longitude and y = latitude.
     private static Coordinate toCoordinate(GeoPoint point) {
         return new Coordinate(point.getLng(), point.getLat());
     }
