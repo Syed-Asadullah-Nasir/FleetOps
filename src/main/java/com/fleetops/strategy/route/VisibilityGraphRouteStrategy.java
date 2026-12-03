@@ -14,44 +14,21 @@ import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
 
-/**
- * Finds the shortest route with A* search on a visibility graph (FR-25, Strategy pattern NFR-16).
- *
- * <p>The graph holds the corners of the navigable water and of a thin margin around the active
- * restricted areas; the start and destination are added and joined to every node they can see. The
- * heuristic is the great-circle distance to the destination, which never overestimates, so the result
- * is the shortest route in the graph. No route is drawn through a restricted area (FR-26).
- *
- * <p>A start or destination outside the navigable water, or inside an active restricted area, gives
- * "No route available" that says which point lies in which area (FR-69). A vessel already inside an
- * area needs {@link ExitRouteStrategy} instead.
- */
+/** Finds the shortest route with A* search on a visibility graph (FR-25, Strategy pattern NFR-16). */
 public class VisibilityGraphRouteStrategy implements RouteStrategy {
 
     private final RouteGraphBuilder builder;
 
-    /**
-     * Creates the strategy with the default graph builder.
-     */
+    /** Creates the strategy with the default graph builder. */
     public VisibilityGraphRouteStrategy() {
         this(new RouteGraphBuilder());
     }
 
-    /**
-     * Creates the strategy with a given graph builder.
-     *
-     * @param builder builds the graph for each route
-     */
+    /** Creates the strategy with a given graph builder. */
     public VisibilityGraphRouteStrategy(RouteGraphBuilder builder) {
         this.builder = Objects.requireNonNull(builder, "builder");
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>If the start and destination are the same point, the route is that single point with a
-     * distance of 0.
-     */
     @Override
     public RouteResult findRoute(GeoPoint from, GeoPoint to, NavigableArea area, List<RestrictedArea> zones) {
         Objects.requireNonNull(from, "from");
@@ -85,15 +62,9 @@ public class VisibilityGraphRouteStrategy implements RouteStrategy {
         }
     }
 
-    /** A node waiting in the A* queue with its estimated total length. */
     private record Entry(GeoPoint node, double estimate) {
     }
 
-    /**
-     * A* search from {@code from} to {@code to}.
-     *
-     * @return the points of the shortest path, or an empty list if {@code to} cannot be reached
-     */
     private List<GeoPoint> shortestPath(RouteGraph graph, GeoPoint from, GeoPoint to) {
         Map<GeoPoint, Double> best = new HashMap<>();
         Map<GeoPoint, GeoPoint> previous = new HashMap<>();
