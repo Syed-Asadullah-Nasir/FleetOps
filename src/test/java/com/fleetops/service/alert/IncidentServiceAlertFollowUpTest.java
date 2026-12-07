@@ -27,10 +27,6 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The alert of an incident or help request follows the record's status (FR-42, FR-81, NFR-13), the
- * "Assign to me" action and the count of waiting help requests for the login notice (FR-82).
- */
 @Tag("unit")
 class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
 
@@ -42,12 +38,9 @@ class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
         return storedAlerts.stream().filter(a -> a.getType() == AlertType.HELP_REQUEST_REMINDER).findFirst().orElseThrow();
     }
 
-    /** Lets the clock run past the reminder time so the request gets its critical reminder (FR-82). */
     private void raiseReminder() {
         service.remindUnansweredHelpRequests(LocalDateTime.now().plusMinutes(30));
     }
-
-    // --- incidents -----------------------------------------------------------------------------------
 
     @Test
     void respondingToAnOpenIncidentAcknowledgesItsAlertAndAuditsIt() {
@@ -103,8 +96,6 @@ class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
         verify(audit, never()).record(eq(DISPATCHER), eq(AuditEntityType.ALERT), anyInt(), anyString(), anyString(), anyString());
     }
 
-    // --- help requests -------------------------------------------------------------------------------
-
     @Test
     void resolvingTheOnlyOpenRequestResolvesItsAlertAndTheReminderSoTheMarkerClears() {
         AssistanceRequest request = requestAsOperator(AssistanceType.TOWING);
@@ -146,8 +137,6 @@ class IncidentServiceAlertFollowUpTest extends IncidentServiceFixture {
         assertEquals(AlertStatus.RESOLVED, reminder().getStatus(), "the request is answered, so the reminder no longer holds");
         verify(audit).record(DISPATCHER, AuditEntityType.ALERT, reminder().getAlertId(), "RESOLVE", "OPEN", "RESOLVED");
     }
-
-    // --- assign to me and the login notice -----------------------------------------------------------
 
     @Test
     void assignToMeAssignsTheLoggedInDispatcher() {

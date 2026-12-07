@@ -23,10 +23,6 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 
-/**
- * Shared set-up for the IncidentService tests: in-memory incidents, help requests and users on top of
- * the in-memory alerts of {@link AlertServiceFixture}; the real AlertService raises the alerts.
- */
 abstract class IncidentServiceFixture extends AlertServiceFixture {
 
     static final User OTHER_DISPATCHER = new User("dora", "h", "Dora", com.fleetops.domain.enums.Role.DISPATCHER);
@@ -97,12 +93,10 @@ abstract class IncidentServiceFixture extends AlertServiceFixture {
         incidentService = new IncidentService(incidents, requests, vessels, voyages, users, service, audit, work, publisher, auth);
     }
 
-    /** Logs in as the given user. */
     void loginAs(User user) {
         when(auth.currentUser()).thenReturn(user);
     }
 
-    /** A draft incident as the operator's form would send it. */
     static Incident incidentDraft(IncidentType type, IncidentSeverity severity, String description) {
         Incident draft = new Incident();
         draft.setIncidentType(type);
@@ -111,7 +105,6 @@ abstract class IncidentServiceFixture extends AlertServiceFixture {
         return draft;
     }
 
-    /** A draft help request, optionally linked to an incident. */
     static AssistanceRequest requestDraft(AssistanceType type, Incident incident) {
         AssistanceRequest draft = new AssistanceRequest();
         draft.setAssistanceType(type);
@@ -119,7 +112,6 @@ abstract class IncidentServiceFixture extends AlertServiceFixture {
         return draft;
     }
 
-    /** Reports an incident as the operator and switches back to the Dispatcher. */
     Incident reportAsOperator(IncidentType type, IncidentSeverity severity) {
         loginAs(OPERATOR);
         Incident saved = incidentService.reportIncident(incidentDraft(type, severity, "Engine failure"));
@@ -127,7 +119,6 @@ abstract class IncidentServiceFixture extends AlertServiceFixture {
         return saved;
     }
 
-    /** Sends a help request as the operator and switches back to the Dispatcher. */
     AssistanceRequest requestAsOperator(AssistanceType type) {
         loginAs(OPERATOR);
         AssistanceRequest saved = incidentService.requestAssistance(requestDraft(type, null));

@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The fixed pixel sizes of the map's markers and the size of a port's count tile. */
 @Tag("unit")
 class MapSizesTest {
 
@@ -39,8 +38,6 @@ class MapSizesTest {
 
     @Test
     void theMarkerSizesArePixelConstants() {
-        // No size takes the zoom, the scale bar or the map size; LiveMapPanelTest measures the drawn pixels at
-        // 1 to 500 NM and two window sizes.
         assertEquals(8, MapSizes.PORT_SQUARE_PX, 1e-9);
         assertEquals(13, MapSizes.SELECTION_RADIUS_PX, 1e-9);
         assertEquals(9, MapSizes.BADGE_PX, 1e-9);

@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/**
- * Fuel on the simulated clock (FR-35, FR-38, FR-57, FR-78). The default settings apply: 1 t/NM for a vessel
- * without its own rate and a 100 t reserve. One beat at 14 knots is 14 / 6 NM.
- */
 @Tag("unit")
 class SimulationFuelTest extends VoyageServiceFixture {
 
@@ -67,8 +63,6 @@ class SimulationFuelTest extends VoyageServiceFixture {
         return alert.getValue();
     }
 
-    // --- burning fuel (FR-57) ------------------------------------------------------------------------
-
     @Test
     void eachBeatBurnsTheDistanceTimesTheDefaultBurnRate() {
         simulation.tick();
@@ -96,8 +90,6 @@ class SimulationFuelTest extends VoyageServiceFixture {
         assertEquals(VoyageStatus.IN_TRANSIT, voyage.getStatus());
     }
 
-    // --- low fuel for the rest of the route (FR-35, FR-38) -------------------------------------------
-
     @Test
     void enoughFuelRaisesNoAlertAndLeavesTheVoyageUntouched() {
         simulation.tick();
@@ -109,7 +101,7 @@ class SimulationFuelTest extends VoyageServiceFixture {
 
     @Test
     void tooLittleFuelForTheRestRaisesALowFuelAlertThroughTheAlertService() {
-        vessel.setFuelCurrentT(500);   // about 478 NM left plus the 100 t reserve is more than 500 t
+        vessel.setFuelCurrentT(500);
 
         simulation.tick();
 
@@ -132,14 +124,12 @@ class SimulationFuelTest extends VoyageServiceFixture {
         simulation.tick();
 
         verify(voyages, never()).save(any(Voyage.class));
-        verify(alerts, times(2)).raise(any());   // the alert service keeps it to one open alert (FR-44)
+        verify(alerts, times(2)).raise(any());
     }
-
-    // --- running out of fuel (FR-78) -----------------------------------------------------------------
 
     @Test
     void runningOutHalfwayStopsTheVesselWhereItRanOutHoldsTheVoyageAndRaisesACriticalAlert() {
-        vessel.setFuelCurrentT(1.0);   // 1 NM at 1 t/NM, less than the 2.33 NM of a beat
+        vessel.setFuelCurrentT(1.0);
 
         simulation.tick();
 

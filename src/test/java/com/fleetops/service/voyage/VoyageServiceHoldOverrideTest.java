@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Hold and override when no route is available (FR-27, FR-29, NFR-13). */
 @Tag("unit")
 class VoyageServiceHoldOverrideTest extends VoyageServiceFixture {
 
@@ -39,8 +38,6 @@ class VoyageServiceHoldOverrideTest extends VoyageServiceFixture {
     private static VoyageEvent lastEvent(Voyage voyage) {
         return voyage.getHistory().get(voyage.getHistory().size() - 1);
     }
-
-    // --- hold (FR-27) --------------------------------------------------------------------------------
 
     @Test
     void holdingStopsTheVoyageAndTheVessel() {
@@ -92,8 +89,6 @@ class VoyageServiceHoldOverrideTest extends VoyageServiceFixture {
 
         assertField("status", () -> service.start(voyage.getVoyageId()));
     }
-
-    // --- override (FR-29, NFR-13) --------------------------------------------------------------------
 
     @Test
     void anOverrideGivesARouteThroughTheBlockedAreaAndMarksTheVoyage() {

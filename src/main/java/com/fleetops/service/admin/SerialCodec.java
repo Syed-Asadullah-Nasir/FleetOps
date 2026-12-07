@@ -14,19 +14,8 @@ import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Turns report and snapshot objects into bytes with Java serialization and back, and reads and writes
- * the export files (FR-62, FR-63, NFR-24).
- *
- * <p>Reading is strict. Only the expected class, its nested classes and a few basic {@code java.*} types
- * are accepted, because a file comes from outside. A file that was written with another
- * {@code serialVersionUID}, is damaged, or holds something else is rejected with one clear
- * {@link FleetOpsException} message and nothing else happens (FR-65). The details go to the log file,
- * never to the user (NFR-28).
- */
 final class SerialCodec {
 
-    /** The largest file or payload that is read, in bytes. */
     static final long MAX_BYTES = 32L * 1024 * 1024;
 
     private static final Logger LOGGER = Logger.getLogger(SerialCodec.class.getName());
@@ -35,13 +24,6 @@ final class SerialCodec {
     private SerialCodec() {
     }
 
-    /**
-     * Serializes an object.
-     *
-     * @param object the object to write
-     * @return the bytes
-     * @throws FleetOpsException if the object cannot be serialized
-     */
     static byte[] toBytes(Serializable object) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
@@ -53,17 +35,6 @@ final class SerialCodec {
         return bytes.toByteArray();
     }
 
-    /**
-     * Reads an object of the expected class from bytes.
-     *
-     * @param bytes the bytes from the database or from a file; may be {@code null}
-     * @param type the expected class
-     * @param what what is read in words for the message, for example {@code "report"}
-     * @param <T> the expected class
-     * @return the object
-     * @throws FleetOpsException with a clear message if the bytes are damaged, are from an incompatible
-     *         version or hold something else
-     */
     static <T extends Serializable> T fromBytes(byte[] bytes, Class<T> type, String what) {
         if (bytes == null || bytes.length == 0 || bytes.length > MAX_BYTES) {
             throw damaged(what, null);
@@ -90,14 +61,6 @@ final class SerialCodec {
         }
     }
 
-    /**
-     * Writes bytes to a file, replacing the file if it exists.
-     *
-     * @param file the target file
-     * @param bytes the bytes to write
-     * @param what what is written in words for the message, for example {@code "report"}
-     * @throws FleetOpsException if the file cannot be written
-     */
     static void writeFile(Path file, byte[] bytes, String what) {
         try {
             Files.write(file, bytes);
@@ -108,14 +71,6 @@ final class SerialCodec {
         }
     }
 
-    /**
-     * Reads a whole file.
-     *
-     * @param file the file to read
-     * @param what what is read in words for the message, for example {@code "report"}
-     * @return the bytes of the file
-     * @throws FleetOpsException if the file does not exist, is too large or cannot be read
-     */
     static byte[] readFile(Path file, String what) {
         try {
             if (Files.size(file) > MAX_BYTES) {

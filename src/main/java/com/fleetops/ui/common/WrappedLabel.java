@@ -6,43 +6,25 @@ import javax.swing.JLabel;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 
-/**
- * A label that wraps plain text at a fixed width and reports the height of the wrapped text, so a long
- * message is never cut off (NFR-06). A normal {@link JLabel} with HTML text reports the height of one
- * long line and wraps only when it is painted.
- */
+/** A label that wraps text at a fixed width (NFR-06). */
 public class WrappedLabel extends JLabel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The width. */
     private final int width;
 
-    /**
-     * Creates an empty label.
-     *
-     * @param width the width of the label in pixels, including its border
-     */
+    /** Creates an empty label. */
     public WrappedLabel(int width) {
         this("", width);
     }
 
-    /**
-     * Creates a label with a text.
-     *
-     * @param text the plain text; it is shown as it is, not read as HTML
-     * @param width the width of the label in pixels, including its border
-     */
+    /** Creates a label with a text. */
     public WrappedLabel(String text, int width) {
         this.width = width;
         setPlainText(text);
     }
 
-    /**
-     * Shows a plain text.
-     *
-     * @param text the text; it is shown as it is, not read as HTML
-     */
+    /** Shows a plain text. */
     public final void setPlainText(String text) {
         setText(Html.body(text));
     }

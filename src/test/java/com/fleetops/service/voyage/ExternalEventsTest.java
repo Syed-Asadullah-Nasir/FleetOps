@@ -20,12 +20,6 @@ import com.fleetops.service.alert.AlertService;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * An external event (a change that the poller saw in the database, made in another window) must not make the
- * services that listen to the publisher repeat their work: the window that made the change has already
- * recalculated the voyages and checked the conflicts. These are the only two services subscribed in
- * {@code AppContext}; the screens only reload.
- */
 @Tag("integration")
 class ExternalEventsTest extends VoyageServiceFixture {
 

@@ -219,7 +219,6 @@ class VoyagePlannerPanelTest {
         stored.add(planned);
         when(voyages.editVoyage(12, 0, DOHA.getPortId(), MUSCAT.getPortId(), LocalDateTime.of(2026, 12, 2, 9, 30)))
                 .thenReturn(planned);
-        // The vessel is at Doha, the voyage's origin, so Doha stays a choice (origin rule).
         when(voyages.originPortOf(3)).thenReturn(java.util.Optional.of(DOHA));
         SwingUtilities.invokeAndWait(() -> panel.openVoyage(12));
         Ui.waitFor(() -> panel.detail().voyage() != null);

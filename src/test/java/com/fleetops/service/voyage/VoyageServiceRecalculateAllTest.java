@@ -21,13 +21,11 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** "Recalculate all" on the Voyages tab: which voyages, what happens to them, the summary and the permission. */
 @Tag("unit")
 class VoyageServiceRecalculateAllTest extends VoyageServiceFixture {
 
     private int nextVesselId = 10;
 
-    /** A stored voyage of its own vessel at the fixture position, West to East. */
     private Voyage stored(int voyageId, VoyageStatus status, RouteStatus route) {
         Vessel other = new Vessel("V-" + nextVesselId, "Ship " + nextVesselId, "Container", 9000, 5000, 0.5, 14,
                 vessel.getPosition());
@@ -109,7 +107,6 @@ class VoyageServiceRecalculateAllTest extends VoyageServiceFixture {
     void oneFailureDoesNotStopTheOthers() {
         stored(1, VoyageStatus.PLANNED, RouteStatus.NO_ROUTE);
         stored(2, VoyageStatus.PLANNED, RouteStatus.NO_ROUTE);
-        // Voyage 1 disappears between listing and loading (deleted meanwhile).
         when(voyages.findById(1)).thenReturn(Optional.empty());
 
         RecalculationSummary summary = service.recalculateUnfinished(null);

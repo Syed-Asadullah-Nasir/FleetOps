@@ -23,7 +23,6 @@ import com.fleetops.service.fleet.MapSnapshot.VesselState;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Test data for the Operator screen tests. */
 final class OperatorFixtures {
 
     static final LocalDateTime DEPARTURE = LocalDateTime.of(2026, 12, 1, 8, 0);
@@ -71,7 +70,6 @@ final class OperatorFixtures {
         return new PortMark(port.getPortId(), port.getCode(), port.getName(), port.getLocation());
     }
 
-    /** The vessel as the map shows it. */
     static VesselMark mark(Vessel vessel, VesselState state, PortMark atPort, Port destination, VoyageStatus voyage,
             boolean lowFuel) {
         return new VesselMark(vessel.getVesselId(), vessel.getCode(), vessel.getName(), vessel.getPosition(), 13, 175,

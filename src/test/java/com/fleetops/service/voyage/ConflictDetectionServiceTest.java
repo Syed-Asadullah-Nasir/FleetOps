@@ -49,10 +49,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * ConflictDetectionService with the real AlertService and RoutingService on the two-basin map of
- * {@link RoutingServiceTest} and in-memory repositories.
- */
 @Tag("unit")
 class ConflictDetectionServiceTest {
 
@@ -124,7 +120,6 @@ class ConflictDetectionServiceTest {
                 new DiversionAdvisor(routing, ports, new FuelService(settings, auth)));
     }
 
-    /** A planned voyage West to East with the given route status and route. */
     private Voyage voyage(RouteStatus routeStatus, GeoPoint... route) {
         Voyage voyage = new Voyage(vessel, west, east, RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 8, 0));
         voyage.setVoyageId(storedVoyages.size() + 5);
@@ -147,8 +142,6 @@ class ConflictDetectionServiceTest {
         assertEquals(AlertStatus.RESOLVED, alert.getStatus());
         assertEquals(AlertService.AUTO_RESOLVED, alert.getResolutionNote());
     }
-
-    // --- no route (FR-26, FR-73) ---------------------------------------------------------------------
 
     @Test
     void aVoyageWithoutRouteGetsACriticalAlertWithTheCause() {
@@ -188,8 +181,6 @@ class ConflictDetectionServiceTest {
         assertAutoResolved(alert);
         assertEquals(RouteStatus.NO_ROUTE, voyage.getRouteStatus(), "the Dispatcher recalculates (FR-73)");
     }
-
-    // --- the recommended option in the no-route alert (FR-26, FR-27, FR-79) ---------------------------
 
     @Test
     void theNoRouteAlertNamesTheRecommendedPortAndTheFuelRange() {
@@ -258,8 +249,6 @@ class ConflictDetectionServiceTest {
         assertTrue(service.checkVoyage(voyage(RouteStatus.ROUTED, p(2, 1), p(2, 9))).isEmpty());
     }
 
-    // --- fuel (FR-35) --------------------------------------------------------------------------------
-
     @Test
     void insufficientFuelRaisesALowFuelAlertWithTheShortfall() {
         Voyage voyage = voyage(RouteStatus.ROUTED, p(2, 1), p(2, 9));
@@ -286,7 +275,6 @@ class ConflictDetectionServiceTest {
         assertAutoResolved(alert);
     }
 
-    /** The critical alert the clock raises when a vessel runs out of fuel (FR-78). */
     private Alert outOfFuelAlert(Voyage voyage) {
         Alert alert = new Alert(AlertType.LOW_FUEL, AlertSeverity.CRITICAL,
                 ConflictDetectionService.OUT_OF_FUEL_PREFIX + "Aurora ran out of fuel.", vessel);
@@ -299,7 +287,7 @@ class ConflictDetectionServiceTest {
         Voyage voyage = voyage(RouteStatus.ROUTED, p(2, 1), p(2, 9));
         vessel.setFuelCurrentT(0);
         Alert outOfFuel = outOfFuelAlert(voyage);
-        voyage.setFuelSufficient(true);   // the voyage's fuel check says "enough" (for example a stale value)
+        voyage.setFuelSufficient(true);
 
         service.checkVoyage(voyage);
         service.onEvent(new FleetEvent(FleetEventType.VOYAGE_CHANGED, voyage));
@@ -317,14 +305,12 @@ class ConflictDetectionServiceTest {
         Alert warning = service.checkVoyage(voyage).get(0);
         Alert outOfFuel = outOfFuelAlert(voyage);
 
-        vessel.setFuelCurrentT(20);   // refuelled, but still not enough for the voyage
+        vessel.setFuelCurrentT(20);
         service.checkVoyage(voyage);
 
         assertAutoResolved(outOfFuel);
         assertEquals(AlertStatus.OPEN, warning.getStatus(), "the shortfall warning still holds");
     }
-
-    // --- restricted-area conflict --------------------------------------------------------------------
 
     @Test
     void aRouteThroughAnActiveZoneIsAConflict() {
@@ -357,7 +343,7 @@ class ConflictDetectionServiceTest {
         Voyage voyage = voyage(RouteStatus.OVERRIDDEN, p(2, 1), p(2, 9));
         Alert alert = service.checkVoyage(voyage).get(0);
         activeZones.clear();
-        alert.setRestrictedArea(null);   // what ON DELETE SET NULL does
+        alert.setRestrictedArea(null);
 
         service.checkVoyage(voyage);
 
@@ -389,8 +375,6 @@ class ConflictDetectionServiceTest {
         raised.forEach(ConflictDetectionServiceTest::assertAutoResolved);
     }
 
-    // --- vessel position (FR-38, FR-40, FR-67) -------------------------------------------------------
-
     @Test
     void aVesselInsideAZoneGetsACriticalAlertAndNoApproachingAlert() {
         activeZones.add(reef);
@@ -408,7 +392,7 @@ class ConflictDetectionServiceTest {
     @Test
     void aVesselWithinTheApproachDistanceGetsAWarning() {
         activeZones.add(reef);
-        vessel.setPosition(p(2, 1.45));   // about 3 NM west of the reef
+        vessel.setPosition(p(2, 1.45));
 
         Alert alert = service.checkVessel(vessel).get(0);
 
@@ -420,7 +404,7 @@ class ConflictDetectionServiceTest {
     @Test
     void aVesselFurtherAwayGetsNoAlertUnlessTheDistanceIsRaised() {
         activeZones.add(reef);
-        vessel.setPosition(p(2, 1.3));   // about 12 NM away; default approach distance 5 NM
+        vessel.setPosition(p(2, 1.3));
 
         assertTrue(service.checkVessel(vessel).isEmpty());
 
@@ -472,8 +456,6 @@ class ConflictDetectionServiceTest {
         assertTrue(service.isInsideZone(p(2, 2)));
         assertFalse(service.isInsideZone(p(0.5, 0.5)));
     }
-
-    // --- area change and events (FR-21, FR-73) -------------------------------------------------------
 
     @Test
     void anAreaChangeChecksAllVoyagesIncludingHeldOnesAndAllVessels() {

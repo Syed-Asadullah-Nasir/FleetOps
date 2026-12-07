@@ -4,28 +4,15 @@ import com.fleetops.ui.map.LabelLayout.Box;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Places chips (the zone label chips, FR-22) so that none covers another chip or a fixed part of the map
- * such as the legend, the cursor readout, the scale bar or the north arrow, and every chip stays inside the
- * map. A chip is never dropped: when there is no free spot it takes the place that covers least. It uses no
- * Swing, so it can be unit-tested.
- */
+/** Places map chips so they do not overlap and stay on screen (FR-22). */
 public final class ChipLayout {
 
-    /** Free space kept between two chips and between a chip and a fixed box, in pixels. */
     public static final double GAP = 4;
 
     private ChipLayout() {
     }
 
-    /**
-     * Places the chips one after another in the given order.
-     *
-     * @param desired where each chip would like to be (its size is the chip's size)
-     * @param fixed the boxes no chip may cover
-     * @param area the area every chip must stay inside
-     * @return the placed boxes, in the order of {@code desired}
-     */
+    /** Places the chips one after another in the given order. */
     public static List<Box> place(List<Box> desired, List<Box> fixed, Box area) {
         List<Box> blockers = new ArrayList<>(fixed);
         List<Box> placed = new ArrayList<>();
@@ -40,7 +27,6 @@ public final class ChipLayout {
         return placed;
     }
 
-    /** The nearest spot next to a blocker that is free, else the spot that covers the least. */
     private static Box freeSpot(Box start, List<Box> blockers, Box area) {
         List<Box> spots = new ArrayList<>();
         for (Box blocker : blockers) {
@@ -64,14 +50,12 @@ public final class ChipLayout {
         return best;
     }
 
-    /** Moves a box inside the area (as far as it fits). */
     static Box clamp(Box box, Box area) {
         double x = Math.max(area.x(), Math.min(box.x(), area.x() + area.width() - box.width()));
         double y = Math.max(area.y(), Math.min(box.y(), area.y() + area.height() - box.height()));
         return new Box(x, y, box.width(), box.height());
     }
 
-    /** The total area a box shares with the blockers; boxes that only touch share none. */
     static double overlap(Box box, List<Box> blockers) {
         double total = 0;
         for (Box blocker : blockers) {

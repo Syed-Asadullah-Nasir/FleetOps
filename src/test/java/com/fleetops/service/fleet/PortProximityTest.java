@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 class PortProximityTest {
 
     private static final double TOLERANCE_NM = 0.5;
-    /** One nautical mile is one minute of latitude. */
     private static final double ONE_NM_IN_DEGREES = 1.0 / 60.0;
 
     private static final Port BANDAR_ABBAS = new Port("BND-1", "Bandar Abbas", null, new GeoPoint(26.62, 56.11));

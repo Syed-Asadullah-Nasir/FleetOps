@@ -32,12 +32,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The Users tab: list the accounts, create one with exactly one role, edit it, change its role, deactivate
- * and reactivate it (FR-03, FR-04), and link a Vessel Operator to one vessel (FR-05). The rules of FR-84
- * (no own deactivation, no own role change, always one active Administrator) are enforced by
- * {@link UserService}; this tab shows the service's message and does not repeat them.
- */
+/** The Users tab: manage accounts and link operators to vessels (FR-03 to FR-05). */
 public class UsersTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
@@ -46,46 +41,26 @@ public class UsersTab extends JPanel implements AdminTab {
     private final transient UserService users;
     private final transient VesselService vessels;
 
-    /** The users shown in the table. */
     private final RowTableModel<User> model;
-    /** The user table. */
     private final JTable userTable;
-    /** The username text field. */
     private final JTextField usernameField = new JTextField(18);
-    /** The full name text field. */
     private final JTextField fullNameField = new JTextField(18);
-    /** The role combo box. */
     private final JComboBox<Role> roleBox = new JComboBox<>(Role.values());
-    /** The password password field. */
     private final JPasswordField passwordField = new JPasswordField(18);
-    /** Shows the form title. */
     private final JLabel formTitle = UiKit.subheading("New user");
-    /** The "New user" button. */
     private final JButton newButton = UiKit.secondary("New user");
-    /** The "Create user" button. */
     private final JButton saveButton = UiKit.primary("Create user");
-    /** The "Change role" button. */
     private final JButton roleButton = UiKit.secondary("Change role");
-    /** The "Deactivate" button. */
     private final JButton activeButton = UiKit.danger("Deactivate");
-    /** The "Set password" button. */
     private final JButton passwordButton = UiKit.secondary("Set password");
-    /** The vessel combo box. */
     private final JComboBox<Vessel> vesselBox = new JComboBox<>();
-    /** The "Save vessel link" button. */
     private final JButton linkButton = UiKit.secondary("Save vessel link");
-    /** Shows the link hint. */
     private final JLabel linkHint = new JLabel(" ");
 
     private transient Map<Integer, Vessel> vesselOfOperator = new HashMap<>();
     private transient User editing;
 
-    /**
-     * Creates the tab. The accounts are loaded when the tab is shown.
-     *
-     * @param users the account service
-     * @param vessels the vessel service, for the operator links
-     */
+    /** Creates the tab. */
     public UsersTab(UserService users, VesselService vessels) {
         super(new BorderLayout(12, 0));
         this.users = Objects.requireNonNull(users, "users");
@@ -196,7 +171,6 @@ public class UsersTab extends JPanel implements AdminTab {
         return vessel == null ? "" : vessel.getCode() + " " + vessel.getName();
     }
 
-    /** What the tab shows after a load. */
     private record Loaded(List<User> users, List<Vessel> vessels) {
     }
 
@@ -293,10 +267,6 @@ public class UsersTab extends JPanel implements AdminTab {
         }
     }
 
-    /**
-     * Asks for a new password of the selected user twice and sets it (FR-04). The service checks the rule, the
-     * match and the role; the password is never shown, logged or kept in the form.
-     */
     private void askNewPassword() {
         if (editing == null) {
             return;
@@ -317,12 +287,6 @@ public class UsersTab extends JPanel implements AdminTab {
         java.util.Arrays.fill(confirmation, '\0');
     }
 
-    /**
-     * Sends a new password of the selected user to the service in the background and says when it was set.
-     *
-     * @param password the new password
-     * @param confirmation the same password again
-     */
     void setPasswordOfSelected(char[] password, char[] confirmation) {
         if (editing == null) {
             return;
@@ -340,15 +304,12 @@ public class UsersTab extends JPanel implements AdminTab {
     }
 
     private transient String passwordMessage;
-    /** Whether show password dialog. */
     private boolean showPasswordDialog = true;
 
-    /** @return the message after the last password was set, or {@code null}, for tests */
     String passwordMessage() {
         return passwordMessage;
     }
 
-    /** Leaves out the confirmation dialog after a password was set, for tests. */
     void hidePasswordDialogForTest() {
         showPasswordDialog = false;
     }
@@ -402,12 +363,10 @@ public class UsersTab extends JPanel implements AdminTab {
         reload();
     }
 
-    /** @return the "Set password" button, for tests */
     JButton passwordButton() {
         return passwordButton;
     }
 
-    /** @return the table of accounts, for tests */
     JTable table() {
         return userTable;
     }

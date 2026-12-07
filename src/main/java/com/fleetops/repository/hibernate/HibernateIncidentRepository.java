@@ -5,17 +5,11 @@ import com.fleetops.repository.IncidentRepository;
 import java.util.List;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link IncidentRepository}.
- */
+/** Hibernate implementation of IncidentRepository. */
 public class HibernateIncidentRepository extends HibernateRepository<Incident, Integer>
         implements IncidentRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateIncidentRepository(SessionFactory sessionFactory) {
         super(sessionFactory, Incident.class);
     }

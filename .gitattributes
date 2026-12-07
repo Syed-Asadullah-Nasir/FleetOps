@@ -1,5 +1,4 @@
-# The fleet data files must stay byte-for-byte identical on every machine (FR-15):
-# never convert their line endings.
+# Never convert the line endings of the fleet data files (FR-15).
 data/*.json -text
 
 # The Maven wrapper scripts keep the line endings their shell needs.

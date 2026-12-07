@@ -30,61 +30,36 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.ScrollPaneConstants;
 
-/**
- * The list of all vessels at one port, opened from the "+N" chip or the port's tile (approved extension "Port
- * cluster display", UI only). A fixed header "Port · N vessels" with a "Zoom to port" button and a close button
- * sits above a scrollable list, newest arrival first; each row shows the vessel's state marker, its name and its
- * state in words. Clicking a row or pressing Enter selects the vessel and keeps the list open; Escape or the close
- * button closes it. Clicks on the list never reach the map below it. The rows are replaced in place, so the
- * scroll position survives clock updates. It reads the snapshot only and holds no business logic.
- */
+/** The list of all vessels at one port. */
 public final class PortVesselList extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** Height of one row in pixels. */
     static final int ROW_HEIGHT = 26;
-    /** The most rows shown before the list scrolls. */
     static final int MAX_ROWS = 8;
-    /** The share of the map's height the list may use. */
     static final double MAX_HEIGHT_SHARE = 0.6;
     private static final int HEADER_HEIGHT = 34;
     private static final int WIDTH = 330;
 
     private final transient IntConsumer onSelect;
     private final transient Runnable onClose;
-    /** The vessel marks shown in the list. */
     private final DefaultListModel<VesselMark> model = new DefaultListModel<>();
-    /** The list. */
     private final JList<VesselMark> list = new JList<>(model);
-    /** The scroll pane. */
     private final JScrollPane scroll = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
             ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-    /** Shows the title. */
     private final JLabel title = new JLabel();
-    /** The zoom button. */
     private final javax.swing.JButton zoomButton = new javax.swing.JButton("Zoom to port");
-    /** The close button. */
     private final javax.swing.JButton closeButton = new javax.swing.JButton(new CloseIcon());
-    /** Whether programmatic. */
     private boolean programmatic;
-    /** The map height. */
     private int mapHeight = 600;
-    /** The port id. */
     private int portId = -1;
 
-    /**
-     * Creates the list.
-     *
-     * @param onSelect called with the vessel id when a row is clicked or Enter is pressed
-     * @param onClose called when Escape or the close button is pressed
-     * @param onZoom called when "Zoom to port" is pressed
-     */
+    /** Creates the list. */
     public PortVesselList(IntConsumer onSelect, Runnable onClose, Runnable onZoom) {
         super(new BorderLayout());
         this.onSelect = onSelect;
         this.onClose = onClose;
-        // Listeners on the list itself, so a click or drag on it never reaches the map below (no pan, no close).
+        // Listen on the list itself, so clicks and drags never reach the map below.
         MouseAdapter swallow = new MouseAdapter() {
         };
         addMouseListener(swallow);
@@ -163,15 +138,7 @@ public final class PortVesselList extends JPanel {
         }
     }
 
-    /**
-     * Shows the vessels of a port. The rows are replaced in place; the scroll position and the selected row are
-     * kept, and the selected vessel's row is brought into view.
-     *
-     * @param port the port
-     * @param newestFirst the vessels at the port, newest arrival first
-     * @param selectedId the vessel selected on the map, or {@code null}
-     * @param mapHeight the height of the map in pixels, which limits the height of the list
-     */
+    /** Shows the vessels of a port. */
     public void show(PortMark port, List<VesselMark> newestFirst, Integer selectedId, int mapHeight) {
         this.mapHeight = mapHeight;
         boolean samePort = portId == port.portId();
@@ -220,42 +187,32 @@ public final class PortVesselList extends JPanel {
         repaint();
     }
 
-    /** @return how many rows fit: at most {@value #MAX_ROWS}, and within 60 percent of the map's height */
     int visibleRows() {
         int byHeight = (int) ((mapHeight * MAX_HEIGHT_SHARE - HEADER_HEIGHT) / ROW_HEIGHT);
         return Math.max(1, Math.min(MAX_ROWS, byHeight));
     }
 
-    /**
-     * Returns the id of the port shown, or -1.
-     *
-     * @return the id of the port shown, or -1
-     */
+    /** Returns the id of the port shown, or -1. */
     public int portId() {
         return portId;
     }
 
-    /** @return the list, for tests and keyboard focus */
     JList<VesselMark> rows() {
         return list;
     }
 
-    /** @return the scroll pane, for tests */
     JScrollPane scrollPane() {
         return scroll;
     }
 
-    /** @return the close button, for tests */
     javax.swing.JButton closeButton() {
         return closeButton;
     }
 
-    /** @return the "Zoom to port" button, for tests */
     javax.swing.JButton zoomButton() {
         return zoomButton;
     }
 
-    /** @return the text of the header, for tests */
     String headerText() {
         return title.getText();
     }
@@ -265,7 +222,6 @@ public final class PortVesselList extends JPanel {
         list.requestFocusInWindow();
     }
 
-    /** The cross of the close button, drawn with Java2D (the fonts may have no such character). */
     private static final class CloseIcon implements javax.swing.Icon {
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -292,7 +248,6 @@ public final class PortVesselList extends JPanel {
         }
     }
 
-    /** One row: the state marker, the name and the state in words. */
     private static final class Row extends JPanel implements javax.swing.ListCellRenderer<VesselMark> {
         private static final long serialVersionUID = 1L;
         private transient VesselMark vessel;
@@ -346,13 +301,6 @@ public final class PortVesselList extends JPanel {
         }
     }
 
-    /**
-     * The state in words, as the Condition column of the fleet table says it, with a note when the port itself
-     * lies in an active restricted area.
-     *
-     * @param vessel the vessel
-     * @return for example "Low fuel" or "At port, waiting for a route · port in restricted area"
-     */
     static String statusText(VesselMark vessel) {
         String text = vessel.state().label();
         return vessel.atPortZone() == null ? text : text + " · port in restricted area";

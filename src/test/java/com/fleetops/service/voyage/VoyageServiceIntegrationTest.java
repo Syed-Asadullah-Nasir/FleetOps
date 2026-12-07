@@ -52,16 +52,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * VoyageService on the real Hibernate repositories, one real transaction per action (H2, real schema),
- * with the TA's adjusted fleet data.
- */
 @Tag("integration")
 class VoyageServiceIntegrationTest {
 
     private static final LocalDateTime DEPARTURE = LocalDateTime.of(2026, 12, 1, 8, 0);
 
-    /** A red zone over the narrowest part of the Strait of Hormuz, reaching the land on both sides. */
     private static List<GeoPoint> hormuz() {
         return List.of(new GeoPoint(26.2, 56.3), new GeoPoint(26.8, 56.3), new GeoPoint(26.8, 56.6), new GeoPoint(26.2, 56.6));
     }
@@ -121,7 +116,6 @@ class VoyageServiceIntegrationTest {
         return portsByCode.get(code).getPortId();
     }
 
-    /** Puts MV-1 at a port, where a voyage from that port must start (origin rule), and returns the port's id. */
     private int at(String code) {
         mv1Vessel.setPosition(portsByCode.get(code).getLocation());
         mv1Vessel = vessels.save(mv1Vessel);

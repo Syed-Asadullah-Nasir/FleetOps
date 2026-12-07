@@ -12,7 +12,6 @@ import com.fleetops.ui.operator.ProgressRequest.StatusChoice;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Reading the progress form (FR-58); the ranges and rules are the service's job (NFR-11). */
 @Tag("unit")
 class ProgressRequestTest {
 

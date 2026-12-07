@@ -39,10 +39,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The Incidents tab: one filtered list (FR-49), the detail with Respond, statuses and "Assign to me" (FR-50),
- * the highlight and notice of waiting help requests (FR-82) and the chat with the vessel (FR-48).
- */
 @Tag("ui")
 class IncidentsTabTest {
 
@@ -130,7 +126,6 @@ class IncidentsTabTest {
 
         select(tab, "Help request #2");
         SwingUtilities.invokeAndWait(() -> assertTrue(tab.detail().assignButton().isVisible()));
-        // the status change above may still run in the background; its buttons come back when it is done
         Ui.waitFor(() -> tab.detail().assignButton().isEnabled());
         SwingUtilities.invokeAndWait(() -> tab.detail().onAssign());
         verify(incidents, timeout(2000)).assignToMe(2, 0);

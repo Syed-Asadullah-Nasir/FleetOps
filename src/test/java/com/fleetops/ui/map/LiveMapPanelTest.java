@@ -42,10 +42,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The live map panel: modes (FR-17, FR-23, FR-55), drawing (FR-22, FR-53, FR-54), live updates
- * (NFR-02, NFR-03) and its subscription. Runs without a window; painting goes into an image.
- */
 @Tag("ui")
 class LiveMapPanelTest {
 
@@ -123,7 +119,6 @@ class LiveMapPanelTest {
         return new MapSnapshot(WATER, List.of(MUSCAT), vessels, routes, List.of(ZONE));
     }
 
-    /** Fifteen vessels spread over the water, like the TA's data. */
     static List<VesselMark> fleet() {
         List<VesselMark> list = new ArrayList<>();
         VesselState[] states = VesselState.values();
@@ -181,8 +176,6 @@ class LiveMapPanelTest {
         panel.setAfterApply(latch::countDown);
         return latch;
     }
-
-    // --- modes ---------------------------------------------------------------------------------------
 
     @Test
     void viewModeClickSelectsTheVesselAndShowsItsDetails() throws Exception {
@@ -268,8 +261,6 @@ class LiveMapPanelTest {
         assertTrue(panel.isDraftClosed());
     }
 
-    // --- drawing ---------------------------------------------------------------------------------------
-
     @Test
     void waterAndVesselsAreDrawnInTheirColours() throws Exception {
         show(snapshot(List.of(vessel(1, 25.5, 54.0, VesselState.ROUTE_BLOCKED), vessel(2, 26.6, 53.0,
@@ -292,9 +283,6 @@ class LiveMapPanelTest {
                 VesselState.NORMAL, null, null, null, List.of(), port, false, null);
     }
 
-    // --- fixed pixel sizes at every zoom and map size -------------------------------------------------
-
-    /** The box, in pixels, of the pixels of one colour in a window around a point; {@code null} if none. */
     private static int[] extent(BufferedImage image, Point at, int colour, int half) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
@@ -328,7 +316,6 @@ class LiveMapPanelTest {
         return image;
     }
 
-    /** Zooms until the scale bar shows the given length. */
     private void zoomToBar(double nm) throws Exception {
         onEdt(() -> {
             for (int i = 0; i < 400 && panel.viewport().scaleBarNm(130) != nm; i++) {
@@ -338,7 +325,6 @@ class LiveMapPanelTest {
         assertEquals(nm, panel.viewport().scaleBarNm(130), 1e-9, "could not zoom to a " + nm + " NM bar");
     }
 
-    /** The scale bars of the size checks, in NM, from ring mode to far out. */
     static final double[] BARS_NM = {1, 5, 20, 50, 100, 200, 500};
 
     @Test
@@ -403,8 +389,6 @@ class LiveMapPanelTest {
             }
         }
     }
-
-    // --- selecting ports and restricted areas from the screen (Administrator) ----------------------------
 
     @Test
     void selectingAPortCentresOnItRingsItAndAlwaysDrawsItsName() throws Exception {
@@ -700,8 +684,6 @@ class LiveMapPanelTest {
         assertTrue(image.getRGB(was.x, was.y) != MapStyle.VESSEL_BLOCKED.getRGB(), "and no longer where it was");
     }
 
-    // --- port clusters ---------------------------------------------------------------------------------
-
     private static final PortMark BANDAR = new PortMark(8, "BND-1", "Bandar Abbas", new GeoPoint(26.4, 56.4));
 
     private static List<VesselMark> atBandar(int count) {
@@ -712,7 +694,6 @@ class LiveMapPanelTest {
         return list;
     }
 
-    /** Shows the vessels at Bandar Abbas zoomed in so far that they stand on a ring (scale bar 1 NM). */
     private void showAtBandar(int count) throws Exception {
         show(new MapSnapshot(WATER, List.of(BANDAR), atBandar(count), List.of(), List.of()));
         onEdt(() -> panel.zoomToPort(8));
@@ -904,7 +885,6 @@ class LiveMapPanelTest {
         assertEquals(255, MapStyle.PANEL.getAlpha());
     }
 
-    /** Whether two colours differ by at most 30 in each channel (anti-aliased grid lines blend in). */
     private static boolean close(int expected, int actual) {
         for (int shift = 0; shift <= 16; shift += 8) {
             if (Math.abs(((expected >> shift) & 0xFF) - ((actual >> shift) & 0xFF)) > 30) {
@@ -931,7 +911,6 @@ class LiveMapPanelTest {
 
         BufferedImage image = paint();
 
-        // Near a corner: the middle has the area's name written in it.
         Point inside = screen(new GeoPoint(24.98, 55.58));
         assertEquals(MapStyle.WATER.getRGB(), image.getRGB(inside.x, inside.y), "no fill: it does not block routes");
         MouseEvent hover = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, inside.x, inside.y, 0, false);
@@ -990,8 +969,6 @@ class LiveMapPanelTest {
         paint();
     }
 
-    // --- NFR-02 --------------------------------------------------------------------------------------
-
     @Test
     void paintingFifteenVesselsOnTheCachedBackgroundIsFast() throws Exception {
         show(snapshot(fleet()));
@@ -1048,8 +1025,6 @@ class LiveMapPanelTest {
         Point untouched = screen(before.get(0).position());
         assertTrue(repaints.stream().noneMatch(r -> r.contains(untouched)), "other vessels are not repainted");
     }
-
-    // --- events and loading -----------------------------------------------------------------------------
 
     @Test
     void panelSubscribesWhenShownAndUnsubscribesWhenRemoved() throws Exception {
@@ -1121,7 +1096,6 @@ class LiveMapPanelTest {
         assertEquals(List.of("selected 1", "deselected"), events);
     }
 
-    /** Remembers who is subscribed. */
     private static final class RecordingPublisher extends FleetEventPublisher {
         final List<FleetEventListener> listeners = Collections.synchronizedList(new ArrayList<>());
 

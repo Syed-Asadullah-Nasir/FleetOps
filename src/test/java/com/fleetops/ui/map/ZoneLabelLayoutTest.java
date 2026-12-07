@@ -11,11 +11,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Tests where a restricted area's name goes inside the area, how large it is, and when it is left out. */
 @Tag("unit")
 class ZoneLabelLayoutTest {
 
-    /** About the width of "Hormuz Red Zone" per point in an italic font. */
     private static final double WIDTH_PER_POINT = 7.5;
     private static final double HEIGHT_PER_POINT = 1.2;
     private static final Box SCREEN = new Box(0, 0, 1000, 800);
@@ -51,16 +49,13 @@ class ZoneLabelLayoutTest {
 
     @Test
     void anAreaTooSmallOnTheScreenGetsNoLabel() {
-        // At the smallest font the text needs 8 * 7.5 / 0.85 = 71 px of width.
         assertTrue(place(rectangle(100, 100, 68, 100)).isEmpty());
-        // Wide enough but too low for the text.
         assertTrue(place(rectangle(100, 100, 400, 8)).isEmpty());
         assertTrue(place(List.of(new double[] {0, 0}, new double[] {1, 1})).isEmpty());
     }
 
     @Test
     void theLabelOfAConcaveAreaIsInsideTheArea() {
-        // An L: a tall bar on the left and a wide foot at the bottom; the middle of its bounds is outside it.
         List<double[]> l = List.of(new double[] {100, 100}, new double[] {160, 100}, new double[] {160, 400},
                 new double[] {600, 400}, new double[] {600, 480}, new double[] {100, 480});
         Label label = place(l).orElseThrow();
@@ -81,7 +76,6 @@ class ZoneLabelLayoutTest {
 
     @Test
     void theStretchesOfALineFollowTheEvenOddRule() {
-        // A U shape: a line through its arms meets it twice.
         List<double[]> u = List.of(new double[] {0, 0}, new double[] {30, 0}, new double[] {30, 70},
                 new double[] {70, 70}, new double[] {70, 0}, new double[] {100, 0}, new double[] {100, 100},
                 new double[] {0, 100});

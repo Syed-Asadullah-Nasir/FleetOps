@@ -14,18 +14,7 @@ import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 import org.locationtech.jts.geom.util.GeometryFixer;
 import org.locationtech.jts.operation.union.UnaryUnionOp;
 
-/**
- * Measures how far a route runs inside active restricted areas, in nautical miles. Diversion options for
- * a vessel inside an area are ranked by this distance.
- *
- * <p>Overlapping areas are merged first, so a stretch inside two areas counts only once. Inactive areas
- * are ignored (FR-19). The areas are measured as drawn, without the safety margin the route graph keeps
- * around them.
- *
- * <p>Each leg is intersected with the areas on a flat map, with longitude as x and latitude as y, like
- * the rest of the geometry code; the share of the leg that lies inside is applied to the leg's
- * great-circle length (NFR-25).
- */
+/** Measures how far a route runs inside active restricted areas, in nautical miles. */
 public final class ZoneExposure {
 
     private static final GeometryFactory FACTORY = new GeometryFactory();
@@ -33,14 +22,7 @@ public final class ZoneExposure {
     private ZoneExposure() {
     }
 
-    /**
-     * Returns the distance a route sails inside the active restricted areas.
-     *
-     * @param route the route; a route that was not found has no legs and gives 0
-     * @param zones the restricted areas; only active ones are used
-     * @return the distance inside the areas in nautical miles, between 0 and the route's distance
-     * @throws NullPointerException if an argument is {@code null}
-     */
+    /** Returns the distance a route sails inside the active restricted areas. */
     public static double insideNm(RouteResult route, List<RestrictedArea> zones) {
         Objects.requireNonNull(route, "route");
         Objects.requireNonNull(zones, "zones");
@@ -62,17 +44,7 @@ public final class ZoneExposure {
         return Math.min(inside, route.getDistanceNm());
     }
 
-    /**
-     * Returns the distance a route sails inside the active restricted areas after its exit leg (FR-68). The
-     * exit leg out of an area is allowed; anything inside an area after it means the route enters an area,
-     * which only an override may allow (FR-29, FR-69).
-     *
-     * @param route the route; its exit leg is the run of waypoints marked at its start
-     * @param zones the restricted areas; only active ones are used
-     * @return the distance inside the areas after the exit leg in nautical miles; for a route without an
-     *         exit leg, the same as {@link #insideNm(RouteResult, List)}
-     * @throws NullPointerException if an argument is {@code null}
-     */
+    /** Returns the distance a route sails inside the active restricted areas after its exit leg (FR-68). */
     public static double insideNmAfterExitLeg(RouteResult route, List<RestrictedArea> zones) {
         Objects.requireNonNull(route, "route");
         int exitLegPoints = (int) route.getWaypoints().stream().takeWhile(w -> w.isExitLeg()).count();
@@ -83,7 +55,6 @@ public final class ZoneExposure {
         return insideNm(RouteResult.of(points.subList(exitLegPoints - 1, points.size()), 0), zones);
     }
 
-    /** The great-circle length of a leg times the share of it that lies inside the blocked region. */
     private static double legInsideNm(PreparedGeometry blocked, GeoPoint from, GeoPoint to) {
         if (from.equals(to)) {
             return 0.0;
@@ -111,7 +82,7 @@ public final class ZoneExposure {
         return FACTORY.createPolygon(ring);
     }
 
-    // JTS uses x for east-west and y for north-south, so longitude is x and latitude is y.
+    // JTS uses x = longitude and y = latitude.
     private static Coordinate coordinate(GeoPoint point) {
         return new Coordinate(point.getLng(), point.getLat());
     }

@@ -21,7 +21,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Reminders for unanswered help requests (FR-82, FR-44, FR-81). */
 @Tag("unit")
 class AlertServiceReminderTest extends AlertServiceFixture {
 

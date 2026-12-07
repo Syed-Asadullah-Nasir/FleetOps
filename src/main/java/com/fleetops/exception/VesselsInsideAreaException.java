@@ -3,34 +3,20 @@ package com.fleetops.exception;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * A restricted area that is created, edited or activated already contains one or more vessels (FR-66).
- * Nothing was saved. The Administrator is shown the affected vessels and asked to confirm; the change is
- * then sent again as confirmed.
- */
+/** A restricted area that is created, edited or activated already contains one or more vessels (FR-66). */
 public class VesselsInsideAreaException extends FleetOpsException {
 
     private static final long serialVersionUID = 1L;
 
-    /** One line per affected vessel, for example "MV-3 Cygnus (On voyage) at 25.90 N, 53.00 E". */
     private final List<String> vessels;
 
-    /**
-     * Creates the exception.
-     *
-     * @param areaName the name of the area, as it would be saved
-     * @param vessels one line per vessel inside the area; must not be empty
-     */
+    /** Creates the exception. */
     public VesselsInsideAreaException(String areaName, List<String> vessels) {
         super(message(areaName, vessels));
         this.vessels = List.copyOf(vessels);
     }
 
-    /**
-     * Returns the vessels inside the area, one line each.
-     *
-     * @return the lines, never empty
-     */
+    /** Returns the vessels inside the area, one line each. */
     public List<String> getVessels() {
         return vessels;
     }

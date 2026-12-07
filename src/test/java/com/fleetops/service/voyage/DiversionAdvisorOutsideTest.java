@@ -16,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Rules 1, 2 and 6: the start lies outside every active zone. */
 @Tag("unit")
 class DiversionAdvisorOutsideTest extends DiversionAdvisorFixture {
 

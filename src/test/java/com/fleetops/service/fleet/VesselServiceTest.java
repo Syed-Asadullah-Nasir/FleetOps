@@ -39,7 +39,6 @@ import org.junit.jupiter.api.function.Executable;
 @Tag("unit")
 class VesselServiceTest {
 
-    /** Water from (24, 51) to (27, 57); 0.01 degree of latitude is 0.6 NM. */
     private static final NavigableArea WATER = new NavigableArea("Gulf",
             List.of(new GeoPoint(24, 51), new GeoPoint(24, 57), new GeoPoint(27, 57), new GeoPoint(27, 51)));
     private static final GeoPoint IN_WATER = new GeoPoint(25, 54);
@@ -102,8 +101,6 @@ class VesselServiceTest {
         ValidationException e = assertThrows(ValidationException.class, action);
         assertEquals(field, e.getField(), e.getMessage());
     }
-
-    // ----- addVessel (FR-07) -----
 
     @Test
     void addVesselSavesAnIdleVesselWithAllDetails() {
@@ -194,7 +191,7 @@ class VesselServiceTest {
     @Test
     void aPositionJustOutsideWithinTheToleranceIsAccepted() {
         Vessel nearShore = draft("MV-1", "Aurora");
-        nearShore.setPosition(new GeoPoint(27.005, 54)); // about 0.3 NM outside, tolerance 0.5 NM
+        nearShore.setPosition(new GeoPoint(27.005, 54));
 
         assertEquals("MV-1", service.addVessel(nearShore).getCode());
     }
@@ -215,8 +212,6 @@ class VesselServiceTest {
         assertField("code", () -> service.addVessel(draft("MV-1", "Other")));
         assertField("name", () -> service.addVessel(draft("MV-2", "AURORA")));
     }
-
-    // ----- updateVessel (FR-08, FR-71) -----
 
     @Test
     void updateVesselChangesTheDetailsAndKeepsTheStatus() {
@@ -251,8 +246,6 @@ class VesselServiceTest {
         assertField("vesselId", () -> service.updateVessel(99, draft("MV-9", "Nine")));
         assertEquals("Aurora", service.updateVessel(1, draft("MV-1", "Aurora")).getName(), "keeping its own ID and name");
     }
-
-    // ----- assignOperator (FR-05) -----
 
     @Test
     void anActiveVesselOperatorCanBeLinkedAndUnlinked() {
@@ -306,8 +299,6 @@ class VesselServiceTest {
 
         assertField("vesselId", () -> service.assignOperator(1, 3));
     }
-
-    // ----- updatePosition (FR-71) -----
 
     @Test
     void anOperatorMovesTheirOwnVessel() {
@@ -364,8 +355,6 @@ class VesselServiceTest {
         assertThrows(AccessDeniedException.class, () -> service.updatePosition(1, IN_WATER));
     }
 
-    // ----- retire (FR-09, FR-76) -----
-
     @Test
     void retireKeepsTheVesselWithTheStatusRetired() {
         Vessel v = existing(1, "MV-1", "Aurora");
@@ -405,8 +394,6 @@ class VesselServiceTest {
         voyage.setStatus(status);
         return voyage;
     }
-
-    // ----- searchVessels (FR-10) and vesselOfOperator (FR-85) -----
 
     @Test
     void searchFiltersByNameStatusAndCargoAndSortsByName() {

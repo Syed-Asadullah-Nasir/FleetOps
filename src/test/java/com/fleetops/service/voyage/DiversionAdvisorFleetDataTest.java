@@ -29,11 +29,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The diversion options on the TA's data, with a red zone over the Strait of Hormuz. */
 @Tag("unit")
 class DiversionAdvisorFleetDataTest {
 
-    /** NFR-01: the options for one voyage within 3 seconds. */
     private static final long LIMIT_MILLIS = 3000;
 
     private static final RestrictedArea HORMUZ = new RestrictedArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH,
@@ -86,7 +84,6 @@ class DiversionAdvisorFleetDataTest {
         assertTrue(millis < LIMIT_MILLIS, "the options took " + millis + " ms (NFR-01 allows " + LIMIT_MILLIS + ")");
     }
 
-    /** The Hormuz Red Zone as drawn on the local system, with MV-4 Dragon inside it at 26.4 N, 56.0 E. */
     private static final RestrictedArea REAL_HORMUZ = new RestrictedArea("Hormuz Red Zone", "Naval blockade", RiskLevel.HIGH,
             RoutingServiceTest.DISPATCHER, List.of(new GeoPoint(26.506223, 55.231253), new GeoPoint(25.783451, 55.875404),
                     new GeoPoint(26.268741, 57.048679), new GeoPoint(26.991513, 56.174475)));
@@ -98,7 +95,7 @@ class DiversionAdvisorFleetDataTest {
         vessel.setFuelBurnPerNm(null);
         Voyage voyage = new Voyage(vessel, null, port("AUH-1"), RoutingServiceTest.DISPATCHER, LocalDateTime.of(2026, 12, 1, 6, 0));
 
-        advisor.advise(voyage); // the route planner has already warmed the routing code when this screen opens
+        advisor.advise(voyage);
         long start = System.nanoTime();
         DiversionRecommendation result = advisor.advise(voyage);
         long millis = (System.nanoTime() - start) / 1_000_000;

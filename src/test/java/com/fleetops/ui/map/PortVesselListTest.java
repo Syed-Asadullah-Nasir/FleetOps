@@ -1,7 +1,6 @@
 package com.fleetops.ui.map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fleetops.domain.enums.VesselStatus;
@@ -20,7 +19,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The list of vessels at a port: header, scrolling, selection, keyboard and in-place updates. */
 @Tag("ui")
 class PortVesselListTest {
 
@@ -40,7 +38,6 @@ class PortVesselListTest {
         return vessels;
     }
 
-    /** Lays out a component tree that is not on screen. */
     private static void layoutTree(java.awt.Container root) {
         root.doLayout();
         for (java.awt.Component child : root.getComponents()) {

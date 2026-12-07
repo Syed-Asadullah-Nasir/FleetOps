@@ -8,7 +8,6 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.domain.model.Voyage;
 import java.time.LocalDateTime;
 
-/** Test data for the Dispatcher screen tests. */
 final class DispatcherFixtures {
 
     static final LocalDateTime DEPARTURE = LocalDateTime.of(2026, 12, 1, 8, 0);

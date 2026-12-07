@@ -1,6 +1,5 @@
 package com.fleetops.service.fleet;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,7 +38,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The whole import on the real schema (H2), the real repositories and the real data files. */
 @Tag("integration")
 class FleetImportIntegrationTest {
 
@@ -200,7 +198,7 @@ class FleetImportIntegrationTest {
 
     @Test
     void theToleranceSettingInTheDatabaseDecides() throws Exception {
-        // 0.30 NM outside the northern shore near Kuwait (measured against the polygon).
+        // 0.30 NM outside the northern shore near Kuwait.
         File file = adjustedWith("\"position\": [29.10, 48.80]", "\"position\": [29.773, 48.75]");
         settings.save(new SystemSetting(PositionCheck.TOLERANCE_KEY, "0", admin));
 

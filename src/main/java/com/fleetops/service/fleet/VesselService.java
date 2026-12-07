@@ -21,37 +21,15 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Manages the vessels of the fleet (FR-05, FR-07 to FR-10, FR-71, FR-76).
- *
- * <p>Adding, editing and retiring vessels and linking operators is for the Administrator. A Vessel
- * Operator may update the position of their own vessel; the Administrator may correct any position.
- * Administrators and Dispatchers may search the fleet. Every method checks the role itself (NFR-11).
- *
- * <p>A position entered by a user must lie in the navigable water, within the configured tolerance
- * (FR-71). If no navigable water has been imported yet, positions cannot be checked and are accepted.
- */
+/** Manages the vessels of the fleet (FR-05, FR-07 to FR-10, FR-71, FR-76). */
 public class VesselService {
 
-    /** Longest vessel ID; the same as the database column. */
     public static final int MAX_CODE_LENGTH = 20;
-
-    /** Longest vessel name; the same as the database column. */
     public static final int MAX_NAME_LENGTH = 80;
-
-    /** Longest cargo type; the same as the database column. */
     public static final int MAX_CARGO_LENGTH = 40;
-
-    /** Largest speed the database column can hold, in knots. */
     public static final double MAX_SPEED_KNOTS = 999.99;
-
-    /** Largest amount of fuel the database columns can hold, in tons. */
     public static final double MAX_FUEL_T = 99_999_999.99;
-
-    /** Largest own burn rate the database column can hold, in tons per nautical mile. */
     public static final double MAX_BURN_T_PER_NM = 9999.9999;
-
-    /** Statuses an Administrator may give a new vessel; the others are set by the system. */
     private static final Set<VesselStatus> MANUAL_STATUSES = Set.of(VesselStatus.IDLE, VesselStatus.RETIRED);
 
     private final VesselRepository vessels;
@@ -61,16 +39,7 @@ public class VesselService {
     private final PositionCheck positions;
     private final AuthService auth;
 
-    /**
-     * Creates the service.
-     *
-     * @param vessels where vessels are stored
-     * @param voyages used to find unfinished voyages before a vessel is retired (FR-76)
-     * @param users used to check the operator that is linked to a vessel (FR-05)
-     * @param ports gives the navigable water for position checks
-     * @param positions decides whether a position lies in the navigable water
-     * @param auth tells who is logged in
-     */
+    /** Creates the service. */
     public VesselService(VesselRepository vessels, VoyageRepository voyages, UserRepository users, PortRepository ports,
             PositionCheck positions, AuthService auth) {
         this.vessels = Objects.requireNonNull(vessels, "vessels");
@@ -81,17 +50,7 @@ public class VesselService {
         this.auth = Objects.requireNonNull(auth, "auth");
     }
 
-    /**
-     * Adds a vessel with an ID, name, cargo type, speed, fuel on board, position, heading and status
-     * (FR-07). The tank capacity and the vessel's own burn rate are optional; without its own burn rate
-     * the vessel uses the system default (FR-33). Only those fields of {@code vessel} are used.
-     *
-     * @param vessel the new vessel; status {@code null} means {@code IDLE}
-     * @return the saved vessel
-     * @throws AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if a field is missing or out of range, the ID or name is taken, the
-     *         status is one only the system sets, or the position is outside the navigable water
-     */
+    /** Adds a vessel with an ID, name, cargo type, speed, fuel on board, position, heading and status (FR-07). */
     public Vessel addVessel(Vessel vessel) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(vessel, "vessel");
@@ -105,18 +64,7 @@ public class VesselService {
         return vessels.save(created);
     }
 
-    /**
-     * Changes the details of a vessel (FR-08): ID, name, cargo type, speed, fuel, tank capacity, own
-     * burn rate, heading and position. The status is not changed here, except that a vessel marked
-     * Position Invalid becomes Idle once it gets a position in the navigable water (FR-71).
-     *
-     * @param vesselId the id of the vessel
-     * @param changes the new details
-     * @return the saved vessel
-     * @throws AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException as for {@link #addVessel(Vessel)}, or if the vessel does not exist
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the vessel meanwhile
-     */
+    /** Changes the details of a vessel (FR-08). */
     public Vessel updateVessel(int vesselId, Vessel changes) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Objects.requireNonNull(changes, "changes");
@@ -128,17 +76,7 @@ public class VesselService {
         return vessels.save(vessel);
     }
 
-    /**
-     * Links a Vessel Operator account to a vessel, or removes the link (FR-05). Each operator is linked
-     * to at most one vessel and each vessel has at most one operator.
-     *
-     * @param vesselId the id of the vessel
-     * @param userId the id of an active Vessel Operator account, or {@code 0} to remove the link
-     * @throws AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the vessel or user does not exist, the user is not an active Vessel
-     *         Operator, the vessel is retired, or the operator is already linked to another vessel
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the vessel meanwhile
-     */
+    /** Links a Vessel Operator account to a vessel, or removes the link (FR-05). */
     public void assignOperator(int vesselId, int userId) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Vessel vessel = load(vesselId);
@@ -167,18 +105,7 @@ public class VesselService {
         vessels.save(vessel);
     }
 
-    /**
-     * Updates the position of a vessel. A Vessel Operator may only update their own vessel; the
-     * Administrator may correct any vessel. The position must lie in the navigable water (FR-71); a
-     * vessel marked Position Invalid becomes Idle once it gets a valid position.
-     *
-     * @param vesselId the id of the vessel
-     * @param position the new position
-     * @throws AccessDeniedException if the user may not update this vessel
-     * @throws ValidationException if the vessel does not exist or is retired, or the position is
-     *         missing or outside the navigable water
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the vessel meanwhile
-     */
+    /** Updates the position of a vessel. */
     public void updatePosition(int vesselId, GeoPoint position) {
         User actor = AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR, Role.VESSEL_OPERATOR);
         Vessel vessel = load(vesselId);
@@ -200,15 +127,7 @@ public class VesselService {
         vessels.save(vessel);
     }
 
-    /**
-     * Retires a vessel (FR-09). It is kept for the history and can no longer be assigned to voyages.
-     * Nothing happens if it is already retired.
-     *
-     * @param vesselId the id of the vessel
-     * @throws AccessDeniedException if the current user is not an Administrator
-     * @throws ValidationException if the vessel does not exist or still has an unfinished voyage (FR-76)
-     * @throws com.fleetops.exception.ConcurrentUpdateException if someone else changed the vessel meanwhile
-     */
+    /** Retires a vessel (FR-09). */
     public void retire(int vesselId) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR);
         Vessel vessel = load(vesselId);
@@ -225,15 +144,7 @@ public class VesselService {
         vessels.save(vessel);
     }
 
-    /**
-     * Searches the fleet (FR-10). Every filter that is {@code null} or blank is ignored.
-     *
-     * @param name part of the vessel name, any letter case
-     * @param status the exact status
-     * @param cargoType part of the cargo type, any letter case
-     * @return the matching vessels ordered by name
-     * @throws AccessDeniedException if the current user is neither Administrator nor Dispatcher
-     */
+    /** Searches the fleet (FR-10). */
     public List<Vessel> searchVessels(String name, VesselStatus status, String cargoType) {
         AccessControl.requireRole(auth.currentUser(), Role.ADMINISTRATOR, Role.DISPATCHER);
         return vessels.findAll().stream()
@@ -244,14 +155,7 @@ public class VesselService {
                 .toList();
     }
 
-    /**
-     * Returns the vessel a Vessel Operator is linked to, so the operator screen can show it or explain
-     * that there is none or that it is retired (FR-85).
-     *
-     * @param userId the id of the operator
-     * @return the vessel, or {@code null} if the operator is not linked to one
-     * @throws AccessDeniedException if an operator asks about another operator
-     */
+    /** Returns the vessel a Vessel Operator is linked to (FR-85). */
     public Vessel vesselOfOperator(int userId) {
         User actor = AccessControl.requireLoggedIn(auth.currentUser());
         if (actor.hasRole(Role.VESSEL_OPERATOR) && actor.getUserId() != userId) {
@@ -265,7 +169,6 @@ public class VesselService {
                 .orElseThrow(() -> new ValidationException("vesselId", "This vessel does not exist."));
     }
 
-    /** Checks the editable details of {@code source} and copies them to {@code target}. */
     private void copyDetails(Vessel source, Vessel target, int ownId) {
         String code = Inputs.text(source.getCode(), "code", "A vessel ID", MAX_CODE_LENGTH);
         String name = Inputs.text(source.getName(), "name", "A vessel name", MAX_NAME_LENGTH);

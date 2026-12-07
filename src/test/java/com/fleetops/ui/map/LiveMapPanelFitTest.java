@@ -12,7 +12,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** {@link LiveMapPanel#fitTo}: shows some points, for example the Operator's voyage, as large as fits. */
 @Tag("ui")
 class LiveMapPanelFitTest {
 

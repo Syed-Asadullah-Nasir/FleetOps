@@ -1,8 +1,5 @@
--- Removes what docs/demo/dispatcher_alerts_demo.sql added: the demo operators (demo.op.iris, demo.op.dragon,
--- demo.op.lotus), their incidents and help requests, all chat messages about those records or sent by the demo
--- operators, the alerts of those records (including reminders the application raised for them) and the audit
--- entries written while you tested them. Nothing else is touched.
--- MySQL Workbench in safe-update mode may refuse the deletes (error 1175); run SET SQL_SAFE_UPDATES = 0; first.
+-- Removes the data of dispatcher_alerts_demo.sql.
+-- In MySQL Workbench safe-update mode, run SET SQL_SAFE_UPDATES = 0; first.
 
 SET @ops = (SELECT GROUP_CONCAT(user_id) FROM users WHERE username IN ('demo.op.iris', 'demo.op.dragon', 'demo.op.lotus'));
 

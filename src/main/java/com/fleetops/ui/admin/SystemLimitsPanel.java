@@ -14,12 +14,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
-/**
- * The system limits: the default fuel burn rate and the minimum fuel reserve (FR-33), and the tolerance
- * within which ports and vessel positions may lie outside the navigable water (FR-14). The allowed ranges
- * are those of {@link FuelService} and {@link SettingsService}; a restored snapshot is checked against the
- * same ranges (FR-89).
- */
 class SystemLimitsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -33,16 +27,9 @@ class SystemLimitsPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private transient Limits loaded;
 
-    /** The values shown, as loaded. */
     private record Limits(double burn, double reserve, double tolerance) {
     }
 
-    /**
-     * Creates the panel.
-     *
-     * @param fuel the fuel settings
-     * @param settings the position tolerance
-     */
     SystemLimitsPanel(FuelService fuel, SettingsService settings) {
         super(new BorderLayout(0, 10));
         this.fuel = Objects.requireNonNull(fuel, "fuel");
@@ -67,13 +54,11 @@ class SystemLimitsPanel extends JPanel {
         saveButton.addActionListener(e -> save());
     }
 
-    /** Never taller than needed, so the snapshot panel below starts right after it. */
     @Override
     public java.awt.Dimension getMaximumSize() {
         return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
     }
 
-    /** Loads the current values in the background. */
     void reload() {
         UiKit.run(this, () -> {
             String tolerance = settings.getSetting(PositionCheck.TOLERANCE_KEY);
@@ -96,7 +81,6 @@ class SystemLimitsPanel extends JPanel {
         String reserve = reserveField.getText();
         String tolerance = toleranceField.getText();
         status.setText(" ");
-        // After success, or after an error that stopped part-way, show what is stored now.
         UiKit.run(this, () -> {
             double b = UiKit.number(burn, "The default burn rate");
             double r = UiKit.number(reserve, "The minimum fuel reserve");
@@ -118,24 +102,20 @@ class SystemLimitsPanel extends JPanel {
         }, changed -> status.setText(changed == 0 ? "Nothing was changed." : "Saved."), this::reload);
     }
 
-    /** Fills the fields, for tests. */
     void fill(String burn, String reserve, String tolerance) {
         burnField.setText(burn);
         reserveField.setText(reserve);
         toleranceField.setText(tolerance);
     }
 
-    /** Clicks the save button, for tests. */
     void clickSave() {
         saveButton.doClick();
     }
 
-    /** @return whether the values were loaded, for tests */
     boolean isLoaded() {
         return loaded != null;
     }
 
-    /** @return the status text, for tests */
     String statusText() {
         return status.getText();
     }

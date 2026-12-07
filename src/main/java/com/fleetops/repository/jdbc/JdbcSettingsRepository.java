@@ -21,13 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * JDBC implementation of {@link SettingsRepository} (NFR-12, NFR-23).
- *
- * <p>Every statement is a {@link PreparedStatement} with parameters. The methods use
- * {@link DatabaseManager#getConnection()}, so they join a transaction opened with
- * {@link DatabaseManager#begin()} and otherwise commit on their own.
- */
+/** JDBC implementation of SettingsRepository (NFR-12, NFR-23). */
 public class JdbcSettingsRepository implements SettingsRepository {
 
     private static final String SELECT_SETTING = "SELECT s.setting_id, s.setting_key, s.setting_value, "
@@ -37,11 +31,7 @@ public class JdbcSettingsRepository implements SettingsRepository {
 
     private final DatabaseManager db;
 
-    /**
-     * Creates the repository.
-     *
-     * @param db where connections come from
-     */
+    /** Creates the repository. */
     public JdbcSettingsRepository(DatabaseManager db) {
         this.db = Objects.requireNonNull(db, "db");
     }

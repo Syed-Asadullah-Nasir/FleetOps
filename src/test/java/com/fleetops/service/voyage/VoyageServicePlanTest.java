@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Planning, editing, starting and cancelling voyages (FR-23 to FR-26, FR-31, FR-32, FR-74, FR-76, FR-77). */
 @Tag("unit")
 class VoyageServicePlanTest extends VoyageServiceFixture {
 
@@ -41,8 +40,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
     private static VoyageEvent lastEvent(Voyage voyage) {
         return voyage.getHistory().get(voyage.getHistory().size() - 1);
     }
-
-    // --- plan (FR-23 to FR-26) -----------------------------------------------------------------------
 
     @Test
     void aVoyageBetweenTwoPortsGetsItsRouteDistanceArrivalAndFuelCheck() {
@@ -124,8 +121,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
         assertTrue(voyage.getRouteMessage().contains("Not enough fuel"), voyage.getRouteMessage());
     }
 
-    // --- rules for a new voyage (FR-24, FR-71, FR-74, FR-77) -----------------------------------------
-
     @Test
     void originAndDestinationMustNotBeTheSamePort() {
         vessel.setPosition(west.getLocation());
@@ -201,8 +196,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
         assertTrue(published.isEmpty());
     }
 
-    // --- edit (FR-32) --------------------------------------------------------------------------------
-
     @Test
     void aPlannedVoyageCanBeEdited() {
         Voyage voyage = planWestToEast();
@@ -259,8 +252,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
         assertField("departureTime", () -> service.editVoyage(voyage.getVoyageId(), west.getPortId(), east.getPortId(), null));
         assertField("voyageId", () -> service.editVoyage(99, west.getPortId(), east.getPortId(), DEPARTURE));
     }
-
-    // --- origin rule (approved extension, narrows FR-23) --------------------------------------------------
 
     @Test
     void aVesselAtSeaCannotStartFromAPort() {
@@ -321,7 +312,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
 
     @Test
     void anExistingVoyageWhoseOriginIsNoLongerWhereTheVesselIsIsStillRecalculated() {
-        // Planned from West Harbour; the vessel is back at sea (fixture position), the voyage keeps its origin.
         Voyage voyage = planWestToEast();
         assertTrue(vessel.getPosition().distanceNmTo(west.getLocation()) > 10);
         blockStrait();
@@ -335,8 +325,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
         assertSame(west, voyage.getOrigin(), "the old origin is kept");
         assertEquals(RouteStatus.ROUTED, voyage.getRouteStatus());
     }
-
-    // --- start (FR-31) -------------------------------------------------------------------------------
 
     @Test
     void startingPutsTheVoyageInTransitAndTheVesselOnVoyage() {
@@ -366,8 +354,6 @@ class VoyageServicePlanTest extends VoyageServiceFixture {
 
         assertField("status", () -> service.start(voyage.getVoyageId()));
     }
-
-    // --- cancel (FR-32, FR-76) -----------------------------------------------------------------------
 
     @Test
     void aPlannedVoyageCanBeCancelled() {

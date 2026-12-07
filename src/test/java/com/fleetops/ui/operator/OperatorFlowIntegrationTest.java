@@ -50,12 +50,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The Operator scenarios of row 20 on the real services and an H2 database, with an Operator window and a
- * Dispatcher window (two application contexts, both polling for each other's changes): what the operator reports,
- * requests and updates reaches the Dispatcher without a reload; what the Dispatcher answers reaches the operator;
- * and an operator never sees or touches another vessel (FR-45 to FR-51, FR-58, FR-60, FR-85, NFR-02, NFR-11).
- */
 @Tag("integration")
 class OperatorFlowIntegrationTest {
 
@@ -107,7 +101,7 @@ class OperatorFlowIntegrationTest {
 
         dispatcher.startChangePolling();
         operator.startChangePolling();
-        // the first reading of a session is its baseline: give it a whole cycle
+        // The first reading is the baseline, so give it a whole cycle.
         Thread.sleep(ChangePoller.INTERVAL_MS + 200);
     }
 
@@ -117,7 +111,6 @@ class OperatorFlowIntegrationTest {
         return context;
     }
 
-    /** The second operator's window, opened only by the tests that need it (a login is slow by design, NFR-10). */
     private AppContext otherOperator() {
         if (otherOperator == null) {
             otherOperator = context(new FleetEventPublisher(), "olga");
@@ -125,7 +118,6 @@ class OperatorFlowIntegrationTest {
         return otherOperator;
     }
 
-    /** The window of the account without a vessel, opened only by the test that needs it. */
     private AppContext unlinkedOperator() {
         if (unlinkedOperator == null) {
             unlinkedOperator = context(new FleetEventPublisher(), "uma");
@@ -155,8 +147,6 @@ class OperatorFlowIntegrationTest {
     private static boolean saw(List<FleetEvent> events, FleetEventType type) {
         return events.stream().anyMatch(e -> e.getType() == type && e.isExternal());
     }
-
-    // --- the operator reports, the Dispatcher sees it without a reload -------------------------------
 
     @Test
     void anIncidentReportedByTheOperatorReachesTheDispatcherWithoutAReload() throws Exception {
@@ -206,8 +196,6 @@ class OperatorFlowIntegrationTest {
                 () -> AssistanceFlow.submit(operator.incidents(), operator.chat(), AssistanceType.MEDICAL, others, ""));
     }
 
-    // --- the Dispatcher answers, the operator sees it -------------------------------------------------
-
     @Test
     void theDispatchersAnswerAndMessageReachTheOperatorWithoutAReload() throws Exception {
         AssistanceRequest request = AssistanceFlow.submit(operator.incidents(), operator.chat(), AssistanceType.FUEL_SUPPLY, null, "");
@@ -229,8 +217,6 @@ class OperatorFlowIntegrationTest {
         assertEquals(request.getRequestId(), fromDispatcher.getAssistanceRequest().getRequestId());
     }
 
-    // --- progress update (FR-58) ------------------------------------------------------------------------
-
     @Test
     void aProgressUpdateOfTheOperatorShowsOnTheDispatchersMap() throws Exception {
         operator.voyages().updateProgress(new GeoPoint(27.0, 52.0), 9, 250, null, false);
@@ -242,8 +228,6 @@ class OperatorFlowIntegrationTest {
         assertEquals(new GeoPoint(27.0, 52.0), mark.position());
         assertEquals(VoyageStatus.IN_TRANSIT, operator.voyages().myActiveVoyage().orElseThrow().getStatus());
     }
-
-    // --- the operator sees only the own vessel (FR-60, FR-48, NFR-11) ---------------------------------
 
     @Test
     void anOperatorSeesNoOtherVesselOnTheMapAndCannotReadOrWriteAnotherVesselsChat() {
@@ -278,8 +262,6 @@ class OperatorFlowIntegrationTest {
         assertThrows(AccessDeniedException.class, () -> operator.incidents().listIncidents(null, null, null));
         assertThrows(AccessDeniedException.class, () -> operator.simulation().start());
     }
-
-    // --- FR-85 -------------------------------------------------------------------------------------------
 
     @Test
     void anAccountWithoutAVesselIsOfferedNothing() {

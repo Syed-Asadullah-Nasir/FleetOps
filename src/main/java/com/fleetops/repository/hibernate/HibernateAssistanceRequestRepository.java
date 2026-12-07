@@ -5,17 +5,11 @@ import com.fleetops.repository.AssistanceRequestRepository;
 import java.util.List;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link AssistanceRequestRepository}.
- */
+/** Hibernate implementation of AssistanceRequestRepository. */
 public class HibernateAssistanceRequestRepository extends HibernateRepository<AssistanceRequest, Integer>
         implements AssistanceRequestRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateAssistanceRequestRepository(SessionFactory sessionFactory) {
         super(sessionFactory, AssistanceRequest.class);
     }

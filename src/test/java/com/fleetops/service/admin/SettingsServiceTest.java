@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Tests of {@link SettingsService} with in-memory repositories (FR-63 to FR-65, FR-89, NFR-11, NFR-24). */
 @Tag("unit")
 class SettingsServiceTest {
 
@@ -72,7 +71,6 @@ class SettingsServiceTest {
         settings.writes = 0;
     }
 
-    /** Stores a snapshot with the given content, as if it had been exported by another version or hand-edited. */
     private int storeSnapshot(Map<String, String> values, List<SettingsData.RuleEntry> rules) {
         SettingsSnapshot snapshot = new SettingsSnapshot("made by hand", ADMIN,
                 SerialCodec.toBytes(new SettingsData("made by hand", TIME, values, rules)));
@@ -107,8 +105,6 @@ class SettingsServiceTest {
         assertEquals(5.0, settings.rule(AlertType.APPROACHING_RESTRICTED_AREA).getThreshold());
         assertEquals(0, settings.writes, "nothing was written");
     }
-
-    // --- reading and saving --------------------------------------------------------------------------
 
     @Test
     void anyLoggedInUserCanReadASetting() {
@@ -155,8 +151,6 @@ class SettingsServiceTest {
         newer.setCreatedAt(TIME);
         assertEquals(List.of(newer, older), service.listSnapshots());
     }
-
-    // --- restoring from the database -----------------------------------------------------------------
 
     @Test
     void restoreBringsBackSettingsAndRulesAfterConfirmation() {
@@ -219,8 +213,6 @@ class SettingsServiceTest {
         assertThrows(ValidationException.class, () -> service.exportSnapshot(99, folder.resolve("never.fleetops")));
         assertFalse(Files.exists(folder.resolve("never.fleetops")));
     }
-
-    // --- FR-89: values outside the allowed ranges ----------------------------------------------------
 
     @Test
     void valuesOutsideTheAllowedRangesAreRejectedAndNothingChanges() {
@@ -320,8 +312,6 @@ class SettingsServiceTest {
         assertSettingsUnchanged();
     }
 
-    // --- export and restore from a file --------------------------------------------------------------
-
     @Test
     void exportedSnapshotCanBeRestoredFromTheFile(@TempDir Path folder) throws IOException {
         SettingsSnapshot snapshot = service.saveSnapshot("to file");
@@ -404,8 +394,6 @@ class SettingsServiceTest {
         assertSettingsUnchanged();
     }
 
-    // --- permissions ---------------------------------------------------------------------------------
-
     @Test
     void onlyTheAdministratorMaySaveListExportAndRestore(@TempDir Path folder) {
         int id = service.saveSnapshot("kept").getSnapshotId();
@@ -428,8 +416,6 @@ class SettingsServiceTest {
         assertSettingsUnchanged();
         assertFalse(Files.exists(folder.resolve("y.fleetops")));
     }
-
-    // FR-14: the position tolerance is configurable
 
     @Test
     void theAdministratorSetsThePositionTolerance() {

@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Tests the behaviour every Hibernate repository inherits, using {@link HibernateUserRepository}. */
 @Tag("integration")
 class HibernateRepositoryTest {
 

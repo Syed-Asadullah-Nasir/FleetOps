@@ -39,7 +39,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The merge of overlapping restricted areas against the database: one transaction, audit, alerts, one event. */
 @Tag("integration")
 class RestrictedAreaMergeIntegrationTest {
 
@@ -59,7 +58,7 @@ class RestrictedAreaMergeIntegrationTest {
         db.reset();
         events.clear();
         failOnSave = false;
-        // Fails the save of the merged area on demand, after the overlapped areas were deleted in the same transaction.
+        // Fails the save of the merged area on demand, after the overlapped areas were deleted.
         HibernateRestrictedAreaRepository areas = new HibernateRestrictedAreaRepository(db.sessionFactory()) {
             @Override
             public RestrictedArea save(RestrictedArea area) {
@@ -115,7 +114,6 @@ class RestrictedAreaMergeIntegrationTest {
         alert.setRestrictedArea(reef);
         int alertId = alerts.save(alert).getAlertId();
 
-        // Bank is edited to overlap Reef and keeps its id; Reef goes.
         service.mergeArea(bank.getAreaId(), bank.getVersion(), "Bank", null, RiskLevel.LOW, box(25.5, 55.5, 26.5, 56.5),
                 "Reef", true);
 

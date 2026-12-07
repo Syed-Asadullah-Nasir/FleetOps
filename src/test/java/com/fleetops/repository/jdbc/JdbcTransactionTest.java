@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** NFR-07 (one transaction over several tables) and NFR-12 (parameterized SQL) for the JDBC repositories. */
 @Tag("integration")
 class JdbcTransactionTest {
 
@@ -105,7 +104,6 @@ class JdbcTransactionTest {
 
     @Test
     void jdbcRepositoriesNeverUseAnUnpreparedStatement() throws IOException {
-        // NFR-12: every JDBC statement is a PreparedStatement with parameters.
         Path dir = Path.of("src/main/java/com/fleetops/repository/jdbc");
         try (Stream<Path> files = Files.list(dir)) {
             for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {

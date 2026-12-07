@@ -89,7 +89,6 @@ class ImportServiceTest {
         when(ports.save(any(Port.class))).thenAnswer(call -> call.getArgument(0));
     }
 
-    /** A copy of the adjusted file with one text replaced. */
     private File adjustedWith(String from, String to) throws IOException {
         String json = Files.readString(ADJUSTED.toPath(), StandardCharsets.UTF_8);
         assertTrue(json.contains(from), "test setup: " + from);
@@ -103,8 +102,6 @@ class ImportServiceTest {
         verify(vessels, atLeastOnce()).save(captor.capture());
         return captor.getAllValues();
     }
-
-    // ----- the real files -----
 
     @Test
     void theOriginalFileIsRejectedWithBothPolygonProblemsAndNothingIsSaved() throws IOException {
@@ -163,8 +160,6 @@ class ImportServiceTest {
         assertNull(kuwait.getCountry());
     }
 
-    // ----- positions (FR-14, FR-71) -----
-
     @Test
     void aVesselOnLandIsImportedAsPositionInvalidAndListed() throws IOException {
         File file = adjustedWith("\"position\": [25.70, 53.00]", "\"position\": [28.50, 54.00]");
@@ -191,7 +186,7 @@ class ImportServiceTest {
 
     @Test
     void theToleranceComesFromTheSettings() throws IOException {
-        // 0.30 NM outside the northern shore of the Gulf near Kuwait (measured against the polygon).
+        // 0.30 NM outside the northern shore near Kuwait.
         File file = adjustedWith("\"position\": [29.10, 48.80]", "\"position\": [29.773, 48.75]");
         when(settings.get(PositionCheck.TOLERANCE_KEY)).thenReturn(new SystemSetting(PositionCheck.TOLERANCE_KEY, "0.1", ADMIN));
 
@@ -211,8 +206,6 @@ class ImportServiceTest {
         assertThrows(ValidationException.class, () -> service.importFleet(ADJUSTED, "skip"));
         assertEquals(0, transactions);
     }
-
-    // ----- duplicates (FR-86) -----
 
     @Test
     void existingIdsAreSkippedAndTheStoredAreaIsKept() {
@@ -296,8 +289,6 @@ class ImportServiceTest {
         assertEquals(0, transactions);
     }
 
-    // ----- errors while saving -----
-
     @Test
     void aDatabaseErrorWhileSavingIsReportedAndNothingCountsAsImported() {
         int[] calls = {0};
@@ -341,8 +332,6 @@ class ImportServiceTest {
         assertTrue(e.getMessage().contains("cannot be read"), e.getMessage());
     }
 
-    // ----- roles (NFR-11) -----
-
     @Test
     void onlyAnAdministratorMayImportOrCheck() {
         when(auth.currentUser()).thenReturn(new User("dina", "h", "Dina", Role.DISPATCHER));
@@ -353,8 +342,6 @@ class ImportServiceTest {
         assertThrows(AuthenticationException.class, () -> service.importFleet(ADJUSTED, "skip"));
         assertEquals(0, transactions);
     }
-
-    // ----- validatePolygon and checkPositions -----
 
     @Test
     void validatePolygonAcceptsAGoodAreaAndListsTheProblemsOfABadOne() {

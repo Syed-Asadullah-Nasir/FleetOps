@@ -10,22 +10,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * JDBC implementation of {@link ChangeStampRepository} (NFR-12, NFR-23). One statement, with no parameters,
- * reads one row: for each watched table the row count, the highest id and a sum that moves when a row is
- * changed. Each table is read once (a single aggregate pass), so on the sizes of this system the cost is
- * negligible even once a second. A query timeout keeps a stuck database from piling up probes.
- */
+/** JDBC implementation of ChangeStampRepository (NFR-12, NFR-23). */
 public class JdbcChangeStampRepository implements ChangeStampRepository {
 
-    /** How long one probe may take before the database gives up, in seconds. */
     static final int QUERY_TIMEOUT_SECONDS = 5;
 
-    /** Table, id column and the expression whose sum moves when a row changes, for one group. */
     private record Watched(ChangeSource source, String table, String idColumn, String changes) {
     }
 
-    /** Every save of an entity with a {@code version} column raises it; the ports have none, so their fields count. */
     private static final String PORT_CHANGES = "SUM(lat) + SUM(lng) + SUM(CASE WHEN active THEN 1 ELSE 0 END)"
             + " + SUM(CHAR_LENGTH(name)) + SUM(CHAR_LENGTH(COALESCE(country, '')))";
 
@@ -43,16 +35,11 @@ public class JdbcChangeStampRepository implements ChangeStampRepository {
 
     private final DatabaseManager db;
 
-    /**
-     * Creates the repository.
-     *
-     * @param db where connections come from
-     */
+    /** Creates the repository. */
     public JdbcChangeStampRepository(DatabaseManager db) {
         this.db = Objects.requireNonNull(db, "db");
     }
 
-    /** One derived table per group, each with one row, joined side by side: {@code c0, m0, x0, c1, m1, x1, ...}. */
     private static String buildSql() {
         StringBuilder select = new StringBuilder("SELECT ");
         StringBuilder from = new StringBuilder(" FROM ");

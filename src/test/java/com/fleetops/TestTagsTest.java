@@ -16,18 +16,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * Every test class carries exactly one category tag, so that {@code mvn test -Punit}, {@code -Pintegration},
- * {@code -Pui} and {@code -Parchitecture} (and the IDE run configurations) select what they say. The test sources are
- * read, so a new test class without a tag fails the build instead of silently falling out of every profile.
- *
- * <ul>
- *   <li>{@code unit}: plain JUnit and Mockito, no database, no Swing components;</li>
- *   <li>{@code integration}: the real schema (H2 in MySQL mode) or the whole application;</li>
- *   <li>{@code ui}: Swing components and the event thread (some need a display);</li>
- *   <li>{@code architecture}: rules read from the sources (layering, tags).</li>
- * </ul>
- */
 @Tag("architecture")
 class TestTagsTest {
 

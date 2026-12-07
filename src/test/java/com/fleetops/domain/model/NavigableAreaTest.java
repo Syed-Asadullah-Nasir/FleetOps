@@ -17,7 +17,6 @@ class NavigableAreaTest {
         return new GeoPoint(lat, lng);
     }
 
-    /** A water body shaped like an L: (0,0)-(0,10)-(2,10)-(2,2)-(10,2)-(10,0). */
     private static NavigableArea water() {
         return new NavigableArea("Gulf", List.of(p(0, 0), p(0, 10), p(2, 10), p(2, 2), p(10, 2), p(10, 0)));
     }

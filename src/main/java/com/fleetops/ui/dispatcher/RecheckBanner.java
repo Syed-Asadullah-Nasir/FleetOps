@@ -20,16 +20,7 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
-/**
- * The banner above the Dispatcher tabs that offers a recalculation of the voyages that are held or have no
- * route (FR-73). It asks {@link VoyageService#voyagesToRecheck()} when the screen opens and after every
- * restricted-area change, so changes an Administrator made while no Dispatcher was logged in are covered.
- * While it is shown it also follows voyage changes, so a voyage that got a route leaves it.
- *
- * <p>"Recalculate all" calls {@link VoyageService#recalculate(int)} for each voyage in the background and shows
- * what happened to each; a voyage that still has no route stays held. "Dismiss" hides the banner until the
- * next area change.
- */
+/** Banner offering to recalculate held or route-less voyages (FR-73). */
 public class RecheckBanner extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -37,28 +28,15 @@ public class RecheckBanner extends JPanel {
 
     private final transient VoyageService voyages;
     private final transient Runnable onRecalculated;
-    /** Shows the text. */
     private final WrappedLabel text = new WrappedLabel(" ", TEXT_WIDTH);
-    /** The summary. */
     private final javax.swing.JLabel summary = new javax.swing.JLabel(" ");
-    /** The expand button. */
     private final javax.swing.JToggleButton expandButton = new javax.swing.JToggleButton();
-    /** The "Recalculate all" button. */
     private final JButton recalculateButton = UiKit.primary("Recalculate all");
-    /** The "Show in Voyages" button. */
     private final JButton showButton = UiKit.secondary("Show in Voyages");
-    /** The "Dismiss" button. */
     private final JButton dismissButton = UiKit.secondary("Dismiss");
     private transient List<Voyage> shown = List.of();
 
-    /**
-     * Creates the banner, hidden until voyages are found. Called on the Swing thread.
-     *
-     * @param voyages the voyage service
-     * @param events where the services announce changes; {@code null} for tests
-     * @param showInVoyages opens the held and blocked voyages in the Voyages tab
-     * @param onRecalculated runs after a recalculation, so the lists and the map are refreshed
-     */
+    /** Creates the banner, hidden until voyages are found. */
     public RecheckBanner(VoyageService voyages, FleetEventPublisher events, Runnable showInVoyages,
             Runnable onRecalculated) {
         super(new BorderLayout(12, 0));
@@ -76,7 +54,6 @@ public class RecheckBanner extends JPanel {
         buttons.add(recalculateButton);
         buttons.add(showButton);
         buttons.add(dismissButton);
-        // One line, collapsed by default, so the map keeps its height; the arrow shows the list of voyages.
         expandButton.setIcon(new Arrow(false));
         expandButton.setSelectedIcon(new Arrow(true));
         expandButton.setFocusable(false);
@@ -153,11 +130,7 @@ public class RecheckBanner extends JPanel {
         }, () -> recalculateButton.setEnabled(true));
     }
 
-    /**
-     * Shows or hides the list of voyages under the one-line summary.
-     *
-     * @param expanded whether the list is shown
-     */
+    /** Shows or hides the list of voyages under the one-line summary. */
     public void setExpanded(boolean expanded) {
         expandButton.setSelected(expanded);
         text.setVisible(expanded);
@@ -165,17 +138,14 @@ public class RecheckBanner extends JPanel {
         repaint();
     }
 
-    /** @return whether the list of voyages is shown, for tests */
     boolean isExpanded() {
         return text.isVisible();
     }
 
-    /** @return the one-line summary, for tests */
     String summaryText() {
         return summary.getText();
     }
 
-    /** The small arrow of the expand toggle, drawn with Java2D. */
     private static final class Arrow implements javax.swing.Icon {
 
         private final boolean open;
@@ -220,7 +190,6 @@ public class RecheckBanner extends JPanel {
         }
     }
 
-    /** @return the text of the banner, or an empty text while it is hidden, for tests */
     String text() {
         return isVisible() ? DispatcherText.recheck(shown) : "";
     }

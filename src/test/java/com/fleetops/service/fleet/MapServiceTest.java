@@ -45,13 +45,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The map data of every role (FR-53 to FR-55, FR-60) and the colour states (FR-54, FR-67, FR-68). */
 @Tag("unit")
 class MapServiceTest {
 
     private static final NavigableArea WATER = new NavigableArea("Gulf",
             List.of(new GeoPoint(24, 51), new GeoPoint(24, 57), new GeoPoint(27, 57), new GeoPoint(27, 51)));
-    /** A zone from (26, 56) to (26.5, 56.6). */
     private static final List<GeoPoint> ZONE_CORNERS = List.of(new GeoPoint(26, 56), new GeoPoint(26, 56.6),
             new GeoPoint(26.5, 56.6), new GeoPoint(26.5, 56));
 
@@ -171,7 +169,6 @@ class MapServiceTest {
         assertEquals("Muscat", withTolerance.snapshot().vessel(1).atPort().name());
     }
 
-    /** Muscat plus Sohar (outside every zone) and Bandar (inside the Red Zone when it is active). */
     private void portsOutsideAndInsideTheZone() {
         Port sohar = new Port("SOH-1", "Sohar", null, new GeoPoint(24.72, 57.02));
         sohar.setPortId(9);

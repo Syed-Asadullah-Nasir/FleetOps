@@ -20,7 +20,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The status card shows what {@link OperatorStatus} says, with the docked box only when there is a reason. */
 @Tag("ui")
 class StatusPanelTest {
 

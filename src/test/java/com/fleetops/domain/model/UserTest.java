@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 @Tag("unit")
 class UserTest {
 
-    /** A fixed moment, so no test reads the real clock. */
     private static final LocalDateTime T = LocalDateTime.of(2026, 3, 2, 9, 0);
 
     private static User user() {

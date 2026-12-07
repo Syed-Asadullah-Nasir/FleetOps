@@ -20,14 +20,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
- * Generic checks for all entities: every getter returns what its setter stored, and objects
- * with an id are equal exactly when their saved ids match.
- */
 @Tag("unit")
 class ModelBeanTest {
 
-    /** Entity class and the name of its id property. */
     static Stream<Arguments> entities() {
         return Stream.of(
                 Arguments.of(User.class, "userId"),
@@ -67,7 +62,6 @@ class ModelBeanTest {
         return m != null ? m : find(type, "is" + cap(property), 0);
     }
 
-    /** Builds a sample value of the given type that differs from the default, or null to skip the field. */
     private static Object sample(Field field, Object currentValue) throws Exception {
         Class<?> t = field.getType();
         if (t == int.class) {
@@ -94,7 +88,7 @@ class ModelBeanTest {
         } else if (t == List.class) {
             Class<?> element = (Class<?>) ((ParameterizedType) field.getGenericType()).getActualTypeArguments()[0];
             if (element == GeoPoint.class) {
-                return null; // polygon corners are validated and tested in the area tests
+                return null;
             }
             List<Object> list = new ArrayList<>();
             list.add(element.getDeclaredConstructor().newInstance());

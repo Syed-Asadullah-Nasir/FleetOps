@@ -27,11 +27,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** Recalculation on demand and after a restricted area changes, and exit routes (FR-30, FR-36, FR-68). */
 @Tag("unit")
 class VoyageServiceRecalculateTest extends VoyageServiceFixture {
 
-    /** A zone in the west basin around the vessel's default position (2, 2). */
     private static RestrictedArea reef() {
         return RoutingServiceTest.zone("Reef", 1, 1.5, 3, 2.5);
     }
@@ -48,8 +46,6 @@ class VoyageServiceRecalculateTest extends VoyageServiceFixture {
     private void zoneChanged() {
         service.onEvent(new FleetEvent(FleetEventType.ZONE_CHANGED, RoutingServiceTest.strait()));
     }
-
-    // --- recalculate on demand (FR-30, FR-36) --------------------------------------------------------
 
     @Test
     void aBlockedVoyageGetsARouteOnceTheZoneIsGone() {
@@ -144,8 +140,6 @@ class VoyageServiceRecalculateTest extends VoyageServiceFixture {
         assertTrue(voyage.getFuelShortfallT() > 0);
     }
 
-    // --- exit route (FR-68) --------------------------------------------------------------------------
-
     @Test
     void aVesselInsideAZoneGetsAnExitRoute() {
         Voyage voyage = planWestToEast();
@@ -198,8 +192,6 @@ class VoyageServiceRecalculateTest extends VoyageServiceFixture {
         assertTrue(exit.getRouteMessage().startsWith("No route available"), exit.getRouteMessage());
         assertEquals(VoyageEventType.EXIT_ROUTE, lastEvent(exit).getEventType());
     }
-
-    // --- automatic recalculation after a zone change (FR-30) -----------------------------------------
 
     @Test
     void aZoneChangeRecalculatesPlannedAndInTransitVoyages() {

@@ -17,12 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 
-/**
- * The details of the report selected in "My reports" (FR-51), below the table: on the left its type, severity,
- * status, when it was submitted and closed, and the incident a help request belongs to; on the right what was
- * reported and the Dispatcher's whole response, which the table can only show cut. It only shows a {@link CaseRow};
- * it loads nothing.
- */
+/** Details of the report selected in "My reports" (FR-51). */
 public class ReportDetailPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
@@ -33,32 +28,20 @@ public class ReportDetailPanel extends JPanel {
     private static final String DETAIL_CARD = "detail";
     static final String NOTHING_SELECTED = "Select a report to see its details and the Dispatcher's response.";
 
-    /** The cards. */
     private final CardLayout cards = new CardLayout();
-    /** The stack. */
     private final JPanel stack = new JPanel(cards);
-    /** Shows the title. */
     private final JLabel title = UiKit.subheading(" ");
-    /** The type label. */
     private final JLabel typeValue = new JLabel();
-    /** The severity label. */
     private final JLabel severityValue = new JLabel();
-    /** The status label. */
     private final JLabel statusValue = new JLabel();
-    /** The submitted label. */
     private final JLabel submittedValue = new JLabel();
-    /** The closed label. */
     private final JLabel closedValue = new JLabel();
-    /** The related label. */
     private final JLabel relatedValue = new JLabel();
-    /** The description label. */
     private final WrappedLabel descriptionValue = new WrappedLabel(" ", TEXT_WIDTH);
-    /** The response label. */
     private final WrappedLabel responseValue = new WrappedLabel(" ", TEXT_WIDTH - 20);
-    /** Whether showing detail. */
     private boolean showingDetail;
 
-    /** Creates the panel, showing nothing. Called on the Swing thread. */
+    /** Creates the panel, showing nothing. */
     public ReportDetailPanel() {
         super(new BorderLayout());
         setBackground(Theme.SURFACE);
@@ -126,11 +109,7 @@ public class ReportDetailPanel extends JPanel {
         return label;
     }
 
-    /**
-     * Shows a report, or the hint when none is selected.
-     *
-     * @param row the selected report, or {@code null}
-     */
+    /** Shows a report, or the hint when none is selected. */
     public void show(CaseRow row) {
         showingDetail = row != null;
         cards.show(stack, showingDetail ? DETAIL_CARD : EMPTY_CARD);
@@ -151,7 +130,6 @@ public class ReportDetailPanel extends JPanel {
         repaint();
     }
 
-    /** Shows a text in a wrapping label and keeps the plain text, which the label itself only has as HTML. */
     private static void setPlain(WrappedLabel label, String text) {
         label.setPlainText(text);
         label.putClientProperty(PLAIN, text);
@@ -162,27 +140,22 @@ public class ReportDetailPanel extends JPanel {
         return text == null ? "" : text.toString();
     }
 
-    /** @return the title, or {@code null} while nothing is selected, for tests */
     String titleText() {
         return showingDetail ? title.getText() : null;
     }
 
-    /** @return the description, for tests */
     String descriptionText() {
         return plain(descriptionValue);
     }
 
-    /** @return the response, for tests */
     String responseText() {
         return plain(responseValue);
     }
 
-    /** @return the related incident, for tests */
     String relatedText() {
         return relatedValue.getText();
     }
 
-    /** @return whether the hint for no selection is shown, for tests */
     boolean showsHint() {
         return !showingDetail;
     }

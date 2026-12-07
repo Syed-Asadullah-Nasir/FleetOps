@@ -24,7 +24,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The change probe on the real schema (H2 in MySQL mode): what moves the stamp and what does not (FR-43). */
 @Tag("integration")
 class JdbcChangeStampRepositoryTest {
 

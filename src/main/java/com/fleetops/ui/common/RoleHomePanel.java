@@ -12,20 +12,13 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
-/**
- * The first screen of a role until its real screens exist: a welcome card with the user's name and what
- * the role does (FR-02). Each role's real screen replaces it in {@code RoleViews}.
- */
+/** Welcome screen of a role (FR-02). */
 public class RoleHomePanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
     private static final int TEXT_WIDTH = 520;
 
-    /**
-     * Creates the welcome card.
-     *
-     * @param user the logged-in user
-     */
+    /** Creates the welcome card. */
     public RoleHomePanel(User user) {
         super(new GridBagLayout());
         setBackground(Theme.BACKGROUND);

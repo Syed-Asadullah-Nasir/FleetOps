@@ -37,10 +37,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/**
- * Starting, stopping and speeding up the clock, and the reminder heartbeat (FR-57, FR-82, FR-87).
- * The executors are handed in by the test, so the scheduled beats can be run by hand.
- */
 @Tag("unit")
 class SimulationControlTest extends VoyageServiceFixture {
 
@@ -59,7 +55,6 @@ class SimulationControlTest extends VoyageServiceFixture {
         });
     }
 
-    /** The task the clock scheduled on its executor. */
     private Runnable scheduledTask(ScheduledExecutorService executor, long period) {
         ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
         verify(executor).scheduleAtFixedRate(task.capture(), eq(period), eq(period), eq(TimeUnit.SECONDS));
@@ -76,8 +71,6 @@ class SimulationControlTest extends VoyageServiceFixture {
         return voyage;
     }
 
-    // --- paused at start-up (FR-87) ------------------------------------------------------------------
-
     @Test
     void theClockStartsPausedAtTheDefaultSpeedWithoutAnyThread() {
         assertFalse(simulation.isRunning());
@@ -88,14 +81,12 @@ class SimulationControlTest extends VoyageServiceFixture {
     @Test
     void aNewClockContinuesFromTheStoredPositions() {
         aVoyageUnderWay();
-        vessel.moveTo(p(2, 5), clock.localNow());   // where the previous run left it
+        vessel.moveTo(p(2, 5), clock.localNow());
 
         simulation.tick();
 
         assertTrue(vessel.getPosition().getLng() > 5, "it goes on from the stored position, not from the origin");
     }
-
-    // --- start, stop, resume (FR-57) -----------------------------------------------------------------
 
     @Test
     void startingSchedulesABeatEverySecondThatMovesTheVessels() {
@@ -184,8 +175,6 @@ class SimulationControlTest extends VoyageServiceFixture {
         assertDoesNotThrow(beat::run);
     }
 
-    // --- speed (FR-57) -------------------------------------------------------------------------------
-
     @Test
     void theSpeedMustBeFromOneToThreeThousandSixHundred() {
         for (double wrong : new double[] {0, 0.5, -1, 3600.0001, Double.NaN, Double.POSITIVE_INFINITY}) {
@@ -201,14 +190,12 @@ class SimulationControlTest extends VoyageServiceFixture {
     @Test
     void aFasterClockMovesTheVesselsFartherPerBeat() {
         aVoyageUnderWay();
-        simulation.setSpeed(1200);   // twice the default: twenty simulated minutes per beat
+        simulation.setSpeed(1200);
 
         simulation.tick();
 
         assertEquals(2 * 14.0 / 6, p(2, 1).distanceNmTo(vessel.getPosition()), 1e-4);
     }
-
-    // --- roles (NFR-11) ------------------------------------------------------------------------------
 
     @Test
     void onlyDispatchersControlTheClock() {
@@ -224,8 +211,6 @@ class SimulationControlTest extends VoyageServiceFixture {
         assertTrue(createdExecutors.isEmpty());
         assertEquals(SimulationService.DEFAULT_SPEED, simulation.getSpeed());
     }
-
-    // --- heartbeat for reminders (FR-82) -------------------------------------------------------------
 
     @Test
     void theHeartbeatChecksRemindersWhileTheClockIsStopped() {

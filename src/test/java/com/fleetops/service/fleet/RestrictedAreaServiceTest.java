@@ -55,7 +55,6 @@ class RestrictedAreaServiceTest {
     private com.fleetops.service.admin.AuditService audit;
     private com.fleetops.repository.UnitOfWork work;
 
-    /** A publisher that remembers the events instead of delivering them. */
     static class RecordingPublisher extends com.fleetops.observer.FleetEventPublisher {
         final List<FleetEvent> published = new ArrayList<>();
 
@@ -101,7 +100,6 @@ class RestrictedAreaServiceTest {
         assertEquals(field, e.getField(), e.getMessage());
     }
 
-    /** Creates an area in a square of its own, beside the ones created before (active areas may not overlap). */
     private RestrictedArea create(String name) {
         return service.createArea(name, "desc", RiskLevel.MEDIUM, shifted(SQUARE, stored.size() * 2), false);
     }
@@ -389,7 +387,6 @@ class RestrictedAreaServiceTest {
         assertSame(area, service.getArea(area.getAreaId()));
         assertField("areaId", () -> service.getArea(99));
     }
-    // FR-66: vessels inside an area that is created, edited or activated
 
     private final List<Vessel> fleet = new ArrayList<>();
 
@@ -480,13 +477,10 @@ class RestrictedAreaServiceTest {
         assertTrue(area.isActive());
     }
 
-    // --- overlap rule and merge (approved extension "Merge overlapping zones", changes FR-72) ----------------------
-
     private static List<GeoPoint> box(double south, double west, double north, double east) {
         return ZoneGeometryTest.box(south, west, north, east);
     }
 
-    /** An area stored directly, as data that existed before the rule (grandfathered). */
     private RestrictedArea storedArea(String name, RiskLevel risk, String description, List<GeoPoint> shape) {
         RestrictedArea a = new RestrictedArea(name, description, risk, ADMIN, shape);
         a.setAreaId(stored.size() + 1);
@@ -583,7 +577,6 @@ class RestrictedAreaServiceTest {
         storedArea("A", RiskLevel.LOW, null, box(25, 55, 26, 56));
         storedArea("B", RiskLevel.LOW, null, box(25.5, 56.5, 26.5, 57.5));
         RestrictedArea edited = storedArea("C", RiskLevel.LOW, null, box(28, 58, 29, 59));
-        // The new shape overlaps A; A plus the shape do not reach B, but the shape also overlaps B at its east end.
         List<GeoPoint> drawn = box(25.4, 55.5, 25.8, 56.8);
 
         RestrictedArea merged = service.mergeArea(edited.getAreaId(), edited.getVersion(), "C", null, RiskLevel.LOW, drawn,
@@ -600,7 +593,6 @@ class RestrictedAreaServiceTest {
         storedArea("North", RiskLevel.LOW, null, box(25.8, 55, 26, 56));
         storedArea("South", RiskLevel.LOW, null, box(25, 55, 25.2, 56));
         storedArea("West", RiskLevel.LOW, null, box(25, 55, 26, 55.2));
-        // A bar on the east side closes the ring around a gap.
         assertField("vertices", () -> service.mergeArea(0, 0, "East", null, RiskLevel.LOW, box(25, 55.8, 26, 56), "East",
                 false));
         assertEquals(3, stored.size());
@@ -657,8 +649,6 @@ class RestrictedAreaServiceTest {
         verify(audit).record(ADMIN, com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, saved.getAreaId(),
                 RestrictedAreaService.ACTION_CREATE, null, "Bank (active)");
     }
-
-    // Audit entries for every change of an area (NFR-13, approved extension "Audit Log tab")
 
     private void assertAudited(int areaId, String action, String oldValue, String newValue) {
         verify(audit).record(ADMIN, com.fleetops.domain.enums.AuditEntityType.RESTRICTED_AREA, areaId, action, oldValue,
@@ -729,8 +719,6 @@ class RestrictedAreaServiceTest {
         assertThrows(AccessDeniedException.class, () -> service.overlapsBetweenActiveAreas());
         assertEquals(1, stored.size());
     }
-
-    // "Save as Inactive" and the "Vessels inside" column (approved extensions)
 
     @Test
     void anAreaCanBeCreatedInactiveAndIsNotUsedForOverlapChecks() {

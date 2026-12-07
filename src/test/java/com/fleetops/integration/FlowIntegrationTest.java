@@ -40,12 +40,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/**
- * The flows that matter, end to end on the real application and schema ({@link FleetWorld}): planning a voyage with
- * and without a route, the diversion options (FR-90), the FR-73 re-check after a zone is deleted, and the follow-up
- * of a help request from the Operator to the Dispatcher and back. Every step goes through the public services of a
- * real window, as the screens call them.
- */
 @Tag("integration")
 class FlowIntegrationTest {
 
@@ -71,8 +65,6 @@ class FlowIntegrationTest {
     private Voyage stored(int voyageId) {
         return dina.voyages().listVoyages().stream().filter(v -> v.getVoyageId() == voyageId).findFirst().orElseThrow();
     }
-
-    // --- FR-23 to FR-25, FR-34, FR-37, FR-57, FR-59 --------------------------------------------------------------
 
     @Test
     void aVoyageWithARouteIsPlannedStartedAndSailedByTheClockUntilItIsCompleted() {
@@ -109,8 +101,6 @@ class FlowIntegrationTest {
         assertTrue(arrived.getPosition().distanceNmTo(doha.getLocation()) < 1.0, "the vessel is at Doha");
         assertTrue(arrived.getFuelCurrentT() < cygnus.getFuelCurrentT(), "the clock burned fuel (FR-57)");
     }
-
-    // --- FR-26 to FR-28, FR-75, FR-81, FR-90 ---------------------------------------------------------------------
 
     @Test
     void aVoyageThroughTheBlockedStraitHasNoRouteACriticalAlertAndDiversionOptionsThatAvoidTheZone() {
@@ -161,8 +151,6 @@ class FlowIntegrationTest {
         assertTrue(resolved.getResolutionNote().contains("auto-resolved"), resolved.getResolutionNote());
     }
 
-    // --- FR-73 (delete), FR-20, FR-30 -----------------------------------------------------------------------------
-
     @Test
     void deletingTheZoneClearsTheAlertOfAHeldVoyageAndOffersARecalculationThatFindsTheRoute() {
         RestrictedArea zone = world.createHormuzZone();
@@ -191,8 +179,6 @@ class FlowIntegrationTest {
         assertTrue(last.distanceNmTo(world.port("MCT-1").getLocation()) < 0.01, "the route now reaches Muscat");
         assertFalse(dina.voyages().voyagesToRecheck().stream().anyMatch(v -> v.getVoyageId() == voyageId));
     }
-
-    // --- FR-46, FR-47, FR-50, FR-51, FR-52, FR-54, FR-82 ----------------------------------------------------------
 
     private MapSnapshot.VesselState stateOnTheDispatchersMap(int vesselId) {
         return dina.map().snapshot().vessels().stream().filter(m -> m.vesselId() == vesselId).findFirst().orElseThrow()

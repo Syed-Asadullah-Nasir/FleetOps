@@ -13,7 +13,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The geometry of editing a restricted area with the mouse. */
 @Tag("unit")
 class ZoneEditModelTest {
 
@@ -60,7 +59,6 @@ class ZoneEditModelTest {
 
     @Test
     void aCrossingShapeOrTooFewCornersIsInvalidWithTheReason() {
-        // Dragging corner 1 across the opposite edge makes a bow tie.
         ZoneEditModel bowTie = SQUARE.moveCorner(1, new GeoPoint(26.5, 55.5)).moveCorner(2, new GeoPoint(24.5, 55.5));
 
         assertFalse(bowTie.isValid());

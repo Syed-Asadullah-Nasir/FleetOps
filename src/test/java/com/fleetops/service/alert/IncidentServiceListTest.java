@@ -21,7 +21,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The Dispatcher's lists and the operator's own reports (FR-49, FR-51, FR-85). */
 @Tag("unit")
 class IncidentServiceListTest extends IncidentServiceFixture {
 
@@ -52,8 +51,6 @@ class IncidentServiceListTest extends IncidentServiceFixture {
     private static List<Integer> requestIds(List<AssistanceRequest> list) {
         return list.stream().map(AssistanceRequest::getRequestId).toList();
     }
-
-    // --- Dispatcher (FR-49) --------------------------------------------------------------------------
 
     @Test
     void incidentsAreListedNewestFirstIncludingResolvedOnes() {
@@ -97,8 +94,6 @@ class IncidentServiceListTest extends IncidentServiceFixture {
             assertThrows(AccessDeniedException.class, () -> incidentService.listRequests(null, null));
         }
     }
-
-    // --- Vessel Operator (FR-51, FR-85) --------------------------------------------------------------
 
     @Test
     void anOperatorSeesOnlyTheReportsOfTheOwnVesselWithStatusAndResponse() {

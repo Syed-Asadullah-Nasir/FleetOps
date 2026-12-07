@@ -28,7 +28,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The progress form (FR-58, FR-80): filled from the vessel, sent to the service, confirmed when asked. */
 @Tag("ui")
 class ProgressPanelTest {
 

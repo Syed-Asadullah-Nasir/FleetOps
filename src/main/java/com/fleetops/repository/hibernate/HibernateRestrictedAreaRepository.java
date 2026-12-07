@@ -5,17 +5,11 @@ import com.fleetops.repository.RestrictedAreaRepository;
 import java.util.List;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link RestrictedAreaRepository}.
- */
+/** Hibernate implementation of RestrictedAreaRepository. */
 public class HibernateRestrictedAreaRepository extends HibernateRepository<RestrictedArea, Integer>
         implements RestrictedAreaRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateRestrictedAreaRepository(SessionFactory sessionFactory) {
         super(sessionFactory, RestrictedArea.class);
     }

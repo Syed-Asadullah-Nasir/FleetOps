@@ -27,43 +27,25 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
-/**
- * Asks for the user name and password of the first Administrator when the system has no account yet
- * (FR-03). It only collects the input; {@link AdminBootstrap} checks it and saves the account. The
- * password is never shown, printed or logged, and there is no default password. Closing the dialog or
- * pressing Cancel creates nothing, and the caller then ends the program.
- */
+/** Asks for the user name and password of the first Administrator when the system has no account yet (FR-03). */
 public class FirstAdministratorDialog extends JDialog {
 
-    /** The smallest size the user can shrink the dialog to. */
     public static final Dimension MINIMUM_SIZE = new Dimension(480, 520);
 
     private static final long serialVersionUID = 1L;
     private static final int TEXT_WIDTH = 380;
 
     private final transient AdminBootstrap bootstrap;
-    /** The username text field. */
     private final JTextField usernameField = new JTextField();
-    /** The password password field. */
     private final JPasswordField passwordField = new JPasswordField();
-    /** The confirmation password field. */
     private final JPasswordField confirmationField = new JPasswordField();
-    /** The error label. */
     private final WrappedLabel errorLabel = new WrappedLabel(TEXT_WIDTH);
-    /** The error row. */
     private final JComponent errorRow = new FixedWidthPanel(errorLabel, TEXT_WIDTH);
-    /** The "Create Administrator" button. */
     private final JButton createButton = new JButton("Create Administrator");
-    /** The "Cancel" button. */
     private final JButton cancelButton = new JButton("Cancel");
-    /** Whether created. */
     private boolean created;
 
-    /**
-     * Creates the dialog; {@link #showDialog(AdminBootstrap)} is the usual way to use it.
-     *
-     * @param bootstrap checks the input and creates the account
-     */
+    /** Creates the dialog; showDialog() is the usual way to use it. */
     public FirstAdministratorDialog(AdminBootstrap bootstrap) {
         super((java.awt.Frame) null, "FleetOps – First Start", true);
         this.bootstrap = Objects.requireNonNull(bootstrap, "bootstrap");
@@ -78,23 +60,14 @@ public class FirstAdministratorDialog extends JDialog {
         setLocationRelativeTo(null);
     }
 
-    /**
-     * Shows the dialog and waits until it is closed. Must be called on the Swing thread.
-     *
-     * @param bootstrap checks the input and creates the account
-     * @return {@code true} if the first Administrator was created, {@code false} if the user cancelled
-     */
+    /** Shows the dialog and waits until it is closed. */
     public static boolean showDialog(AdminBootstrap bootstrap) {
         FirstAdministratorDialog dialog = new FirstAdministratorDialog(bootstrap);
         dialog.setVisible(true);
         return dialog.wasCreated();
     }
 
-    /**
-     * Tells whether the account was created.
-     *
-     * @return {@code true} after a successful creation
-     */
+    /** Tells whether the account was created. */
     public boolean wasCreated() {
         return created;
     }
@@ -173,10 +146,7 @@ public class FirstAdministratorDialog extends JDialog {
         return field;
     }
 
-    /**
-     * Creates the account from what is typed. The fields are locked while it runs. On success the dialog
-     * closes; on failure the plain message appears above the buttons and the passwords are emptied.
-     */
+    /** Creates the account from what is typed. */
     public void onCreate() {
         String username = usernameField.getText();
         String password = new String(passwordField.getPassword());
@@ -217,33 +187,16 @@ public class FirstAdministratorDialog extends JDialog {
         repaint();
     }
 
-    /**
-     * Returns the message now shown above the buttons, for tests.
-     *
-     * @return the text of the error banner, or an empty string if none is shown
-     */
     String shownError() {
         return errorRow.isVisible() ? errorLabel.getText() : "";
     }
 
-    /**
-     * Sets the typed text, for tests.
-     *
-     * @param username the user name
-     * @param password the password
-     * @param confirmation the repeated password
-     */
     void fill(String username, String password, String confirmation) {
         usernameField.setText(username);
         passwordField.setText(password);
         confirmationField.setText(confirmation);
     }
 
-    /**
-     * Tells whether the dialog is waiting for the account to be saved, for tests.
-     *
-     * @return {@code true} while the buttons are locked
-     */
     boolean isBusy() {
         return !createButton.isEnabled();
     }

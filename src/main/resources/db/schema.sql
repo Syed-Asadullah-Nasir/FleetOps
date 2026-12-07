@@ -1,13 +1,4 @@
--- FleetOps database schema (MySQL 8).
--- Written from docs/DATABASE_SCHEMA.md, which is generated from docs/diagrams/FleetOps_ERD.drawio.
--- Run once on an empty database:
---   mysql -u <user> -p fleetops < src/main/resources/db/schema.sql
---
--- ON DELETE rules:
---   * alerts.restricted_area_id is SET NULL, so deleting a restricted area keeps its alerts in the history (FR-20).
---   * restricted_area_points, route_waypoints and voyage_events CASCADE, because they are part of their parent row.
---   * Every other foreign key is RESTRICT: users are deactivated and voyages are cancelled, not deleted.
--- Tables with a version column use optimistic locking (FR-83).
+-- FleetOps schema (MySQL 8); run once on an empty database.
 
 CREATE TABLE users (
     user_id         INT AUTO_INCREMENT,

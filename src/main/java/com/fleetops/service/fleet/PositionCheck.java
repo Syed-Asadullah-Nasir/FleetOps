@@ -7,42 +7,21 @@ import com.fleetops.exception.ValidationException;
 import com.fleetops.repository.SettingsRepository;
 import java.util.Objects;
 
-/**
- * Decides whether a position lies in the navigable water, allowing a small configurable tolerance
- * (FR-14, FR-71).
- *
- * <p>A position counts as inside if it is in the polygon or at most the tolerance outside it. The
- * tolerance is the system setting {@value #TOLERANCE_KEY} in nautical miles; without the setting
- * {@value #DEFAULT_TOLERANCE_NM} NM is used. Allowed values are 0 to {@value #MAX_TOLERANCE_NM} NM.
- */
+/** Decides whether a position lies in the navigable water, allowing a small configurable tolerance (FR-14, FR-71). */
 public class PositionCheck {
 
-    /** Name of the system setting that holds the tolerance in nautical miles. */
     public static final String TOLERANCE_KEY = "position.tolerance.nm";
-
-    /** Tolerance used when the setting does not exist. */
     public static final double DEFAULT_TOLERANCE_NM = 0.5;
-
-    /** Largest allowed tolerance; the tolerance is meant to be small. */
     public static final double MAX_TOLERANCE_NM = 10.0;
 
     private final SettingsRepository settings;
 
-    /**
-     * Creates the check.
-     *
-     * @param settings where the tolerance setting is stored
-     */
+    /** Creates the check. */
     public PositionCheck(SettingsRepository settings) {
         this.settings = Objects.requireNonNull(settings, "settings");
     }
 
-    /**
-     * Returns the tolerance currently configured.
-     *
-     * @return the tolerance in nautical miles
-     * @throws ValidationException if the stored setting is not a number from 0 to {@value #MAX_TOLERANCE_NM}
-     */
+    /** Returns the tolerance currently configured. */
     public double toleranceNm() {
         SystemSetting setting = settings.get(TOLERANCE_KEY);
         if (setting == null || setting.getValue() == null || setting.getValue().isBlank()) {
@@ -60,27 +39,14 @@ public class PositionCheck {
         return value;
     }
 
-    /**
-     * Tells how far a position lies outside the navigable water.
-     *
-     * @param area the navigable water
-     * @param position the position
-     * @return {@code 0} if inside, otherwise the distance in nautical miles
-     */
+    /** Tells how far a position lies outside the navigable water. */
     public double distanceOutsideNm(NavigableArea area, GeoPoint position) {
         Objects.requireNonNull(area, "area");
         Objects.requireNonNull(position, "position");
         return area.distanceNmTo(position);
     }
 
-    /**
-     * Tells whether a position counts as inside the navigable water with the given tolerance.
-     *
-     * @param area the navigable water
-     * @param position the position
-     * @param toleranceNm the tolerance in nautical miles, see {@link #toleranceNm()}
-     * @return {@code true} if the position is inside or at most {@code toleranceNm} outside
-     */
+    /** Tells whether a position counts as inside the navigable water with the given tolerance. */
     public boolean isInWater(NavigableArea area, GeoPoint position, double toleranceNm) {
         return distanceOutsideNm(area, position) <= toleranceNm;
     }

@@ -44,11 +44,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Reports and settings snapshots on the real repositories and schema: the serialized blob goes into the
- * database and comes back (FR-62, FR-63), a restore is one JDBC transaction (NFR-07), and a rejected file
- * leaves the stored data unchanged (FR-65).
- */
 @Tag("integration")
 class ReportsSnapshotsIntegrationTest {
 
@@ -62,7 +57,6 @@ class ReportsSnapshotsIntegrationTest {
     private DatabaseManager manager;
     private FailingSettings failingSettings;
 
-    /** The real settings repository that can be told to fail when a rule is saved. */
     private static final class FailingSettings extends JdbcSettingsRepository {
         boolean failOnRule;
 
@@ -131,7 +125,6 @@ class ReportsSnapshotsIntegrationTest {
 
     @Test
     void periodReportFindsTheStoredVoyageByItsDepartureDay() {
-        // the test voyage departs on 2026-11-20
         ReportData hit = reportService.open(reportService.generate(ReportService.TYPE_PERIOD,
                 Map.of(ReportService.PARAM_FROM, "2026-11-20", ReportService.PARAM_TO, "2026-11-20")));
         ReportData miss = reportService.open(reportService.generate(ReportService.TYPE_PERIOD,

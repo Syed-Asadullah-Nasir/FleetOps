@@ -26,14 +26,7 @@ import javax.swing.JTextArea;
 import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-/**
- * The Data Import tab: import vessels, ports and the navigable water from the TA's fleet JSON file
- * (FR-11, FR-12). The Administrator chooses the file and what happens to IDs that already exist, skip or
- * update (FR-86). {@link ImportService} checks the whole file first (FR-13, FR-14), imports everything in
- * one transaction or nothing, never changes the file (FR-15) and returns the summary shown here: what was
- * imported, skipped and flagged. A refused file, such as the original {@code fleet.json} with its crossing
- * edges and spike, shows its list of problems in the same place, and nothing is changed.
- */
+/** The Data Import tab: import vessels, ports and the navigable water from the TA's fleet JSON file (FR-11, FR-12). */
 public class ImportTab extends JPanel implements AdminTab {
 
     private static final long serialVersionUID = 1L;
@@ -41,26 +34,15 @@ public class ImportTab extends JPanel implements AdminTab {
 
     private final transient ImportService imports;
     private final transient Runnable afterImport;
-    /** The file label. */
     private final JLabel fileLabel = new JLabel("No file chosen");
-    /** The "Choose file..." button. */
     private final JButton chooseButton = UiKit.secondary("Choose file...");
-    /** The "Skip records whose ID already exists" option. */
     private final JRadioButton skipButton = new JRadioButton("Skip records whose ID already exists", true);
-    /** The "Update records whose ID already exists" option. */
     private final JRadioButton updateButton = new JRadioButton("Update records whose ID already exists");
-    /** The "Import" button. */
     private final JButton importButton = UiKit.primary("Import");
-    /** The summary text area. */
     private final JTextArea summary = new JTextArea(18, 60);
     private transient File file;
 
-    /**
-     * Creates the tab.
-     *
-     * @param imports the import service
-     * @param afterImport runs on the Swing thread after a successful import, for example to reload the map
-     */
+    /** Creates the tab. */
     public ImportTab(ImportService imports, Runnable afterImport) {
         super(new BorderLayout());
         this.imports = Objects.requireNonNull(imports, "imports");
@@ -123,7 +105,7 @@ public class ImportTab extends JPanel implements AdminTab {
 
     @Override
     public void shown() {
-        // Nothing to load: the tab only acts when the Administrator imports a file.
+        // Nothing to load: this tab only acts on an import.
     }
 
     private void chooseFile() {
@@ -134,11 +116,6 @@ public class ImportTab extends JPanel implements AdminTab {
         }
     }
 
-    /**
-     * Chooses the file to import.
-     *
-     * @param chosen the fleet file
-     */
     void setFile(File chosen) {
         file = chosen;
         fileLabel.setText(chosen.getPath());
@@ -174,12 +151,10 @@ public class ImportTab extends JPanel implements AdminTab {
         }));
     }
 
-    /** @return the summary text, for tests */
     String summaryText() {
         return summary.getText();
     }
 
-    /** Chooses update for existing IDs, for tests. */
     void chooseUpdate() {
         updateButton.setSelected(true);
     }

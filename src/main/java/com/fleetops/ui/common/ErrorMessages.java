@@ -6,17 +6,9 @@ import java.net.ConnectException;
 import java.sql.SQLException;
 import java.util.Objects;
 
-/**
- * Turns an exception into the plain-language text the user sees (NFR-06, NFR-28). It has no Swing
- * code, so it can be tested without a window.
- *
- * <p>A {@link FleetOpsException} already carries a message written for the user. A lost database
- * connection gets its own message (NFR-08). Everything else gets {@link AppLogging#USER_MESSAGE};
- * the technical details never reach the screen.
- */
+/** Turns an exception into the plain-language text the user sees (NFR-06, NFR-28). */
 public final class ErrorMessages {
 
-    /** Shown when the database cannot be reached (NFR-08). */
     public static final String DATABASE_UNREACHABLE =
             "FleetOps cannot reach the database. Check that MySQL is running, then try again. "
                     + "Data that was already saved is not lost.";
@@ -26,12 +18,7 @@ public final class ErrorMessages {
     private ErrorMessages() {
     }
 
-    /**
-     * Returns the message to show for an error that happened while the program was running.
-     *
-     * @param error what went wrong
-     * @return a plain message without a stack trace or class names
-     */
+    /** Returns the message to show for an error that happened while the program was running. */
     public static String messageFor(Throwable error) {
         Objects.requireNonNull(error, "error");
         if (error instanceof FleetOpsException && hasText(error.getMessage())) {
@@ -43,13 +30,7 @@ public final class ErrorMessages {
         return AppLogging.USER_MESSAGE;
     }
 
-    /**
-     * Returns the message to show when the program could not start. A missing or incomplete
-     * {@code config.properties} is explained, because the Administrator can fix it.
-     *
-     * @param error what went wrong while starting
-     * @return a plain message without a stack trace or class names
-     */
+    /** Returns the message to show when the program could not start. */
     public static String startupMessage(Throwable error) {
         Objects.requireNonNull(error, "error");
         if (error instanceof IllegalStateException && error.getMessage() != null
@@ -59,12 +40,6 @@ public final class ErrorMessages {
         return messageFor(error);
     }
 
-    /**
-     * Tells whether an error is, or was caused by, a lost or refused database connection.
-     *
-     * @param error the error to look at
-     * @return {@code true} if the database could not be reached
-     */
     static boolean isConnectionProblem(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
             if (cause instanceof ConnectException) {

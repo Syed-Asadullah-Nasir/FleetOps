@@ -10,25 +10,15 @@ import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
-/**
- * The Operator's actions in one card with three tabs, so they take the room of one form and leave the rest of the
- * screen to the map, the reports and the chat: <b>Update progress</b> (FR-58), <b>Report incident</b> (FR-45) and
- * <b>Request assistance</b> (FR-46, in red). Each tab has a mnemonic (Alt+U, Alt+R, Alt+A), so every action is two
- * clicks or one key away (NFR-05). It holds no logic.
- */
+/** The operator's actions in three tabs (FR-45, FR-46, FR-58). */
 public class ActionsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    /** The tab titles. */
     static final String PROGRESS = "Update progress";
     static final String INCIDENT = "Report incident";
     static final String REQUEST = "Request assistance";
 
-    /**
-     * The tabs, as tall as the open form: a plain tabbed pane is as tall as its tallest form, which left a large
-     * empty area under the short ones; this one gives the room to whatever is below the card (the chat).
-     */
     private final JTabbedPane tabs = new JTabbedPane() {
         private static final long serialVersionUID = 1L;
 
@@ -47,15 +37,7 @@ public class ActionsPanel extends JPanel {
         }
     };
 
-    /**
-     * Creates the card. Called on the Swing thread.
-     *
-     * @param progress the progress form
-     * @param incident the incident form
-     * @param request the help request form
-     * @param onRequestShown called when the Request assistance tab is opened, so the screen can load the incidents
-     *        that can be linked
-     */
+    /** Creates the card. */
     public ActionsPanel(ProgressPanel progress, IncidentForm incident, AssistanceForm request, Runnable onRequestShown) {
         super(new BorderLayout());
         Objects.requireNonNull(onRequestShown, "onRequestShown");
@@ -72,7 +54,7 @@ public class ActionsPanel extends JPanel {
         tabs.setMnemonicAt(1, KeyEvent.VK_R);
         tabs.setMnemonicAt(2, KeyEvent.VK_A);
         tabs.setForegroundAt(2, Theme.ERROR);
-        // some looks ignore the tab foreground, so the help tab gets its own red label (with the Alt+A underline)
+        // Some looks ignore the tab foreground, so the help tab gets its own red label.
         javax.swing.JLabel helpTab = new javax.swing.JLabel(REQUEST);
         helpTab.setForeground(Theme.ERROR);
         helpTab.setFont(Theme.font(Font.BOLD, 14));
@@ -91,11 +73,7 @@ public class ActionsPanel extends JPanel {
         setMinimumSize(new Dimension(240, 60));
     }
 
-    /**
-     * Opens a tab by its title.
-     *
-     * @param title for example {@value #REQUEST}
-     */
+    /** Opens a tab by its title. */
     public void showTab(String title) {
         int index = tabs.indexOfTab(title);
         if (index >= 0) {
@@ -103,13 +81,11 @@ public class ActionsPanel extends JPanel {
         }
     }
 
-    /** @return the title of the open tab */
     String selectedTitle() {
         int index = tabs.getSelectedIndex();
         return index < 0 ? null : tabs.getTitleAt(index);
     }
 
-    /** @return the tabs, for tests */
     JTabbedPane tabs() {
         return tabs;
     }

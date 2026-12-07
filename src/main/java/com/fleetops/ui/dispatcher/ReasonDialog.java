@@ -1,6 +1,5 @@
 package com.fleetops.ui.dispatcher;
 
-import com.fleetops.service.voyage.VoyageService;
 import com.fleetops.ui.common.Theme;
 import com.fleetops.ui.common.UiKit;
 import com.fleetops.ui.common.WrappedLabel;
@@ -12,24 +11,13 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
-/**
- * Asks the Dispatcher for the written reason of an override (FR-29). The dialog keeps asking while the text
- * is empty; the service checks the reason again (required, at most {@value VoyageService#MAX_NOTE_LENGTH}
- * characters) and records it with the Dispatcher and the time.
- */
+/** Asks the Dispatcher for the written reason of an override (FR-29). */
 public final class ReasonDialog {
 
     private ReasonDialog() {
     }
 
-    /**
-     * Shows the dialog.
-     *
-     * @param owner the component the dialog belongs to
-     * @param title what is being overridden
-     * @param explanation what happens, in plain words
-     * @return the reason, or empty if the Dispatcher cancelled
-     */
+    /** Shows the dialog. */
     public static Optional<String> ask(Component owner, String title, String explanation) {
         JTextArea text = new JTextArea(4, 32);
         text.setLineWrap(true);

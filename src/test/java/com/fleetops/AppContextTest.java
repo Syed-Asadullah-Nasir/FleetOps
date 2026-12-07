@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The start-up wiring on the real schema (H2): subscriptions, paused clock, heartbeat, shutdown. */
 @Tag("integration")
 class AppContextTest {
 
@@ -161,7 +160,6 @@ class AppContextTest {
         return false;
     }
 
-    /** Remembers who subscribed. */
     private static final class RecordingPublisher extends FleetEventPublisher {
         final List<FleetEventListener> subscribed = new ArrayList<>();
 

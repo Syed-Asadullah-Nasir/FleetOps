@@ -24,17 +24,9 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-/**
- * Settings snapshots (FR-63 to FR-65): save the current system limits, fuel settings and alert rules
- * under a name, list the stored snapshots, restore one after confirmation, export one to a file and
- * restore from an exported file. {@link SettingsService} checks every value of a snapshot against the
- * allowed ranges (FR-89) and rejects a damaged or incompatible file with one message; in both cases the
- * current settings stay unchanged and the message is shown as it is.
- */
 class SnapshotsPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
-    /** File extension of an exported snapshot. */
     static final String EXTENSION = "snapshot";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final String RESTORE_QUESTION = "Restoring replaces the current fuel settings, position "
@@ -53,12 +45,6 @@ class SnapshotsPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private transient Predicate<String> confirmer = q -> UiKit.confirm(this, q, "Restore");
 
-    /**
-     * Creates the panel.
-     *
-     * @param settings the settings service
-     * @param onRestored runs on the Swing thread after a restore, so the other panels show the new values
-     */
     SnapshotsPanel(SettingsService settings, Runnable onRestored) {
         super(new BorderLayout(0, 8));
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -107,7 +93,6 @@ class SnapshotsPanel extends JPanel {
         exportButton.setEnabled(selected);
     }
 
-    /** Loads the stored snapshots, newest first, in the background. */
     void reload() {
         UiKit.run(this, settings::listSnapshots, list -> {
             model.setRows(list);
@@ -115,7 +100,6 @@ class SnapshotsPanel extends JPanel {
         });
     }
 
-    /** Saves the current settings as a snapshot with the typed name (FR-63). */
     void saveSnapshot() {
         String name = nameField.getText();
         UiKit.run(this, () -> settings.saveSnapshot(name), saved -> {
@@ -147,7 +131,6 @@ class SnapshotsPanel extends JPanel {
         }
     }
 
-    /** Exports a snapshot to a file in the background (FR-63). */
     void exportTo(SettingsSnapshot snapshot, Path file) {
         int id = snapshot.getSnapshotId();
         UiKit.call(this, () -> settings.exportSnapshot(id, file), () -> status.setText("Exported to " + file.getFileName() + "."));
@@ -160,10 +143,6 @@ class SnapshotsPanel extends JPanel {
         }
     }
 
-    /**
-     * Restores the settings from an exported file after confirmation (FR-64). A damaged, incompatible or
-     * out-of-range file is rejected by the service with one message and nothing changes (FR-65, FR-89).
-     */
     void restoreFrom(Path file) {
         if (!confirmer.test(RESTORE_QUESTION)) {
             return;
@@ -183,33 +162,27 @@ class SnapshotsPanel extends JPanel {
         return chooser;
     }
 
-    /** @return the path with the snapshot extension added if it has none */
     static Path withExtension(Path file) {
         String name = file.getFileName().toString();
         return name.contains(".") ? file : file.resolveSibling(name + "." + EXTENSION);
     }
 
-    /** Replaces the confirmation dialog, for tests. */
     void setConfirmer(Predicate<String> answer) {
         confirmer = Objects.requireNonNull(answer, "answer");
     }
 
-    /** @return the table of snapshots, for tests */
     JTable table() {
         return snapshotTable;
     }
 
-    /** Clicks Restore, for tests. */
     void clickRestore() {
         restoreButton.doClick();
     }
 
-    /** @return the status text, for tests */
     String statusText() {
         return status.getText();
     }
 
-    /** Fills the name, for tests. */
     void setSnapshotName(String name) {
         nameField.setText(name);
     }

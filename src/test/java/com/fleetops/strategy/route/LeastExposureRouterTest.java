@@ -15,17 +15,11 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** Uses the two basins of {@link RouteFixtures}: west lng 0-4, east lng 6-10, corridor at lat 1.8-2.2. */
 @Tag("unit")
 class LeastExposureRouterTest {
 
-    /** A zone in the middle of the west basin. */
     private static final RestrictedArea WEST_ZONE = zone("West", 1, 1, 3, 3);
-
-    /** A zone in the middle of the east basin. */
     private static final RestrictedArea EAST_ZONE = zone("East", 1, 7, 3, 9);
-
-    /** Tolerance for distances measured to an edge: the safe point lies 0.005 degrees beyond it. */
     private static final double EDGE_NM = 0.5;
 
     private final LeastExposureRouter router = new LeastExposureRouter();

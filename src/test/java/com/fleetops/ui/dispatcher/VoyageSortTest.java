@@ -12,7 +12,6 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The column orders of the voyage list. */
 @Tag("unit")
 class VoyageSortTest {
 

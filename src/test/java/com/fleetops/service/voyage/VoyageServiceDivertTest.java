@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** The divert list and diverting a voyage (FR-27, FR-28, FR-79). */
 @Tag("unit")
 class VoyageServiceDivertTest extends VoyageServiceFixture {
 
@@ -44,8 +43,6 @@ class VoyageServiceDivertTest extends VoyageServiceFixture {
     private static boolean hasEvent(Voyage voyage, VoyageEventType type) {
         return voyage.getHistory().stream().map(VoyageEvent::getEventType).anyMatch(type::equals);
     }
-
-    // --- divert list (FR-28, FR-79) ------------------------------------------------------------------
 
     @Test
     void theListHoldsReachablePortsNearestFirstWithoutDestinationAndOrigin() {
@@ -97,8 +94,6 @@ class VoyageServiceDivertTest extends VoyageServiceFixture {
 
         assertEquals(List.of("North East"), names(service.divertOptions(voyage.getVoyageId())));
     }
-
-    // --- divert (FR-27, FR-28) -----------------------------------------------------------------------
 
     @Test
     void divertingGivesTheNewDestinationAndRoute() {

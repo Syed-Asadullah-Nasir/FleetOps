@@ -4,16 +4,10 @@ import com.fleetops.domain.model.Vessel;
 import com.fleetops.repository.VesselRepository;
 import org.hibernate.SessionFactory;
 
-/**
- * Hibernate implementation of {@link VesselRepository}.
- */
+/** Hibernate implementation of VesselRepository. */
 public class HibernateVesselRepository extends HibernateRepository<Vessel, Integer> implements VesselRepository {
 
-    /**
-     * Creates the repository.
-     *
-     * @param sessionFactory the session factory
-     */
+    /** Creates the repository. */
     public HibernateVesselRepository(SessionFactory sessionFactory) {
         super(sessionFactory, Vessel.class);
     }

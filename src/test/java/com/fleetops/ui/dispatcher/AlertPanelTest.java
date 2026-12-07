@@ -28,7 +28,6 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The Alerts tab: filters (FR-41), acknowledge and resolve with a comment (FR-42), the history (FR-81). */
 @Tag("ui")
 class AlertPanelTest {
 
