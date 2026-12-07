@@ -1,10 +1,10 @@
 # Database Schema (MySQL)
 
-Generated from `docs/diagrams/FleetOps_ERD.drawio`. The ERD is the source of truth; keep `schema.sql` and the Hibernate mappings in sync with it. `FK` columns reference the table named in the relationship lines of the ERD (e.g. `user_id` -> `users`).
+Generated from `docs/diagrams/FleetOps_ERD.drawio`; version 2 of the ERD (2026-12-08) shows every column below, including the migrations M001 to M005. The ERD is the source of truth; keep `schema.sql` and the Hibernate mappings in sync with it. `FK` columns reference the table named in the relationship lines of the ERD (e.g. `user_id` -> `users`).
 
-> **Change in row 6 (fleet import), not yet drawn in the ERD:** `vessels.code` and `ports.code` (the IDs from the fleet file, for example `MV-1` and `KWT-1`; required by FR-07 and FR-86) were added, and `vessels.fuel_capacity_t`, `vessels.fuel_burn_t_per_nm` and `ports.country` became nullable. A NULL burn rate means the vessel uses the system default (FR-33); capacity and country are NULL when they are not known.
+> **Change in row 6 (fleet import):** `vessels.code` and `ports.code` (the IDs from the fleet file, for example `MV-1` and `KWT-1`; required by FR-07 and FR-86) were added, and `vessels.fuel_capacity_t`, `vessels.fuel_burn_t_per_nm` and `ports.country` became nullable. A NULL burn rate means the vessel uses the system default (FR-33); capacity and country are NULL when they are not known.
 
-> **Change in row 13 (simulated clock), not yet drawn in the ERD:** `vessels.position_updated_at` (DATETIME NULL) records when the position last changed. FR-80 needs it to tell whether a progress update moved the vessel farther than its speed allows in the elapsed time. It is NULL until the first position change.
+> **Change in row 13 (simulated clock):** `vessels.position_updated_at` (DATETIME NULL) records when the position last changed. FR-80 needs it to tell whether a progress update moved the vessel farther than its speed allows in the elapsed time. It is NULL until the first position change.
 
 ## alert_rules
 

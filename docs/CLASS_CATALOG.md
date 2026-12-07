@@ -1,8 +1,8 @@
 # Class Catalog
 
-Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio`. Class names, attributes and method signatures are the contract: implement them as drawn (Java 26, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
+Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio` and kept up to date with the code; version 2 of the diagram (2026-12-08) is drawn from this catalog: page 1 has the Phase 1 classes, pages 2 to 7 the classes added since. Class names, attributes and method signatures are the contract: implement them as drawn (Java 26, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
 
-> **Change in row 6 (fleet import), not yet drawn in the class diagram:** `Vessel.code` and `Port.code` (the IDs from the fleet file, FR-07 and FR-86) and `findByCode` on both repositories were added; `Vessel.fuelCapacityT` and `Vessel.fuelBurnPerNm` became `Double` because they may be unknown (a null burn rate means the system default is used, FR-33).
+> **Change in row 6 (fleet import):** `Vessel.code` and `Port.code` (the IDs from the fleet file, FR-07 and FR-86) and `findByCode` on both repositories were added; `Vessel.fuelCapacityT` and `Vessel.fuelBurnPerNm` became `Double` because they may be unknown (a null burn rate means the system default is used, FR-33).
 
 > **Change in row 17 (live map):** `LiveMapPanel` draws an immutable `MapSnapshot` from the new read-only `MapService` instead of holding entity lists, and has modes, a listener and a data source so rows 18 to 20 can embed it. `MapViewport`, `MapHitTester`, `LabelLayout`, `MapSnapshotDiff`, `MapLabel`, `MapLabels`, `MapMode`, `MapListener` and `MapDataSource` were added. The painter, colours and text helpers (`MapPainter`, `MapStyle`, `MapFormat`) are listed in `docs/DESIGN_CHANGES.md`, not here.
 

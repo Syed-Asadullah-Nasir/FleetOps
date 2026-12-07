@@ -1,6 +1,6 @@
 # Design Changes
 
-Everything in the code that differs from the Phase 1 design: the diagrams in `docs/diagrams/*.drawio` and the original `docs/CLASS_CATALOG.md` and `docs/DATABASE_SCHEMA.md` (as merged in PR #1). The `.drawio` files are not updated; this file is the bridge between them and the code. Read it before changing the catalog.
+Everything in the code that differs from the Phase 1 design: the diagrams in `docs/diagrams/*.drawio` and the original `docs/CLASS_CATALOG.md` and `docs/DATABASE_SCHEMA.md` (as merged in PR #1). Until 2026-12-08 the `.drawio` files were not updated and this file was the bridge between them and the code; since then the diagrams, the SRS and the Design Document are version 2 and match the code (last section). Read it before changing the catalog.
 
 Each row lists:
 - tables and columns
@@ -1846,3 +1846,16 @@ Comments and unused imports only: the code of every Java file is otherwise uncha
 - **Replaces** the "0 JavaDoc warnings" result of `docs/javadoc-ui-members`: the JDK `javadoc` tool now reports about
   3,370 doclint warnings and no errors.
 - **Older notes** in this file that say "the class comments carry the reasoning" refer to the history before this branch.
+
+## Phase 1 documents updated to version 2 (`docs/final-design-update`)
+
+The changes listed in `docs/FINAL_CHANGE_LIST.md` were applied to the Phase 1 documents on 2026-12-08.
+
+- **SRS** (`docs/SRS.md` and `docs/FleetOps_SRS.docx`): new rows FR-90 (diversion options), FR-91 (edit ports) and FR-92 (Measure tool); new wording for FR-04, FR-19, FR-22, FR-23, FR-27, FR-29, FR-30, FR-43, FR-53, FR-56, FR-66, FR-72, NFR-05 and NFR-13; traceability lines for FR-90 to FR-92; a new section 1.5 lists the changes. The Word file asks to refresh its table of contents when opened.
+- **ERD**: the columns of M001 to M005 (`vessels.code`, `vessels.position_updated_at`, `ports.code`, `users.last_seen_at`, the nullable fuel columns and `ports.country`) and the new `audit_log.entity_type` values.
+- **Use case diagram**: user accounts with passwords, port editing, restricted areas with editing, merging and re-checking voyages, the audit log, the Operator's own reports, and "Offer diversion options" included by the no-route use case.
+- **Class diagram**: page 1 keeps the Phase 1 layout with every class brought up to date from `docs/CLASS_CATALOG.md` (grey: Phase 1 relationships, blue: added ones); pages 2 to 7 show the classes added since Phase 1, one page per package group, with a list of their relationships to classes on other pages.
+- **Package diagram**: drawn again from the source tree, with the sub-packages and their dependencies.
+- **Design Document** (`docs/FleetOps_Design_Doc.docx`): the pictures of the four diagrams, with all seven class diagram pages.
+
+No code or table changes.

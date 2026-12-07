@@ -1,6 +1,6 @@
 # Test Traceability
 
-One row per requirement of `docs/SRS.md` (FR-01..FR-89, NFR-01..NFR-29) and per approved extension (`CLAUDE.md`).
+One row per requirement of `docs/SRS.md` (FR-01..FR-89, NFR-01..NFR-29) and per approved extension (`CLAUDE.md`). SRS version 2 numbers three of the extensions: FR-90 (diversion rules), FR-91 (port edit) and FR-92 (Measure tool); their rows are in the last table.
 Built from the code on branch `test/edge-cases-coverage` (row 21) by reading what each test asserts, not from
 comments. Tests are written `Class#method` (all under `src/test/java/com/fleetops`). Where a person must look at
 the screen, the row gives the click path; the full demo checklist is `docs/TEST_PLAN.md`.
@@ -148,10 +148,10 @@ Every edge case of SRS 2.11-2.13 (FR-66..FR-89) has at least one automated test;
 | Extension | Status | Tests or click path |
 |---|---|---|
 | FR-90 diversion rules (outside and inside a zone) | Automated | `DiversionAdvisorOutsideTest`, `DiversionAdvisorInsideTest` (16 tests: no hold at sea inside, five shelter ports, exit and hold, request exit never recommended, proceed through never recommended, ordering), `DiversionAdvisorFuelTest`, `DiversionAdvisorFleetDataTest`, `VoyageServiceExitAndHoldTest`, `VoyageServiceDivertInsideTest`, `NoRoutePanelTest`; `FlowIntegrationTest#aVoyageThroughTheBlockedStrait...` |
-| Measure tool (Dispatcher and Administrator maps only) | Automated + manual | `MeasureModelTest`, `MeasureToolTest#theMeasureToggleIsOnlyOfferedWhereTheScreenTurnsItOn`, `#clicksAddPointsAndNeverSelectAVessel`. Manual: Dispatcher > Voyages map > Measure, click two ports |
+| FR-92 Measure tool (Dispatcher and Administrator maps only) | Automated + manual | `MeasureModelTest`, `MeasureToolTest#theMeasureToggleIsOnlyOfferedWhereTheScreenTurnsItOn`, `#clicksAddPointsAndNeverSelectAVessel`. Manual: Dispatcher > Voyages map > Measure, click two ports |
 | No overlapping active zones, merge | Automated | `RestrictedAreaServiceTest#aNewAreaThatOverlapsAnActiveAreaIsRefusedAndNothingIsSaved` and the merge tests; `ZoneGeometryTest`; `RestrictedAreaMergeIntegrationTest`; `AreasTabTest#savingAnOverlappingAreaOffersTheMergeAndMergesWithTheChosenName` |
 | Recalculate all | Automated | `VoyageServiceRecalculateAllTest`; `VoyagePlannerPanelTest#recalculateAllRunsInTheBackgroundAndShowsTheSummary`; `DispatcherTextTest#theRecalculateAllSummaryCountsAndListsTheVoyages` |
-| Port edit (M004) | Automated | `PortServiceTest#renamingAPortSavesItAndAuditsTheOldAndNewValuesWithoutAnEvent`, `#movingAPortThatVoyagesUseAsksForConfirmationThenAnnouncesTheMove`; `VoyageServicePortMovedTest`; `PortsTabTest#selectingAPortEditsItAndAMoveThatVoyagesUseIsSentAgainOnceConfirmed`; `ExternalEventsTest#anInternalPortChangeRecalculatesButTheSameExternalOneDoesNot` |
+| FR-91 Port edit (M004) | Automated | `PortServiceTest#renamingAPortSavesItAndAuditsTheOldAndNewValuesWithoutAnEvent`, `#movingAPortThatVoyagesUseAsksForConfirmationThenAnnouncesTheMove`; `VoyageServicePortMovedTest`; `PortsTabTest#selectingAPortEditsItAndAMoveThatVoyagesUseIsSentAgainOnceConfirmed`; `ExternalEventsTest#anInternalPortChangeRecalculatesButTheSameExternalOneDoesNot` |
 | Set password (closes a gap of FR-04) | Automated | `UserServiceTest#anAdministratorSetsAPasswordThatIsStoredOnlyAsASaltedHash`, `#aNewPasswordUnblocksALockedAccount`; `UsersTabTest#setPasswordIsOnlyOfferedForASelectedUserAndGoesThroughTheService` |
 | Port cluster display | Automated + manual | `PortClusterLayoutTest`, `PortClustersTest`, `PortVesselListTest`; `LiveMapPanelTest#tenVesselsShowSixOnTheRingAndAPlusFourChipThatOpensTheList`. Manual: demo script `docs/demo/port_cluster_demo.sql` |
 | Map declutter and selection sync | Automated + manual | `ZoneLabelLayoutTest`, `LabelLayoutTest#portNamesAreDeclutteredBeyondAHundredMileScaleBar`, `MapSelectionSyncTest`, `DispatcherDashboardTest#anAlertAboutAVoyageWithoutARouteSelectsAndCentresItsVesselOnTheMap`, `MapSizesTest`. Manual: zoom out past a 100 NM scale bar |
