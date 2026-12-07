@@ -12,13 +12,14 @@
     <description>Java Swing desktop system for planning and monitoring ship voyages.</description>
 
     <properties>
-        <maven.compiler.release>26</maven.compiler.release>
+        <!-- NFR-26: the code and the build run on JDK 17 or later. -->
+        <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <main.class>com.fleetops.Main</main.class>
 
         <hibernate.version>6.6.59.Final</hibernate.version>
-        <!-- Newer than the version Hibernate 6.6 bundles, so it can read Java 26 class files. -->
+        <!-- Newer than the version Hibernate 6.6 bundles, so tests can also run on the newest JDKs. -->
         <bytebuddy.version>1.18.17</bytebuddy.version>
         <mysql.version>9.7.0</mysql.version>
         <jts.version>1.20.0</jts.version>
@@ -27,6 +28,7 @@
         <mockito.version>5.24.0</mockito.version>
         <h2.version>2.5.252</h2.version>
 
+        <enforcer.plugin.version>3.6.2</enforcer.plugin.version>
         <compiler.plugin.version>3.15.0</compiler.plugin.version>
         <surefire.plugin.version>3.6.1</surefire.plugin.version>
         <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
@@ -41,6 +43,8 @@
         <coverage.check.skip>false</coverage.check.skip>
         <!-- Filled in by the JaCoCo agent; must exist so surefire can append to it. -->
         <argLine/>
+        <!-- Set by the jdk21-agents profile; JDK 17 does not know the flag. -->
+        <test.agent.flag/>
     </properties>
 
     <dependencyManagement>
@@ -117,6 +121,28 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>${enforcer.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>require-java-17</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[17,)</version>
+                                    <message>FleetOps needs JDK 17 or later (NFR-26).</message>
+                                </requireJavaVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>${compiler.plugin.version}</version>
                 <configuration>
@@ -129,8 +155,8 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${surefire.plugin.version}</version>
                 <configuration>
-                    <!-- @{argLine} carries the JaCoCo agent; the flag lets Mockito attach on newer JDKs. -->
-                    <argLine>@{argLine} -XX:+EnableDynamicAgentLoading</argLine>
+                    <!-- @{argLine} carries the JaCoCo agent; the flag lets Mockito attach on JDK 21 and later. -->
+                    <argLine>@{argLine} ${test.agent.flag}</argLine>
                 </configuration>
             </plugin>
 
@@ -229,8 +255,19 @@
         </plugins>
     </build>
 
-    <!-- Test profiles, one per test tag; they skip the coverage minimums. -->
     <profiles>
+        <!-- JDK 21 and later warn about Mockito loading its agent at run time unless this flag is given. -->
+        <profile>
+            <id>jdk21-agents</id>
+            <activation>
+                <jdk>[21,)</jdk>
+            </activation>
+            <properties>
+                <test.agent.flag>-XX:+EnableDynamicAgentLoading</test.agent.flag>
+            </properties>
+        </profile>
+
+        <!-- Test profiles, one per test tag; they skip the coverage minimums. -->
         <profile>
             <id>unit</id>
             <properties>
