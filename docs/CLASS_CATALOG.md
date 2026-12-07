@@ -1,6 +1,8 @@
 # Class Catalog
 
-Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio` and kept up to date with the code; version 2 of the diagram (2026-12-08) is drawn from this catalog: page 1 has the Phase 1 classes, pages 2 to 7 the classes added since. Class names, attributes and method signatures are the contract: implement them as drawn (Java 26, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
+Generated from `docs/diagrams/FleetOps_ClassDiagram.drawio` Class names, attributes and method signatures are the contract: implement them as drawn (Java 26, package `com.fleetops.*` as in `docs/ARCHITECTURE.md`).
+
+> **Version 2 of the class diagram (2026-12-08)** is drawn from this catalog: page 1 has the Phase 1 classes, pages 2 to 7 the classes added since.
 
 > **Change in row 6 (fleet import):** `Vessel.code` and `Port.code` (the IDs from the fleet file, FR-07 and FR-86) and `findByCode` on both repositories were added; `Vessel.fuelCapacityT` and `Vessel.fuelBurnPerNm` became `Double` because they may be unknown (a null burn rate means the system default is used, FR-33).
 
