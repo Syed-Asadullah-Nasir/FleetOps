@@ -136,5 +136,5 @@ ConflictDetectionService` are «via events», not calls; the screens reach servi
 - **Serialization (NFR-24).** Reports and snapshots serialize `ReportData` and `SettingsData` (fixed `serialVersionUID`), not the entities; `SerialCodec` reads files through an `ObjectInputFilter` that admits only the expected classes.
 - **Data import.** `FleetFileReader` (Jackson) checks the file; the original TA file is refused (spike, crossing at Hormuz) and the adjusted copy is imported in one transaction with skip or update for existing ids (FR-13, FR-15, FR-86).
 - **Time.** `AuthService`, `VoyageService` and `SimulationService` take a `java.time.Clock`, so time-based rules (5-minute block, FR-80 speed check, reminders, clock steps) are tested without waiting.
-- **Java level.** Built for Java 26; the code uses only Java 17 language features and APIs (NFR-26) and names UTF-8 for every file read.
+- **Java level.** Built for Java 17 (`maven.compiler.release` 17) and runs on JDK 17 or later (NFR-26); tested on JDK 17, 21 and 26. Every file read names UTF-8.
 - **Testing.** About 2240 JUnit 5 tests with Mockito and H2 in MySQL mode, including end-to-end tests on the real application (`FleetWorld`), a permission matrix, two-user concurrency tests and a layering check; JaCoCo requires at least 70 percent lines of `service` + `domain` and of the whole project (91.7 percent).

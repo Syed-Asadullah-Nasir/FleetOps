@@ -3,7 +3,7 @@
 **Voyage planning and fleet monitoring for ships in the Strait of Hormuz: a Java Swing desktop application with its
 own routing engine, live map, conflict alerts and dispatcher-to-vessel coordination.**
 
-![Java](https://img.shields.io/badge/Java-26%20(17--compatible)-orange)
+![Java](https://img.shields.io/badge/Java-17%2B-orange)
 ![Swing](https://img.shields.io/badge/UI-Swing%20%2B%20Java2D-blue)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
 ![Tests](https://img.shields.io/badge/tests-2%2C315%20passing-brightgreen)
@@ -115,7 +115,7 @@ Every test class carries one category tag (a test checks that none is missing):
 | `architecture` | rules read from the sources: layering, tags | nothing |
 
 **From a terminal (PowerShell):** `mvnw.cmd` in the project root downloads Maven by itself, so `mvn` need not be on the PATH.
-`JAVA_HOME` must point to a JDK 17 or later (the project is built with JDK 26).
+`JAVA_HOME` must point to a JDK 17 or later (the build targets Java 17 and was tested on JDK 17, 21 and 26).
 
 ```powershell
 .\scripts\test.ps1                        # every test
@@ -146,7 +146,7 @@ coverage in the editor, use *Run with Coverage* on a test class (choose the JaCo
 
 ## Getting started
 
-**Requirements:** JDK 26 (the code also compiles at Java 17), Maven 3.9+, MySQL 8.
+**Requirements:** JDK 17 or later, Maven 3.9+, MySQL 8.
 
 **1. Create the database** (MySQL Workbench or the `mysql` client, as `root`; choose your own password):
 ```sql
