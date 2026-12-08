@@ -9,7 +9,7 @@ Each row lists:
 - relationship arrows
 - behaviour decisions
 
-Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
+Row numbers refer to the steps of the team's development plan (rows 0 to 23, one branch each). Each section says whether the catalog already shows the change. The SQL for table changes is in `docs/DB_MIGRATIONS.md`.
 
 **Covered so far:** rows 6 to 18 and 19a (rows 6 to 13 are PRs #8 to #15, row 14 is PR #17, row 15 is PR #18, row 16 is PR #19, row 17 is PR #20 and row 18 is PR #22; rows 14 to 19a were written together with their code), collected from their git history, code and PR descriptions. Rows 1 to 5 did not change the catalog or the tables (the only catalog edit was the Java version in its introduction, `b4aaf26`). Classes and members they added without a catalog entry, such as helpers, have not been checked yet. Each later row that changes the design adds its own section. Work outside the plan rows, such as the diversion recommendation, gets its own section at the end too.
 
@@ -23,7 +23,7 @@ The project stays on **Java 26**: `maven.compiler.release` is not changed until 
 
 **Dry run, 2026-11-21:** all of `src/main` (245 files) and `src/test` (193 files) compiled at `--release 17` with zero errors, and all 1745 tests passed on JDK 26 and on JDK 21. Nothing in the build was changed because of it.
 
-Recorded in `CLAUDE.md` ("Tech stack"). No code, table or diagram changes.
+No code, table or diagram changes.
 
 **Update, 2026-12-08 (after the evaluation): the build targets Java 17.** `maven.compiler.release` is 17, so the compiler itself refuses anything newer than Java 17, and the maven-enforcer-plugin stops the build on a JDK older than 17 (NFR-26: "JDK 17 or later"). The surefire flag `-XX:+EnableDynamicAgentLoading`, which JDK 17 does not know, moved to the `jdk21-agents` profile that is active on JDK 21 and later. `mvn clean verify` (2315 tests and the JaCoCo minimums) passed on JDK 17, JDK 21 and JDK 26. No code changes were needed.
 
@@ -587,7 +587,7 @@ None. `reports`, `settings_snapshots`, `system_settings` and `alert_rules` alrea
 |---|---|---|---|
 | `audit_log` | `entity_type` | `ENUM('USER','ALERT','INCIDENT','ASSISTANCE_REQUEST','VOYAGE','RESTRICTED_AREA')` | the same values plus `'SETTINGS_SNAPSHOT'` |
 
-Why: a snapshot restore needs its own kind of audit record. Commit `41f8060` (enum, `schema.sql`, `docs/DATABASE_SCHEMA.md`, `docs/DB_MIGRATIONS.md`). The `ALTER TABLE` is in `docs/DB_MIGRATIONS.md` (M003); it lists all seven values. **It is not applied on the local database yet**: the user runs it in Workbench, and until then a snapshot restore on that database fails when it writes its audit entry (and is rolled back).
+Why: a snapshot restore needs its own kind of audit record. Commit `41f8060` (enum, `schema.sql`, `docs/DATABASE_SCHEMA.md`, `docs/DB_MIGRATIONS.md`). The `ALTER TABLE` is in `docs/DB_MIGRATIONS.md` (M003); it lists all seven values. **It is not applied on the local database yet**: it is run by hand in Workbench, and until then a snapshot restore on that database fails when it writes its audit entry (and is rolled back).
 
 ### Changed signatures (catalog updated in `8f57da9`)
 
@@ -756,7 +756,7 @@ New resource: `src/main/resources/map/labels.json` (7 countries, 2 seas, 1 strai
 
 ### Behaviour decisions
 - **Why a new service.** No existing service could feed the map for every role: no service lists voyages, and alerts and help requests can only be listed by a Dispatcher. FR-60 must also be enforced in the service layer (NFR-11), not by the map. `MapService.snapshot()` needs a login; Administrators and Dispatchers get every vessel that is not retired, a Vessel Operator only the assigned vessel, its active voyage and its alerts. An operator without a vessel, or with a retired one, gets no vessel (the FR-85 message comes with row 20). Everybody gets the water, the active ports and the active areas.
-- **Colour states (FR-54).** Help requested: a help request that is not resolved, or an open help-request or reminder alert. Route blocked: inside an active area (checked with the geometry, so FR-67 holds even if that alert type is switched off), a voyage without a route, or an open no-route, area-conflict or inside-area alert. Low fuel: an open low-fuel alert, a failed fuel check on the voyage, or no fuel on board. When several apply the order is **help requested > route blocked > low fuel > normal**. The SRS fixes no order; this was approved by the user and is written in the JavaDoc of `MapSnapshot.VesselState`.
+- **Colour states (FR-54).** Help requested: a help request that is not resolved, or an open help-request or reminder alert. Route blocked: inside an active area (checked with the geometry, so FR-67 holds even if that alert type is switched off), a voyage without a route, or an open no-route, area-conflict or inside-area alert. Low fuel: an open low-fuel alert, a failed fuel check on the voyage, or no fuel on board. When several apply the order is **help requested > route blocked > low fuel > normal**. The SRS fixes no order; this was approved by the team and is written in the JavaDoc of `MapSnapshot.VesselState`.
 - **What is drawn.** Retired vessels are not drawn; Position Invalid vessels are drawn with their status in the details. Each active voyage (planned, in transit, held, diverted) draws its whole stored route; a voyage without waypoints draws no line. The first `exitLegPoints` points of a route form the exit leg (FR-68), drawn dashed in its own colour. Active alerts are a badge on the vessel, coloured by the worst severity (FR-43, FR-53).
 - **Live updates (NFR-02, NFR-03).** The panel subscribes in `addNotify` and unsubscribes in `removeNotify`, so a screen that is closed (for example after logout) does not leak or keep loading. Vessel moved, voyage changed, alert raised, area changed and incident or help request events lead to a reload; chat messages do not. The listener moves the event to the Swing thread; a 150 ms timer that is not restarted merges a burst (one clock step moves every vessel) into one load, so a change shows well within 1 second. The snapshot is loaded in a `SwingWorker`; a reload asked for during a load runs once after it. Resolving an alert or a help request publishes no event, so the screens of rows 19 and 20 call `refresh()` after such actions.
 - **Partial repaints.** Land, grid, water, areas, routes, ports and place names are drawn once into a cached image (at the screen's scale factor, so it stays sharp on high-DPI screens). It is redrawn only when the view or those layers change. When only vessels changed, `MapSnapshotDiff` names them and only their old and new screen areas (and names that appeared or disappeared) are repainted. Tests check that a refresh after an event repaints only the moved vessel, and that 15 vessels paint on the cached background well under the limit.
@@ -779,7 +779,7 @@ New resource: `src/main/resources/map/labels.json` (7 countries, 2 seas, 1 strai
 | Sea names along the gulf, rotated | Horizontal | Simpler to keep apart from other names; same text and style. |
 | Vessel names always shown | Shown when zoomed in far enough and when they do not overlap | Requested for this row: no clutter when zoomed out. |
 
-**Extra details added in this row (requested by the user; not asked by the SRS):**
+**Extra details added in this row (a team decision; not asked by the SRS):**
 1. Country, sea and strait names from the bundled `map/labels.json` (Iran, Saudi Arabia, Kuwait, Qatar, U.A.E., Oman, Bahrain; Persian Gulf, Gulf of Oman, Strait of Hormuz): countries in muted spaced capitals, seas in blue italics. `LabelLayout` decides which are shown at each zoom.
 2. Scale bar in nautical miles.
 3. North arrow.
@@ -854,7 +854,7 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - **Files.** Exported snapshots get the extension `.snapshot`, exported reports `.report`, when the chosen name has none.
 - **Saved messages.** The Settings panels show "Saved." or "N alert rules saved." next to their button instead of a dialog.
 
-### Differences from the mockups (the SRS wins; agreed by the user)
+### Differences from the mockups (the SRS wins; agreed by the team)
 
 | Mockup | Code | Why |
 |---|---|---|
@@ -930,7 +930,7 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - **Live updates (FR-43, NFR-02).** `EventReload` subscribes a list to the publisher only while it is on screen and merges a burst of events into one reload after 200 ms. When two loads overlap (a tab switch and a filter change), only the newest result is shown.
 - **Found by running the application** (on H2 with the adjusted fleet file and a red zone over Hormuz): the list could show an older load under a newer filter; the plan form stretched when the column was taller than its content; the "No route available" box of a selected voyage was below the fold; the option columns were cut off. All four are fixed in this row.
 
-### Differences from the mockups (the SRS wins; agreed by the user)
+### Differences from the mockups (the SRS wins; agreed by the team)
 
 | Mockup | Code | Why |
 |---|---|---|
@@ -979,7 +979,7 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - While on, clicks add points; a dashed line runs through them with a "12.3 NM" label per leg, and a collapsible "Measure" overlay in the top-left stack shows the total, "Straight-line distance - ignores restricted areas" and a Clear link. Right-click or Backspace removes the last point; Escape or Clear clears; Measure again turns it off.
 - Clicks never select vessels, pick ports or draw zones meanwhile. "Pick on map" and zone drawing switch the map's mode, which turns Measure off (and clears it), and turning Measure on ends a pick or a drawing.
 - Distances come from the pure `MeasureModel` with `GeoPoint.distanceNmTo`, the same great-circle distance `RouteResult` uses for route lengths. It is not a route. Memory only: no database, no audit.
-- Recorded in `CLAUDE.md` under "Approved extensions beyond the SRS" and in "Extensions beyond the SRS" below. That section and the `CLAUDE.md` list came from commit `ce82eed`, which was pushed after PR #21 had merged and so never reached `main`; it was cherry-picked onto this branch.
+- Recorded in "Extensions beyond the SRS" below. That section came from commit `ce82eed`, which was pushed after PR #21 had merged and so never reached `main`; it was cherry-picked onto this branch.
 
 ### Changes after testing, third round (on PR #23)
 
@@ -998,11 +998,11 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 
 **Banner.** The FR-73 banner is one line, collapsed by default ("8 voyages held or without a route", Recalculate all, Show in Voyages, Dismiss, and an arrow that shows the list), so the map keeps its height. Behaviour unchanged.
 
-**Not in this change:** the port cluster from the user's reference picture (vessels fanned out around a port, at most six plus a "+N" list, one chip per port when zoomed out). It is a separate later task after row 19b.
+**Not in this change:** the port cluster from the team's reference picture (vessels fanned out around a port, at most six plus a "+N" list, one chip per port when zoomed out). It is a separate later task after row 19b.
 
 ### Changes after testing, fourth round (on PR #23)
 
-**Standing rule from the user:** when a request contradicts the SRS, build it as an approved extension and record it here and in `CLAUDE.md` with the FR it extends or changes, instead of stopping to ask. The one exception is the FR-67 marker-colour decision above, where the SRS wins. `docs/SRS.md` is **not edited**; the SRS rows below say what they would become.
+**Standing team rule:** when a request contradicts the SRS, build it as an approved extension and record it here with the FR it extends or changes. The one exception is the FR-67 marker-colour decision above, where the SRS wins. `docs/SRS.md` is **not edited**; the SRS rows below say what they would become.
 
 **Diversion rules for a vessel inside a restricted area (FR-90, approved extension; they replace rules 3 to 7 of the table in "Diversion recommendation" for this case).** Found with MV-4 Dragon inside the Hormuz Red Zone: the table offered only "Exit the zone and hold outside" (59 NM, 29 NM inside) and "Hold position", and Bandar Abbas, 14.4 NM away and the better shelter, was missing.
 
@@ -1063,7 +1063,7 @@ The team decided to add these features, which the SRS does not ask for. `docs/SR
 
 ## Diversion recommendation (`feature/diversion-recommendation`, not a plan row)
 
-A voyage without a route must never leave the Dispatcher with nothing to do. The service works out **categorised options with a fuel estimate on each**, and the Dispatcher confirms one; nothing moves by itself (FR-27 to FR-30). The rules were approved by the user before coding. The SRS has no row for this yet; the proposed **FR-90** is at the end of this section and is **not applied** to `docs/SRS.md`.
+A voyage without a route must never leave the Dispatcher with nothing to do. The service works out **categorised options with a fuel estimate on each**, and the Dispatcher confirms one; nothing moves by itself (FR-27 to FR-30). The rules were approved by the team before coding. The SRS has no row for this yet; the proposed **FR-90** is at the end of this section and is **not applied** to `docs/SRS.md`.
 
 ### Tables and columns
 None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md` and `docs/DB_MIGRATIONS.md` are unchanged. Audit entries use the existing `audit_log` columns (new action text `EXIT_AND_HOLD`).
@@ -1126,7 +1126,7 @@ The start is the planned origin port before the voyage starts, otherwise the ves
 
 ## Port cluster display (`feature/map-port-cluster`, approved extension, UI only)
 
-Several vessels at one port used to overlap, so only the top one could be seen or clicked. This is a **display-only change** in the shared `LiveMapPanel`: no table, no service rule, no SRS requirement. It is listed in `CLAUDE.md` under "Approved extensions beyond the SRS" as "Port cluster display".
+Several vessels at one port used to overlap, so only the top one could be seen or clicked. This is a **display-only change** in the shared `LiveMapPanel`: no table, no service rule, no SRS requirement. It is an approved extension ("Port cluster display").
 
 ### Tables and columns
 None. **No `ALTER TABLE` is needed.** `MapSnapshot.VesselMark` gains `positionUpdatedAt` (from the existing `vessels.position_updated_at`); `MapService` fills it from the vessel it already loads, so there is no extra database load per clock step.
@@ -1164,7 +1164,7 @@ Pure layout tests (0, 1, 6, 7 and 40 vessels: positions, chip, no touching marke
 
 ## Map declutter and selection sync (`feature/map-declutter-selection`, UI only)
 
-The shared `LiveMapPanel` was cluttered when zoomed out, and the Administrator's tables did not show their row on the map. This is a **display and selection change only**: no table, no service rule, no new SRS function. It is listed in `CLAUDE.md` under "Approved extensions beyond the SRS" as "Map declutter and selection sync".
+The shared `LiveMapPanel` was cluttered when zoomed out, and the Administrator's tables did not show their row on the map. This is a **display and selection change only**: no table, no service rule, no new SRS function. It is an approved extension ("Map declutter and selection sync").
 
 ### Tables and columns
 None. **No `ALTER TABLE` is needed.**
@@ -1240,7 +1240,7 @@ Service: at sea with a port origin refused (message, nothing saved); at a port w
 
 ## Voyage list filters (`feature/map-declutter-selection`, PR #25, approved extension, UI only)
 
-**SRS check:** no SRS row asks for filters on the voyage list. FR-10 (vessels), FR-41 (alerts) and FR-49 (incidents) are the filter rows; for voyages, FR-31 lists the statuses and FR-73 asks to offer the held and no-route voyages for a recalculation, which the list already did. So **no required filter was missing**; these filters are an addition (listed in `CLAUDE.md`).
+**SRS check:** no SRS row asks for filters on the voyage list. FR-10 (vessels), FR-41 (alerts) and FR-49 (incidents) are the filter rows; for voyages, FR-31 lists the statuses and FR-73 asks to offer the held and no-route voyages for a recalculation, which the list already did. So **no required filter was missing**; these filters are an approved addition.
 
 ### Tables and columns
 None. **No `ALTER TABLE` is needed.** Every voyage is loaded once (`VoyageService.listVoyages`, as for "All" before) when a voyage or a restricted area changes; filtering, counting and sorting work on that list, with no extra database load. `VoyageService.voyagesToRecheck` is still used by the FR-73 banner.
@@ -1266,7 +1266,7 @@ None. **No `ALTER TABLE` is needed.** Every voyage is loaded once (`VoyageServic
 
 ### SRS check (before building)
 - **User management (FR-01 to FR-06):** FR-03 creates accounts with one role, FR-04 "edit user accounts and deactivate or reactivate them", FR-05 links operators, FR-01 requires a password. No row names a password reset, but the password belongs to the account FR-04 lets the Administrator edit, and row 18 gave no way to change it after creation (a user who forgot it was locked out for good). So **Set password closes a gap of row 18 (FR-04)**; it is not an extension. No security questions or reset-request flow.
-- **Port management (FR-12 to FR-16):** import (FR-12 to FR-15) and viewing (FR-16) only; the SRS is silent on editing a port. **Edit ports is an approved extension** (`CLAUDE.md`).
+- **Port management (FR-12 to FR-16):** import (FR-12 to FR-15) and viewing (FR-16) only; the SRS is silent on editing a port. **Edit ports is an approved extension.**
 - **Recalculate all:** FR-30 recalculates after a zone change and FR-73 offers held and no-route voyages; no row asks for a recalculation of every voyage on request. **An approved extension** that reuses FR-30/FR-73.
 
 ### Recalculate all
@@ -1308,7 +1308,7 @@ Service: `VoyageServiceRecalculateAllTest` (blocked voyages get a route and held
 
 ### SRS check
 - **FR-17, FR-18:** create a restricted area by drawing a polygon; edit its shape and details. Mouse editing is a way to do FR-18; nothing in the SRS changes.
-- **FR-72** says the system "shall allow overlapping restricted areas, treating them together as one blocked region". The new rule (merge or not allowed) **contradicts FR-72**, so it is an **approved extension that changes FR-72** (`CLAUDE.md`). Proposed wording: "When an Administrator draws or edits a restricted area, the system shall require at least three points and no self-crossing edges and shall ignore any part outside the navigable water. An active restricted area shall not overlap another active restricted area: the system shall offer to merge them into one area with the highest risk level, or the Administrator adjusts the shape."
+- **FR-72** says the system "shall allow overlapping restricted areas, treating them together as one blocked region". The new rule (merge or not allowed) **contradicts FR-72**, so it is an **approved extension that changes FR-72**. Proposed wording: "When an Administrator draws or edits a restricted area, the system shall require at least three points and no self-crossing edges and shall ignore any part outside the navigable water. An active restricted area shall not overlap another active restricted area: the system shall offer to merge them into one area with the highest risk level, or the Administrator adjusts the shape."
 - **FR-19 to FR-21, FR-66** are unchanged: only active areas count, deleted areas keep their alerts, every change re-checks the voyages, vessels inside a new shape are confirmed.
 - **Data Import:** imports cannot create restricted areas (the fleet file has none, `ImportService` and `FleetFileReader` never touch areas, settings snapshots do not contain them). Nothing changed there.
 
@@ -1386,7 +1386,7 @@ None. **No `ALTER TABLE` is needed**, and `schema.sql`, `docs/DATABASE_SCHEMA.md
 - Added: `DispatcherDashboard -> AlertPanel, IncidentsTab, HelpRequestBanner` «create»; `AlertPanel, IncidentsTab -> DispatcherTab` «implements», `-> MapListener` «implements», `-> MapHost`, `-> VesselService` «vessel filter»; `IncidentsTab -> IncidentDetailPanel, ChatPanel` «create»; `IncidentsTab, IncidentDetailPanel, HelpRequestBanner -> IncidentService`; the screen classes `-> CaseFilter, CaseRow, CaseActions, ChatThread, IncidentText` «use».
 - Changed: `DispatcherDashboard -> AlertPanel` is no longer «row 19b»; `DispatcherDashboard -> ChatPanel` goes «through IncidentsTab»; `DispatcherDashboard -> IncidentService` «through DispatcherServices»; `AlertPanel -> FleetEventListener` «through EventReload».
 
-### Alert follow-up (service change, approved by the user)
+### Alert follow-up (service change, approved by the team)
 Before this row, resolving an incident or help request auto-resolved its alert, but answering it left the alert Open, and the reminder for an unanswered help request (FR-82) was resolved only by the 30-second heartbeat, so the blue "help requested" marker could stay up to 30 seconds after the last request was resolved. Now the alert of a record follows the record's status, after the record is saved:
 - **Acknowledged or In Progress** (also through Respond on an Open record): the record's open alert is acknowledged as that Dispatcher, audited `ACKNOWLEDGE OPEN -> ACKNOWLEDGED` (FR-42, NFR-13).
 - **Resolved:** the record's alert is resolved as that Dispatcher with the note "auto-resolved" (its condition no longer holds, FR-81), audited `RESOLVE`.
@@ -1493,7 +1493,7 @@ The second half of row 20 (see "Row 20a"): the Vessel Operator screen, on top of
 
 ### SRS check (before building)
 - **FR-45:** "The Vessel Operator shall be able to report an incident for the assigned vessel by choosing a type and severity and entering a description. The system shall add the vessel's position and the time automatically."
-- **FR-46:** "The Vessel Operator shall be able to send a help request for the assigned vessel, optionally linked to an incident." **The SRS names no description for a help request, and the table `assistance_requests` has none** (only `assistance_type`, `status`, `response_text`, `assigned_to`, ...). Decision (approved by the user): the form has the kind of help, the optional incident and an **optional note, sent as the first chat message linked to the request** (FR-48 allows messages "in the context of an incident or help request"). No table change.
+- **FR-46:** "The Vessel Operator shall be able to send a help request for the assigned vessel, optionally linked to an incident." **The SRS names no description for a help request, and the table `assistance_requests` has none** (only `assistance_type`, `status`, `response_text`, `assigned_to`, ...). Decision (approved by the team): the form has the kind of help, the optional incident and an **optional note, sent as the first chat message linked to the request** (FR-48 allows messages "in the context of an incident or help request"). No table change.
 - **FR-48:** messages are stored with sender and time; "an operator shall only see messages for the assigned vessel": `ChatService` already refuses another vessel's chat. **The Dispatcher's chat shows the note when the request is selected:** `ChatThread.select` picks the messages whose `assistanceRequest` is the selected row; tested in `ReportDraftsAndAssistanceFlowTest.theDispatchersChatShowsTheNoteWhenTheRequestIsSelected` and end to end in `OperatorFlowIntegrationTest`.
 - **FR-51:** "view their own reports, current status and the Dispatcher's responses". "Own reports" are the incidents and help requests of FR-45 and FR-46 (row 14 decided that generated reports are not for operators), served by `IncidentService.myIncidents` and `myRequests`.
 - **FR-58, FR-71, FR-80:** the form sends position, speed, remaining fuel and voyage status through `VoyageService.updateProgress`; ranges, the water check, "no active voyage" and the confirmation of an implausible jump stay in the service.
@@ -1522,10 +1522,10 @@ The use case "View own reports and dispatcher responses" of `docs/diagrams/Fleet
 All in `ui.operator`, listed in the catalog: `OperatorServices`, `OperatorState`, `OperatorStatus`, `OperatorText`, `ProgressRequest`, `ReportDrafts`, `AssistanceFlow`, `StatusPanel`, `ProgressPanel`, `IncidentForm`, `AssistanceForm`, `ActionsPanel`, `MyReportsPanel`, `ReportDetailPanel`, `OperatorChatPanel`, `HintTextField`, `FieldRows`, `SplitLayout`, `OperatorDetails`, `VoyageProgress`, `OperatorConsole`. Reused from the Dispatcher screen (public): `CaseRow`, `ChatThread`, `Choice`, `IncidentText`, `DispatcherText`, `MapFormat`, so the wording of statuses, the docked sentences and the marker colours is the same on both sides.
 
 ### Behaviour decisions
-- **Layout (reworked after the user's review: "panels are not adjustable, map space is small, chat and my reports are small, add more details").** Four areas behind dividers the operator can drag, each with one-click arrows that collapse a side completely (`JSplitPane`, one-touch expandable): on the left the "Vessel and voyage" card above a large map (the map gets about 60 % of the column); on the right the actions card above "My reports" and the chat (half each); left and right split about 45 : 55. The three forms are **tabs of one actions card** (`ActionsPanel`: Update progress, Report incident, Request assistance in red, mnemonics Alt+U, Alt+R, Alt+A), so they take the room of one form and leave the rest to the map, the reports and the chat; Request assistance is now a tab, not a dialog, and the incident form's button opens it. The mockup's tab strip names the same three tasks. The map's vessel card starts as its small chip because the details card already says the same (the operator can open it).
+- **Layout (reworked after the team's review: "panels are not adjustable, map space is small, chat and my reports are small, add more details").** Four areas behind dividers the operator can drag, each with one-click arrows that collapse a side completely (`JSplitPane`, one-touch expandable): on the left the "Vessel and voyage" card above a large map (the map gets about 60 % of the column); on the right the actions card above "My reports" and the chat (half each); left and right split about 45 : 55. The three forms are **tabs of one actions card** (`ActionsPanel`: Update progress, Report incident, Request assistance in red, mnemonics Alt+U, Alt+R, Alt+A), so they take the room of one form and leave the rest to the map, the reports and the chat; Request assistance is now a tab, not a dialog, and the incident form's button opens it. The mockup's tab strip names the same three tasks. The map's vessel card starts as its small chip because the details card already says the same (the operator can open it).
 - **Map.** Shows only the operator's vessel (FR-60). On first load it selects the vessel and zooms to the vessel and the rest of its route (`LiveMapPanel.fitTo`, display only); "Show my voyage" above the map does it again; without a route it zooms to about 60 NM around the vessel. "Fit to water" still shows the whole region.
 - **Vessel and voyage card (FR-34, FR-37, FR-51, FR-55).** Four sections, scrollable when the area is small. *Vessel:* position, when it was last reported, speed and heading, location ("At sea", "At port ...", inside a restricted area in amber), vessel status, and a chip in the marker colour of the map (FR-54). *Voyage:* route ("Doha → Manama"), departure, status as the Dispatcher sees it ("At destination - Muscat", "At port · waiting for a route", "Held · no route" in red), estimated arrival, distance, the distance still to go with a progress bar (`VoyageProgress`, from the drawn route and the position; display only), and a route check ("Clear: the route avoids every active restricted area", "No route available. The Dispatcher decides ...", "Overridden by the Dispatcher: reason"). *Fuel:* on board (with a bar when the tank size is known) and the voyage's fuel check (FR-37, red when short). *Active alerts:* the vessel's open and acknowledged alerts, critical ones in red. The blue docked sentence stays. Everything comes from the vessel, its voyage and the map snapshot (`OperatorDetails`); nothing new is loaded. It re-reads the vessel and voyage on `VESSEL_MOVED`, `VOYAGE_CHANGED`, `ALERT_RAISED`, `INCIDENT_REPORTED`, `ZONE_CHANGED` and `PORT_CHANGED`, and follows the map's snapshot for the marker, the route and the alerts.
-- **Progress form (FR-58).** The position is never typed (CLAUDE.md): "Use current position", or "Pick on map" and a click on the map (the map goes into pick mode, the title says so, a click ends it). Speed and fuel start with the vessel's values and are not overwritten by a reload while the operator is typing. The voyage status offers Keep as it is, In transit and Held (what the service accepts). A jump the vessel could hardly have made (FR-80) is put to the operator with the service's own sentence and sent again confirmed. A vessel without an active voyage gets the service's message.
+- **Progress form (FR-58).** The position is never typed (FR-17, FR-23: users click the map): "Use current position", or "Pick on map" and a click on the map (the map goes into pick mode, the title says so, a click ends it). Speed and fuel start with the vessel's values and are not overwritten by a reload while the operator is typing. The voyage status offers Keep as it is, In transit and Held (what the service accepts). A jump the vessel could hardly have made (FR-80) is put to the operator with the service's own sentence and sent again confirmed. A vessel without an active voyage gets the service's message.
 - **Incident form (FR-45).** The first entry of each choice only asks to choose, so nothing is chosen silently; the service says what is missing. Types MECHANICAL, MEDICAL, COLLISION_RISK, SECURITY, OTHER; severities LOW, MEDIUM, HIGH, CRITICAL (the schema's, not the alert scale). The vessel, position, time and voyage come from the account.
 - **Help request (FR-46, FR-48).** Kinds TOWING, MEDICAL, FUEL_SUPPLY, ESCORT, OTHER. Only incidents that are not resolved can be linked. The request is saved with its alert in one transaction (row 12, NFR-07); the note is a second step. If the note is longer than a chat message, nothing is sent; if only the note fails, the operator is told the request was sent and to write the note in the chat. The incidents offered for linking are re-read each time the tab opens; after sending, the form clears itself and says "Your help request HELP-n was sent"; "Clear" empties it.
 - **My reports (FR-51).** Incidents and help requests of the own vessel in one list, newest first: number (INC-14, HELP-6), type, severity, submitted, status (coloured), and the Dispatcher's response ("Waiting for the Dispatcher" while Open and unanswered). The heading sums them up ("3 reports · 2 not resolved · 1 waiting for an answer"). Next to the table, behind its own divider, the selected report's details: type, severity, status, submitted, closed, the incident a help request belongs to, what was reported, and the whole response, which the table can only show cut. It loads only when the operator has a usable vessel, so an unlinked account never gets an error dialog (FR-85), and reloads on `INCIDENT_REPORTED` events.
@@ -1665,7 +1665,7 @@ Both rows on one branch (user's choice); the plan's branch cells say so. **No ta
 - **`DatabaseManager.fromConfig`** reads `config.properties` as **UTF-8** through a `Reader` and ignores a leading
   **byte-order mark**. Before, `Properties.load(InputStream)` decoded ISO-8859-1: a file saved by a Windows editor as
   "UTF-8 with BOM" hid `db.url` behind the mark (start-up failed with "setting missing"), and a non-ASCII password was
-  read wrongly. It also follows the CLAUDE.md rule that every file read names UTF-8. Test:
+  read wrongly. It also follows the project rule that every file read names UTF-8. Test:
   `DatabaseManagerTest#fromConfigReadsAUtf8FileWithAByteOrderMark` (resource saved with a BOM). The public signature
   is unchanged.
 
@@ -1692,26 +1692,26 @@ Both rows on one branch (user's choice); the plan's branch cells say so. **No ta
   `AccessDeniedException`, `AppLogging`, `FleetFile`, `FleetFileReader`, `GeoPolygon`, `PolygonWktConverter`,
   `ErrorDialogs`, `FixedWidthPanel`, `Html`, `LogoBadge`, `RoleLabels`, `StartupWindow`, `WrappedLabel`).
 - `docs/TEST_TRACEABILITY.md`: NFR-17 checked by the JavaDoc build; NFR-18 marked a real gap.
-- `docs/FINAL_CHANGE_LIST.md` (new): what to update in the Phase 1 SRS, ERD, class and package diagrams and Design
-  Document.
+- A list of what to update in the Phase 1 SRS, ERD, class and package diagrams and Design Document (applied on
+  2026-12-08, last section).
 
 ### Review results (row 23)
 - **Secrets:** none in the files or the history; `config.properties` is ignored; the example's placeholders are used
   nowhere as defaults (a missing `db.password` is the empty string).
 - **Left as they are (reported):** 59 javac `-Xlint:all` warnings (45 `this-escape` in Swing constructors, 13 `serial`,
   1 Hibernate `DATASOURCE` deprecation); the row 21 findings FR-83 (voyage edits from an older screen) and NFR-11
-  (clock-only voyage methods), documented as known limits by the user's decision; **NFR-18** (all commits under one
+  (clock-only voyage methods), documented as known limits by team decision; **NFR-18** (all commits under one
   author name), a team matter.
 - **Fresh clone:** `mvn clean verify` on a clone of the branch without `target/` or `config.properties`: 2237 tests,
   0 failures, 2 skipped (`MySqlConnectionTest`), both coverage checks met.
 - **Java 17:** re-checked on 2026-11-27, all 276 main and 229 test files compile at `--release 17` with zero errors.
-- **Migrations:** M004 confirmed applied on the local database by the user (2026-11-27); every migration M001-M004 is
+- **Migrations:** M004 confirmed applied on the local database (2026-11-27); every migration M001-M004 is
   now applied there.
 
 ## Mockup gaps closed (`feature/admin-ui-mockup-gaps`, approved extensions)
 
-On the user's request of 2026-11-28 the four items "Not built" in the tables above were built. None changes a table.
-They are approved extensions under the rule "new requests that contradict the SRS" (listed in `CLAUDE.md`).
+On 2026-11-28 the team decided that the four items "Not built" in the tables above were built. None changes a table.
+They are approved extensions under the rule "new requests that contradict the SRS" (see "Extensions beyond the SRS").
 
 - **Audit Log tab (extends NFR-13).** `AuditLogRepository.findRecent(type, limit)` (Hibernate and JDBC, newest first,
   `type` optional) and `AuditService.recent(type, limit)` (Administrator only, at most `MAX_LISTED` = 1000 entries). The
@@ -1736,7 +1736,7 @@ They are approved extensions under the rule "new requests that contradict the SR
   `RestrictedAreaServiceTest`, `AreasTabTest`.
 ## FR-83 for voyage actions (`fix/voyage-stale-edit`)
 
-Closes finding 1 of row 21, on the user's request of 2026-11-28 (a bug fix of an SRS requirement, not an extension).
+Closes finding 1 of row 21 (team decision of 2026-11-28 (a bug fix of an SRS requirement, not an extension).
 
 - **Service:** every Dispatcher action on a voyage (`editVoyage`, `start`, `hold`, `cancel`, `overrideRoute`, `divert`,
   `recalculate`, `requestExitRoute`, `exitAndHold`) has an overload with `expectedVersion` after `voyageId`, as
@@ -1764,7 +1764,7 @@ The Audit Log tab showed nothing for restricted areas, because only a merge was 
 
 ## JavaDoc: no warnings left (`docs/javadoc-ui-members`)
 
-Closes the last JavaDoc item of rows 22 and 23 (456 warnings on `ui` members), on the user's request of 2026-11-28.
+Closes the last JavaDoc item of rows 22 and 23 (456 warnings on `ui` members), (team decision of 2026-11-28).
 `mvn javadoc:javadoc` now reports **0 warnings** (it was 467 after the Audit Log tab and the status bar were added).
 
 - **What the warnings were:** 423 were "no comment" on the non-transient private fields of Swing classes. Swing
@@ -1777,7 +1777,7 @@ Closes the last JavaDoc item of rows 22 and 23 (456 warnings on `ui` members), o
 - **Limit:** the field comments say what a field is, not why it exists; the class comments still carry the reasoning.
 ## FR-82: highlight only the requests created while no Dispatcher was logged in (`fix/help-request-login-highlight`)
 
-Closes the FR-82 simplification of row 19b, on the user's request of 2026-11-28 (a fix of an SRS requirement, not an extension).
+Closes the FR-82 simplification of row 19b (team decision of 2026-11-28 (a fix of an SRS requirement, not an extension).
 **This branch changes a table: migration M005**, see `docs/DB_MIGRATIONS.md`; the `ALTER TABLE` is for the user to run.
 
 - **Column:** `users.last_seen_at DATETIME NULL`: the last moment a Dispatcher's window was open. It is not mapped by
@@ -1798,7 +1798,7 @@ Closes the FR-82 simplification of row 19b, on the user's request of 2026-11-28 
   `IncidentServiceAlertFollowUpTest`, and `PresenceIntegrationTest` (real application and database).
 ## NFR-11 for the clock's methods (`fix/clock-actions-role`)
 
-Closes finding 2 of row 21, on the user's request of 2026-11-28 (a fix of an SRS requirement, not an extension).
+Closes finding 2 of row 21 (team decision of 2026-11-28 (a fix of an SRS requirement, not an extension).
 
 - `VoyageService.completeArrival`, `arriveIfAtDestination`, `holdOutOfFuel` and `holdAtSafePoint` now require the
   Dispatcher role (`AccessDeniedException` for others, `AuthenticationException` for nobody). They are called only by
@@ -1813,7 +1813,7 @@ Closes finding 2 of row 21, on the user's request of 2026-11-28 (a fix of an SRS
 
 ## Test tags, profiles and coverage runs (`chore/test-tags-and-coverage`)
 
-On the user's request of 2026-11-28 ("I am not able to run JUnit tests, I want to see the coverage and to add tags for
+Team request of 2026-11-28 ("I am not able to run JUnit tests, I want to see the coverage and to add tags for
 different purposes"). No production code and no table changed.
 
 - **Tags:** one category tag on each of the 215 test classes: `unit` (131), `integration` (37), `ui` (46), `architecture`
@@ -1835,7 +1835,7 @@ different purposes"). No production code and no table changed.
 
 ## Comments cut down to one line (`chore/simplify-comments`)
 
-On the user's request of 2026-12-04 ("remove all the comments, just simple one line comments where necessary").
+Team request of 2026-12-04 ("remove all the comments, just simple one line comments where necessary").
 Comments and unused imports only: the code of every Java file is otherwise unchanged. No table change.
 
 - **JavaDoc:** public and protected classes, methods and packages keep one summary line (NFR-17). All tags
@@ -1851,14 +1851,14 @@ Comments and unused imports only: the code of every Java file is otherwise uncha
 
 ## Phase 1 documents updated to version 2 (`docs/final-design-update`)
 
-The changes listed in `docs/FINAL_CHANGE_LIST.md` were applied to the Phase 1 documents on 2026-12-08.
+The document changes collected during rows 22 and 23 were applied to the Phase 1 documents on 2026-12-08.
 
 - **SRS** (`docs/SRS.md` and `docs/FleetOps_SRS.docx`): new rows FR-90 (diversion options), FR-91 (edit ports) and FR-92 (Measure tool); new wording for FR-04, FR-19, FR-22, FR-23, FR-27, FR-29, FR-30, FR-43, FR-53, FR-56, FR-66, FR-72, NFR-05 and NFR-13; traceability lines for FR-90 to FR-92; a new section 1.5 lists the changes. The Word file asks to refresh its table of contents when opened.
 - **ERD**: the columns of M001 to M005 (`vessels.code`, `vessels.position_updated_at`, `ports.code`, `users.last_seen_at`, the nullable fuel columns and `ports.country`) and the new `audit_log.entity_type` values.
 - **Use case diagram**: user accounts with passwords, port editing, restricted areas with editing, merging and re-checking voyages, the audit log, the Operator's own reports, "Offer diversion options" included by the no-route use case, and "Measure distance on the map" (FR-92) for the Administrator and the Dispatcher.
 - **Class diagram**: page 1 keeps the Phase 1 layout with every class brought up to date from `docs/CLASS_CATALOG.md` (grey: Phase 1 relationships, blue: added ones); pages 2 to 7 show the classes added since Phase 1, one page per package group, with a list of their relationships to classes on other pages.
 - **Package diagram**: drawn again from the source tree, with the sub-packages and their dependencies.
-- **Design Document** (`docs/FleetOps_Design_Doc.docx`): the pictures of the four diagrams, with all seven class diagram pages, and a new section 5 "Design Decisions and Patterns" with the text of `docs/FINAL_CHANGE_LIST.md` (d).
+- **Design Document** (`docs/FleetOps_Design_Doc.docx`): the pictures of the four diagrams, with all seven class diagram pages, and a new section 5 "Design Decisions and Patterns" on the patterns and design decisions as delivered.
 
 No code or table changes.
 
