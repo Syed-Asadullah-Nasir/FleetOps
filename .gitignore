@@ -32,11 +32,6 @@ hibernate.local.properties
 *.env
 .env
 
-# Claude Code local files (CLAUDE.md and .claude/settings.json ARE tracked)
-.claude/settings.local.json
-.claude/worktrees/
-CLAUDE.local.md
-
 # Generated / local data
 *.ser
 exports/
@@ -57,4 +52,3 @@ nbproject/
 
 # Personal working copies (shared versions live in docs/)
 design diagram/
-MANUAL_GUIDE.md

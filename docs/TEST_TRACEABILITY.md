@@ -1,6 +1,6 @@
 # Test Traceability
 
-One row per requirement of `docs/SRS.md` (FR-01..FR-89, NFR-01..NFR-29) and per approved extension (`CLAUDE.md`). SRS version 2 numbers three of the extensions: FR-90 (diversion rules), FR-91 (port edit) and FR-92 (Measure tool); their rows are in the last table.
+One row per requirement of `docs/SRS.md` (FR-01..FR-89, NFR-01..NFR-29) and per approved extension (`docs/DESIGN_CHANGES.md`, "Extensions beyond the SRS"). SRS version 2 numbers three of the extensions: FR-90 (diversion rules), FR-91 (port edit) and FR-92 (Measure tool); their rows are in the last table.
 Built from the code on branch `test/edge-cases-coverage` (row 21) by reading what each test asserts, not from
 comments. Tests are written `Class#method` (all under `src/test/java/com/fleetops`). Where a person must look at
 the screen, the row gives the click path; the full demo checklist is `docs/TEST_PLAN.md`.
@@ -143,7 +143,7 @@ Every edge case of SRS 2.11-2.13 (FR-66..FR-90; FR-90 is in the last table) has 
 | NFR-28 | Automated | `AppLoggingTest#logLineHasTimestampLevelUserLoggerAndMessage`, `#uncaughtErrorIsLoggedAndUserOnlyGetsAPlainMessage`; `ErrorMessagesTest#unexpectedErrorShowsOnlyThePlainMessage` |
 | NFR-29 | Automated | Rows FR-66..FR-89 above and FR-90 in the last table |
 
-## Approved extensions (CLAUDE.md)
+## Approved extensions
 
 | Extension | Status | Tests or click path |
 |---|---|---|
