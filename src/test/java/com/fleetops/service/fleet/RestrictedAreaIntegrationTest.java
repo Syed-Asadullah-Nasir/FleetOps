@@ -32,6 +32,7 @@ import com.fleetops.service.auth.AuthService;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -112,16 +113,17 @@ class RestrictedAreaIntegrationTest {
 
     @Test
     void theVesselsInsideEveryAreaAreCountedOnTheRealRepositories() {
-        TestData.saveVessel(db.sessionFactory(), "Aurora");
+        new HibernateVesselRepository(db.sessionFactory())
+                .save(new Vessel("V-Aurora", "Aurora", "Container", 500.0, 300, 0.25, 14, new GeoPoint(25.5, 55.5)));
         RestrictedArea draft = service.createArea("Draft", null, RiskLevel.LOW, SQUARE, false, true);
         RestrictedArea far = service.createArea("Far", null, RiskLevel.LOW,
                 SQUARE.stream().map(p -> new GeoPoint(p.lat() + 5, p.lng() + 5)).toList(), true);
 
-        java.util.Map<Integer, Integer> counts = service.vesselsInsideByArea();
+        Map<Integer, Integer> counts = service.vesselsInsideByArea();
 
         assertEquals(2, counts.size());
         assertEquals(0, counts.get(far.getAreaId()));
-        assertTrue(counts.get(draft.getAreaId()) >= 0);
+        assertEquals(1, counts.get(draft.getAreaId()));
     }
 
     @Test
