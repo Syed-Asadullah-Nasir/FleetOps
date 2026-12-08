@@ -105,7 +105,7 @@ class diagram, [Phase 1 classes](docs/diagrams/png/class-1-phase1-classes.png) a
   - a permission matrix that calls all 92 role-limited service methods with every role that must be refused;
   - two-user concurrency tests;
   - timing tests for route calculation and window synchronisation.
-- **91.7% line coverage** (JaCoCo). The build fails below 70% for the business layers or for the project as a whole.
+- **91.8% line coverage** (JaCoCo). The build fails below 70% for the business layers or for the project as a whole.
 - **Stable:** the suite passes run after run, with and without a display; time-based rules run on a controllable test clock.
 - Every requirement is traced to its tests in [`docs/TEST_TRACEABILITY.md`](docs/TEST_TRACEABILITY.md).
 
@@ -218,6 +218,7 @@ src/main/java/com/fleetops/
 src/main/resources/db/schema.sql     database schema
 data/                                fleet data (original and adjusted copy)
 docs/                                requirements, architecture, design notes, test plan, screenshots
+docs/diagrams/                       use case, class, ERD and package diagrams (.drawio and png/)
 ```
 
 ## Known limitations
