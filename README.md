@@ -91,6 +91,12 @@ ui (Swing, Java2D map)  ->  service (rules, permissions)  ->  repository (Hibern
 - **Layering is enforced:** a test reads every import and fails the build if the UI touches the database or a service
   uses Swing.
 
+![Package diagram: packages, sub-packages, classes and their dependencies](docs/diagrams/png/package.png)
+
+More diagrams: [use case](docs/diagrams/png/use-case.png) · [ERD](docs/diagrams/png/erd.png) ·
+class diagram, [Phase 1 classes](docs/diagrams/png/class-1-phase1-classes.png) and
+[six pages of added classes](docs/ARCHITECTURE.md#diagrams).
+
 ## Quality
 
 - **2,315 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
@@ -222,7 +228,8 @@ docs/                                requirements, architecture, design notes, t
 
 [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Class catalog](docs/CLASS_CATALOG.md) ·
 [Database schema](docs/DATABASE_SCHEMA.md) · [Design changes](docs/DESIGN_CHANGES.md) ·
-[Test traceability](docs/TEST_TRACEABILITY.md) · [Demo test plan](docs/TEST_PLAN.md)
+[Test traceability](docs/TEST_TRACEABILITY.md) · [Demo test plan](docs/TEST_PLAN.md) ·
+[Diagrams](docs/ARCHITECTURE.md#diagrams)
 
 ## License
 

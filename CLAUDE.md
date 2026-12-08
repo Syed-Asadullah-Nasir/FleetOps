@@ -18,6 +18,7 @@ Roles: **Administrator**, **Dispatcher**, **Vessel Operator** (one operator is l
 | `docs/GIT_WORKFLOW.md` | Branch and commit rules (summary below). |
 | `docs/DATA_NOTES.md` | Quirks of the TA's `fleet.json`. |
 | `docs/diagrams/*.drawio` | Original UML/ERD/use-case/package diagrams. |
+| `docs/diagrams/png/*.png` | Pictures of the version 2 diagrams; export again after changing a `.drawio` file. |
 | `docs/mockups/*.png` | UI mockups for the three role screens. |
 
 If code and documents disagree, stop and tell the user which one you think is wrong. Do not silently change a document. If a change to a diagram or the SRS is really needed, propose it first.

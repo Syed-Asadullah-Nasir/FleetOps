@@ -9,6 +9,23 @@ ui  ->  service  ->  repository  ->  domain
 ```
 Each layer depends only on the layer below. `security` and `exception` are shared helpers. `observer` carries events from services to the UI.
 
+## Diagrams
+Pictures of the version 2 diagrams (2026-12-08), exported from `docs/diagrams/*.drawio`. Export them again after changing a diagram.
+
+![Package diagram](diagrams/png/package.png)
+
+- [Package diagram](diagrams/png/package.png)
+- [Use case diagram](diagrams/png/use-case.png)
+- [ERD](diagrams/png/erd.png)
+- Class diagram:
+  - [Page 1: the Phase 1 classes, updated (blue: relationships added since Phase 1)](diagrams/png/class-1-phase1-classes.png)
+  - [Page 2: root, frame, common and admin UI](diagrams/png/class-2-root-frame-common-admin-ui.png)
+  - [Page 3: Dispatcher UI](diagrams/png/class-3-dispatcher-ui.png)
+  - [Page 4: Operator UI](diagrams/png/class-4-operator-ui.png)
+  - [Page 5: map UI](diagrams/png/class-5-map-ui.png)
+  - [Page 6: services and strategies](diagrams/png/class-6-services-strategies.png)
+  - [Page 7: domain, repositories, observer, security and exceptions](diagrams/png/class-7-domain-repository-observer-security-exception.png)
+
 ## Packages (from the package diagram)
 | Package | Contents |
 |---|---|
