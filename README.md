@@ -6,7 +6,7 @@ own routing engine, live map, conflict alerts and dispatcher-to-vessel coordinat
 ![Java](https://img.shields.io/badge/Java-17%2B-orange)
 ![Swing](https://img.shields.io/badge/UI-Swing%20%2B%20Java2D-blue)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
-![Tests](https://img.shields.io/badge/tests-2%2C315%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-2%2C317%20passing-brightgreen)
 ![Coverage](https://img.shields.io/badge/line%20coverage-91.8%25-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -91,15 +91,21 @@ ui (Swing, Java2D map)  ->  service (rules, permissions)  ->  repository (Hibern
 - **Layering is enforced:** a test reads every import and fails the build if the UI touches the database or a service
   uses Swing.
 
+![Package diagram: packages, sub-packages, classes and their dependencies](docs/diagrams/png/package.png)
+
+More diagrams: [use case](docs/diagrams/png/use-case.png) · [ERD](docs/diagrams/png/erd.png) ·
+class diagram, [Phase 1 classes](docs/diagrams/png/class-1-phase1-classes.png) and
+[six pages of added classes](docs/ARCHITECTURE.md#diagrams).
+
 ## Quality
 
-- **2,315 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
+- **2,317 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
   - unit tests for routing, fuel, alerts and the clock;
   - end-to-end tests that run the whole application on a test database;
   - a permission matrix that calls all 92 role-limited service methods with every role that must be refused;
   - two-user concurrency tests;
   - timing tests for route calculation and window synchronisation.
-- **91.7% line coverage** (JaCoCo). The build fails below 70% for the business layers or for the project as a whole.
+- **91.8% line coverage** (JaCoCo). The build fails below 70% for the business layers or for the project as a whole.
 - **Stable:** the suite passes run after run, with and without a display; time-based rules run on a controllable test clock.
 - Every requirement is traced to its tests in [`docs/TEST_TRACEABILITY.md`](docs/TEST_TRACEABILITY.md).
 
@@ -212,6 +218,7 @@ src/main/java/com/fleetops/
 src/main/resources/db/schema.sql     database schema
 data/                                fleet data (original and adjusted copy)
 docs/                                requirements, architecture, design notes, test plan, screenshots
+docs/diagrams/                       use case, class, ERD and package diagrams (.drawio and png/)
 ```
 
 ## Known limitations
@@ -222,7 +229,8 @@ docs/                                requirements, architecture, design notes, t
 
 [Requirements](docs/SRS.md) · [Architecture](docs/ARCHITECTURE.md) · [Class catalog](docs/CLASS_CATALOG.md) ·
 [Database schema](docs/DATABASE_SCHEMA.md) · [Design changes](docs/DESIGN_CHANGES.md) ·
-[Test traceability](docs/TEST_TRACEABILITY.md) · [Demo test plan](docs/TEST_PLAN.md)
+[Test traceability](docs/TEST_TRACEABILITY.md) · [Demo test plan](docs/TEST_PLAN.md) ·
+[Diagrams](docs/ARCHITECTURE.md#diagrams)
 
 ## License
 

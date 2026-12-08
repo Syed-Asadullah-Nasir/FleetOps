@@ -107,7 +107,7 @@ Row 21 added: `integration.FleetWorld` (the whole application on H2 with the TA'
 | FR-88 | Automated | `ReportServiceTest#periodWithoutVoyagesGivesANoDataReportNotAnError`; `ReportsSnapshotsIntegrationTest#periodWithoutVoyagesIsSavedAndOpenedAsANoDataReport`; `ReportsTabTest#anEmptyPeriodShowsTheNoDataReport` |
 | FR-89 | Automated | `SettingsServiceTest#valuesOutsideTheAllowedRangesAreRejectedAndNothingChanges`, `#valuesOnTheEdgeOfTheRangesAreAccepted`, `#fileWithBadValuesIsRejectedByTheRangeCheck` |
 
-Every edge case of SRS 2.11-2.13 (FR-66..FR-89) has at least one automated test; FR-83 has the gap named above.
+Every edge case of SRS 2.11-2.13 (FR-66..FR-90; FR-90 is in the last table) has at least one automated test; FR-83 has the gap named above.
 
 ## Non-functional requirements
 
@@ -141,7 +141,7 @@ Every edge case of SRS 2.11-2.13 (FR-66..FR-89) has at least one automated test;
 | NFR-26 | Automated (partly) + manual | Offline map: `MapLabelsTest#bundledFileHasTheCountriesSeasAndStrait`; Java 17: the build targets release 17, the enforcer plugin requires JDK 17 or later, and `mvn clean verify` passed on JDK 17, 21 and 26 on 2026-12-08. Manual: Linux run not tried |
 | NFR-27 | Automated | `AuthServiceTest#theFifthWrongPasswordBlocksTheAccountForFiveMinutes`, `#oneNanosecondBeforeTheFiveMinutesAreOverTheRightPasswordIsStillRefused`, `#exactlyFiveMinutesAfterTheFifthWrongPasswordTheRightPasswordLogsIn`; `AuthIntegrationTest#theStoredBlockEndsExactlyFiveMinutesLaterAlsoAfterARestart`; `UserTest#isNotLockedOnceLockedUntilHasPassed`; `LoginFrameTest#fifthWrongPasswordBlocksTheAccountAndTheNextTryShowsTheWait` |
 | NFR-28 | Automated | `AppLoggingTest#logLineHasTimestampLevelUserLoggerAndMessage`, `#uncaughtErrorIsLoggedAndUserOnlyGetsAPlainMessage`; `ErrorMessagesTest#unexpectedErrorShowsOnlyThePlainMessage` |
-| NFR-29 | Automated | Rows FR-66..FR-89 above |
+| NFR-29 | Automated | Rows FR-66..FR-89 above and FR-90 in the last table |
 
 ## Approved extensions (CLAUDE.md)
 
