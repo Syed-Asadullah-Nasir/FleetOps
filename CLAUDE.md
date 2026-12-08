@@ -10,7 +10,7 @@ Roles: **Administrator**, **Dispatcher**, **Vessel Operator** (one operator is l
 ## Source of truth (do not contradict these)
 | File | Use it for |
 |---|---|
-| `docs/SRS.md` | Every requirement. IDs: FR-01..FR-89, NFR-01..NFR-29. |
+| `docs/SRS.md` | Every requirement. IDs: FR-01..FR-92, NFR-01..NFR-29 (version 2 of 2026-12-08 adds FR-90..FR-92 and the changed rows; see its section 1.5). |
 | `docs/CLASS_CATALOG.md` | Class names, attributes, method signatures, relationships. Implement as drawn. |
 | `docs/DATABASE_SCHEMA.md` | Tables, columns, ENUM values. |
 | `docs/ARCHITECTURE.md` | Packages, layering rules, patterns, tech stack. |
@@ -101,4 +101,4 @@ The team decided to add these:
 - **Mockup gaps closed** (UI plus small service methods, no table change; branch `feature/admin-ui-mockup-gaps`, user request of 2026-11-28; extends **NFR-13** and **FR-17**, **FR-19**, **FR-66**): the Administrator's **Audit Log tab** (read-only list of the audit entries, newest first, filter by kind of record, `AuditService.recent`), a **status bar** at the bottom of every role's window (simulation clock of this window, active restricted areas, database reachable; `StatusService`), **Save as Inactive** for a new area (`RestrictedAreaService.createArea(..., active, confirmed)`: no overlap check until activated, FR-66 still applies) and a **Vessels inside** column in the area list (`vesselsInsideByArea`). **Area audit entries** (branch `feature/area-audit-entries`): creating, editing, activating, deactivating and deleting a restricted area write `RESTRICTED_AREA` audit entries (`CREATE`, `UPDATE`, `ACTIVATE`, `DEACTIVATE`, `DELETE`; `MERGE` already existed), so they show in the Audit Log tab.
 - **Rule for new requests that contradict the SRS:** do not stop to ask; build it as an approved extension, record it here and in `docs/DESIGN_CHANGES.md` with the FR it extends or changes, and list it in the summary. Exception: the FR-67 marker-colour decision stays, SRS wins.
 
-Everything else still follows the SRS only. All are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS").
+Everything else still follows the SRS only. All are recorded in `docs/DESIGN_CHANGES.md` ("Extensions beyond the SRS"). Since SRS version 2 (2026-12-08) the requirement changes above are part of the SRS: FR-90, FR-91 (edit ports) and FR-92 (Measure tool) are new rows, and FR-04, FR-19, FR-22, FR-23, FR-27, FR-29, FR-30, FR-43, FR-53, FR-56, FR-66, FR-72, NFR-05 and NFR-13 carry the changed wording.

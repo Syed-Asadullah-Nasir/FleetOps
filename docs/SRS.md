@@ -1,6 +1,6 @@
 # FleetOps - Software Requirements Specification
 
-Group 3: Mahrukh Rehman (24L-3037), Asadullah Nasir (24L-3089), Hamna Faisal (24L-2551). Converted from `FleetOps_SRS.docx`; FR/NFR IDs are used in commit messages and tests.
+Group 3: Mahrukh Rehman (24L-3037), Asadullah Nasir (24L-3089), Hamna Faisal (24L-2551). Converted from `FleetOps_SRS.docx` (both are version 2, updated to the delivered system; see 1.5); FR/NFR IDs are used in commit messages and tests.
 
 # 1. Introduction
 
@@ -34,6 +34,16 @@ FleetOps is built around the Strait of Hormuz scenario provided by the TA (fleet
 
 Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the TA's file. Distances are in nautical miles, speed in knots and fuel in tons.
 
+## 1.5 Changes in Version 2
+
+Version 1 is the Phase 1 document (November 2026). Version 2 (8 December 2026) brings the requirements in line with the delivered system; the changes were agreed by the team during implementation and are recorded with their reasons in docs/DESIGN_CHANGES.md.
+
+New requirements: FR-90 (diversion options when a voyage has no route), FR-91 (edit ports) and FR-92 (measure distances on the map).
+
+Changed requirements: FR-04 (set a password), FR-19 (save an area as inactive), FR-22 (area names on the map), FR-23 (a voyage starts where the vessel is), FR-27 and FR-29 (vessels inside a restricted area, override route), FR-30 (recalculate all unfinished voyages), FR-43 (separate program windows), FR-53 (vessels at a port, port names), FR-56 (voyage list filters), FR-66 (vessels inside each area), FR-72 (active areas may not overlap; merge), NFR-05 (status bar) and NFR-13 (more audit entries, Audit Log screen).
+
+Not built: the refuelling ship that was discussed as an extension is future work.
+
 # 2. Functional Requirements
 
 ## 2.1 User and Role Management
@@ -43,7 +53,7 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 | FR-01 | The system shall require a username and password to log in.                                                                                                          | All users     |
 | FR-02 | The system shall support three roles: Administrator, Dispatcher and Vessel Operator, and shall show each user only the screens and actions allowed for their role.   | All users     |
 | FR-03 | The Administrator shall be able to create user accounts and assign each account exactly one role.                                                                    | Administrator |
-| FR-04 | The Administrator shall be able to edit user accounts and deactivate or reactivate them. A deactivated user shall not be able to log in.                             | Administrator |
+| FR-04 | The Administrator shall be able to edit user accounts, deactivate or reactivate them, and set a new password for an account (stored as a salted hash; a blocked account is unblocked). A deactivated user shall not be able to log in. | Administrator |
 | FR-05 | The Administrator shall be able to link each Vessel Operator account to one assigned vessel. A Vessel Operator shall only see and act on that vessel and its voyage. | Administrator |
 | FR-06 | The system shall allow a logged-in user to log out and shall return to the login screen.                                                                             | All users     |
 
@@ -66,6 +76,7 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 | FR-14 | On import, the system shall check that every port and every vessel position lies inside the navigable water, within a small configurable tolerance, and shall list those that do not. | Administrator             |
 | FR-15 | The system shall keep the original imported file unchanged and shall allow the Administrator to import an adjusted copy of the data.                                                  | Administrator             |
 | FR-16 | The system shall let Administrators and Dispatchers view the list of ports with their names and coordinates.                                                                          | Administrator, Dispatcher |
+| FR-91 | The Administrator shall be able to edit a port's name, country and location. Moving a port that unfinished voyages use shall require confirmation and shall recalculate their routes. | Administrator |
 
 ## 2.4 Restricted-Area Management
 
@@ -73,23 +84,23 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 |-------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
 | FR-17 | The Administrator shall be able to create a restricted area by drawing a polygon on the map and entering a name, description and risk level.                                    | Administrator |
 | FR-18 | The Administrator shall be able to edit the shape and details of a restricted area.                                                                                             | Administrator |
-| FR-19 | The Administrator shall be able to activate and deactivate a restricted area. Only active restricted areas shall be used in route calculation and conflict checks.              | Administrator |
+| FR-19 | The Administrator shall be able to activate and deactivate a restricted area. Only active restricted areas shall be used in route calculation and conflict checks. A new restricted area may be saved as inactive; it is checked for overlaps with other areas only when it is activated. | Administrator |
 | FR-20 | The Administrator shall be able to delete a restricted area after confirmation. Alerts that refer to it shall be kept in the history.                                           | Administrator |
 | FR-21 | When a restricted area is created, changed, activated or deactivated, the system shall re-check all planned and in-transit voyages and shall raise or clear alerts accordingly. | System        |
-| FR-22 | The system shall draw active restricted areas on the map in a distinct colour and shall let users see their name and risk level.                                                | System        |
+| FR-22 | The system shall draw active restricted areas on the map in a distinct colour and shall let users see their name and risk level: the name is written inside the area while it fits, and the name and risk level are shown as a tooltip. | System |
 
 ## 2.5 Voyage Planning and Routing
 
 | ID    | Requirement                                                                                                                                                                                                                                  | Actor              |
 |-------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------|
-| FR-23 | The Dispatcher shall be able to create a voyage by choosing a vessel, an origin (the vessel's current position or a port), a destination port and a departure time.                                                                          | Dispatcher         |
+| FR-23 | The Dispatcher shall be able to create a voyage by choosing a vessel, an origin (the vessel's current position, or the port the vessel is at), a destination port and a departure time. | Dispatcher |
 | FR-24 | The system shall allow a vessel to have only one active voyage at a time and shall not allow retired vessels to be assigned.                                                                                                                 | System             |
 | FR-25 | The system shall calculate the shortest route between origin and destination that stays inside the navigable water and does not cross any active restricted area, and shall show the route's waypoints, distance and estimated arrival time. | System             |
 | FR-26 | If no route exists, the system shall show a "No route available" message, shall not draw any route through a restricted area, and shall create a critical alert for the voyage.                                                              | System             |
-| FR-27 | When no route exists, the system shall offer the Dispatcher three options: hold position, divert to a reachable port, or override.                                                                                                           | System             |
+| FR-27 | When no route exists, the system shall offer the Dispatcher three options: hold position, divert to a reachable port, or override. For a vessel at sea inside an active restricted area, holding position is not offered; the options of FR-90 apply. | System |
 | FR-28 | For the divert option, the system shall list the ports that can be reached without crossing an active restricted area, ordered by distance, and shall create the new route to the chosen port.                                               | System             |
-| FR-29 | The override option shall require a written reason, shall record the Dispatcher and the time, and shall mark the voyage as overridden.                                                                                                       | Dispatcher         |
-| FR-30 | The Dispatcher shall be able to recalculate a route on demand, and the system shall also recalculate it when an active restricted area changes.                                                                                              | Dispatcher, System |
+| FR-29 | The override option shall require a written reason, shall record the Dispatcher and the time, shall mark the voyage as overridden, and shall use the route with the least distance inside active restricted areas. | Dispatcher |
+| FR-30 | The Dispatcher shall be able to recalculate a route on demand, and the system shall also recalculate it when an active restricted area changes. The Dispatcher shall also be able to recalculate all unfinished voyages at once; overridden voyages and held voyages that have a route are left as they are. | Dispatcher, System |
 | FR-31 | The system shall track a voyage status: Planned, In Transit, Held, Diverted, Completed or Cancelled.                                                                                                                                         | System             |
 | FR-32 | The Dispatcher shall be able to edit or cancel a planned voyage.                                                                                                                                                                             | Dispatcher         |
 
@@ -112,7 +123,7 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 | FR-40 | The Administrator shall be able to configure alert rules: enable or disable each alert type, set the approach distance to a restricted area, and set the severity of each type.                                                                              | Administrator |
 | FR-41 | The Dispatcher shall be able to view the active alerts, sorted by severity and time, and filter them by type, severity, vessel or status.                                                                                                                    | Dispatcher    |
 | FR-42 | The Dispatcher shall be able to acknowledge and resolve an alert with an optional comment, and the system shall record who did it and when.                                                                                                                  | Dispatcher    |
-| FR-43 | New alerts shall appear on the dashboard and on the map without the user having to reload the screen.                                                                                                                                                        | System        |
+| FR-43 | New alerts shall appear on the dashboard and on the map without the user having to reload the screen. This also applies when Dispatchers and Vessel Operators use separate program windows on the same database; changes appear within about one second. | System |
 | FR-44 | The system shall not create a duplicate alert while an open alert already exists for the same condition on the same vessel or voyage.                                                                                                                        | System        |
 
 ## 2.8 Incident and Assistance Management
@@ -132,14 +143,15 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 
 | ID    | Requirement                                                                                                                                                                                                  | Actor           |
 |-------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------|
-| FR-53 | The system shall show an interactive map of the region with the navigable water, ports, vessels with their heading, planned routes, active restricted areas and active alerts.                               | System          |
+| FR-53 | The system shall show an interactive map of the region with the navigable water, ports, vessels with their heading, planned routes, active restricted areas and active alerts. Vessels at the same port are drawn on a ring around it, with a "+N" list when there are more than six, and port names are thinned out when the map is zoomed out. | System |
 | FR-54 | The system shall colour vessels by status: normal, route blocked, low fuel and help requested, and shall show a legend.                                                                                      | System          |
 | FR-55 | The user shall be able to pan and zoom the map and select a vessel to see its details (position, speed, heading, fuel, destination and voyage status).                                                       | All users       |
-| FR-56 | The Dispatcher shall be able to see a fleet status table with each vessel, its destination, fuel and status.                                                                                                 | Dispatcher      |
+| FR-56 | The Dispatcher shall be able to see a fleet status table with each vessel, its destination, fuel and status, and a voyage list that can be filtered by status, vessel and text and sorted by any column. | Dispatcher |
 | FR-57 | The system shall provide a simulated clock that the Dispatcher can start, pause and resume, with an adjustable speed. While it runs, it shall move vessels along their routes and reduce their fuel.         | Dispatcher      |
 | FR-58 | The Vessel Operator shall be able to update voyage progress by entering position, speed, remaining fuel and voyage status. The system shall validate the values and show the update on the Dispatcher's map. | Vessel Operator |
 | FR-59 | When a vessel reaches its destination port, the system shall mark the voyage as Completed.                                                                                                                   | System          |
 | FR-60 | The Vessel Operator shall see only the assigned vessel and its voyage on the map.                                                                                                                            | Vessel Operator |
+| FR-92 | The Dispatcher and the Administrator shall be able to measure the straight-line distance in nautical miles between points clicked on the map. | Dispatcher, Administrator |
 
 ## 2.10 Reports and Settings Snapshots
 
@@ -155,13 +167,13 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 
 | ID    | Requirement                                                                                                                                                                                                                                                                                                                                                                          | Actor         |
 |-------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
-| FR-66 | When an Administrator creates, edits or activates a restricted area that already contains one or more vessels, the system shall list the affected vessels and ask for confirmation before applying the change.                                                                                                                                                                       | Administrator |
+| FR-66 | When an Administrator creates, edits or activates a restricted area that already contains one or more vessels, the system shall list the affected vessels and ask for confirmation before applying the change. The list of restricted areas shall show how many vessels are inside each area. | Administrator |
 | FR-67 | If a vessel is inside an active restricted area, the system shall raise a critical alert of type "vessel inside restricted area" instead of the "approaching restricted area" alert, and shall show the vessel in the blocked colour on the map.                                                                                                                                     | System        |
 | FR-68 | For a vessel inside an active restricted area, the Dispatcher shall be able to request an exit route: the shortest path from the vessel to the nearest point outside the area. The system shall draw this exit leg in a different colour and shall continue the normal route from its end. If no exit path exists, the "No route available" handling of FR-26 and FR-27 shall apply. | Dispatcher    |
 | FR-69 | If the origin or the destination of a voyage lies inside an active restricted area, the system shall report "No route available", state which point is inside which area, and offer hold position, divert to a reachable port, or override.                                                                                                                                          | System        |
 | FR-70 | While a voyage has no valid route and is in the Held status, the simulated clock shall not move its vessel.                                                                                                                                                                                                                                                                          | System        |
 | FR-71 | If a vessel position lies outside the navigable water, the system shall reject it when entered by a Vessel Operator. If it comes from an import, the system shall give the vessel the status Position Invalid and exclude it from routing until an Administrator corrects it.                                                                                                        | System        |
-| FR-72 | When an Administrator draws a restricted area, the system shall require at least three points and no self-crossing edges, shall ignore any part outside the navigable water, and shall allow overlapping restricted areas, treating them together as one blocked region.                                                                                                             | Administrator |
+| FR-72 | When an Administrator draws or edits a restricted area, the system shall require at least three points and no self-crossing edges and shall ignore any part outside the navigable water. An active restricted area shall not overlap another active restricted area: the system shall offer to merge them into one area with the highest risk level, or the Administrator adjusts the shape. | Administrator |
 | FR-73 | When a restricted area is deactivated or deleted, the system shall re-check voyages that are Held or have a "No route available" alert, shall clear the alerts that no longer apply, and shall offer the Dispatcher a recalculation.                                                                                                                                                 | System        |
 
 ## 2.12 Voyage and Fuel Edge Cases
@@ -175,6 +187,7 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 | FR-78 | If a vessel's fuel reaches zero during the simulation, the system shall raise a critical alert, stop the vessel and set its voyage to Held.                                                                                                                             | System                  |
 | FR-79 | In the divert list, the system shall mark ports that cannot be reached with the fuel on board plus the reserve. Such a port shall only be selectable through the override option.                                                                                       | System                  |
 | FR-80 | The system shall reject a progress update for a vessel that has no active voyage. It shall also ask the Vessel Operator to confirm an update whose new position is farther from the previous one than the vessel could travel at its maximum speed in the elapsed time. | Vessel Operator, System |
+| FR-90 | When a voyage has no route, the system shall give the Dispatcher a list of options, each marked as recommended (at most one), available, needs override or hold, and each showing its route, total distance, distance inside active restricted areas, and fuel needed against fuel on board and reserve. The system shall not change the voyage until the Dispatcher confirms an option. For a vessel outside every active restricted area, the options are the ports reachable without entering an active restricted area, the nearest one recommended, and holding position. For a vessel inside an active restricted area whose destination cannot be reached after an exit route, the options are the original destination, the other ports (at most five shelter ports) and exiting to the nearest safe point to hold there, ranked by the distance inside restricted areas and then the total distance; holding position at sea inside the area is not offered, and a vessel docked at a port inside the area is offered to stay at that port. Requesting the exit route and proceeding through the restricted area are listed but never recommended. A port inside an active restricted area, a route that enters one, or a port beyond the fuel range shall be selectable only through the override option. If the vessel has fuel on board but no option is within its fuel range, holding position is recommended, the fuel range is shown and the Operator is asked to request assistance. The "No route available" alert shall name the recommended option and the fuel range. | Dispatcher, System |
 
 ## 2.13 Alert, Concurrency and Data Edge Cases
 
@@ -205,7 +218,7 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 | ID     | Requirement                                                                                                                                       |
 |--------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | NFR-04 | The user interface shall be built with Java Swing and shall follow a consistent layout across all screens.                                        |
-| NFR-05 | Each role shall see a screen designed for its tasks, and the main tasks of each role shall be reachable within three clicks from the main screen. |
+| NFR-05 | Each role shall see a screen designed for its tasks, and the main tasks of each role shall be reachable within three clicks from the main screen. Every role's window shall show a status bar with the simulated clock, the number of active restricted areas and whether the database is reachable. |
 | NFR-06 | Error and validation messages shall be written in plain language and shall tell the user what to correct.                                         |
 
 ## 3.3 Reliability and Data Integrity
@@ -223,7 +236,7 @@ Coordinates are written as \[latitude, longitude\] in decimal degrees, as in the
 | NFR-10 | Passwords shall be stored only as salted hashes and never as plain text.                                                             |
 | NFR-11 | Role permissions shall be enforced in the service layer, not only by hiding buttons in the user interface.                           |
 | NFR-12 | All SQL executed through JDBC shall use parameterized queries.                                                                       |
-| NFR-13 | Overrides, alert actions, incident status changes and account changes shall be recorded with the user and the time in the audit log. |
+| NFR-13 | Overrides, alert actions, incident status changes and account changes shall be recorded with the user and the time in the audit log, as well as the creation, change, activation, deactivation, merging and deletion of restricted areas, port edits and snapshot restores. The Administrator shall be able to read the audit log, newest first, filtered by the kind of record. |
 
 ## 3.5 Maintainability and Design
 
@@ -269,13 +282,13 @@ Each proposal feature and the requirements that cover it:
 |--------------------------------------------------|----------------------------------|
 | 1\. User and role management                     | FR-01 to FR-06, NFR-10, NFR-11   |
 | 2\. Fleet management                             | FR-07 to FR-11                   |
-| 3\. Port and navigable-water management          | FR-12 to FR-16                   |
+| 3\. Port and navigable-water management | FR-12 to FR-16, FR-91 |
 | 4\. Restricted-area management                   | FR-17 to FR-22                   |
-| 5\. Voyage planning and routing                  | FR-23 to FR-32                   |
+| 5\. Voyage planning and routing | FR-23 to FR-32, FR-90 |
 | 6\. Fuel management                              | FR-33 to FR-37                   |
 | 7\. Alert and conflict detection                 | FR-38 to FR-44                   |
 | 8\. Incident and assistance management           | FR-45 to FR-52                   |
-| 9\. Live map and fleet monitoring                | FR-53 to FR-60                   |
+| 9\. Live map and fleet monitoring | FR-53 to FR-60, FR-92 |
 | 10\. Reports and settings snapshots              | FR-61 to FR-65, NFR-24           |
-| Unusual and unexpected situations (all features) | FR-66 to FR-89, NFR-27 to NFR-29 |
+| Unusual and unexpected situations (all features) | FR-66 to FR-90, NFR-27 to NFR-29 |
 | Course technical requirements                    | NFR-04, NFR-07, NFR-12 to NFR-24 |

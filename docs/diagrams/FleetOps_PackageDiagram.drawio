@@ -1,340 +1,291 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Package Diagram" id="pk1">
-    <mxGraphModel dx="2067" dy="1229" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3000" pageHeight="2400" math="0" shadow="0">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2700" pageHeight="2100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="t" parent="1" style="text;html=1;fontSize=22;fontStyle=1;align=left;" value="&lt;font style=&quot;font-size: 26px;&quot;&gt;FleetOps - Package Diagram&lt;/font&gt;" vertex="1">
-          <mxGeometry height="40" width="900" x="120" as="geometry" />
+        <mxCell id="t" parent="1" vertex="1" value="&lt;font style=&quot;font-size: 26px;&quot;&gt;FleetOps - Package Diagram&lt;/font&gt;" style="text;html=1;fontSize=22;fontStyle=1;align=left;">
+          <mxGeometry x="120" y="20" width="900" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="e0" edge="1" parent="1" source="p_ui" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.7912;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.496;entryY=0.071;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_service" value="«use»">
-          <mxGeometry relative="1" x="-0.0598" as="geometry">
-            <Array as="points">
-              <mxPoint x="1280" y="420" />
-              <mxPoint x="1280" y="560" />
-              <mxPoint x="1270" y="560" />
-              <mxPoint x="1080" y="560" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="p_root" parent="1" vertex="1" value="&lt;b&gt;com.fleetops&lt;/b&gt;" style="shape=folder;tabWidth=118;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;">
+          <mxGeometry x="120" y="120" width="300" height="170" as="geometry" />
         </mxCell>
-        <mxCell id="e1" edge="1" parent="1" source="p_ui" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.2088;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_observer" value="«use»">
+        <mxCell id="p_ui" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.ui&lt;/b&gt;" style="shape=folder;tabWidth=141;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;">
+          <mxGeometry x="520" y="120" width="1219" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="p_javax_swing" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;javax.swing&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="1819" y="140" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_jackson" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;com.fasterxml.jackson&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="1819" y="330" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_observer" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.observer&lt;/b&gt;" style="shape=folder;tabWidth=185;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;">
+          <mxGeometry x="120" y="700" width="300" height="198" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.service&lt;/b&gt;" style="shape=folder;tabWidth=178;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;">
+          <mxGeometry x="520" y="700" width="998" height="364" as="geometry" />
+        </mxCell>
+        <mxCell id="p_strategy" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.strategy&lt;/b&gt;" style="shape=folder;tabWidth=185;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;">
+          <mxGeometry x="1618" y="700" width="278" height="392" as="geometry" />
+        </mxCell>
+        <mxCell id="p_org_locationtech_jts" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;org.locationtech.jts&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="1975" y="720" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_security" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.security&lt;/b&gt;" style="shape=folder;tabWidth=185;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;">
+          <mxGeometry x="120" y="1252" width="300" height="156" as="geometry" />
+        </mxCell>
+        <mxCell id="p_exception" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.exception&lt;/b&gt;" style="shape=folder;tabWidth=192;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;">
+          <mxGeometry x="520" y="1252" width="471" height="198" as="geometry" />
+        </mxCell>
+        <mxCell id="p_repository" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.repository&lt;/b&gt;" style="shape=folder;tabWidth=200;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;">
+          <mxGeometry x="1091" y="1252" width="1000" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="p_org_hibernate" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;org.hibernate&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="2172" y="1272" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_java_sql" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;java.sql&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="2172" y="1452" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_domain" parent="1" vertex="1" value="&lt;b&gt;com.fleetops.domain&lt;/b&gt;" style="shape=folder;tabWidth=170;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;">
+          <mxGeometry x="120" y="1722" width="764" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="p_java_io" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;java.io&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="984" y="1752" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_jakarta_persistence" parent="1" vertex="1" value="«external»&lt;br&gt;&lt;b&gt;jakarta.persistence&lt;/b&gt;" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;">
+          <mxGeometry x="984" y="1912" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_root_l0" parent="p_root" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#666666;fontSize=11;" value="&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AppContext&lt;br&gt;AppLogging&lt;br&gt;Main&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="98" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ui_frame" parent="p_ui" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.frame&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;FirstAdministratorDialog&lt;br&gt;LoginFrame&lt;br&gt;MainFrame&lt;br&gt;RoleViews&lt;br&gt;StartupWindow&lt;br&gt;StatusBar&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="189" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ui_admin" parent="p_ui" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.admin&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AdminPanel&lt;br&gt;AdminServices&lt;br&gt;AdminTab&lt;br&gt;AlertRulesPanel&lt;br&gt;AreasTab&lt;br&gt;AuditLogTab&lt;br&gt;AuditText&lt;br&gt;FleetTab&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ImportTab&lt;br&gt;PortsTab&lt;br&gt;ReportText&lt;br&gt;ReportsTab&lt;br&gt;SettingsTab&lt;br&gt;SnapshotsPanel&lt;br&gt;SystemLimitsPanel&lt;br&gt;UsersTab&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="237" y="60" width="270" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ui_common" parent="p_ui" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.common&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;Background&lt;br&gt;ErrorDialogs&lt;br&gt;ErrorMessages&lt;br&gt;EventReload&lt;br&gt;FixedWidthPanel&lt;br&gt;Html&lt;br&gt;LogoBadge&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;RoleHomePanel&lt;br&gt;RoleLabels&lt;br&gt;RowTableModel&lt;br&gt;Theme&lt;br&gt;UiKit&lt;br&gt;WrappedLabel&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="530" y="60" width="244" height="144" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ui_operator" parent="p_ui" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.operator&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ActionsPanel&lt;br&gt;AssistanceFlow&lt;br&gt;AssistanceForm&lt;br&gt;FieldRows&lt;br&gt;FuelFacts&lt;br&gt;HintTextField&lt;br&gt;IncidentForm&lt;br&gt;MyReportsPanel&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;OperatorChatPanel&lt;br&gt;OperatorConsole&lt;br&gt;OperatorDetails&lt;br&gt;OperatorServices&lt;br&gt;OperatorState&lt;br&gt;OperatorStatus&lt;br&gt;OperatorText&lt;br&gt;ProgressPanel&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ProgressRequest&lt;br&gt;ReportDetailPanel&lt;br&gt;ReportDrafts&lt;br&gt;SplitLayout&lt;br&gt;StatusPanel&lt;br&gt;UnreadTracker&lt;br&gt;VoyageProgress&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="798" y="60" width="396" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ui_dispatcher" parent="p_ui" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.dispatcher&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AlertPanel&lt;br&gt;CaseActions&lt;br&gt;CaseFilter&lt;br&gt;CaseRow&lt;br&gt;ChatPanel&lt;br&gt;ChatThread&lt;br&gt;Choice&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ClockPanel&lt;br&gt;DashboardTab&lt;br&gt;DispatcherDashboard&lt;br&gt;DispatcherServices&lt;br&gt;DispatcherTab&lt;br&gt;DispatcherText&lt;br&gt;HelpRequestBanner&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;IncidentDetailPanel&lt;br&gt;IncidentText&lt;br&gt;IncidentsTab&lt;br&gt;NoRoutePanel&lt;br&gt;ReasonDialog&lt;br&gt;RecheckBanner&lt;br&gt;RecordAction&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;VoyageActions&lt;br&gt;VoyageDetailPanel&lt;br&gt;VoyageFilter&lt;br&gt;VoyageListPanel&lt;br&gt;VoyagePlannerPanel&lt;br&gt;VoyageSort&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="240" width="574" height="144" as="geometry" />
+        </mxCell>
+        <mxCell id="p_ui_map" parent="p_ui" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.map&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ChipLayout&lt;br&gt;LabelLayout&lt;br&gt;LiveMapPanel&lt;br&gt;MapDataSource&lt;br&gt;MapFormat&lt;br&gt;MapHitTester&lt;br&gt;MapHost&lt;br&gt;MapLabel&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;MapLabels&lt;br&gt;MapListener&lt;br&gt;MapMode&lt;br&gt;MapPainter&lt;br&gt;MapSizes&lt;br&gt;MapSnapshotDiff&lt;br&gt;MapStyle&lt;br&gt;MapViewport&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;MeasureModel&lt;br&gt;OverlayState&lt;br&gt;PortClusterLayout&lt;br&gt;PortClusters&lt;br&gt;PortVesselList&lt;br&gt;ZoneEditModel&lt;br&gt;ZoneLabelLayout&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="622" y="240" width="396" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="p_observer_l0" parent="p_observer" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;" value="&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ChangeNotice&lt;br&gt;FleetEvent&lt;br&gt;FleetEventListener&lt;br&gt;FleetEventPublisher&lt;br&gt;FleetEventType&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="156" height="116" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service_auth" parent="p_service" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.auth&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AccountRules&lt;br&gt;AdminBootstrap&lt;br&gt;AuthService&lt;br&gt;PresenceService&lt;br&gt;UserService&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="216" height="116" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service_alert" parent="p_service" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.alert&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AlertService&lt;br&gt;ChatService&lt;br&gt;IncidentService&lt;br&gt;Texts&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="264" y="60" width="223" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service_admin" parent="p_service" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.admin&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AuditService&lt;br&gt;ReportService&lt;br&gt;SerialCodec&lt;br&gt;SettingsService&lt;br&gt;StatusService&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="511" y="60" width="223" height="116" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service_sync" parent="p_service" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.sync&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ChangeDetector&lt;br&gt;ChangePoller&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="758" y="60" width="216" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service_fleet" parent="p_service" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.fleet&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;FleetFile&lt;br&gt;FleetFileReader&lt;br&gt;ImportService&lt;br&gt;Inputs&lt;br&gt;MapService&lt;br&gt;MapSnapshot&lt;br&gt;MarkerRules&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;PolygonValidator&lt;br&gt;PortProximity&lt;br&gt;PortService&lt;br&gt;PositionCheck&lt;br&gt;RestrictedAreaService&lt;br&gt;VesselService&lt;br&gt;ZoneGeometry&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="198" width="321" height="144" as="geometry" />
+        </mxCell>
+        <mxCell id="p_service_voyage" parent="p_service" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.voyage&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ConflictDetectionService&lt;br&gt;DiversionAdvisor&lt;br&gt;DiversionCategory&lt;br&gt;DiversionOption&lt;br&gt;DiversionRecommendation&lt;br&gt;DivertOption&lt;br&gt;FuelCheck&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;FuelService&lt;br&gt;RecalculationSummary&lt;br&gt;RouteProgress&lt;br&gt;RoutingService&lt;br&gt;SimulationService&lt;br&gt;VoyageService&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="369" y="198" width="359" height="144" as="geometry" />
+        </mxCell>
+        <mxCell id="p_strategy_route" parent="p_strategy" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;com.fleetops.strategy.route&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ExitRouteStrategy&lt;br&gt;LeastExposureRouter&lt;br&gt;MinExposureRouter&lt;br&gt;RouteGeometry&lt;br&gt;RouteGraph&lt;br&gt;RouteGraphBuilder&lt;br&gt;RouteResult&lt;br&gt;RouteStrategy&lt;br&gt;VisibilityGraphRouteStrategy&lt;br&gt;ZoneExposure&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="230" height="186" as="geometry" />
+        </mxCell>
+        <mxCell id="p_strategy_fuel" parent="p_strategy" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;com.fleetops.strategy.fuel&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;BurnRates&lt;br&gt;DistanceBasedFuelStrategy&lt;br&gt;FuelStrategy&lt;br&gt;SpeedAdjustedFuelStrategy&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="268" width="223" height="102" as="geometry" />
+        </mxCell>
+        <mxCell id="p_security_l0" parent="p_security" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;" value="&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AccessControl&lt;br&gt;PasswordHasher&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="124" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="p_exception_l0" parent="p_exception" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;" value="&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AccessDeniedException&lt;br&gt;AuthenticationException&lt;br&gt;ConcurrentUpdateException&lt;br&gt;ConfirmationRequiredException&lt;br&gt;FleetOpsException&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;NoRouteAvailableException&lt;br&gt;OverlappingZoneException&lt;br&gt;PortInUseException&lt;br&gt;ValidationException&lt;br&gt;VesselsInsideAreaException&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="423" height="116" as="geometry" />
+        </mxCell>
+        <mxCell id="p_repository_l0" parent="p_repository" vertex="1" style="rounded=0;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;" value="&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AlertRepository&lt;br&gt;AssistanceRequestRepository&lt;br&gt;AuditLogRepository&lt;br&gt;ChangeStamp&lt;br&gt;ChangeStampRepository&lt;br&gt;ChatRepository&lt;br&gt;IncidentRepository&lt;br&gt;PortRepository&lt;br&gt;PresenceRepository&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;ReportRepository&lt;br&gt;Repository&lt;br&gt;RestrictedAreaRepository&lt;br&gt;SettingsRepository&lt;br&gt;UnitOfWork&lt;br&gt;UserRepository&lt;br&gt;VesselRepository&lt;br&gt;VoyageRepository&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="398" height="172" as="geometry" />
+        </mxCell>
+        <mxCell id="p_repository_hibernate" parent="p_repository" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;com.fleetops.repository.hibernate&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;HibernateAlertRepository&lt;br&gt;HibernateAssistanceRequestRepository&lt;br&gt;HibernateAuditLogRepository&lt;br&gt;HibernateChatRepository&lt;br&gt;HibernateIncidentRepository&lt;br&gt;HibernatePortRepository&lt;br&gt;HibernateRepository&lt;br&gt;HibernateRestrictedAreaRepository&lt;br&gt;HibernateUnitOfWork&lt;br&gt;HibernateUserRepository&lt;br&gt;HibernateUtil&lt;br&gt;HibernateVesselRepository&lt;br&gt;HibernateVoyageRepository&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="446" y="60" width="270" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="p_repository_jdbc" parent="p_repository" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;com.fleetops.repository.jdbc&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;DatabaseManager&lt;br&gt;JdbcAuditLogRepository&lt;br&gt;JdbcChangeStampRepository&lt;br&gt;JdbcPresenceRepository&lt;br&gt;JdbcReportRepository&lt;br&gt;JdbcSettingsRepository&lt;br&gt;JdbcSupport&lt;br&gt;JdbcUnitOfWork&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="740" y="60" width="236" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="p_domain_model" parent="p_domain" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;com.fleetops.domain.model&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;Alert&lt;br&gt;AlertRule&lt;br&gt;AssistanceRequest&lt;br&gt;AuditLog&lt;br&gt;ChatMessage&lt;br&gt;GeoPoint&lt;br&gt;GeoPolygon&lt;br&gt;Incident&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;NavigableArea&lt;br&gt;PolygonWktConverter&lt;br&gt;Port&lt;br&gt;Report&lt;br&gt;ReportData&lt;br&gt;RestrictedArea&lt;br&gt;SettingsData&lt;br&gt;SettingsSnapshot&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;SystemSetting&lt;br&gt;User&lt;br&gt;Vessel&lt;br&gt;Voyage&lt;br&gt;VoyageEvent&lt;br&gt;Waypoint&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="24" y="60" width="435" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="p_domain_enums" parent="p_domain" vertex="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingTop=18;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;com.fleetops.domain.enums&lt;/b&gt;&lt;br&gt;&lt;table style=&quot;margin:0 auto&quot; cellspacing=&quot;0&quot;&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;AlertSeverity&lt;br&gt;AlertStatus&lt;br&gt;AlertType&lt;br&gt;AssistanceType&lt;br&gt;AuditEntityType&lt;br&gt;ChangeSource&lt;br&gt;IncidentSeverity&lt;br&gt;IncidentStatus&lt;/td&gt;&lt;td valign=&quot;top&quot; style=&quot;padding:0 6px&quot;&gt;IncidentType&lt;br&gt;RiskLevel&lt;br&gt;Role&lt;br&gt;RouteStatus&lt;br&gt;VesselStatus&lt;br&gt;VoyageEventType&lt;br&gt;VoyageStatus&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;">
+          <mxGeometry x="483" y="60" width="257" height="158" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" edge="1" parent="1" source="p_root" target="p_ui" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.2024;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="p_root" target="p_service" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.7647;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.1648;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="750" y="420" />
-              <mxPoint x="750" y="560" />
-              <mxPoint x="740" y="560" />
-              <mxPoint x="280" y="560" />
+              <mxPoint x="460" y="250" />
+              <mxPoint x="460" y="760" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e2" edge="1" parent="1" source="p_ui" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.4066;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.345;entryY=0.06;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_domain" value="«use»">
-          <mxGeometry relative="1" x="-0.0068" as="geometry">
-            <Array as="points">
-              <mxPoint x="930" y="420" />
-              <mxPoint x="930" y="520" />
-              <mxPoint x="920" y="520" />
-              <mxPoint x="480" y="520" />
-              <mxPoint x="480" y="530" />
-              <mxPoint x="480" y="1600" />
-              <mxPoint x="470" y="1600" />
-              <mxPoint x="420" y="1600" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e3" edge="1" parent="1" source="p_ui" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5934;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3438;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_exception" value="«use»">
+        <mxCell id="e2" edge="1" parent="1" source="p_root" target="p_repository" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.8824;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0588;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1100" y="420" />
-              <mxPoint x="1100" y="540" />
-              <mxPoint x="1090" y="540" />
-              <mxPoint x="620" y="540" />
-              <mxPoint x="620" y="550" />
-              <mxPoint x="620" y="1080" />
-              <mxPoint x="630" y="1080" />
-              <mxPoint x="740" y="1080" />
-              <mxPoint x="740" y="1090" />
-              <mxPoint x="740" y="1100" />
+              <mxPoint x="475" y="270" />
+              <mxPoint x="475" y="1200" />
+              <mxPoint x="1150" y="1200" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e4" edge="1" parent="1" source="p_ui" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.4444;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_javax_swing" value="«use»">
+        <mxCell id="e3" edge="1" parent="1" source="p_ui" target="p_service" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.3938;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4812;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="p_ui" target="p_observer" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0492;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="540" y="260" />
-              <mxPoint x="390" y="260" />
-              <mxPoint x="390" y="250" />
-              <mxPoint x="390" y="160" />
+              <mxPoint x="580" y="630" />
+              <mxPoint x="270" y="630" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e5" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.7912;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.506;entryY=0.0711;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_repository" value="«use»">
-          <mxGeometry relative="1" x="-0.051" as="geometry">
-            <Array as="points">
-              <mxPoint x="1350" y="940" />
-              <mxPoint x="1350" y="1100" />
-              <mxPoint x="1360" y="1100" />
-              <mxPoint x="1600" y="1100" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e6" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_strategy" value="«use»">
+        <mxCell id="e5" edge="1" parent="1" source="p_ui" target="p_domain" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0164;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4256;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1560" y="750" />
-              <mxPoint x="1700" y="750" />
-              <mxPoint x="1700" y="760" />
+              <mxPoint x="540" y="595" />
+              <mxPoint x="445" y="595" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e7" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.5263;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_observer" value="«use»">
+        <mxCell id="e6" edge="1" parent="1" source="p_ui" target="p_exception" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.8533;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5093;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="610" y="750" />
-              <mxPoint x="460" y="750" />
-              <mxPoint x="460" y="740" />
-              <mxPoint x="460" y="680" />
+              <mxPoint x="1560" y="1150" />
+              <mxPoint x="760" y="1150" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e8" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.4066;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.506;entryY=0.061;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_domain" value="«use»">
-          <mxGeometry relative="1" x="-0.0106" as="geometry">
-            <Array as="points">
-              <mxPoint x="1000" y="940" />
-              <mxPoint x="1000" y="1570" />
-              <mxPoint x="990" y="1570" />
-              <mxPoint x="560" y="1570" />
-              <mxPoint x="560" y="1580" />
-              <mxPoint x="560" y="1600" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="e7" edge="1" parent="1" source="p_ui" target="p_javax_swing" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0002;exitY=0.1548;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0008;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e9" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5934;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0;entryDx=196;entryDy=0;entryPerimeter=0;" target="p_exception" value="«use»">
-          <mxGeometry relative="1" x="-0.0192" as="geometry">
-            <Array as="points">
-              <mxPoint x="1170" y="940" />
-              <mxPoint x="1170" y="1100" />
-              <mxPoint x="1160" y="1100" />
-              <mxPoint x="830" y="1100" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="e8" edge="1" parent="1" source="p_ui" target="p_jackson" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0002;exitY=0.6071;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0008;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e10" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.2088;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_security" value="«use»">
+        <mxCell id="e9" edge="1" parent="1" source="p_service" target="p_repository" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.7819;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2087;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="p_service" target="p_strategy" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0004;exitY=0.5495;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0014;entryY=0.5102;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="p_service" target="p_observer" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0000;exitY=0.3297;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.6061;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="p_service" target="p_domain" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0802;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4845;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="820" y="940" />
-              <mxPoint x="820" y="1100" />
-              <mxPoint x="810" y="1100" />
-              <mxPoint x="280" y="1100" />
+              <mxPoint x="600" y="1180" />
+              <mxPoint x="490" y="1180" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e11" edge="1" parent="1" source="p_strategy" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.816;entryY=0.06;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_domain" value="«use»">
-          <mxGeometry relative="1" x="0.0046" as="geometry">
-            <Array as="points">
-              <mxPoint x="1880" y="960" />
-              <mxPoint x="1880" y="1080" />
-              <mxPoint x="1870" y="1080" />
-              <mxPoint x="1020" y="1080" />
-              <mxPoint x="1020" y="1090" />
-              <mxPoint x="1020" y="1610" />
-              <mxPoint x="1010" y="1610" />
-              <mxPoint x="830" y="1610" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="e13" edge="1" parent="1" source="p_service" target="p_exception" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.1804;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3820;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e12" edge="1" parent="1" source="p_strategy" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.4444;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_org_locationtech_jts" value="«use»">
-          <mxGeometry relative="1" x="-0.2727" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="2060" y="760" />
-              <mxPoint x="2210" y="760" />
-              <mxPoint x="2210" y="750" />
-              <mxPoint x="2210" y="620" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e13" edge="1" parent="1" source="p_observer" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1839;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_domain" value="«use»">
-          <mxGeometry relative="1" x="-0.0224" as="geometry">
-            <Array as="points">
-              <mxPoint x="280" y="790" />
-              <mxPoint x="280" y="1090" />
-              <mxPoint x="270" y="1090" />
-              <mxPoint x="80" y="1090" />
-              <mxPoint x="80" y="1360" />
-              <mxPoint x="80" y="1600" />
-              <mxPoint x="120" y="1600" />
-              <mxPoint x="280" y="1600" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e14" edge="1" parent="1" source="p_repository" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5055;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.656;entryY=0.059;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_domain" value="«use»">
-          <mxGeometry relative="1" x="-0.0106" as="geometry">
-            <Array as="points">
-              <mxPoint x="1600" y="1480" />
-              <mxPoint x="1600" y="1590" />
-              <mxPoint x="1590" y="1590" />
-              <mxPoint x="690" y="1590" />
-              <mxPoint x="690" y="1600" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e15" edge="1" parent="1" source="p_repository" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0000;exitY=0.4706;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.4762;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_exception" value="«use»">
-          <mxGeometry relative="1" x="-0.36" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="1120" y="1280" />
-              <mxPoint x="970" y="1280" />
-              <mxPoint x="970" y="1270" />
-              <mxPoint x="970" y="1220" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e16" edge="1" parent="1" source="p_repository" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.3235;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.4444;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_org_hibernate" value="«use»">
+        <mxCell id="e14" edge="1" parent="1" source="p_service" target="p_security" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0401;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2070" y="1230" />
-              <mxPoint x="2210" y="1230" />
-              <mxPoint x="2210" y="1220" />
-              <mxPoint x="2210" y="1160" />
+              <mxPoint x="560" y="1165" />
+              <mxPoint x="270" y="1165" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e17" edge="1" parent="1" source="p_repository" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.5883;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.4444;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_java_sql" value="«use»">
+        <mxCell id="e15" edge="1" parent="1" source="p_service" target="p_org_locationtech_jts" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.9423;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4992;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="2070" y="1320" />
-              <mxPoint x="2650" y="1320" />
-              <mxPoint x="2650" y="1310" />
-              <mxPoint x="2650" y="1160" />
+              <mxPoint x="1460" y="670" />
+              <mxPoint x="2100" y="670" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="p_javax_swing" parent="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" value="«external»&lt;br&gt;&lt;b&gt;javax.swing&lt;/b&gt;" vertex="1">
-          <mxGeometry height="90" width="250" x="120" y="120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui" parent="1" style="shape=folder;tabWidth=140;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" value="&lt;b&gt;com.fleetops.ui&lt;/b&gt;" vertex="1">
-          <mxGeometry height="280" width="910" x="560" y="120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui_l0" parent="p_ui" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.frame&lt;/b&gt;&lt;br&gt;LoginFrame&lt;br&gt;MainFrame" vertex="1">
-          <mxGeometry height="90" width="226" x="30" y="60" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui_l1" parent="p_ui" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.admin&lt;/b&gt;&lt;br&gt;AdminPanel" vertex="1">
-          <mxGeometry height="74" width="270" x="318" y="44" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui_l2" parent="p_ui" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.dispatcher&lt;/b&gt;&lt;br&gt;DispatcherDashboard&lt;br&gt;VoyagePlannerPanel&lt;br&gt;AlertPanel" vertex="1">
-          <mxGeometry height="106" width="270" x="612" y="44" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui_l3" parent="p_ui" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.ui.operator&lt;/b&gt;&lt;br&gt;OperatorConsole" vertex="1">
-          <mxGeometry height="74" width="270" x="24" y="174" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui_l4" parent="p_ui" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.ui.map&lt;/b&gt;&lt;br&gt;LiveMapPanel" vertex="1">
-          <mxGeometry height="74" width="270" x="318" y="174" as="geometry" />
-        </mxCell>
-        <mxCell id="p_ui_l5" parent="p_ui" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;" value="&lt;b&gt;com.fleetops.ui.common&lt;/b&gt;&lt;br&gt;ChatPanel" vertex="1">
-          <mxGeometry height="74" width="270" x="612" y="174" as="geometry" />
-        </mxCell>
-        <mxCell id="p_observer" parent="1" style="shape=folder;tabWidth=188;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" value="&lt;b&gt;com.fleetops.observer&lt;/b&gt;" vertex="1">
-          <mxGeometry height="190" width="320" x="120" y="580" as="geometry" />
-        </mxCell>
-        <mxCell id="p_observer_l0" parent="p_observer" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingLeft=10;spacingTop=6;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;" value="FleetEventListener&lt;br&gt;FleetEventPublisher&lt;br&gt;FleetEvent&lt;br&gt;FleetEventType" vertex="1">
-          <mxGeometry height="122" width="270" x="10" y="54" as="geometry" />
-        </mxCell>
-        <mxCell id="p_service" parent="1" style="shape=folder;tabWidth=180;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" value="&lt;b&gt;com.fleetops.service&lt;/b&gt;" vertex="1">
-          <mxGeometry height="340" width="910" x="630" y="580" as="geometry" />
-        </mxCell>
-        <mxCell id="p_service_l0" parent="p_service" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" value="&lt;b&gt;com.fleetops.service.auth&lt;/b&gt;&lt;br&gt;AuthService&lt;br&gt;UserService" vertex="1">
-          <mxGeometry height="90" width="270" x="24" y="86" as="geometry" />
-        </mxCell>
-        <mxCell id="p_service_l1" parent="p_service" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.service.fleet&lt;/b&gt;&lt;br&gt;VesselService&lt;br&gt;PortService&lt;br&gt;RestrictedAreaService&lt;br&gt;ImportService" vertex="1">
-          <mxGeometry height="122" width="270" x="318" y="70" as="geometry" />
-        </mxCell>
-        <mxCell id="p_service_l2" parent="p_service" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.service.voyage&lt;/b&gt;&lt;br&gt;VoyageService&lt;br&gt;RoutingService&lt;br&gt;FuelService&lt;br&gt;ConflictDetectionService&lt;br&gt;SimulationService" vertex="1">
-          <mxGeometry height="138" width="270" x="610" y="120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_service_l3" parent="p_service" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.service.alert&lt;/b&gt;&lt;br&gt;AlertService&lt;br&gt;IncidentService&lt;br&gt;ChatService" vertex="1">
-          <mxGeometry height="106" width="270" x="24" y="206" as="geometry" />
-        </mxCell>
-        <mxCell id="p_service_l4" parent="p_service" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.service.admin&lt;/b&gt;&lt;br&gt;ReportService&lt;br&gt;SettingsService&lt;br&gt;AuditService" vertex="1">
-          <mxGeometry height="106" width="270" x="318" y="222" as="geometry" />
-        </mxCell>
-        <mxCell id="p_strategy" parent="1" style="shape=folder;tabWidth=188;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" value="&lt;b&gt;com.fleetops.strategy&lt;/b&gt;" vertex="1">
-          <mxGeometry height="360" width="320" x="1720" y="580" as="geometry" />
-        </mxCell>
-        <mxCell id="p_strategy_l0" parent="p_strategy" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#d6b656;fontSize=11;" value="&lt;b&gt;com.fleetops.strategy.route&lt;/b&gt;&lt;br&gt;RouteStrategy&lt;br&gt;VisibilityGraphRouteStrategy&lt;br&gt;ExitRouteStrategy&lt;br&gt;RouteResult&lt;br&gt;RouteGraphBuilder&lt;br&gt;RouteGraph" vertex="1">
-          <mxGeometry height="154" width="270" x="24" y="68" as="geometry" />
-        </mxCell>
-        <mxCell id="p_strategy_l1" parent="p_strategy" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#d6b656;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.strategy.fuel&lt;/b&gt;&lt;br&gt;FuelStrategy&lt;br&gt;DistanceBasedFuelStrategy&lt;br&gt;SpeedAdjustedFuelStrategy" vertex="1">
-          <mxGeometry height="106" width="270" x="24" y="240" as="geometry" />
-        </mxCell>
-        <mxCell id="p_org_locationtech_jts" parent="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" value="«external»&lt;br&gt;&lt;b&gt;org.locationtech.jts&lt;/b&gt;" vertex="1">
-          <mxGeometry height="90" width="250" x="2230" y="580" as="geometry" />
-        </mxCell>
-        <mxCell id="p_security" parent="1" style="shape=folder;tabWidth=188;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" value="&lt;b&gt;com.fleetops.security&lt;/b&gt;" vertex="1">
-          <mxGeometry height="150" width="320" x="120" y="1120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_security_l0" parent="p_security" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingLeft=10;spacingTop=6;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;" value="PasswordHasher" vertex="1">
-          <mxGeometry height="74" width="270" x="25" y="60" as="geometry" />
-        </mxCell>
-        <mxCell id="p_exception" parent="1" style="shape=folder;tabWidth=196;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" value="&lt;b&gt;com.fleetops.exception&lt;/b&gt;" vertex="1">
-          <mxGeometry height="210" width="320" x="630" y="1120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_exception_l0" parent="p_exception" style="rounded=0;whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingLeft=10;spacingTop=6;fillColor=#ffffff;strokeColor=#d79b00;fontSize=11;" value="FleetOpsException&lt;br&gt;NoRouteAvailableException&lt;br&gt;ValidationException&lt;br&gt;AuthenticationException&lt;br&gt;ConcurrentUpdateException" vertex="1">
-          <mxGeometry height="138" width="270" x="24" y="60" as="geometry" />
-        </mxCell>
-        <mxCell id="p_repository" parent="1" style="shape=folder;tabWidth=204;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" value="&lt;b&gt;com.fleetops.repository&lt;/b&gt;" vertex="1">
-          <mxGeometry height="340" width="910" x="1140" y="1120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_repository_l0" parent="p_repository" style="whiteSpace=wrap;html=1;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;i&gt;«interface»&lt;/i&gt;&lt;br&gt;Repository&amp;lt;T, ID&amp;gt;&lt;br&gt;UserRepository&lt;br&gt;VesselRepository&lt;br&gt;PortRepository&lt;br&gt;VoyageRepository&lt;br&gt;RestrictedAreaRepository&lt;br&gt;AlertRepository&lt;br&gt;IncidentRepository&lt;br&gt;ChatRepository&lt;br&gt;ReportRepository&lt;br&gt;SettingsRepository&lt;br&gt;AssistanceRequestRepository&lt;br&gt;AuditLogRepository" vertex="1">
-          <mxGeometry height="266" width="270" x="24" y="60" as="geometry" />
-        </mxCell>
-        <mxCell id="p_repository_l1" parent="p_repository" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;" value="&lt;b&gt;com.fleetops.repository.hibernate&lt;/b&gt;&lt;br&gt;HibernateRepository&amp;lt;T, ID&amp;gt;&lt;br&gt;HibernateUtil&lt;br&gt;HibernateUserRepository&lt;br&gt;HibernateVesselRepository&lt;br&gt;HibernatePortRepository&lt;br&gt;HibernateVoyageRepository&lt;br&gt;HibernateRestrictedAreaRepository&lt;br&gt;HibernateAlertRepository&lt;br&gt;HibernateIncidentRepository&lt;br&gt;HibernateChatRepository&lt;br&gt;HibernateAssistanceRequestRepository&lt;br&gt;HibernateAuditLogRepository" vertex="1">
-          <mxGeometry height="250" width="270" x="318" y="60" as="geometry" />
-        </mxCell>
-        <mxCell id="p_repository_l2" parent="p_repository" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;fontFamily=Helvetica;fontColor=default;" value="&lt;b&gt;com.fleetops.repository.jdbc&lt;/b&gt;&lt;br&gt;DatabaseManager&lt;br&gt;JdbcReportRepository&lt;br&gt;JdbcSettingsRepository" vertex="1">
-          <mxGeometry height="106" width="270" x="612" y="116" as="geometry" />
-        </mxCell>
-        <mxCell id="p_org_hibernate" parent="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" value="«external»&lt;br&gt;&lt;b&gt;org.hibernate&lt;/b&gt;" vertex="1">
-          <mxGeometry height="90" width="250" x="2230" y="1120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_java_sql" parent="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" value="«external»&lt;br&gt;&lt;b&gt;java.sql&lt;/b&gt;" vertex="1">
-          <mxGeometry height="90" width="250" x="2670" y="1120" as="geometry" />
-        </mxCell>
-        <mxCell id="p_domain" parent="1" style="shape=folder;tabWidth=172;tabHeight=24;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacingLeft=10;spacingTop=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" value="&lt;b&gt;com.fleetops.domain&lt;/b&gt;" vertex="1">
-          <mxGeometry height="400" width="870" x="120" y="1620" as="geometry" />
-        </mxCell>
-        <mxCell id="p_domain_l0" parent="p_domain" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;com.fleetops.domain.model&lt;/b&gt;&lt;br&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;&lt;td valign=&quot;top&quot; width=&quot;240&quot;&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;User&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Vessel&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Port&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;GeoPoint&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Voyage&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Waypoint&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;VoyageEvent&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;RestrictedArea&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;NavigableArea&lt;/span&gt;&lt;/div&gt;&lt;/td&gt;&lt;td valign=&quot;top&quot;&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Alert&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Incident&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;AssistanceRequest&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;ChatMessage&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;SystemSetting&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;AlertRule&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;Report&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;SettingsSnapshot&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;&quot;&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(#000000, var(--ge-light-color, #ffffff));&quot;&gt;AuditLog&lt;/span&gt;&lt;/div&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;" vertex="1">
-          <mxGeometry height="202" width="520" x="20" y="60" as="geometry" />
-        </mxCell>
-        <mxCell id="p_domain_l1" parent="p_domain" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;align=center;verticalAlign=top;spacingLeft=10;spacingTop=18;fillColor=#ffffff;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;com.fleetops.domain.enums&lt;/b&gt;&lt;br&gt;Role&lt;br&gt;VesselStatus&lt;br&gt;VoyageStatus&lt;br&gt;RouteStatus&lt;br&gt;AlertType&lt;br&gt;AlertStatus&lt;br&gt;IncidentStatus&lt;br&gt;AlertSeverity&lt;br&gt;IncidentSeverity&lt;br&gt;IncidentType&lt;br&gt;AssistanceType&lt;br&gt;VoyageEventType&lt;br&gt;RiskLevel&lt;br&gt;AuditEntityType" vertex="1">
-          <mxGeometry height="282" width="270" x="568" y="84" as="geometry" />
-        </mxCell>
-        <mxCell id="p_java_io" parent="1" style="shape=folder;tabWidth=70;tabHeight=14;tabPosition=left;html=1;whiteSpace=wrap;verticalAlign=middle;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;" value="«external»&lt;br&gt;&lt;b&gt;java.io&lt;/b&gt;" vertex="1">
-          <mxGeometry height="90" width="250" x="1250" y="1780" as="geometry" />
-        </mxCell>
-        <mxCell id="e18" edge="1" parent="1" source="p_service" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.89;exitY=0.069;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0;entryDx=35;entryDy=14;entryPerimeter=0;" target="p_org_locationtech_jts" value="«use»">
-          <mxGeometry relative="1" x="0.033" as="geometry">
-            <Array as="points">
-              <mxPoint x="1440" y="520" />
-              <mxPoint x="2390" y="520" />
-            </Array>
-            <mxPoint x="1499.9999999999995" y="600.0000000000001" as="sourcePoint" />
-            <mxPoint x="2355.04" y="600.0000000000001" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="e19" edge="1" parent="1" source="p_domain" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.2000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_org_locationtech_jts" value="«use»">
+        <mxCell id="e16" edge="1" parent="1" source="p_service" target="p_jackson" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.8821;exitY=0.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5008;entryY=1.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="3100" y="1700" />
-              <mxPoint x="3100" y="625" />
+              <mxPoint x="1400" y="650" />
+              <mxPoint x="1944" y="650" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e20" edge="1" parent="1" source="p_domain" style="html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.5250;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5556;entryDx=0;entryDy=0;entryPerimeter=0;" target="p_java_io" value="«use»">
+        <mxCell id="e17" edge="1" parent="1" source="p_strategy" target="p_domain" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5850;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.8905;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1130" y="1830" />
+              <mxPoint x="1780" y="1130" />
+              <mxPoint x="1040" y="1130" />
+              <mxPoint x="1040" y="1690" />
+              <mxPoint x="800" y="1690" />
             </Array>
           </mxGeometry>
+        </mxCell>
+        <mxCell id="e18" edge="1" parent="1" source="p_strategy" target="p_exception" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.1527;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.8065;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1660" y="1110" />
+              <mxPoint x="900" y="1110" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19" edge="1" parent="1" source="p_strategy" target="p_org_locationtech_jts" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0029;exitY=0.1658;exitDx=0;exitDy=0;exitPerimeter=0;entryX=-0.0008;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20" edge="1" parent="1" source="p_observer" target="p_domain" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.0000;exitY=0.7576;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="90" y="850" />
+              <mxPoint x="90" y="1842" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e21" edge="1" parent="1" source="p_security" target="p_domain" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1964;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22" edge="1" parent="1" source="p_security" target="p_exception" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0000;entryY=0.3939;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e23" edge="1" parent="1" source="p_repository" target="p_domain" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.1088;exitY=1.0000;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.7596;entryY=0.0000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1200" y="1650" />
+              <mxPoint x="700" y="1650" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e24" edge="1" parent="1" source="p_repository" target="p_exception" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=-0.0002;exitY=0.3161;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.9996;entryY=0.4949;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e25" edge="1" parent="1" source="p_repository" target="p_org_hibernate" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.9994;exitY=0.2097;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0016;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e26" edge="1" parent="1" source="p_repository" target="p_java_sql" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=0.9994;exitY=0.7903;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0016;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e27" edge="1" parent="1" source="p_domain" target="p_org_locationtech_jts" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0005;exitY=0.0417;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.9992;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2460" y="1732" />
+              <mxPoint x="2460" y="765" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e28" edge="1" parent="1" source="p_domain" target="p_java_io" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0005;exitY=0.3125;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0016;entryY=0.5000;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e29" edge="1" parent="1" source="p_domain" target="p_jakarta_persistence" value="«use»" style="edgeStyle=none;rounded=0;html=1;dashed=1;endArrow=open;endSize=8;strokeColor=#555555;fontSize=10;fontColor=#444444;labelBackgroundColor=#ffffff;exitX=1.0005;exitY=0.9083;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0016;entryY=0.3111;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

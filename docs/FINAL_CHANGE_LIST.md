@@ -5,6 +5,8 @@ case diagram and `FleetOps_Design_Doc.docx`) so they match the delivered code. I
 (row by row, with the reasons) and `docs/DB_MIGRATIONS.md` (the `ALTER TABLE` statements). State: branch
 `chore/final-polish`, 27 Nov 2026. `docs/CLASS_CATALOG.md` and `docs/DATABASE_SCHEMA.md` already match the code.
 
+> **Applied on 2026-12-08** (branch `docs/final-design-update`): the SRS, the four diagrams and the Design Document are version 2. The SRS numbers the new requirements FR-90 (diversion options), FR-91 (edit ports) and FR-92 (Measure tool). See the last section of `docs/DESIGN_CHANGES.md`.
+
 ## (a) SRS: new and changed requirements
 
 | # | Change | Kind | Proposed wording |

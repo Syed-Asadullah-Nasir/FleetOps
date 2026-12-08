@@ -62,10 +62,10 @@
             <mxPoint x="7" y="-1" as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e4" edge="1" parent="1" source="r_voyages_7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=0;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="r_ports_5" value="destination">
+        <mxCell id="e4" edge="1" parent="1" source="r_voyages_7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="r_ports_5" value="destination">
           <mxGeometry relative="1" x="0.022" as="geometry">
             <Array as="points">
-              <mxPoint x="175" y="600" />
+              <mxPoint x="175" y="611" />
             </Array>
             <mxPoint x="360" y="610" as="sourcePoint" />
             <mxPoint x="170" y="600" as="targetPoint" />
@@ -525,7 +525,7 @@
           <mxGeometry height="22" width="270" y="114" as="geometry" />
         </mxCell>
         <mxCell id="t_vessels" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;swimlaneFillColor=#ffffff;" value="vessels" vertex="1">
-          <mxGeometry height="312.0" width="270" x="600" y="-10" as="geometry" />
+          <mxGeometry height="356" width="270" x="600" y="-10" as="geometry" />
         </mxCell>
         <mxCell id="r_vessels_0" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;fontStyle=1;" value="PK  vessel_id  INT AUTO_INCREMENT" vertex="1">
           <mxGeometry height="22" width="270" y="26" as="geometry" />
@@ -533,35 +533,44 @@
         <mxCell id="r_vessels_1" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;fontStyle=2;" value="FK  operator_id  INT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="48" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_2" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="UK  name  VARCHAR(80) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_code" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="UK  code  VARCHAR(20) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="70" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_3" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    cargo_type  VARCHAR(40) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_2" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="UK  name  VARCHAR(80) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="92" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_4" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    fuel_capacity_t  DECIMAL(10,2) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_3" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    cargo_type  VARCHAR(40) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="114" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_5" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    fuel_current_t  DECIMAL(10,2) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_4" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    fuel_capacity_t  DECIMAL(10,2) NULL" vertex="1">
           <mxGeometry height="22" width="270" y="136" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_6" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    fuel_burn_t_per_nm  DECIMAL(8,4) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_5" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    fuel_current_t  DECIMAL(10,2) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="158" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_7" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    speed_knots  DECIMAL(5,2) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_6" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    fuel_burn_t_per_nm  DECIMAL(8,4) NULL" vertex="1">
           <mxGeometry height="22" width="270" y="180" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_8" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    current_lat  DECIMAL(9,6) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_7" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    speed_knots  DECIMAL(5,2) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="202" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_9" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    current_lng  DECIMAL(9,6) NOT NULL" vertex="1">
+        <mxCell id="r_vessels_8" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    current_lat  DECIMAL(9,6) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="224" as="geometry" />
         </mxCell>
-        <mxCell id="r_vessels_10" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    status  ENUM NOT NULL" vertex="1">
+        <mxCell id="r_vessels_9" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    current_lng  DECIMAL(9,6) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="246" as="geometry" />
         </mxCell>
+        <mxCell id="r_vessels_10" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    status  ENUM NOT NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="268" as="geometry" />
+        </mxCell>
+        <mxCell id="t_vessels_n0" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    heading_deg  DECIMAL(5,2) NOT NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="r_vessels_position_updated_at" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    position_updated_at  DATETIME NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="312" as="geometry" />
+        </mxCell>
         <mxCell id="r_vessels_11" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    version  INT NOT NULL" vertex="1">
-          <mxGeometry height="22" width="270" y="290.0" as="geometry" />
+          <mxGeometry height="22" width="270" y="334" as="geometry" />
         </mxCell>
         <mxCell id="t_alerts" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;swimlaneFillColor=#ffffff;" value="alerts" vertex="1">
           <mxGeometry height="312.0" width="270" x="1140" y="40" as="geometry" />
@@ -639,25 +648,28 @@
           <mxGeometry height="22" width="270" y="246" as="geometry" />
         </mxCell>
         <mxCell id="t_ports" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;swimlaneFillColor=#ffffff;" value="ports" vertex="1">
-          <mxGeometry height="158" width="270" x="40" y="420" as="geometry" />
+          <mxGeometry height="180" width="270" x="40" y="420" as="geometry" />
         </mxCell>
         <mxCell id="r_ports_0" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;fontStyle=1;" value="PK  port_id  INT AUTO_INCREMENT" vertex="1">
           <mxGeometry height="22" width="270" y="26" as="geometry" />
         </mxCell>
-        <mxCell id="r_ports_1" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="UK  name  VARCHAR(80) NOT NULL" vertex="1">
+        <mxCell id="r_ports_code" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="UK  code  VARCHAR(20) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="48" as="geometry" />
         </mxCell>
-        <mxCell id="r_ports_2" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    country  VARCHAR(60) NOT NULL" vertex="1">
+        <mxCell id="r_ports_1" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="UK  name  VARCHAR(80) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="70" as="geometry" />
         </mxCell>
-        <mxCell id="r_ports_3" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    lat  DECIMAL(9,6) NOT NULL" vertex="1">
+        <mxCell id="r_ports_2" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    country  VARCHAR(60) NULL" vertex="1">
           <mxGeometry height="22" width="270" y="92" as="geometry" />
         </mxCell>
-        <mxCell id="r_ports_4" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    lng  DECIMAL(9,6) NOT NULL" vertex="1">
+        <mxCell id="r_ports_3" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    lat  DECIMAL(9,6) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="114" as="geometry" />
         </mxCell>
-        <mxCell id="r_ports_5" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    active  BOOLEAN NOT NULL" vertex="1">
+        <mxCell id="r_ports_4" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    lng  DECIMAL(9,6) NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="r_ports_5" parent="t_ports" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    active  BOOLEAN NOT NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="158" as="geometry" />
         </mxCell>
         <mxCell id="t_voyages" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;swimlaneFillColor=#ffffff;" value="voyages" vertex="1">
           <mxGeometry height="400.0" width="270" x="380" y="420" as="geometry" />
@@ -702,7 +714,7 @@
           <mxGeometry height="22" width="270" y="378.0" as="geometry" />
         </mxCell>
         <mxCell id="t_users" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;swimlaneFillColor=#ffffff;" value="users" vertex="1">
-          <mxGeometry height="246.0" width="270" x="790" y="518" as="geometry" />
+          <mxGeometry height="268" width="270" x="790" y="518" as="geometry" />
         </mxCell>
         <mxCell id="r_users_0" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;fontStyle=1;" value="PK  user_id  INT AUTO_INCREMENT" vertex="1">
           <mxGeometry height="22" width="270" y="26" as="geometry" />
@@ -725,8 +737,17 @@
         <mxCell id="r_users_6" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    created_at  DATETIME NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="158" as="geometry" />
         </mxCell>
+        <mxCell id="t_users_n0" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    failed_attempts  INT NOT NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="t_users_n1" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    locked_until  DATETIME NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="r_users_last_seen_at" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    last_seen_at  DATETIME NULL" vertex="1">
+          <mxGeometry height="22" width="270" y="224" as="geometry" />
+        </mxCell>
         <mxCell id="r_users_7" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    version  INT NOT NULL" vertex="1">
-          <mxGeometry height="22" width="270" y="224.0" as="geometry" />
+          <mxGeometry height="22" width="270" y="246" as="geometry" />
         </mxCell>
         <mxCell id="t_restricted_areas" parent="1" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;swimlaneFillColor=#ffffff;" value="restricted_areas" vertex="1">
           <mxGeometry height="224.0" width="270" x="1140" y="475" as="geometry" />
@@ -938,16 +959,7 @@
         <mxCell id="r_settings_snapshots_4" parent="t_settings_snapshots" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    created_at  DATETIME NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="114" as="geometry" />
         </mxCell>
-      <mxCell id="t_users_n0" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    failed_attempts INT NOT NULL" vertex="1">
-          <mxGeometry height="22" width="270" y="180.0" as="geometry" />
-        </mxCell>
-        <mxCell id="t_users_n1" parent="t_users" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    locked_until DATETIME NULL" vertex="1">
-          <mxGeometry height="22" width="270" y="202.0" as="geometry" />
-        </mxCell>
-        <mxCell id="t_vessels_n0" parent="t_vessels" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    heading_deg DECIMAL(5,2) NOT NULL" vertex="1">
-          <mxGeometry height="22" width="270" y="268.0" as="geometry" />
-        </mxCell>
-        <mxCell id="t_restricted_areas_n0" parent="t_restricted_areas" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    risk_level ENUM NOT NULL" vertex="1">
+      <mxCell id="t_restricted_areas_n0" parent="t_restricted_areas" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    risk_level ENUM NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="180.0" as="geometry" />
         </mxCell>
         <mxCell id="t_alerts_n0" parent="t_alerts" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    version INT NOT NULL" vertex="1">
@@ -1016,7 +1028,7 @@
         <mxCell id="r_audit_log_7" parent="t_audit_log" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=nowrap;fontSize=11;" value="    logged_at DATETIME NOT NULL" vertex="1">
           <mxGeometry height="22" width="270" y="180" as="geometry" />
         </mxCell>
-        <mxCell id="e28" edge="1" parent="1" source="t_chat_messages" target="t_assistance_requests" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" value="about request"><mxGeometry relative="1" as="geometry" /><mxCell id="e28_s" connectable="0" parent="e28" vertex="1" value="*" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="-1" as="geometry"><mxPoint x="6" y="21" as="offset" /></mxGeometry></mxCell><mxCell id="e28_t" connectable="0" parent="e28" vertex="1" value="0..1" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="1" as="geometry"><mxPoint x="2" y="-5" as="offset" /></mxGeometry></mxCell></mxCell><mxCell id="e29" edge="1" parent="1" source="t_chat_messages" target="t_incidents" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="about incident"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1800" y="830" /><mxPoint x="1800" y="200" /></Array></mxGeometry><mxCell id="e29_s" connectable="0" parent="e29" vertex="1" value="*" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="-1" as="geometry"><mxPoint x="6" y="21" as="offset" /></mxGeometry></mxCell><mxCell id="e29_t" connectable="0" parent="e29" vertex="1" value="0..1" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="1" as="geometry"><mxPoint x="2" y="-5" as="offset" /></mxGeometry></mxCell></mxCell><mxCell id="e30" edge="1" parent="1" source="t_audit_log" target="t_users" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" value="performed by"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1635" y="1270" /><mxPoint x="1075" y="1270" /><mxPoint x="1075" y="690" /></Array></mxGeometry><mxCell id="e30_s" connectable="0" parent="e30" vertex="1" value="*" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="-1" as="geometry"><mxPoint x="6" y="21" as="offset" /></mxGeometry></mxCell><mxCell id="e30_t" connectable="0" parent="e30" vertex="1" value="1" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="1" as="geometry"><mxPoint x="2" y="-5" as="offset" /></mxGeometry></mxCell></mxCell><mxCell id="enum_note" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" value="&lt;b&gt;ENUM values&lt;/b&gt;&lt;br&gt;users.role: ADMINISTRATOR, DISPATCHER, VESSEL_OPERATOR&lt;br&gt;vessels.status: IDLE, ON_VOYAGE, HELD, UNDER_ASSISTANCE, RETIRED, POSITION_INVALID&lt;br&gt;voyages.status: PLANNED, IN_TRANSIT, HELD, DIVERTED, COMPLETED, CANCELLED&lt;br&gt;voyages.route_status: ROUTED, NO_ROUTE, OVERRIDDEN&lt;br&gt;alerts / alert_rules.alert_type: NO_ROUTE, RESTRICTED_AREA_CONFLICT, LOW_FUEL, APPROACHING_RESTRICTED_AREA, VESSEL_IN_RESTRICTED_AREA, INCIDENT, HELP_REQUEST, HELP_REQUEST_REMINDER&lt;br&gt;severity: INFORMATION, WARNING, CRITICAL&lt;br&gt;alerts.status: OPEN, ACKNOWLEDGED, RESOLVED&lt;br&gt;incidents.status / assistance_requests.status: OPEN, ACKNOWLEDGED, IN_PROGRESS, RESOLVED&lt;br&gt;incidents.severity: LOW, MEDIUM, HIGH, CRITICAL&lt;br&gt;incidents.incident_type: MECHANICAL, MEDICAL, COLLISION_RISK, SECURITY, OTHER&lt;br&gt;assistance_type: TOWING, MEDICAL, FUEL_SUPPLY, ESCORT, OTHER&lt;br&gt;restricted_areas.risk_level: LOW, MEDIUM, HIGH&lt;br&gt;voyage_events.event_type: CREATED, STARTED, HELD, DIVERTED, OVERRIDDEN, RECALCULATED, EXIT_ROUTE, COMPLETED, CANCELLED&lt;br&gt;audit_log.entity_type: USER, ALERT, INCIDENT, ASSISTANCE_REQUEST, VOYAGE, RESTRICTED_AREA"><mxGeometry x="40" y="1040" width="330" height="330" as="geometry" /></mxCell></root>
+        <mxCell id="e28" edge="1" parent="1" source="t_chat_messages" target="t_assistance_requests" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=0.9;exitY=0;exitDx=0;exitDy=0;entryX=0.9;entryY=1;entryDx=0;entryDy=0;" value="about request"><mxGeometry relative="1" as="geometry" /><mxCell id="e28_s" connectable="0" parent="e28" vertex="1" value="*" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="-1" as="geometry"><mxPoint x="6" y="21" as="offset" /></mxGeometry></mxCell><mxCell id="e28_t" connectable="0" parent="e28" vertex="1" value="0..1" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="1" as="geometry"><mxPoint x="2" y="-5" as="offset" /></mxGeometry></mxCell></mxCell><mxCell id="e29" edge="1" parent="1" source="t_chat_messages" target="t_incidents" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" value="about incident"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1800" y="830" /><mxPoint x="1800" y="200" /></Array></mxGeometry><mxCell id="e29_s" connectable="0" parent="e29" vertex="1" value="*" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="-1" as="geometry"><mxPoint x="6" y="21" as="offset" /></mxGeometry></mxCell><mxCell id="e29_t" connectable="0" parent="e29" vertex="1" value="0..1" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="1" as="geometry"><mxPoint x="2" y="-5" as="offset" /></mxGeometry></mxCell></mxCell><mxCell id="e30" edge="1" parent="1" source="t_audit_log" target="t_users" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=none;startArrow=none;strokeColor=#444444;fontSize=10;fontColor=#444444;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" value="performed by"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1635" y="1270" /><mxPoint x="1075" y="1270" /><mxPoint x="1075" y="690" /></Array></mxGeometry><mxCell id="e30_s" connectable="0" parent="e30" vertex="1" value="*" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="-1" as="geometry"><mxPoint x="6" y="21" as="offset" /></mxGeometry></mxCell><mxCell id="e30_t" connectable="0" parent="e30" vertex="1" value="1" style="edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;fontSize=11;fontStyle=1;"><mxGeometry relative="1" x="1" as="geometry"><mxPoint x="2" y="-5" as="offset" /></mxGeometry></mxCell></mxCell><mxCell id="enum_note" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;" value="&lt;b&gt;ENUM values&lt;/b&gt;&lt;br&gt;users.role: ADMINISTRATOR, DISPATCHER, VESSEL_OPERATOR&lt;br&gt;vessels.status: IDLE, ON_VOYAGE, HELD, UNDER_ASSISTANCE, RETIRED, POSITION_INVALID&lt;br&gt;voyages.status: PLANNED, IN_TRANSIT, HELD, DIVERTED, COMPLETED, CANCELLED&lt;br&gt;voyages.route_status: ROUTED, NO_ROUTE, OVERRIDDEN&lt;br&gt;alerts / alert_rules.alert_type: NO_ROUTE, RESTRICTED_AREA_CONFLICT, LOW_FUEL, APPROACHING_RESTRICTED_AREA, VESSEL_IN_RESTRICTED_AREA, INCIDENT, HELP_REQUEST, HELP_REQUEST_REMINDER&lt;br&gt;severity: INFORMATION, WARNING, CRITICAL&lt;br&gt;alerts.status: OPEN, ACKNOWLEDGED, RESOLVED&lt;br&gt;incidents.status / assistance_requests.status: OPEN, ACKNOWLEDGED, IN_PROGRESS, RESOLVED&lt;br&gt;incidents.severity: LOW, MEDIUM, HIGH, CRITICAL&lt;br&gt;incidents.incident_type: MECHANICAL, MEDICAL, COLLISION_RISK, SECURITY, OTHER&lt;br&gt;assistance_type: TOWING, MEDICAL, FUEL_SUPPLY, ESCORT, OTHER&lt;br&gt;restricted_areas.risk_level: LOW, MEDIUM, HIGH&lt;br&gt;voyage_events.event_type: CREATED, STARTED, HELD, DIVERTED, OVERRIDDEN, RECALCULATED, EXIT_ROUTE, COMPLETED, CANCELLED&lt;br&gt;audit_log.entity_type: USER, ALERT, INCIDENT, ASSISTANCE_REQUEST, VOYAGE, RESTRICTED_AREA, SETTINGS_SNAPSHOT, PORT"><mxGeometry x="40" y="1040" width="330" height="370" as="geometry" /></mxCell></root>
     </mxGraphModel>
   </diagram>
 </mxfile>
