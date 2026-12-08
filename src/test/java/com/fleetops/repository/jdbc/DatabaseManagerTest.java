@@ -208,6 +208,7 @@ class DatabaseManagerTest {
                 () -> DatabaseManager.fromConfig("no-such-config.properties"));
 
         assertTrue(e.getMessage().contains("config.properties.example"), e.getMessage());
+        assertTrue(e.getMessage().contains("next to the FleetOps jar"), e.getMessage());
     }
 
     @Test

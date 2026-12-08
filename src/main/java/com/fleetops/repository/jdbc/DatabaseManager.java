@@ -50,9 +50,9 @@ public class DatabaseManager {
         ClassLoader loader = DatabaseManager.class.getClassLoader();
         try (InputStream in = loader.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException("Database settings not found: " + resource + " is missing from "
-                        + "src/main/resources. Copy config.properties.example to config.properties and enter your "
-                        + "MySQL details.");
+                throw new IllegalStateException("Database settings not found: " + resource + ". Put it next to "
+                        + "the FleetOps jar, or in src/main/resources when running from the source code. Copy "
+                        + "config.properties.example to config.properties and enter your MySQL details.");
             }
             Properties settings = new Properties();
             BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));

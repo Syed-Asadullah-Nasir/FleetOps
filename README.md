@@ -177,6 +177,11 @@ mvn clean verify     # build, run all tests, coverage report in target/site/jaco
 mvn exec:java        # start FleetOps
 ```
 
+**Or run the release jar** (no Maven needed, JDK 17 or later): download `fleetops-1.0.0-app.jar` from the
+[v1.0.0 release](https://github.com/Syed-Asadullah-Nasir/FleetOps/releases/tag/v1.0.0), put your `config.properties`
+in the same folder and start it with `java -jar fleetops-1.0.0-app.jar`. `mvn clean verify` builds the same jar in
+`target/`; it never contains `config.properties`.
+
 **4. First start.** FleetOps asks you to create the first Administrator (there is no default account). Then open
 **Data Import**, choose `data/fleet_adjusted.json`, and create Dispatcher and Vessel Operator accounts under **Users**.
 To use two roles side by side, start the program twice.

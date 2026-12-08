@@ -1861,3 +1861,12 @@ The changes listed in `docs/FINAL_CHANGE_LIST.md` were applied to the Phase 1 do
 - **Design Document** (`docs/FleetOps_Design_Doc.docx`): the pictures of the four diagrams, with all seven class diagram pages, and a new section 5 "Design Decisions and Patterns" with the text of `docs/FINAL_CHANGE_LIST.md` (d).
 
 No code or table changes.
+
+## Release 1.0.0 (`chore/release-1.0.0`)
+
+- **Version** 1.0.0 (was `1.0-SNAPSHOT`); tag `v1.0.0` on `main` after the merge.
+- **Runnable jar.** The maven-shade-plugin builds `target/fleetops-1.0.0-app.jar` in the `package` phase: every library inside, `Main-Class: com.fleetops.Main`, and `Class-Path: ./` so the jar reads a `config.properties` placed next to it (the settings are read from the class path, as before). `config.properties` itself is left out of the jar, so credentials never reach a published file. The plain `fleetops-1.0.0.jar` is unchanged.
+- **Start-up message.** A missing `config.properties` now says to put it next to the jar, or in `src/main/resources` when running from the source code (`DatabaseManagerTest#fromConfigExplainsAMissingFile`).
+- Checked by hand: the jar opens the sign-in window on the local MySQL database with `config.properties` next to it, and shows the start-up error dialog (no stack trace, NFR-28) without it.
+
+No table or SRS changes.
