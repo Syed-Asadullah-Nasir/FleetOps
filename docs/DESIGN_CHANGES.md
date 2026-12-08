@@ -25,6 +25,8 @@ The project stays on **Java 26**: `maven.compiler.release` is not changed until 
 
 Recorded in `CLAUDE.md` ("Tech stack"). No code, table or diagram changes.
 
+**Update, 2026-12-08 (after the evaluation): the build targets Java 17.** `maven.compiler.release` is 17, so the compiler itself refuses anything newer than Java 17, and the maven-enforcer-plugin stops the build on a JDK older than 17 (NFR-26: "JDK 17 or later"). The surefire flag `-XX:+EnableDynamicAgentLoading`, which JDK 17 does not know, moved to the `jdk21-agents` profile that is active on JDK 21 and later. `mvn clean verify` (2315 tests and the JaCoCo minimums) passed on JDK 17, JDK 21 and JDK 26. No code changes were needed.
+
 ---
 
 ## Row 6: fleet data import (`feature/fleet-data-import`, PR #8)
