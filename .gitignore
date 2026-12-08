@@ -34,6 +34,7 @@ hibernate.local.properties
 
 # Claude Code local files (CLAUDE.md and .claude/settings.json ARE tracked)
 .claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md
 
 # Generated / local data
