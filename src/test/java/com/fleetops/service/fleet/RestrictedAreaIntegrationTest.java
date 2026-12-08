@@ -32,6 +32,7 @@ import com.fleetops.service.auth.AuthService;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -98,6 +99,31 @@ class RestrictedAreaIntegrationTest {
 
         assertEquals(List.of("CREATE", "ACTIVATE", "UPDATE", "DEACTIVATE", "DELETE"), actions);
         assertEquals("ada", log.findRecent(null, 1).get(0).getUser().getUsername());
+    }
+
+    @Test
+    void anAreaCreatedInactiveIsStoredInactiveAndListedForTheAdministrator() {
+        RestrictedArea draft = service.createArea("Draft", "later", RiskLevel.LOW, SQUARE, false, false);
+
+        assertFalse(draft.isActive());
+        assertFalse(service.getArea(draft.getAreaId()).isActive());
+        assertEquals(List.of("Draft"), service.listAreas().stream().map(RestrictedArea::getName).toList());
+        assertTrue(service.getActiveAreas().isEmpty());
+    }
+
+    @Test
+    void theVesselsInsideEveryAreaAreCountedOnTheRealRepositories() {
+        new HibernateVesselRepository(db.sessionFactory())
+                .save(new Vessel("V-Aurora", "Aurora", "Container", 500.0, 300, 0.25, 14, new GeoPoint(25.5, 55.5)));
+        RestrictedArea draft = service.createArea("Draft", null, RiskLevel.LOW, SQUARE, false, true);
+        RestrictedArea far = service.createArea("Far", null, RiskLevel.LOW,
+                SQUARE.stream().map(p -> new GeoPoint(p.lat() + 5, p.lng() + 5)).toList(), true);
+
+        Map<Integer, Integer> counts = service.vesselsInsideByArea();
+
+        assertEquals(2, counts.size());
+        assertEquals(0, counts.get(far.getAreaId()));
+        assertEquals(1, counts.get(draft.getAreaId()));
     }
 
     @Test
