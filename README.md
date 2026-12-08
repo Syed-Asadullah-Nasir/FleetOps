@@ -6,7 +6,7 @@ own routing engine, live map, conflict alerts and dispatcher-to-vessel coordinat
 ![Java](https://img.shields.io/badge/Java-26%20(17--compatible)-orange)
 ![Swing](https://img.shields.io/badge/UI-Swing%20%2B%20Java2D-blue)
 ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1)
-![Tests](https://img.shields.io/badge/tests-2%2C315%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-2%2C317%20passing-brightgreen)
 ![Coverage](https://img.shields.io/badge/line%20coverage-91.8%25-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
@@ -99,7 +99,7 @@ class diagram, [Phase 1 classes](docs/diagrams/png/class-1-phase1-classes.png) a
 
 ## Quality
 
-- **2,315 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
+- **2,317 automated tests** (JUnit 5, Mockito, H2 in MySQL mode):
   - unit tests for routing, fuel, alerts and the clock;
   - end-to-end tests that run the whole application on a test database;
   - a permission matrix that calls all 92 role-limited service methods with every role that must be refused;
